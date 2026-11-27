@@ -221,8 +221,22 @@ contents, but they have no numbers.
 
 ### Syntax highlighting
 
-In HTML output, the builder highlights code blocks that specify a language. The
-highlight styles are in the HTML file.
+In HTML output, the builder highlights code blocks that specify a language. Each
+syntax token is a `<span>` element with `hl-` classes, one class for each part
+of the scope name of the token. For example, a line comment in Rust has the
+classes `hl-comment hl-line hl-double-slash hl-rust`. The `style.css` file of
+the theme sets the colours of these classes.
+
+### Colour modes
+
+The default theme has a light mode and a dark mode. The button in the page
+header changes the mode. The browser keeps the last selection in local storage
+under the `docbake-theme` key. If there is no stored selection, the page uses
+the colour mode of the system.
+
+The templates set the `data-theme` attribute of the `<html>` element to `light`
+or `dark`. The `style.css` file defines the colours of each mode as CSS custom
+properties. In dark mode, diagrams stay on a light panel.
 
 ### Footnotes
 

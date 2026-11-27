@@ -4,5 +4,5 @@
 '
 ' To customise, run `docbake init-theme <dir>` and edit the copy.
 
-skinparam defaultFontName "PT Sans"
-skinparam defaultMonospacedFontName "PT Mono"
+skinparam defaultFontName "IBM Plex Sans"
+skinparam defaultMonospacedFontName "IBM Plex Mono"

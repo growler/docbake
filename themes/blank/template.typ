@@ -97,7 +97,7 @@
         width: 100%,
         inset: (x: 10pt, y: 7pt),
         fill: accent.lighten(85%),
-        text(font: "PT Sans", weight: "bold", size: fontsize, fill: accent, title),
+        text(font: "IBM Plex Sans", weight: "bold", size: fontsize, fill: accent, title),
       ),
       // Body
       block(
@@ -143,16 +143,16 @@
 #set par(justify: true)
 
 {% if region %}
-#set text(lang: "{{ lang | default(value="en") }}", region: "{{ region }}", font: "PT Serif", size: fontsize)
+#set text(lang: "{{ lang | default(value="en") }}", region: "{{ region }}", font: "IBM Plex Serif", size: fontsize)
 {% else %}
-#set text(lang: "{{ lang | default(value="en") }}", font: "PT Serif", size: fontsize)
+#set text(lang: "{{ lang | default(value="en") }}", font: "IBM Plex Serif", size: fontsize)
 {% endif %}
 
 #set heading(numbering: "1.1.1.")
 
 // ── Heading styles ──────────────────────────────────────────────────────
 // Sans-serif for all headings; larger sizes and accent for top levels.
-#show heading: set text(font: "PT Sans")
+#show heading: set text(font: "IBM Plex Sans")
 
 #show heading.where(level: 1): it => {
   v(0.4em)
@@ -208,7 +208,7 @@
     show link: it => it.body
     show underline: it => it.body
     text(
-      font: "PT Mono",
+      font: "IBM Plex Mono",
       size: scale-main-font(0.9),
       if start-line == none {
         raw(body, block: true, lang: lang) 
@@ -244,7 +244,7 @@
     show link: it => it.body
     show underline: it => it.body
     text(
-      font: "PT Mono",
+      font: "IBM Plex Mono",
       size: scale-main-font(0.9),
       raw(body, block: false)
     )
@@ -265,7 +265,7 @@
 
 // ── Definition lists ────────────────────────────────────────────────────
 // Customise these values to change the definition-list appearance.
-#let dl-term-font        = "PT Sans"
+#let dl-term-font        = "IBM Plex Sans"
 #let dl-term-weight      = "bold"
 #let dl-term-size        = fontsize
 #let dl-description-indent = 2em
@@ -299,7 +299,7 @@
 #let data-table(has-header: true, ..args) = {
   show table.cell.where(y: 0): it => {
     if has-header {
-      set text(weight: "bold", font: "PT Sans", size: fontsize - 0.5pt)
+      set text(weight: "bold", font: "IBM Plex Sans", size: fontsize - 0.5pt)
     }
     it
   }
@@ -352,17 +352,17 @@
 {% if title %}
 #block(width: 100%,
   stack(dir: ttb, spacing: 8pt,
-    align(right, text(font: "PT Sans", size: scale-main-font(2.5), weight: "bold", "{{ title }}")),
+    align(right, text(font: "IBM Plex Sans", size: scale-main-font(2.5), weight: "bold", "{{ title }}")),
     line(length: 100%, stroke: (thickness: 0.5pt, cap: "round", paint: hfcolor)),
     {% if subtitle %}
-    align(right, text(font: "PT Sans", size: scale-main-font(1.6), fill: luma(80), "{{ subtitle }}")),
+    align(right, text(font: "IBM Plex Sans", size: scale-main-font(1.6), fill: luma(80), "{{ subtitle }}")),
     {% endif %}
   ),
 )
 {% endif %}
 {% if version %}
 #v(2em)
-#align(right, text(font: "PT Sans", size: scale-main-font(1.45), fill: luma(100), [Version {{ version }}]))
+#align(right, text(font: "IBM Plex Sans", size: scale-main-font(1.45), fill: luma(100), [Version {{ version }}]))
 {% endif %}
 #v(2fr)
 {% if date %}

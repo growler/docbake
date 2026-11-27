@@ -29,11 +29,11 @@ exported theme.
 
 If you do not give the `-t`/`--theme` flag, the Builder uses the built-in theme
 `blank`. This theme is compiled into the executable file. The default theme uses
-the ParaType fonts:
+the IBM Plex fonts:
 
-- PT Sans -- the main font for HTML and diagrams
-- PT Serif -- the main font for PDF
-- PT Mono -- the monospace font
+- IBM Plex Sans -- the main font for HTML and diagrams
+- IBM Plex Serif -- the main font for PDF
+- IBM Plex Mono -- the monospace font
 
 To make a custom theme, export the built-in theme with the `init-theme` command.
 Then edit the exported files:
@@ -149,8 +149,8 @@ The Builder inserts the content of `theme.puml` into each PlantUML diagram
 immediately after the `@start...` line:
 
 ~~~
-skinparam defaultFontName "PT Sans"
-skinparam defaultMonospacedFontName "PT Mono"
+skinparam defaultFontName "IBM Plex Sans"
+skinparam defaultMonospacedFontName "IBM Plex Mono"
 ~~~
 
 ### Mermaid
@@ -159,7 +159,7 @@ The Builder inserts the content of `theme.mmd` before the source of each Mermaid
 diagram. Usually this content is a `%%{init: ...}%%` directive:
 
 ~~~
-%%{init: {"theme": "base", "themeVariables": {"fontFamily": "PT Sans"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "IBM Plex Sans"}}}%%
 ~~~
 
 If a diagram already contains its own `%%{init:` directive, the Builder does not

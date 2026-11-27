@@ -834,7 +834,7 @@ styles:
             &xml,
             concat!(
                 "<w:docDefaults><w:rPrDefault><w:rPr>",
-                r#"<w:rFonts w:ascii="PT Sans" w:hAnsi="PT Sans" w:eastAsia="PT Sans" w:cs="PT Sans"/>"#,
+                r#"<w:rFonts w:ascii="IBM Plex Sans" w:hAnsi="IBM Plex Sans" w:eastAsia="IBM Plex Sans" w:cs="IBM Plex Sans"/>"#,
                 r#"<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="ru-RU"/>"#,
                 "</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>",
                 r#"<w:spacing w:after="120" w:line="240" w:lineRule="auto"/>"#,
@@ -933,7 +933,7 @@ styles:
             h1,
             concat!(
                 "<w:rPr>",
-                r#"<w:rFonts w:ascii="PT Sans" w:hAnsi="PT Sans" w:eastAsia="PT Sans" w:cs="PT Sans"/>"#,
+                r#"<w:rFonts w:ascii="IBM Plex Sans" w:hAnsi="IBM Plex Sans" w:eastAsia="IBM Plex Sans" w:cs="IBM Plex Sans"/>"#,
                 r#"<w:b/><w:bCs/><w:color w:val="0F4C81"/><w:sz w:val="56"/><w:szCs w:val="56"/>"#,
                 "</w:rPr></w:style>",
             ),
@@ -968,7 +968,7 @@ styles:
             code,
             concat!(
                 "<w:rPr>",
-                r#"<w:rFonts w:ascii="PT Mono" w:hAnsi="PT Mono" w:eastAsia="PT Mono" w:cs="PT Mono"/>"#,
+                r#"<w:rFonts w:ascii="IBM Plex Mono" w:hAnsi="IBM Plex Mono" w:eastAsia="IBM Plex Mono" w:cs="IBM Plex Mono"/>"#,
                 r#"<w:noProof/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>"#,
             ),
         );
@@ -1000,7 +1000,7 @@ styles:
             concat!(
                 r#"<w:name w:val="Inline Code"/><w:basedOn w:val="DefaultParagraphFont"/><w:qFormat/>"#,
                 "<w:rPr>",
-                r#"<w:rFonts w:ascii="PT Mono" w:hAnsi="PT Mono" w:eastAsia="PT Mono" w:cs="PT Mono"/>"#,
+                r#"<w:rFonts w:ascii="IBM Plex Mono" w:hAnsi="IBM Plex Mono" w:eastAsia="IBM Plex Mono" w:cs="IBM Plex Mono"/>"#,
                 r#"<w:b w:val="0"/><w:bCs w:val="0"/><w:i w:val="0"/><w:iCs w:val="0"/><w:noProof/>"#,
                 r#"<w:sz w:val="20"/><w:szCs w:val="20"/>"#,
                 r#"<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/></w:rPr></w:style>"#,

@@ -60,8 +60,8 @@ mod tests {
     /// `extra` set to `name`. `name` is a YAML value.
     fn with_extra_font(name: &str) -> DocxParams {
         let yaml = BLANK_YAML.replace(
-            "  mono: PT Mono\n",
-            &format!("  mono: PT Mono\n  extra: {name}\n"),
+            "  mono: IBM Plex Mono\n",
+            &format!("  mono: IBM Plex Mono\n  extra: {name}\n"),
         );
         DocxParams::from_yaml(&yaml).unwrap()
     }
@@ -120,17 +120,17 @@ mod tests {
         let xml = blank();
         assert!(xml.ends_with(concat!(
             r#"<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
-            r#"<w:font w:name="PT Mono"/><w:font w:name="PT Sans"/></w:fonts>"#,
+            r#"<w:font w:name="IBM Plex Mono"/><w:font w:name="IBM Plex Sans"/></w:fonts>"#,
         )));
-        assert_eq!(xml.matches(r#"w:name="PT Sans""#).count(), 1);
+        assert_eq!(xml.matches(r#"w:name="IBM Plex Sans""#).count(), 1);
     }
 
     #[test]
     fn unused_font_role_is_listed() {
         let xml = xml(&with_extra_font("Noto Serif"));
         assert!(xml.contains(concat!(
-            r#"<w:font w:name="Noto Serif"/><w:font w:name="PT Mono"/>"#,
-            r#"<w:font w:name="PT Sans"/></w:fonts>"#,
+            r#"<w:font w:name="IBM Plex Mono"/><w:font w:name="IBM Plex Sans"/>"#,
+            r#"<w:font w:name="Noto Serif"/></w:fonts>"#,
         )));
     }
 

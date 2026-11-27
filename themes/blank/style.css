@@ -6,42 +6,150 @@
 
    Design tokens (CSS custom properties) are defined in :root so that
    downstream themes can override colours and spacing in one place.
+
+   Colour modes: the templates set `data-theme="light"` or
+   `data-theme="dark"` on <html>.  `:root` holds the light tokens and
+   `:root[data-theme="dark"]` holds the dark tokens.
+
+   Page layout: a fixed header, and below it a grid with the navigation
+   sidebar, the text column, and (multi-page output only) the "On this
+   page" column.  Hairlines divide the areas.  The text column has a fixed
+   measure so that lines stay short enough to read on any window width.
    ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Syntax colours ─────────────────────────────────────────────────────── */
+/* The builder writes each syntax token as <span class="hl-…">, one class
+   for each part of the token's scope name (`string.quoted.double` gives
+   `hl-string hl-quoted hl-double`).  The light colours apply to all media,
+   so that printed pages keep them.                                        */
+:root {
+    --hl-comment:  #6f7780;
+    --hl-keyword:  #7a44b8;
+    --hl-string:   #0b7a55;
+    --hl-constant: #a55200;
+    --hl-entity:   #1c5fb0;
+    --hl-support:  #0b7285;
+    --hl-variable: #b03a52;
+    --hl-inserted: #0b7a55;
+    --hl-deleted:  #c02b2b;
+}
+
+pre code .hl-comment                  { color: var(--hl-comment); }
+pre code .hl-keyword,
+pre code .hl-storage                  { color: var(--hl-keyword); }
+pre code .hl-keyword.hl-operator      { color: inherit; }
+pre code .hl-string                   { color: var(--hl-string); }
+pre code .hl-constant                 { color: var(--hl-constant); }
+pre code .hl-entity.hl-name,
+pre code .hl-entity.hl-other          { color: var(--hl-entity); }
+pre code .hl-support                  { color: var(--hl-support); }
+pre code .hl-variable.hl-parameter,
+pre code .hl-variable.hl-language,
+pre code .hl-variable.hl-other        { color: var(--hl-variable); }
+pre code .hl-markup.hl-heading        { color: var(--hl-entity); font-weight: 600; }
+pre code .hl-markup.hl-bold           { font-weight: 600; }
+pre code .hl-markup.hl-italic         { font-style: italic; }
+pre code .hl-markup.hl-inserted       { color: var(--hl-inserted); }
+pre code .hl-markup.hl-deleted,
+pre code .hl-invalid                  { color: var(--hl-deleted); }
+
 
 @media only screen {
 
 /* ── Design tokens ──────────────────────────────────────────────────────── */
 :root {
+    color-scheme: light;
+
     /* Typography */
-    --font-sans:  "PT Sans", "Segoe UI", -apple-system, sans-serif;
-    --font-mono:  "PT Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace,
-                  "SF Mono", "Consolas", monospace;
-    --font-size-base: 16px;
-    --line-height:    1.6;
+    --font-sans:  "IBM Plex Sans", "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --font-mono:  "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", "Consolas",
+                  monospace;
+    --font-size-base: 1rem;
+    --line-height:    1.55;
 
-    /* Colour palette — neutral slate base with blue accent */
-    --c-bg:           #ffffff;
-    --c-surface:      #f6f9fc;
-    --c-surface-alt:  #edf3f9;
-    --c-border:       #d6e0ea;
-    --c-border-light: #eef3f8;
+    /* Colour palette — neutral base with one green accent */
+    --c-bg:            #ffffff;
+    --c-surface:       #f5f6f7;
+    --c-surface-alt:   #eceef0;
+    --c-code-bg:       #f8f9fa;
+    --c-border:        #e3e5e8;
+    --c-border-strong: #cdd1d6;
 
-    --c-text:         #162335;
-    --c-text-secondary: #3e5169;
-    --c-text-tertiary:  #7487a0;
+    --c-heading:        #12161a;
+    --c-text:           #2a3038;
+    --c-text-secondary: #535b65;
+    --c-text-tertiary:  #7a828c;
 
-    --c-accent:       #0f4c81;
-    --c-accent-hover: #0c3d67;
-    --c-accent-bg:    #e7ecf2;
+    --c-accent:       #0b7a55;
+    --c-accent-hover: #085c40;
+    --c-accent-bg:    #e2f4eb;
+
+    --c-shadow:  rgba(18, 22, 26, 0.14);
+    --c-overlay: rgba(18, 22, 26, 0.3);
+
+    /* Admonition colours, one for each type */
+    --c-note:      #1c5fb0;
+    --c-tip:       #0b7a55;
+    --c-warning:   #8f5d00;
+    --c-caution:   #b4490f;
+    --c-important: #c02b2b;
 
     /* Layout */
-    --content-max-w:  104rem;
-    --nav-width:      16.5rem;
-    --toc-page-width: 14.25rem;
-    --header-offset:  4.35rem;
-    --anchor-offset:  var(--header-offset);
-    --radius:         6px;
-    --radius-lg:      8px;
+    --measure:        48rem;    /* width of the text column            */
+    --main-pad-x:     2.5rem;   /* space between text and side columns */
+    --nav-width:      15.5rem;
+    --toc-page-width: 15rem;
+    --page-pad-x:     1.5rem;
+    --page-max-w:     calc(var(--nav-width) + var(--measure) + 2 * var(--main-pad-x)
+                           + var(--toc-page-width) + var(--page-pad-x));
+    --header-h:       3.75rem;
+    --anchor-offset:  calc(var(--header-h) + 1.25rem);
+    --radius:         3px;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --c-bg:            #0b0e11;
+    --c-surface:       #12161a;
+    --c-surface-alt:   #191e23;
+    --c-code-bg:       #0e1215;
+    --c-border:        #20262c;
+    --c-border-strong: #343b43;
+
+    --c-heading:        #e4e6e8;
+    --c-text:           #c1c5c9;
+    --c-text-secondary: #a3a8ae;
+    --c-text-tertiary:  #7d848c;
+
+    --c-accent:       #48d597;
+    --c-accent-hover: #7be3b5;
+    --c-accent-bg:    #0f2a21;
+
+    --c-shadow:  rgba(0, 0, 0, 0.5);
+    --c-overlay: rgba(0, 0, 0, 0.55);
+
+    --c-note:      #7fb4f5;
+    --c-tip:       #48d597;
+    --c-warning:   #f5b944;
+    --c-caution:   #f59a5c;
+    --c-important: #f47f7f;
+
+    --hl-comment:  #7d848c;
+    --hl-keyword:  #be95eb;
+    --hl-string:   #8fd6a8;
+    --hl-constant: #f5b944;
+    --hl-entity:   #7fb4f5;
+    --hl-support:  #6fd0de;
+    --hl-variable: #f08f9c;
+    --hl-inserted: #8fd6a8;
+    --hl-deleted:  #f47f7f;
+}
+
+/* Single-page output has no "On this page" column. */
+body.layout-page {
+    --page-max-w: calc(var(--nav-width) + var(--measure) + 2 * var(--main-pad-x)
+                       + var(--page-pad-x));
 }
 
 
@@ -52,10 +160,14 @@
     box-sizing: border-box;
 }
 
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
 body {
-    max-width: var(--content-max-w);
-    margin: 0 auto;
-    padding: var(--header-offset) 0 0;
+    margin: 0;
+    padding: var(--header-h) 0 0;
     font-family: var(--font-sans);
     font-size: var(--font-size-base);
     line-height: var(--line-height);
@@ -73,6 +185,20 @@ code, pre, kbd, samp {
     font-family: var(--font-mono);
 }
 
+b, strong {
+    font-weight: 600;
+    color: var(--c-heading);
+}
+
+:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+}
+
+::selection {
+    background: color-mix(in srgb, var(--c-accent) 28%, transparent);
+}
+
 
 /* ── Inline images (emoji-sized icons in text) ──────────────────────────── */
 .inline-image {
@@ -88,28 +214,29 @@ code, pre, kbd, samp {
     left: 0;
     right: 0;
     z-index: 70;
-    padding: 0.7rem 1.1rem;
-    margin-bottom: 0;
+    min-height: var(--header-h);
     border-bottom: 1px solid var(--c-border);
-    background: color-mix(in srgb, var(--c-bg) 95%, var(--c-surface));
-    backdrop-filter: blur(8px);
-    box-shadow: 0 1px 0 rgba(22, 35, 53, 0.03);
+    background: color-mix(in srgb, var(--c-bg) 88%, transparent);
+    -webkit-backdrop-filter: saturate(1.6) blur(10px);
+    backdrop-filter: saturate(1.6) blur(10px);
 }
 
 #title-block-header .title-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.85rem;
-    max-width: var(--content-max-w);
+    gap: 0.75rem;
+    height: var(--header-h);
+    max-width: var(--page-max-w);
     margin: 0 auto;
+    padding: 0 var(--page-pad-x);
 }
 
 #title-block-header .title-brand {
     display: flex;
     align-items: center;
-    gap: 0.68rem;
+    gap: 0.65rem;
     min-width: 0;
+    flex: 1;
 }
 
 #title-block-header .title-logo {
@@ -122,25 +249,29 @@ code, pre, kbd, samp {
 
 #title-block-header .site-logo {
     display: block;
-    height: 1.38rem;
+    height: 1.5rem;
     width: auto;
 }
 
 #title-block-header .title-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
     min-width: 0;
+    white-space: nowrap;
 }
 
 #title-block-header .title {
-    font-size: 1.2rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-size: 1rem;
+    font-weight: 500;
     line-height: 1.2;
     margin: 0;
-    color: var(--c-text);
+    color: var(--c-heading);
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-/* In multi-page mode the title is a link back to root — keep it dark
-   and only reveal the link affordance on hover.                        */
+/* In multi-page mode the title is a link back to root. */
 #title-block-header .title a {
     color: inherit;
     text-decoration: none;
@@ -150,93 +281,192 @@ code, pre, kbd, samp {
     color: var(--c-accent);
 }
 
-#title-block-header .subtitle {
-    font-size: 0.88rem;
-    color: var(--c-text-secondary);
-    margin: 0.2rem 0 0;
-}
-
-#title-block-header .author {
-    font-size: 0.9rem;
-    color: var(--c-text-secondary);
-    margin: 0.75rem 0 0;
-}
-
+#title-block-header .subtitle,
+#title-block-header .author,
 #title-block-header .date {
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     color: var(--c-text-tertiary);
-    margin: 0.25rem 0 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#title-block-header .subtitle {
+    color: var(--c-text-secondary);
 }
 
 /* Abstract block inside the header */
 #title-block-header .abstract {
-    margin-top: 1.5rem;
-    padding: 1.25rem 1.5rem;
-    background: var(--c-surface);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-lg);
+    max-width: var(--page-max-w);
+    margin: 0 auto;
+    padding: 0.25rem var(--page-pad-x) 1rem;
+    font-size: 0.875rem;
+    color: var(--c-text-secondary);
 }
 
 #title-block-header .abstract-title {
-    font-weight: 600;
-    font-size: 0.9rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
+    color: var(--c-text-tertiary);
+    margin-bottom: 0.25rem;
+}
+
+/* Header buttons: the menu button (narrow screens) and the colour-mode
+   switch. */
+.nav-toggle,
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.125rem;
+    height: 2.125rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: none;
     color: var(--c-text-secondary);
-    margin-bottom: 0.5rem;
+    cursor: pointer;
+}
+
+.nav-toggle {
+    display: none;
+    margin-left: -0.5rem;
+}
+
+.theme-toggle {
+    border-color: var(--c-border);
+}
+
+.nav-toggle:hover,
+.theme-toggle:hover {
+    background: var(--c-surface);
+    color: var(--c-heading);
+}
+
+.nav-toggle svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.theme-toggle svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* The switch shows the mode that a click selects. */
+.theme-toggle .icon-sun,
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+    display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+    display: block;
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   LAYOUT — sidebar navigation + text column + "On this page" column
+   ════════════════════════════════════════════════════════════════════════ */
+
+.content-wrap {
+    --nav-w: var(--nav-width);
+    display: grid;
+    grid-template-columns: var(--nav-w) minmax(0, 1fr) var(--toc-page-width);
+    align-items: start;
+    max-width: var(--page-max-w);
+    min-height: calc(100vh - var(--header-h));
+    margin: 0 auto;
+    padding: 0 0 0 var(--page-pad-x);
+    border-right: 1px solid var(--c-border);
+}
+
+.layout-page .content-wrap {
+    grid-template-columns: var(--nav-w) minmax(0, 1fr);
 }
 
 main {
-    padding: 0.65rem 0.95rem var(--anchor-offset);
+    width: 100%;
+    max-width: calc(var(--measure) + 2 * var(--main-pad-x));
+    min-width: 0;
+    padding: 3.5rem var(--main-pad-x) 6rem;
+    overflow-wrap: break-word;
     text-wrap: pretty;
 }
 
 
 /* ── Content headings ───────────────────────────────────────────────────── */
-/* All content headings share a consistent weight and colour system.
-   Bottom borders on h1/h2 provide visual section separation.          */
+/* Size and space carry the hierarchy; the large headings have regular
+   weight.  The space above a heading is larger than the space below it,
+   so each heading groups with its own section.                          */
 
 main h1, main h2, main h3, main h4, main h5, main h6 {
-    color: var(--c-text);
-    font-weight: 600;
-    line-height: 1.3;
-    margin-top: 1.35rem;
-    margin-bottom: 0.55rem;
+    color: var(--c-heading);
+    font-weight: 400;
+    line-height: 1.25;
+    text-wrap: balance;
 }
 
 main h1 {
-    font-size: 2.05rem;
-    padding-bottom: 0.42rem;
-    border-bottom: 2px solid var(--c-border);
-    letter-spacing: -0.02em;
+    font-size: 2.25rem;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+    margin: 0 0 1.5rem;
 }
 
 main h2 {
-    font-size: 1.5rem;
-    padding-bottom: 0.28rem;
-    border-bottom: 1px solid var(--c-border);
+    font-size: 1.5625rem;
+    letter-spacing: -0.008em;
+    margin: 2.75rem 0 0.75rem;
 }
 
-main h3 { font-size: 1.25rem; }
-main h4 { font-size: 1.15rem; }
-main h5 { font-size: 1rem; }
-main h6 { font-size: 0.9rem; color: var(--c-text-secondary); }
-
-main > .breadcrumbs + h1 {
-    margin-top: 0.55rem;
+main h3 {
+    font-size: 1.1875rem;
+    font-weight: 500;
+    margin: 2.1rem 0 0.6rem;
 }
 
-/* First heading in main should not have excessive top margin */
-main > h1:first-child,
-main > h2:first-child,
-main > h3:first-child {
+main h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 1.75rem 0 0.5rem;
+}
+
+main h5,
+main h6 {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--c-text-secondary);
+    margin: 1.5rem 0 0.4rem;
+}
+
+/* A second top-level heading on the same page starts a new chapter
+   (single-page output).  A rule and extra space divide the chapters. */
+main > h1 ~ h1 {
+    margin-top: 4.5rem;
+    padding-top: 3.5rem;
+    border-top: 1px solid var(--c-border);
+}
+
+/* A heading that directly follows a heading needs less space. */
+main h1 + h2,
+main h2 + h3,
+main h3 + h4 {
+    margin-top: 1.25rem;
+}
+
+main > :first-child {
     margin-top: 0;
 }
 
 
 /* ── Paragraphs ─────────────────────────────────────────────────────────── */
 p {
-    margin: 0 0 0.72rem;
+    margin: 0 0 0.85rem;
 }
 
 
@@ -251,31 +481,48 @@ a:hover {
     text-decoration: underline;
 }
 
+/* Links in running text have a light underline so that colour is not the
+   only signal. */
+main a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    text-decoration-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+}
+
+main a:hover {
+    text-decoration-color: currentColor;
+}
+
 
 /* ── Inline code ────────────────────────────────────────────────────────── */
-/* Subtle background and border to distinguish code from prose without
-   being distracting.  Slightly smaller font to optically match text.  */
-
 :not(pre) > code {
-    font-size: 0.875em;
-    padding: 0.15em 0.4em;
+    font-size: 0.84em;
+    padding: 0.08em 0.3em;
     background: var(--c-surface);
     border: 1px solid var(--c-border);
-    border-radius: 4px;
+    border-radius: var(--radius);
     word-break: break-word;
+}
+
+a > code {
+    color: inherit;
 }
 
 
 /* ── Code blocks ────────────────────────────────────────────────────────── */
 pre {
+    position: relative;
+    margin: 1.25rem 0;
+    padding: 1.1rem 1.35rem;
+    overflow-x: auto;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    color: var(--c-heading);
+    background-color: var(--c-code-bg);
     border: 1px solid var(--c-border);
     border-radius: var(--radius);
-    padding: 1rem 1.25rem !important;
-    overflow-x: auto;
-    font-size: 0.875em;
-    line-height: 1.55;
-    background-color: var(--c-surface) !important;
-    margin: 1.25rem 0;
+    tab-size: 4;
 }
 
 pre code {
@@ -283,6 +530,21 @@ pre code {
     border: none;
     padding: 0;
     font-size: inherit;
+}
+
+/* Language label.  A script in the template copies the language of the
+   block to the `data-lang` attribute. */
+pre[data-lang]::before {
+    content: attr(data-lang);
+    position: absolute;
+    top: 0.45rem;
+    right: 0.65rem;
+    font-size: 0.6875rem;
+    line-height: 1;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-text-tertiary);
+    pointer-events: none;
 }
 
 /* ── Line-numbered code blocks ──────────────────────────────────────────── */
@@ -303,86 +565,91 @@ pre.line-numbers .code-line::before {
     color: var(--c-text-tertiary);
     user-select: none;
     -webkit-user-select: none;
-    border-right: 1px solid var(--c-border);
+    border-right: 1px solid var(--c-border-strong);
     margin-right: 1em;
 }
 
 /* Mermaid diagrams render as SVG — remove code-block chrome */
 pre.mermaid {
+    padding: 0;
     border: none;
-    border-radius: 0;
-    padding: 0 !important;
-    background-color: transparent !important;
+    background-color: transparent;
+    text-align: center;
 }
 
 
 /* ── Blockquotes ────────────────────────────────────────────────────────── */
-/* Left accent bar with a subtle background tint.  Nested quotes get a
-   slightly different border colour to maintain visual hierarchy.        */
-
 blockquote {
-    margin: 1.25rem 0;
-    padding: 0.75rem 1.25rem;
-    border-left: 3px solid var(--c-accent);
-    background: var(--c-accent-bg);
+    margin: 1.5rem 0;
+    padding: 0.1rem 0 0.1rem 1.15rem;
+    border-left: 2px solid var(--c-border-strong);
     color: var(--c-text-secondary);
-    border-radius: 0 var(--radius) var(--radius) 0;
 }
 
-blockquote > p:last-child {
+blockquote > :last-child {
     margin-bottom: 0;
-}
-
-blockquote blockquote {
-    border-left-color: var(--c-border);
-    background: var(--c-surface);
 }
 
 
 /* ── Admonitions (callout blocks) ────────────────────────────────────────── */
 /* Fenced divs with classes: note, warning, important, caution, tip, related.
-   Inspired by Quarto callout blocks — coloured left border, tinted
-   background, and an optional heading used as the callout title.          */
+   Each type has one colour.  The colour is on the icon, the title, the
+   border, and a light tint of the box; the body text keeps the normal
+   text colour.  The icon is a mask, so it takes the colour of the type.   */
 
-/* -- Design tokens per type -------------------------------------------- */
-.admonition { --adm-color: var(--c-accent);      --adm-bg: #eff6ff; }
-.admonition.note      { --adm-color: #2563eb; --adm-bg: #eff6ff; }
-.admonition.tip       { --adm-color: #16a34a; --adm-bg: #f0fdf4; }
-.admonition.warning   { --adm-color: #d97706; --adm-bg: #fffbeb; }
-.admonition.caution   { --adm-color: #ea580c; --adm-bg: #fff7ed; }
-.admonition.important { --adm-color: #dc2626; --adm-bg: #fef2f2; }
-.admonition.related   { --adm-color: #64748b; --adm-bg: #f8fafc; }
-
-/* -- Base box ---------------------------------------------------------- */
 .admonition {
-    margin: 1.25rem 0;
-    padding: 0;
-    border-left: 4px solid var(--adm-color);
-    background: var(--adm-bg);
-    border-radius: 0 var(--radius) var(--radius) 0;
-    overflow: hidden;
+    --adm-color: var(--c-note);
+    --adm-icon:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.8v.2'/%3E%3C/svg%3E");
+}
+.admonition.tip {
+    --adm-color: var(--c-tip);
+    --adm-icon:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.1 1.4 1.3 2.4h5c.2-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3z'/%3E%3C/svg%3E");
+}
+.admonition.warning {
+    --adm-color: var(--c-warning);
+    --adm-icon:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.8 20h18.4L12 4zM12 10v4.5M12 17.2v.2'/%3E%3C/svg%3E");
+}
+.admonition.caution {
+    --adm-color: var(--c-caution);
+    --adm-icon:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.3 3h7.4L21 8.3v7.4L15.7 21H8.3L3 15.7V8.3L8.3 3zM12 8v5M12 15.9v.2'/%3E%3C/svg%3E");
+}
+.admonition.important {
+    --adm-color: var(--c-important);
+    --adm-icon:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16v.2'/%3E%3C/svg%3E");
 }
 
-/* -- Title: explicit .admonition-title element ------------------------- */
-.admonition > .admonition-title {
-    margin: 0;
-    padding: 0.6rem 1rem;
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--adm-color);
-    background: color-mix(in srgb, var(--adm-color) 10%, transparent);
-    border-bottom: none;
-    letter-spacing: 0;
+/* -- Base box: the icon is in the left margin of the box ---------------- */
+.admonition {
+    position: relative;
+    margin: 1.5rem 0;
+    padding: 0.8rem 1.1rem 0.85rem 2.65rem;
+    font-size: 0.9375rem;
+    background: color-mix(in srgb, var(--adm-color) 9%, var(--c-bg));
+    border: 1px solid color-mix(in srgb, var(--adm-color) 28%, var(--c-bg));
+    border-radius: var(--radius);
 }
 
-/* -- Default title via ::before when no explicit title is present ------ */
+.admonition::after {
+    content: "";
+    position: absolute;
+    top: 0.92rem;
+    left: 0.95rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    background-color: var(--adm-color);
+    -webkit-mask: var(--adm-icon) center / contain no-repeat;
+    mask: var(--adm-icon) center / contain no-repeat;
+}
+
+/* -- Title: the explicit .admonition-title element, or the default title
+      from ::before when the admonition has no title --------------------- */
+.admonition > .admonition-title,
 .admonition:not(:has(> .admonition-title))::before {
     display: block;
-    padding: 0.6rem 1rem;
-    font-size: 0.95rem;
-    font-weight: 600;
+    margin: 0 0 0.25rem;
+    font-weight: 500;
+    line-height: 1.5;
     color: var(--adm-color);
-    background: color-mix(in srgb, var(--adm-color) 10%, transparent);
 }
 .admonition.note:not(:has(> .admonition-title))::before      { content: "Note"; }
 .admonition.warning:not(:has(> .admonition-title))::before   { content: "Warning"; }
@@ -391,31 +658,43 @@ blockquote blockquote {
 .admonition.tip:not(:has(> .admonition-title))::before       { content: "Tip"; }
 .admonition.related:not(:has(> .admonition-title))::before   { content: "Related"; }
 
-/* -- Body content padding ---------------------------------------------- */
-/* Direct children after the title (or all if no title). */
-.admonition > *:not(.admonition-title) {
-    margin-left: 1rem;
-    margin-right: 1rem;
-}
-
-/* First body element after the title gets top spacing. */
-.admonition > .admonition-title + * {
-    margin-top: 0.75rem;
-}
-
-/* When there's no title, the first element needs top padding. */
-.admonition > :first-child:not(.admonition-title) {
-    margin-top: 0.75rem;
-}
-
-/* Last body element gets bottom spacing. */
 .admonition > :last-child {
-    margin-bottom: 0.75rem;
+    margin-bottom: 0;
 }
 
-/* Paragraphs inside admonitions shouldn't have excessive bottom margin. */
-.admonition > p:last-child {
-    margin-bottom: 0.75rem;
+.admonition > .admonition-title + * {
+    margin-top: 0;
+}
+
+.admonition pre {
+    background-color: var(--c-bg);
+}
+
+/* -- Related: a neutral frame with a small label.  Use it for supplementary
+      material such as the result of an example. ------------------------- */
+.admonition.related {
+    padding-left: 1.1rem;
+    background: none;
+    border-color: var(--c-border);
+}
+
+.admonition.related::after {
+    content: none;
+}
+
+.admonition.related > .admonition-title,
+.admonition.related:not(:has(> .admonition-title))::before {
+    margin-bottom: 0.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-text-tertiary);
+}
+
+.admonition.related pre {
+    background-color: var(--c-code-bg);
 }
 
 
@@ -423,27 +702,42 @@ blockquote blockquote {
 hr {
     border: none;
     border-top: 1px solid var(--c-border);
-    margin: 2rem 0;
+    margin: 2.5rem 0;
 }
 
 
 /* ── Lists ──────────────────────────────────────────────────────────────── */
 ul, ol {
-    margin: 1rem 0;
-    padding-left: 1.75em;
+    margin: 0 0 0.85rem;
+    padding-left: 1.5em;
 }
 
 li {
-    margin: 0.25rem 0;
+    margin: 0.3rem 0;
+}
+
+li > ul,
+li > ol {
+    margin: 0.3rem 0 0;
 }
 
 li > p {
     margin: 0.5rem 0;
 }
 
+main li::marker {
+    color: var(--c-text-tertiary);
+}
+
 /* Task list checkboxes */
 li input[type="checkbox"] {
-    margin-right: 0.4em;
+    margin: 0 0.45em 0 0;
+    accent-color: var(--c-accent);
+}
+
+li:has(> input[type="checkbox"]) {
+    list-style: none;
+    margin-left: -1.35em;
 }
 
 
@@ -454,20 +748,16 @@ dl {
 
 dt {
     font-weight: 600;
-    margin-top: 1rem;
-    color: var(--c-text);
+    margin-top: 1.1rem;
+    color: var(--c-heading);
 }
 
 dd {
-    margin-left: 1.5em;
-    margin-top: 0.25em;
-    margin-bottom: 0.5em;
-    padding-left: 1em;
-    border-left: 3px solid var(--c-border);
+    margin: 0.3rem 0 0 1.5rem;
 }
 
-dd > p {
-    margin-bottom: 0.5rem;
+dd > :last-child {
+    margin-bottom: 0;
 }
 
 dd > pre {
@@ -476,34 +766,42 @@ dd > pre {
 
 
 /* ── Tables ─────────────────────────────────────────────────────────────── */
-/* Clean, bordered tables with alternating row stripes.  Slightly rounded
-   outer corners via overflow clipping on the wrapper.                   */
+/* A framed table.  The header row has a surface colour and small
+   monospace labels; hairlines divide the body rows.                     */
 
 table {
     border-collapse: collapse;
     width: 100%;
     margin: 1.5rem 0;
-    font-size: 0.9em;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    border: 1px solid var(--c-border);
 }
 
 th, td {
-    border: 1px solid var(--c-border);
-    padding: 0.6rem 1rem;
+    padding: 0.55rem 0.85rem;
+    border-bottom: 1px solid var(--c-border);
     text-align: left;
+    vertical-align: top;
 }
 
 th {
-    background-color: var(--c-surface-alt);
-    font-weight: 600;
-    color: var(--c-text);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 400;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--c-text-secondary);
+    background: var(--c-surface);
+    vertical-align: bottom;
 }
 
-tbody tr:nth-child(even) {
-    background-color: var(--c-surface);
+tbody tr:last-child > td {
+    border-bottom: none;
 }
 
-tbody tr:hover {
-    background-color: var(--c-accent-bg);
+td > :last-child {
+    margin-bottom: 0;
 }
 
 
@@ -520,687 +818,629 @@ figure svg {
 }
 
 figcaption {
-    font-size: 0.875em;
-    font-style: italic;
+    font-size: 0.8125rem;
     color: var(--c-text-secondary);
-    margin-top: 0.5rem;
-    margin-bottom: 0.25rem;
+    margin: 0.6rem 0;
 }
 
-/* Listing (code block) captions — left-aligned, caption above. */
+/* Table and listing captions — left-aligned, above the block. */
+figure:has(> table),
 figure.listing {
     text-align: left;
 }
 
-figure.listing figcaption {
-    margin-top: 0;
-    margin-bottom: 0.5rem;
+figure:has(> table) > figcaption,
+figure.listing > figcaption {
+    margin: 0 0 0.5rem;
+    font-weight: 500;
+    color: var(--c-heading);
 }
 
+figure > table,
 figure.listing > pre {
     margin-top: 0;
+    margin-bottom: 0;
 }
 
 
-/* ── Images ─────────────────────────────────────────────────────────────── */
-main img {
+/* ── Images and diagrams ────────────────────────────────────────────────── */
+main img,
+main svg {
     max-width: 100%;
     height: auto;
 }
 
+/* Diagrams have the colours of a light page.  In dark mode each diagram
+   (an outermost <svg>) is on a light panel. */
+:root[data-theme="dark"] main svg:not(svg svg) {
+    padding: 1rem;
+    background: #ffffff;
+    border-radius: var(--radius);
+}
+
 
 /* ── Footnotes ──────────────────────────────────────────────────────────── */
-/* Footnote section is visually separated from the body.  Footnote refs
-   are rendered as superscript links.                                    */
-
 .footnotes {
-    margin-top: 3rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--c-border);
-    font-size: 0.875em;
+    margin-top: 3.5rem;
+    font-size: 0.875rem;
     color: var(--c-text-secondary);
+}
+
+.footnotes > hr {
+    margin: 0 0 1.25rem;
 }
 
 sup a {
     font-size: 0.75em;
-    text-decoration: none;
+    text-decoration: none !important;
     padding: 0 0.15em;
 }
 
 
 /* ════════════════════════════════════════════════════════════════════════
-   LAYOUT — sidebar navigation + main content
+   Sidebar navigation
    ════════════════════════════════════════════════════════════════════════ */
+/* A full-height column that stays in view.  The list scrolls on its own
+   when it is longer than the window.                                    */
 
-/* ── Small screens: hide the sidebars ──────────────────────────────────── */
-} /* close @media only screen */
-
-@media only screen and (max-width: 60em) {
-    #title-block-header .title-row {
-        flex-wrap: wrap;
-        align-items: stretch;
-    }
-
-    #title-block-header .title-search {
-        width: 100%;
-    }
-
-    #title-block-header .site-logo {
-        height: 1.2rem;
-    }
-
-    body {
-        padding-top: 0;
-    }
-
-    #title-block-header {
-        position: sticky;
-        left: auto;
-        right: auto;
-    }
-
-    #sidebar {
-        display: none;
-    }
-    .toc-page {
-        display: none;
-    }
+#sidebar {
+    position: sticky;
+    top: var(--header-h);
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--header-h));
+    border-right: 1px solid var(--c-border);
+    font-size: 0.875rem;
+    line-height: 1.3;
 }
 
-/* ── Large screens: sidebar + content flex layout ───────────────────────── */
-@media only screen and (min-width: 60em) {
-    .content-wrap {
-        display: flex;
-        align-items: flex-start;
-        gap: 0;
-        padding: 0 0.9rem;
-    }
+#sidebar > ul {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* The negative margin puts the link text on the header logo's edge. */
+    margin: 0 0 0 -0.5rem;
+    padding: 1.5rem 1rem 1rem 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-border-strong) transparent;
+}
 
-    main {
-        flex: 1;
-        min-width: 0;           /* prevent flex children from overflowing  */
-        padding: 0.6rem 1.1rem var(--anchor-offset) 1.1rem;
-    }
+#sidebar ul {
+    list-style: none;
+}
 
-    /* ── Sidebar navigation ─────────────────────────────────────────────── */
-    /* Fixed-width sidebar that sticks to the top on scroll.  The content
-       is scrollable independently when it overflows the viewport.       */
+#sidebar ul ul {
+    margin: 0 0 0 0.75rem;
+    padding: 0;
+}
 
-    #sidebar {
-        position: sticky;
-        top: var(--header-offset);
-        width: var(--nav-width);
-        flex-shrink: 0;
-        max-height: calc(100vh - var(--header-offset));
-        padding: 0.72rem 0.8rem 0.72rem 0;
-        border-right: 1px solid var(--c-border);
-        overflow-y: auto;
-        font-size: 0.89rem;
-        line-height: 1.5;
-        background: linear-gradient(180deg, color-mix(in srgb, var(--c-surface) 72%, white), transparent 28%);
-    }
+#sidebar li {
+    margin: 1px 0;
+}
 
-    /* Custom scrollbar for the nav (WebKit) */
-    #sidebar::-webkit-scrollbar {
-        width: 4px;
-    }
+#sidebar a {
+    display: block;
+    padding: 0.25rem 0.5rem;
+    color: var(--c-text-secondary);
+    text-decoration: none;
+    border-radius: var(--radius);
+}
 
-    #sidebar::-webkit-scrollbar-thumb {
-        background: var(--c-border);
-        border-radius: 4px;
-    }
+#sidebar a:hover {
+    color: var(--c-heading);
+    background-color: var(--c-surface);
+}
 
-    #sidebar::-webkit-scrollbar-track {
-        background: transparent;
-    }
+/* Top-level entries are the group titles. */
+#sidebar > ul > li {
+    margin-bottom: 0.9rem;
+}
 
-    /* ── TOC list structure ─────────────────────────────────────────────── */
-    #sidebar ul {
-        list-style-type: none;
-        padding-left: 0;
-        margin: 0;
-    }
+#sidebar > ul > li > a,
+#sidebar > ul > li > .toc-link-row > a {
+    font-weight: 500;
+    color: var(--c-heading);
+}
 
-    /* Nested levels use a guide rail + offset to keep hierarchy obvious. */
-    #sidebar ul ul {
-        padding-left: 0;
-    }
+/* The current page (multi-page) and the section in view (single-page) */
+#sidebar .current > a,
+#sidebar .current > .toc-link-row > a,
+#sidebar a.active {
+    color: var(--c-accent);
+    background-color: var(--c-accent-bg);
+}
 
-    #sidebar > li > ul,
-    #sidebar > ul > li > ul {
-        margin: 0.08rem 0 0.28rem 0.95rem;
-        padding-left: 0.62rem;
-        border-left: 1px solid var(--c-border);
-    }
+/* ── Collapsible sections ──────────────────────────────────────────────── */
+/* JavaScript marks the entries that have children and adds a toggle
+   button.  The button is at the right end of the row, so all the labels
+   of one level start on the same line.                                  */
 
-    #sidebar > li > ul > li > ul,
-    #sidebar > ul > li > ul > li > ul {
-        margin: 0.06rem 0 0.16rem 0.72rem;
-        padding-left: 0.54rem;
-        border-left: 1px solid var(--c-border-light);
-    }
+#sidebar li.toc-collapsible > ul {
+    display: none;
+}
 
-    #sidebar li {
-        margin: 0;
-    }
+#sidebar li.toc-collapsible.toc-expanded > ul {
+    display: block;
+}
 
-    #sidebar a {
-        display: block;
-        padding: 0.22rem 0.55rem;
-        color: var(--c-text-secondary);
-        text-decoration: none;
-        border-radius: 4px;
-        transition: color 0.15s, background-color 0.15s;
-    }
+#sidebar .toc-link-row {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 2px;
+}
 
-    #sidebar a:hover {
-        color: var(--c-accent);
-        background-color: var(--c-accent-bg);
-        text-decoration: none;
-    }
+#sidebar .toc-link-row > a {
+    flex: 1;
+    min-width: 0;
+}
 
-    /* Multipage: mark current page in nav */
-    #sidebar .current > a {
-        font-weight: 600;
-        color: var(--c-accent-hover);
-        background-color: color-mix(in srgb, var(--c-accent-bg) 70%, white);
-        box-shadow: inset 2px 0 0 var(--c-accent);
-    }
+#sidebar .toc-toggle {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--c-text-tertiary);
+    cursor: pointer;
+}
 
-    /* Top-level TOC items are slightly bolder for hierarchy.
-       Extra top margin creates visual section grouping.        */
-    #sidebar > li,
-    #sidebar > ul > li {
-        margin-top: 0.24rem;
-    }
+#sidebar .toc-toggle:hover {
+    color: var(--c-heading);
+    background-color: var(--c-surface);
+}
 
-    #sidebar > li:first-child,
-    #sidebar > ul > li:first-child {
-        margin-top: 0;
-    }
+#sidebar .toc-toggle svg {
+    width: 0.45rem;
+    height: 0.75rem;
+    transition: transform 0.15s ease;
+}
 
-    #sidebar > li > a,
-    #sidebar > ul > li > a,
-    #sidebar > li > .toc-link-row > a,
-    #sidebar > ul > li > .toc-link-row > a {
-        font-weight: 600;
-        color: var(--c-text);
-        padding: 0.28rem 0.55rem;
-    }
+#sidebar li.toc-expanded > .toc-link-row > .toc-toggle svg {
+    transform: rotate(90deg);
+}
 
-    #sidebar > li > ul > li > .toc-link-row > a,
-    #sidebar > li > ul > li > a,
-    #sidebar > ul > li > ul > li > .toc-link-row > a,
-    #sidebar > ul > li > ul > li > a {
-        font-size: 0.845rem;
-        color: var(--c-text-secondary);
-        padding-left: 0.5rem;
-    }
+/* ── Sidebar collapse button ───────────────────────────────────────────── */
+.sidebar-collapse {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    margin: 0.5rem 0 0.75rem -0.45rem;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--c-text-tertiary);
+    cursor: pointer;
+}
 
-    #sidebar > li > a:hover,
-    #sidebar > ul > li > a:hover,
-    #sidebar > li > .toc-link-row > a:hover,
-    #sidebar > ul > li > .toc-link-row > a:hover {
-        color: var(--c-accent);
-    }
+.sidebar-collapse:hover {
+    background-color: var(--c-surface);
+    color: var(--c-heading);
+}
 
-    /* ── Collapsible TOC sections ──────────────────────────────────────── */
-    /* Items with children are collapsible.  The nested <ul> is hidden by
-       default; adding .toc-expanded reveals it.  A small toggle chevron
-       button is injected by JavaScript.                                  */
+.sidebar-collapse svg {
+    width: 1.05rem;
+    height: 1.05rem;
+}
 
-    #sidebar li.toc-collapsible > ul {
-        display: none;
-    }
+/* Collapsed state: the column keeps only the expand button. */
+.content-wrap.sidebar-hidden {
+    --nav-w: 2.25rem;
+}
 
-    #sidebar li.toc-collapsible.toc-expanded > ul {
-        display: block;
-    }
+.content-wrap.sidebar-hidden #sidebar > ul {
+    display: none;
+}
 
-    /* Toggle chevron button — inline before the link */
-    #sidebar .toc-toggle {
-        appearance: none;
-        background: none;
-        border: none;
-        cursor: pointer;
-        padding: 0;
-        margin: 0;
-        width: 1rem;
-        height: 1rem;
-        flex-shrink: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--c-text-tertiary);
-        transition: transform 0.15s ease, color 0.15s;
-        vertical-align: middle;
-    }
+.content-wrap.sidebar-hidden .sidebar-collapse {
+    margin-top: 1.5rem;
+}
 
-    #sidebar .toc-toggle:hover {
-        color: var(--c-accent);
-    }
 
-    #sidebar .toc-toggle svg {
-        width: 0.55rem;
-        height: 0.55rem;
-    }
+/* ════════════════════════════════════════════════════════════════════════
+   Right column: intra-page TOC ("On this page")
+   ════════════════════════════════════════════════════════════════════════ */
 
-    /* Rotate chevron when expanded */
-    #sidebar li.toc-expanded > .toc-link-row > .toc-toggle {
-        transform: rotate(90deg);
-    }
+.toc-page {
+    position: sticky;
+    top: var(--header-h);
+    max-height: calc(100vh - var(--header-h));
+    padding: 4rem 1.25rem 2rem 0;
+    overflow-y: auto;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-border-strong) transparent;
+}
 
-    /* Wrap each TOC entry's toggle + link in a flex row */
-    #sidebar .toc-link-row {
-        display: flex;
-        align-items: baseline;
-        gap: 0.1rem;
-    }
+.toc-page-title {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--c-text-tertiary);
+    margin-bottom: 0.7rem;
+}
 
-    /* The <a> inside a link-row should grow to fill available space */
-    #sidebar .toc-link-row > a {
-        flex: 1;
-        min-width: 0;
-    }
+.toc-page ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
 
-    /* ── Sidebar collapse button ───────────────────────────────────────── */
-    .sidebar-collapse {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        padding: 0.4rem 0;
-        margin-top: 0.5rem;
-        background: none;
-        border: 1px solid var(--c-border);
-        border-radius: var(--radius);
-        cursor: pointer;
-        color: var(--c-text-tertiary);
-        font-size: 0.75rem;
-        letter-spacing: 0.05em;
-        transition: background-color 0.15s, color 0.15s;
-    }
+/* One rail for the whole list; the active entry colours its part of it. */
+.toc-page > ul {
+    border-left: 1px solid var(--c-border);
+}
 
-    .sidebar-collapse:hover {
-        background-color: var(--c-surface-alt);
-        color: var(--c-text-secondary);
-    }
+.toc-page li {
+    margin: 0;
+}
 
-    .sidebar-collapse svg {
-        width: 1rem;
-        height: 1rem;
-    }
+.toc-page a {
+    display: block;
+    margin-left: -1px;
+    padding: 0.25rem 0 0.25rem 1rem;
+    border-left: 1px solid transparent;
+    color: var(--c-text-tertiary);
+    text-decoration: none;
+}
 
-    /* Collapsed state: sidebar shrinks to just the expand button */
-    .content-wrap.sidebar-hidden #sidebar {
-        width: auto;
-        padding: 1.5rem 0.5rem;
-        border-right: 1px solid var(--c-border);
-        overflow: visible;
-    }
+.toc-page ul ul a       { padding-left: 1.6rem; }
+.toc-page ul ul ul a    { padding-left: 2.2rem; }
 
-    .content-wrap.sidebar-hidden #sidebar > *:not(.sidebar-collapse) {
-        display: none;
-    }
+.toc-page a:hover {
+    color: var(--c-heading);
+}
 
-    .content-wrap.sidebar-hidden .sidebar-collapse {
-        width: 2rem;
-        height: 2rem;
-        padding: 0;
-        margin-top: 0;
-        border: none;
-    }
-
-    /* ── Right sidebar: intra-page TOC ("On this page") ────────────────── */
-    /* Sticky aside on the right showing the current page's headings.
-       Mirrors the Docusaurus-style on-this-page navigation.              */
-
-    .toc-page {
-        position: sticky;
-        top: var(--header-offset);
-        width: var(--toc-page-width);
-        flex-shrink: 0;
-        max-height: calc(100vh - var(--header-offset));
-        padding: 0.72rem 0 0.72rem 0.78rem;
-        border-left: 1px solid var(--c-border);
-        overflow-y: auto;
-        font-size: 0.84rem;
-        line-height: 1.5;
-        background: color-mix(in srgb, var(--c-surface) 65%, white);
-    }
-
-    /* Custom scrollbar for the right sidebar (WebKit) */
-    .toc-page::-webkit-scrollbar {
-        width: 4px;
-    }
-
-    .toc-page::-webkit-scrollbar-thumb {
-        background: var(--c-border);
-        border-radius: 4px;
-    }
-
-    .toc-page::-webkit-scrollbar-track {
-        background: transparent;
-    }
-
-    .toc-page-title {
-        font-size: 0.68rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--c-text-tertiary);
-        margin-bottom: 0.42rem;
-    }
-
-    .toc-page ul {
-        list-style-type: none;
-        padding-left: 0;
-        margin: 0;
-    }
-
-    .toc-page ul ul {
-        padding-left: 0.75rem;
-    }
-
-    .toc-page li {
-        margin: 0;
-    }
-
-    .toc-page a {
-        display: block;
-        padding: 0.2rem 0.46rem;
-        color: var(--c-text-secondary);
-        text-decoration: none;
-        border-left: 2px solid transparent;
-        border-radius: 0 4px 4px 0;
-        transition: color 0.15s, border-color 0.15s, background-color 0.15s;
-    }
-
-    .toc-page a:hover {
-        color: var(--c-accent);
-        background-color: var(--c-accent-bg);
-    }
-
-    /* Scroll-spy active state */
-    .toc-page a.active {
-        color: var(--c-accent-hover);
-        border-left-color: var(--c-accent);
-        font-weight: 500;
-        background-color: color-mix(in srgb, var(--c-accent-bg) 58%, white);
-    }
+/* Scroll-spy active state */
+.toc-page a.active {
+    color: var(--c-accent);
+    border-left-color: var(--c-accent);
 }
 
 
 /* ════════════════════════════════════════════════════════════════════════
    Breadcrumbs
    ════════════════════════════════════════════════════════════════════════ */
-@media only screen {
-    .breadcrumbs {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.08rem;
-        font-size: 0.84rem;
-        line-height: 1.3;
-        color: var(--c-text-secondary);
-        margin: 0;
-        padding: 0;
-        width: auto;
-        max-height: none;
-        overflow: visible;
-        border: none;
-        background: none;
-        box-shadow: none;
-        position: static;
-    }
 
-    .breadcrumbs a {
-        display: inline-block;
-        padding: 0.03rem 0.1rem;
-        color: var(--c-text-secondary);
-        text-decoration: none;
-        border-radius: 0.2rem;
-        transition: color 0.15s;
-    }
+.breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.3;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--c-text-tertiary);
+}
 
-    .breadcrumbs a:hover {
-        color: var(--c-accent);
-        text-decoration: none;
-    }
+.breadcrumbs a {
+    color: var(--c-text-tertiary);
+    text-decoration: none;
+}
 
-    .breadcrumb-sep {
-        margin: 0 0.1rem;
-        color: var(--c-text-tertiary);
-        user-select: none;
-        font-size: 0.64rem;
-    }
+.breadcrumbs a:hover {
+    color: var(--c-accent);
+}
 
-    .breadcrumb-current {
-        display: inline-block;
-        padding: 0.03rem 0.1rem;
-        color: var(--c-accent-hover);
-        font-weight: 600;
-        background-color: transparent;
-        border-radius: 0.2rem;
-    }
+.breadcrumb-sep {
+    color: var(--c-border-strong);
+    user-select: none;
+}
+
+.breadcrumb-current {
+    color: var(--c-text-secondary);
 }
 
 
 /* ════════════════════════════════════════════════════════════════════════
    Multipage navigation bar (prev / up / next)
    ════════════════════════════════════════════════════════════════════════ */
-@media only screen {
-    .page-nav {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 0.6rem;
-        margin: 1.15rem 0 0.55rem;
-        padding-top: 0.75rem;
-        border-top: 1px solid var(--c-border-light);
-    }
 
-    .page-nav a,
-    .page-nav a:link,
-    .page-nav a:visited {
-        display: flex;
-        flex-direction: column;
-        padding: 0.62rem 0.72rem;
-        border: 1px solid var(--c-border);
-        border-radius: var(--radius);
-        color: var(--c-text-secondary) !important;
-        text-decoration: none;
-        font-weight: 600;
-        font-size: 0.95rem;
-        background: color-mix(in srgb, var(--c-surface) 38%, white);
-        transition: border-color 0.15s, background-color 0.15s, color 0.15s;
-    }
-
-    .page-nav a:hover {
-        border-color: var(--c-border);
-        background-color: color-mix(in srgb, var(--c-surface) 55%, white);
-        color: var(--c-text);
-        text-decoration: none;
-    }
-
-    .page-nav a::before {
-        display: block;
-        font-size: 0.66rem;
-        font-weight: 400;
-        color: var(--c-text-secondary);
-        margin-bottom: 0.1rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-    }
-
-    .page-nav .prev { grid-column: 1; text-align: left; }
-    .page-nav .prev::before { content: "Previous"; }
-
-    .page-nav .next { grid-column: 2; text-align: right; }
-    .page-nav .next::before { content: "Next"; align-self: flex-end; }
-
-    .page-nav .prev,
-    .page-nav .next {
-        color: var(--c-text-secondary) !important;
-    }
-
-    .page-nav .prev::before,
-    .page-nav .next::before,
-    .page-nav .up::before {
-        color: var(--c-text-tertiary);
-    }
-
-    .page-nav .up { grid-column: 1 / -1; text-align: center; }
-    .page-nav .up::before { content: "Up"; }
+.page-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 4.5rem 0 0;
 }
+
+.page-nav:empty {
+    display: none;
+}
+
+.page-nav a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius);
+    color: var(--c-heading);
+    text-decoration: none;
+    line-height: 1.35;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.page-nav a:hover {
+    border-color: var(--c-accent);
+    color: var(--c-accent);
+}
+
+.page-nav a::before {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-text-tertiary);
+}
+
+.page-nav .prev { grid-column: 1; text-align: left; }
+.page-nav .prev::before { content: "\2190\00a0 Previous"; }
+
+.page-nav .next { grid-column: 2; text-align: right; }
+.page-nav .next::before { content: "Next \00a0\2192"; }
+
+.page-nav .up { grid-column: 1 / -1; text-align: center; }
+.page-nav .up::before { content: "Up"; }
 
 
 /* ════════════════════════════════════════════════════════════════════════
    Search box and results dropdown
    ════════════════════════════════════════════════════════════════════════ */
-@media only screen {
 
-    /* ── Search container ───────────────────────────────────────────────── */
-    /* Wraps the input and results dropdown.  `position: relative` anchors
-       the absolutely-positioned results list.                             */
+/* `position: relative` anchors the absolutely-positioned results list. */
+.search-wrap {
+    position: relative;
+}
 
-    .search-wrap {
-        position: relative;
-        margin-bottom: 0;
+.title-search {
+    flex-shrink: 0;
+    width: clamp(9rem, 28vw, 15rem);
+}
+
+/* ── Search input ───────────────────────────────────────────────────────── */
+.search-input {
+    width: 100%;
+    height: 2.125rem;
+    padding: 0 2rem 0 2.1rem;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    color: var(--c-heading);
+    background: none;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius);
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.search-input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.search-input:hover {
+    background: var(--c-surface);
+}
+
+.search-input:focus {
+    background: var(--c-bg);
+    border-color: var(--c-accent);
+}
+
+.search-input::placeholder {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-text-tertiary);
+}
+
+/* Magnifying-glass icon, positioned inside the input */
+.search-icon {
+    position: absolute;
+    left: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 15px;
+    height: 15px;
+    pointer-events: none;
+    color: var(--c-text-tertiary);
+}
+
+/* Keyboard shortcut badge shown inside the input */
+.search-shortcut {
+    position: absolute;
+    right: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    min-width: 1.25rem;
+    padding: 0.2rem 0.3rem;
+    font-size: 0.6875rem;
+    line-height: 1;
+    text-align: center;
+    color: var(--c-text-tertiary);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius);
+    pointer-events: none;
+}
+
+/* ── Results dropdown ───────────────────────────────────────────────────── */
+.search-results {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 100;
+    width: min(34rem, calc(100vw - 2rem));
+    margin-top: 8px;
+    padding: 0.3rem;
+    max-height: 70vh;
+    overflow-y: auto;
+    background: var(--c-bg);
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 32px var(--c-shadow);
+}
+
+.search-results.is-open {
+    display: block;
+}
+
+.search-results a {
+    display: block;
+    padding: 0.5rem 0.7rem;
+    border-radius: var(--radius);
+    text-decoration: none;
+}
+
+.search-results a:hover {
+    background-color: var(--c-surface);
+}
+
+/* Keyboard-selected item */
+.search-results a.is-selected {
+    background-color: var(--c-accent-bg);
+}
+
+.search-results a.is-selected .search-title {
+    color: var(--c-accent);
+}
+
+.search-results .search-title {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--c-heading);
+    line-height: 1.35;
+}
+
+.search-results .search-snippet {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--c-text-secondary);
+    line-height: 1.4;
+    margin-top: 0.1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-results .search-empty {
+    padding: 0.9rem;
+    font-size: 0.875rem;
+    color: var(--c-text-tertiary);
+    text-align: center;
+}
+
+} /* close @media only screen */
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   Medium screens: no "On this page" column
+   ════════════════════════════════════════════════════════════════════════ */
+@media only screen and (max-width: 80em) {
+    .content-wrap {
+        grid-template-columns: var(--nav-w) minmax(0, 1fr);
     }
 
-    .title-search {
-        width: min(25rem, 42vw);
-        margin-left: auto;
-    }
-
-    /* ── Search input ───────────────────────────────────────────────────── */
-    .search-input {
-        width: 100%;
-        padding: 0.45rem 0.62rem 0.45rem 2rem;
-        font-family: var(--font-sans);
-        font-size: 0.845rem;
-        line-height: 1.4;
-        color: var(--c-text);
-        background: color-mix(in srgb, var(--c-surface) 42%, white);
-        border: 1px solid var(--c-border);
-        border-radius: var(--radius);
-        outline: none;
-        transition: border-color 0.15s, box-shadow 0.15s;
-    }
-
-    .search-input:focus {
-        border-color: var(--c-accent);
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-    }
-
-    .search-input::placeholder {
-        color: var(--c-text-tertiary);
-    }
-
-    /* Magnifying-glass icon (CSS-only, positioned inside the input) */
-    .search-icon {
-        position: absolute;
-        left: 0.55rem;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 14px;
-        height: 14px;
-        pointer-events: none;
-        color: var(--c-text-tertiary);
-    }
-
-    /* Keyboard shortcut badge shown inside the input */
-    .search-shortcut {
-        position: absolute;
-        right: 0.45rem;
-        top: 50%;
-        transform: translateY(-50%);
-        font-family: var(--font-sans);
-        font-size: 0.65rem;
-        line-height: 1;
-        color: var(--c-text-tertiary);
-        border: 1px solid var(--c-border);
-        border-radius: 3px;
-        padding: 0.15rem 0.35rem;
-        pointer-events: none;
-    }
-
-    /* ── Results dropdown ───────────────────────────────────────────────── */
-    .search-results {
+    .toc-page {
         display: none;
-        position: absolute;
-        top: 100%;
+    }
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   Narrow screens: one column; the sidebar opens from the menu button
+   ════════════════════════════════════════════════════════════════════════ */
+@media only screen and (max-width: 56em) {
+    :root {
+        --page-pad-x: 1.25rem;
+        --main-pad-x: 0rem;
+    }
+
+    .nav-toggle {
+        display: inline-flex;
+    }
+
+    #title-block-header .subtitle,
+    #title-block-header .author,
+    #title-block-header .date,
+    .sidebar-collapse {
+        display: none;
+    }
+
+    .content-wrap,
+    .layout-page .content-wrap {
+        display: block;
+        padding: 0 var(--page-pad-x);
+        border-right: none;
+    }
+
+    main {
+        padding-top: 2rem;
+        padding-bottom: 4rem;
+    }
+
+    main h1 { font-size: 1.875rem; }
+    main h2 { font-size: 1.375rem; }
+
+    #sidebar {
+        position: fixed;
+        top: var(--header-h);
+        bottom: 0;
         left: 0;
-        right: 0;
-        z-index: 100;
-        margin-top: 6px;
-        max-height: 60vh;
-        overflow-y: auto;
+        z-index: 60;
+        width: min(20rem, 86vw);
+        height: auto;
+        padding-left: var(--page-pad-x);
         background: var(--c-bg);
-        border: 1px solid var(--c-border);
-        border-radius: var(--radius);
-        box-shadow: 0 10px 28px rgba(16, 30, 48, 0.14);
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.2s ease, visibility 0.2s;
     }
 
-    .title-search .search-results {
-        right: 0;
-        left: auto;
-        width: min(34rem, calc(100vw - 2rem));
-    }
-
-    .search-results.is-open {
+    #sidebar > ul,
+    .content-wrap.sidebar-hidden #sidebar > ul {
         display: block;
+        padding-top: 1.25rem;
     }
 
-    .search-results a {
-        display: block;
-        padding: 0.5rem 0.75rem;
-        text-decoration: none;
-        border-bottom: 1px solid var(--c-border-light);
-        transition: background-color 0.1s;
+    body.nav-open #sidebar {
+        transform: none;
+        visibility: visible;
+        box-shadow: 0 0 0 100vmax var(--c-overlay);
     }
 
-    .search-results a:last-child {
-        border-bottom: none;
+    .page-nav {
+        grid-template-columns: 1fr;
     }
 
-    .search-results a:hover {
-        background-color: var(--c-accent-bg);
+    .page-nav .prev,
+    .page-nav .next {
+        grid-column: 1;
     }
+}
 
-    /* Keyboard-selected item gets a stronger highlight so it is clearly
-       distinguishable from the default white background.                */
-    .search-results a.is-selected {
-        background-color: #dbeafe;   /* blue-100 — noticeably stronger  */
-    }
-
-    .search-results a.is-selected .search-title {
-        color: var(--c-accent);
-    }
-
-    .search-results .search-title {
-        display: block;
-        font-size: 0.8125rem;
-        font-weight: 500;
-        color: var(--c-text);
-        line-height: 1.3;
-    }
-
-    .search-results .search-snippet {
-        display: block;
-        font-size: 0.75rem;
-        color: var(--c-text-secondary);
-        line-height: 1.4;
-        margin-top: 0.15rem;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .search-results .search-empty {
-        padding: 0.75rem;
-        font-size: 0.8125rem;
-        color: var(--c-text-tertiary);
-        text-align: center;
+@media only screen and (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
     }
 }

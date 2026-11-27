@@ -491,14 +491,14 @@ mod tests {
         assert_eq!(params.lists.hanging, Twips(360));
 
         let normal = &params.styles["Normal"];
-        assert_eq!(normal.font.as_deref(), Some("PT Sans"));
+        assert_eq!(normal.font.as_deref(), Some("IBM Plex Sans"));
         assert_eq!(normal.size.map(|s| s.0), Some(22));
         assert_eq!(normal.after, Some(Twips(120)));
         assert_eq!(normal.line, Some(LineSpacing::Auto(240)));
 
         let h1 = &params.styles["Heading1"];
         assert_eq!(h1.based_on.as_deref(), Some("Normal"));
-        assert_eq!(h1.font.as_deref(), Some("PT Sans"));
+        assert_eq!(h1.font.as_deref(), Some("IBM Plex Sans"));
         assert_eq!(h1.size.map(|s| s.0), Some(56));
         assert_eq!(h1.bold, Some(true));
         assert_eq!(h1.color, Some(accent));
@@ -516,7 +516,7 @@ mod tests {
         assert_eq!(title.borders.bottom, Some(accent_rule));
 
         let code = &params.styles["CodeBlock"];
-        assert_eq!(code.font.as_deref(), Some("PT Mono"));
+        assert_eq!(code.font.as_deref(), Some("IBM Plex Mono"));
         assert_eq!(code.contextual_spacing, Some(true));
         let code_border = |space| Border {
             width: EighthPoints(4),
@@ -552,7 +552,7 @@ mod tests {
     #[test]
     fn custom_theme_docx_yaml_is_used() {
         let dir = tempfile::tempdir().unwrap();
-        let text = default_docx_yaml().replace("  mono: PT Mono", "  mono: Courier New");
+        let text = default_docx_yaml().replace("  mono: IBM Plex Mono", "  mono: Courier New");
         fs::write(dir.path().join(DOCX_YAML), text).unwrap();
         let params = Theme::Custom(dir.path().to_path_buf())
             .docx_params()

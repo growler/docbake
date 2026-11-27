@@ -17,7 +17,7 @@
 //!
 //! ```html
 //! <pre id="example" data-line="5"
-//!      style="background-color: ..."><code class="language-rust">…</code></pre>
+//!      style="overflow: auto;"><code class="language-rust">…</code></pre>
 //! ```
 //!
 //! This module is designed to be extracted into a standalone crate later.
@@ -42,10 +42,8 @@ use rushdown::renderer::{
 use rushdown::text::{self, Reader as _};
 use rushdown::Result;
 
-use syntect::easy::HighlightLines;
-use syntect::highlighting::ThemeSet;
-use syntect::html::{styled_line_to_highlighted_html, IncludeBackground};
-use syntect::parsing::SyntaxSet;
+use syntect::html::{line_tokens_to_classed_spans, ClassStyle};
+use syntect::parsing::{ParseState, Scope, ScopeStack, SyntaxSet};
 use syntect::util::LinesWithEndings;
 
 // ============================================================================
@@ -185,7 +183,23 @@ pub struct CodeBlockAttributeHtmlRendererOptions;
 impl RendererOptions for CodeBlockAttributeHtmlRendererOptions {}
 
 static SYNTAX_SET: LazyLock<SyntaxSet> = LazyLock::new(SyntaxSet::load_defaults_newlines);
-static DEFAULT_THEME_SET: LazyLock<ThemeSet> = LazyLock::new(ThemeSet::load_defaults);
+
+/// Prefix of the CSS classes on syntax token spans.
+const HIGHLIGHT_CLASS_PREFIX: &str = "hl-";
+
+/// Writes the opening `<span>` for one syntax scope.  Each atom of the scope
+/// name becomes a class: `string.quoted` gives `class="hl-string hl-quoted"`.
+fn push_scope_span(out: &mut String, scope: Scope) {
+    out.push_str("<span class=\"");
+    for (i, atom) in scope.build_string().split('.').enumerate() {
+        if i != 0 {
+            out.push(' ');
+        }
+        out.push_str(HIGHLIGHT_CLASS_PREFIX);
+        out.push_str(atom);
+    }
+    out.push_str("\">");
+}
 
 struct CodeBlockAttributeHtmlRenderer<W: TextWrite> {
     _phantom: core::marker::PhantomData<W>,
@@ -198,7 +212,8 @@ impl<W: TextWrite> CodeBlockAttributeHtmlRenderer<W> {
         }
     }
 
-    /// Renders a code block with inline style-attribute highlighting.
+    /// Renders a code block with syntax token spans.  The spans have CSS
+    /// classes; the theme stylesheet sets the colours.
     fn render_code_attr_mode(
         &self,
         w: &mut W,
@@ -217,19 +232,11 @@ impl<W: TextWrite> CodeBlockAttributeHtmlRenderer<W> {
             code.push_str(&line);
         }
 
-        let theme = &DEFAULT_THEME_SET.themes["InspiredGitHub"];
-
         let ps = &*SYNTAX_SET;
         let syntax = ps
             .find_syntax_by_token(if lang.is_empty() { "plaintext" } else { lang })
             .or_else(|| ps.find_syntax_by_extension(lang))
             .unwrap_or_else(|| ps.find_syntax_plain_text());
-
-        let bg = theme
-            .settings
-            .background
-            .map(|c| format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b))
-            .unwrap_or_else(|| "#ffffff".to_string());
 
         // Check for the `start` attribute — when present, enable line numbering.
         let start_line: Option<u64> = arena[node_ref]
@@ -237,10 +244,8 @@ impl<W: TextWrite> CodeBlockAttributeHtmlRenderer<W> {
             .get("start")
             .and_then(|s| s.str(source).parse::<u64>().ok());
 
-        // Open <pre> with background style and node attributes.
-        w.write_str("<pre style=\"background-color: ")?;
-        w.write_str(&bg)?;
-        w.write_str("; padding: 12px; overflow: auto;")?;
+        // Open <pre> with node attributes.
+        w.write_str("<pre style=\"overflow: auto;")?;
         if let Some(start) = start_line {
             // CSS counter starting at (start - 1) so the first increment
             // produces the correct starting number.
@@ -262,24 +267,36 @@ impl<W: TextWrite> CodeBlockAttributeHtmlRenderer<W> {
         w.write_str(lang)?;
         w.write_str("\">")?;
 
-        let mut h = HighlightLines::new(syntax, theme);
+        // A scope can stay open across lines.  Each line re-opens the spans
+        // of the scopes that are open at its start and closes all spans at
+        // its end, so the markup of each line is balanced.
+        let class_style = ClassStyle::SpacedPrefixed {
+            prefix: HIGHLIGHT_CLASS_PREFIX,
+        };
+        let mut parse_state = ParseState::new(syntax);
+        let mut stack = ScopeStack::new();
         for line in LinesWithEndings::from(&code) {
             if start_line.is_some() {
                 w.write_str("<span class=\"code-line\">")?;
             }
-            if let Ok(regions) = h.highlight_line(line, ps) {
-                if let Ok(html_line) =
-                    styled_line_to_highlighted_html(&regions[..], IncludeBackground::No)
-                {
+            let mut open = String::new();
+            for scope in stack.as_slice() {
+                push_scope_span(&mut open, *scope);
+            }
+            let spans = parse_state.parse_line(line, ps).ok().and_then(|ops| {
+                line_tokens_to_classed_spans(line, &ops, class_style, &mut stack).ok()
+            });
+            match spans {
+                Some((html_line, _)) => {
+                    w.write_str(&open)?;
                     w.write_str(&html_line)?;
-                    if start_line.is_some() {
+                    for _ in 0..stack.len() {
                         w.write_str("</span>")?;
                     }
-                    continue;
                 }
+                // Fallback: write the raw line (HTML-escaped by the writer).
+                None => html::write_text(w, line)?,
             }
-            // Fallback: write the raw line (HTML-escaped by the writer).
-            html::write_text(w, line)?;
             if start_line.is_some() {
                 w.write_str("</span>")?;
             }
@@ -574,6 +591,66 @@ mod tests {
         assert!(
             output.contains("<span class=\"code-line\">"),
             "output should contain code-line spans: {output}"
+        );
+    }
+
+    fn render_html(input: &str) -> String {
+        let (arena, doc_ref) = parse_with_code_block_attrs(input);
+        let renderer = html::Renderer::with_extensions(
+            html::Options::default(),
+            code_block_attribute_html_renderer_extension(CodeBlockAttributeHtmlRendererOptions),
+        );
+        let mut output = String::new();
+        renderer
+            .render(
+                &mut output,
+                input,
+                &arena,
+                doc_ref,
+                rushdown::renderer::RenderOptions::default(),
+            )
+            .unwrap();
+        output
+    }
+
+    #[test]
+    fn html_rendering_uses_classes_for_token_colours() {
+        let output = render_html("```rust\n// note\nfn main() {}\n```\n");
+        assert!(
+            output.contains("<span class=\"hl-comment hl-line hl-double-slash hl-rust\">"),
+            "output should contain a classed comment span: {output}"
+        );
+        assert!(
+            !output.contains("color:"),
+            "output should not contain inline colours: {output}"
+        );
+    }
+
+    #[test]
+    fn html_rendering_balances_spans_on_each_line() {
+        // The block comment stays open across two lines.
+        let output = render_html("```rust {start=1}\n/* a\nb */\nfn main() {}\n```\n");
+        let body = output
+            .split_once("<code class=\"language-rust\">")
+            .and_then(|(_, rest)| rest.split_once("</code>"))
+            .map(|(body, _)| body)
+            .expect("code element not found");
+        let lines: Vec<&str> = body
+            .split("<span class=\"code-line\">")
+            .filter(|l| !l.is_empty())
+            .collect();
+        assert_eq!(lines.len(), 3, "expected three code lines: {output}");
+        for line in &lines {
+            // Each piece ends with the `</span>` of its code-line wrapper.
+            assert_eq!(
+                line.matches("<span").count() + 1,
+                line.matches("</span>").count(),
+                "unbalanced spans in line {line:?}"
+            );
+        }
+        assert!(
+            lines[1].contains("hl-comment"),
+            "second line should re-open the comment span: {output}"
         );
     }
 
