@@ -2122,3 +2122,44 @@ fn duplicate_explicit_id_across_element_types_rejected() {
         "expected duplicate id error mentioning 'foo', got: {msg}"
     );
 }
+
+#[test]
+fn admonition_title_heading_gets_no_id() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Doc\n\n:::note\n# Result\n\nText.\n:::\n\n## Result\n",
+    );
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let graph = prepared.graph();
+    let mut title_ids = Vec::new();
+    let mut section_ids = Vec::new();
+    for (doc_id, node_ref, _) in graph.rendered_nodes_preorder() {
+        let doc = graph.document(doc_id);
+        if !matches!(doc.arena[node_ref].kind_data(), KindData::Heading(_)) {
+            continue;
+        }
+        let id = doc.arena[node_ref]
+            .attributes()
+            .get("id")
+            .map(|v| v.str(&doc.source).to_string());
+        if crate::html::is_admonition_title_heading(&doc.arena, node_ref, &doc.source) {
+            title_ids.push(id);
+        } else {
+            section_ids.push(id);
+        }
+    }
+    assert_eq!(title_ids, vec![None]);
+    assert_eq!(
+        section_ids,
+        vec![Some("doc".to_string()), Some("result".to_string())]
+    );
+}

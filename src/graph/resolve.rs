@@ -110,6 +110,13 @@ fn collect_and_assign_ids(graph: &mut DocumentGraph) -> Result<()> {
 
         // Handle headings.
         if matches!(doc.arena[node_ref].kind_data(), KindData::Heading(_)) {
+            // An admonition title heading renders as a title, not a section.
+            // It gets an ID only when the author gives one explicitly.
+            if !doc.arena[node_ref].attributes().contains_key("id")
+                && crate::html::is_admonition_title_heading(&doc.arena, node_ref, &doc.source)
+            {
+                continue;
+            }
             let (source_anchor, final_id) = {
                 let source_anchor = if let Some(explicit) =
                     doc.arena[node_ref].attributes().get("id")
