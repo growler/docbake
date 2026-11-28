@@ -1146,7 +1146,7 @@ fn non_diagram_image_left_unchanged() {
 }
 
 #[test]
-fn mixed_content_paragraph_not_transformed() {
+fn mixed_content_paragraph_is_an_error() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
     write(
@@ -1158,27 +1158,20 @@ fn mixed_content_paragraph_not_transformed() {
         "@startuml\nAlice -> Bob\n@enduml\n",
     );
 
-    let prepared = prepare_document(
+    let Err(err) = prepare_document(
         &DebugDumper::new(false),
         root,
         &root.join("doc/index.md"),
         None,
         BrokenLinkMode::Error,
-    )
-    .unwrap();
-    let root_doc = prepared.graph().root_document();
-    let children: Vec<_> = root_doc.arena[root_doc.doc_ref]
-        .children(&root_doc.arena)
-        .collect();
+    ) else {
+        panic!("inline diagram image");
+    };
 
-    // Image is not the sole child → paragraph stays.
-    assert_eq!(children.len(), 2);
+    // Image is not the sole child of its paragraph.
     assert!(
-        matches!(
-            root_doc.arena[children[1]].kind_data(),
-            KindData::Paragraph(_)
-        ),
-        "paragraph with mixed content should not be transformed"
+        format!("{err:#}").contains("diagram image `seq.puml` must be the only content"),
+        "{err:#}"
     );
 }
 

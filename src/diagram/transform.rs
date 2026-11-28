@@ -61,7 +61,9 @@ pub(crate) fn paragraph_has_sole_image(arena: &Arena, paragraph_ref: NodeRef) ->
 ///   `.drawio`, etc.)
 /// - It is the only meaningful child of its parent `Paragraph`
 ///
-/// The parent `Paragraph` is replaced by a `Diagram` `LeafBlock`.
+/// The parent `Paragraph` is replaced by a `Diagram` `LeafBlock` in the
+/// paragraph's own parent block. A diagram image with other content in its
+/// paragraph is an error.
 pub(crate) fn transform_diagram_images(
     arena: &mut Arena,
     doc_ref: NodeRef,
@@ -74,17 +76,25 @@ pub(crate) fn transform_diagram_images(
     // onto the replacement Diagram node in phase 2.
     let mut candidates: Vec<(NodeRef, NodeRef, DiagramType, PathBuf, Option<u32>)> = Vec::new();
 
-    for child in arena[doc_ref].children(arena).collect::<Vec<_>>() {
-        if !matches!(arena[child].kind_data(), KindData::Paragraph(_)) {
-            continue;
-        }
-        let Some(image_ref) = paragraph_has_sole_image(arena, child) else {
+    // Visit all descendants, so that diagram images in list items, block
+    // quotes, and fenced divs are found too.
+    let mut stack = vec![doc_ref];
+    while let Some(node) = stack.pop() {
+        stack.extend(arena[node].children(arena));
+        let KindData::Image(image) = arena[node].kind_data() else {
             continue;
         };
-        let image = as_kind_data!(arena[image_ref], Image);
         let dest = image.destination().str(source);
         let Some(diagram_type) = diagram_type_for_path(&dest) else {
             continue;
+        };
+        let image_ref = node;
+        let paragraph = arena[image_ref]
+            .parent()
+            .filter(|&p| matches!(arena[p].kind_data(), KindData::Paragraph(_)))
+            .filter(|&p| paragraph_has_sole_image(arena, p) == Some(image_ref));
+        let Some(child) = paragraph else {
+            anyhow::bail!("diagram image `{dest}` must be the only content of its paragraph");
         };
 
         // Strip fragment before path resolution (e.g. `diagram.drawio#1` → `diagram.drawio`).
@@ -149,7 +159,8 @@ pub(crate) fn transform_diagram_images(
         for (key, value) in attrs {
             arena[diagram_node].attributes_mut().insert(key, value);
         }
-        doc_ref.replace_child(arena, paragraph_ref, diagram_node);
+        let parent = arena[paragraph_ref].parent().unwrap_or(doc_ref);
+        parent.replace_child(arena, paragraph_ref, diagram_node);
     }
 
     Ok(())

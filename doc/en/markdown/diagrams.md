@@ -281,12 +281,11 @@ The path rules are the rules of images. Refer to [Paths to image
 files](images.md#images-paths).
 
 :::warning
-Put the image alone in a paragraph at the top level of the Markdown file.
-Docbake does not render a diagram file in a list item, in a [fenced
-div](../markdown.md#fenced-divs) such as an admonition, or in a line of text.
-`check` passes, HTML output shows a broken image, `build -f pdf` stops with
-`unknown image format`, and `build -f docx` prints a `panicked` message. In
-these blocks, use a code block.
+Put the image alone in its paragraph. The paragraph can be at the top level,
+in a list item, or in a [fenced div](../markdown.md#fenced-divs) such as an
+admonition. A diagram file in a line of text, in a link, or in a table cell is
+an error: `check` and `build` stop with the message `must be the only content
+of its paragraph`.
 :::
 
 ## Diagram source as code {#show-diagram-code}

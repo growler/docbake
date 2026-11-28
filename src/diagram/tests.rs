@@ -460,3 +460,40 @@ fn mermaid_script_runs_mermaid_explicitly_with_pinned_version() {
     );
     assert!(out.contains("/npm/mermaid@12.4.0/"), "{out}");
 }
+
+fn transform_in_dir(source: &str) -> (anyhow::Result<()>, Arena, NodeRef) {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().canonicalize().unwrap();
+    fs::write(base.join("d.mmd"), "graph LR\n  A --> B\n").unwrap();
+    let (mut arena, doc_ref) =
+        crate::build::markdown_parser().parse(source, rushdown::parser::ParseOptions::default());
+    let result = transform_diagram_images(&mut arena, doc_ref, source, &base, &base);
+    (result, arena, doc_ref)
+}
+
+fn count_diagrams(arena: &Arena, node: NodeRef) -> usize {
+    let own = usize::from(matches_extension_kind!(arena, node, Diagram));
+    own + arena[node]
+        .children(arena)
+        .map(|c| count_diagrams(arena, c))
+        .sum::<usize>()
+}
+
+#[test]
+fn diagram_image_in_nested_blocks_becomes_diagram_node() {
+    let source = "- ![x](d.mmd)\n\n:::note\n![y](d.mmd)\n:::\n";
+    let (result, arena, doc_ref) = transform_in_dir(source);
+    result.unwrap();
+    assert_eq!(count_diagrams(&arena, doc_ref), 2);
+}
+
+#[test]
+fn diagram_image_inline_in_text_is_an_error() {
+    let (result, _, _) = transform_in_dir("See ![x](d.mmd) here.\n");
+    let err = result.expect_err("inline diagram image");
+    assert!(
+        err.to_string()
+            .contains("diagram image `d.mmd` must be the only content of its paragraph"),
+        "{err}"
+    );
+}
