@@ -127,19 +127,19 @@ impl MarkdownFmtRenderer {
                 let ordered_marker = list_marker;
                 let start = list.start().max(1) as usize;
                 for (index, item) in (start..).zip(arena[node_ref].children(arena)) {
-                    let marker = if ordered {
+                    let mut marker = if ordered {
                         format!("{index}{ordered_marker} ")
                     } else {
-                        match arena[item].kind_data() {
-                            KindData::ListItem(li) => match li.task() {
-                                Some(Task::Completed) => format!("{unordered_marker} [x] "),
-                                Some(Task::Active) => format!("{unordered_marker} [ ] "),
-                                _ => format!("{unordered_marker} "),
-                            },
-                            _ => format!("{unordered_marker} "),
-                        }
+                        format!("{unordered_marker} ")
                     };
                     let indent = " ".repeat(marker.len());
+                    if let (false, KindData::ListItem(li)) = (ordered, arena[item].kind_data()) {
+                        match li.task() {
+                            Some(Task::Completed) => marker.push_str("[x] "),
+                            Some(Task::Active) => marker.push_str("[ ] "),
+                            _ => {}
+                        }
+                    }
                     let children: Vec<NodeRef> = arena[item].children(arena).collect();
                     let mut first_output_line = true;
                     for (child_index, child) in children.iter().enumerate() {

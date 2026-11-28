@@ -255,6 +255,19 @@ mod tests {
     }
 
     #[test]
+    fn keeps_task_item_blocks_at_content_indent() -> Result<()> {
+        for src in [
+            "- [ ] task\n\n  More text.\n",
+            "- [x] done\n\n  More text.\n",
+            "- [ ] task\n  - [x] nested\n",
+        ] {
+            let formatted = super::format_markdown(src)?;
+            assert_eq!(formatted, src);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn keeps_sparse_definition_list_spacing() -> Result<()> {
         let src = "Term\n\n:  Definition\n\n    ```\n    code example\n    ```\n";
         let formatted = super::format_markdown(src)?;
