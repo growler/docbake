@@ -879,17 +879,38 @@ pub(crate) fn enforce_visible_target_policy(
     profile: &RenderProfile,
     mode: BrokenLinkMode,
 ) -> Result<()> {
+    let visible_nodes = graph.rendered_nodes_preorder_visible(profile)?;
+    let visible_ids: std::collections::HashSet<String> = visible_nodes
+        .iter()
+        .filter_map(|(doc_id, node_ref, _)| {
+            let doc = graph.document(*doc_id);
+            doc.arena[*node_ref]
+                .attributes()
+                .get("id")
+                .map(|id| id.str(&doc.source).to_string())
+        })
+        .collect();
+
     let mut issues = Vec::new();
-    for (doc_id, node_ref, _) in graph.rendered_nodes_preorder_visible(profile)? {
+    for (doc_id, node_ref, _) in visible_nodes {
         let doc = graph.document(doc_id);
         let location = format!("{}:{}", doc.path.display(), node_ref);
 
         if let rushdown::ast::KindData::Link(link) = doc.arena[node_ref].kind_data() {
             let destination = link.destination().str(&doc.source);
             let target = graph.link_target(doc_id, node_ref).unwrap_or(&destination);
+            let hidden_anchor = normalize_target(target)
+                .strip_prefix('#')
+                .is_some_and(|id| !id.is_empty() && !visible_ids.contains(id));
             if graph.is_broken_target(doc_id, node_ref) || !is_resolved_internal_target(target) {
                 issues.push(format!(
                     "{location}: unresolved visible link target `{}`",
+                    normalize_target(target)
+                ));
+            } else if hidden_anchor {
+                issues.push(format!(
+                    "{location}: visible link target `{}` is in a block hidden \
+                     for this format or variant",
                     normalize_target(target)
                 ));
             }
@@ -1521,5 +1542,38 @@ mod tests {
         )
         .expect_err("broken anchor");
         assert_eq!(err.to_string(), "aborting due to 1 visible broken target");
+    }
+
+    /// `check` fails on a visible link to an ID that only a hidden
+    /// conditional block has. The same link passes for the format that
+    /// shows the block.
+    #[test]
+    fn check_fails_on_link_to_hidden_anchor() {
+        use crate::cli::CheckFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(
+            &input,
+            "# Heading\n\nSee [x](#hid).\n\n:::{if-format=\"html\"}\n## H {#hid}\n:::\n",
+        )
+        .unwrap();
+        let theme = crate::theme::Theme::embedded("default");
+        let cache = crate::cache::Cache::new(None, true).unwrap();
+        let check = |format| {
+            super::check_command(
+                &super::DebugDumper::new(false),
+                &cache,
+                &theme,
+                format,
+                &input,
+                None,
+                &[],
+                &[],
+                None,
+            )
+        };
+        let err = check(CheckFormat::Pdf).expect_err("hidden anchor");
+        assert_eq!(err.to_string(), "aborting due to 1 visible broken target");
+        check(CheckFormat::Html).expect("visible anchor");
     }
 }
