@@ -546,7 +546,9 @@ Table: Typst functions that the template defines {#pdf-template-functions}
 | `inline-image(..args)`                     | Image in a line of text. `args` are the arguments of `image` |
 
 A document parameter in a Typst string needs an escape for the characters `\`
-and `"`. The `replace` filters in the example below add it.
+and `"`. The `typst_string` filter in the example below adds it. The filter also
+changes a number to text. In Typst markup, put the value in a string, for
+example `[Version #"{{ version | typst_string }}"]`.
 
 ~~~typst {.as-code}
 #set page(paper: "a4", margin: 2cm)
@@ -570,11 +572,11 @@ and `"`. The `replace` filters in the example below add it.
 
 {% if title %}
 #align(center, text(size: 22pt, weight: "bold",
-  "{{ title | replace(from="\\", to="\\\\") | replace(from="\"", to="\\\"") }}"))
+  "{{ title | typst_string }}"))
 {% endif %}
 {% if author %}
 #align(center, text(size: 12pt,
-  "{{ author | replace(from="\\", to="\\\\") | replace(from="\"", to="\\\"") }}"))
+  "{{ author | typst_string }}"))
 {% endif %}
 
 {{ body | safe }}

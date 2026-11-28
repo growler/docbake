@@ -144,8 +144,8 @@
       stack(dir: ttb,
         stack(dir: ltr,
           h(6pt),
-          {% if logo %}image("{{ asset_prefix }}{{ logo }}", height: footnotesize),{% endif %}
-          align(right, text(size: footnotesize, fill: hfcolor, "{{ title | default(value="") }}")),
+          {% if logo %}image("{{ asset_prefix }}{{ logo | typst_string }}", height: footnotesize),{% endif %}
+          align(right, text(size: footnotesize, fill: hfcolor, "{{ title | default(value="") | typst_string }}")),
           h(6pt),
         ),
         v(4pt),
@@ -159,7 +159,7 @@
         line(length: 100%, stroke: (thickness: 0.5pt, cap: "round", paint: hfcolor)),
         v(4pt),
         align(top, text(fill: hfcolor, size: fontsize - 1pt)[
-          {% if version %}#h(6pt) {{ version }}{% endif %} #h(1fr) #counter(page).display() #h(6pt)
+          {% if version %}#h(6pt) #"{{ version | typst_string }}"{% endif %} #h(1fr) #counter(page).display() #h(6pt)
         ]),
       )
     }
@@ -169,9 +169,9 @@
 #set par(justify: true)
 
 {% if region %}
-#set text(lang: "{{ lang | default(value="en") }}", region: "{{ region }}", font: font-serif, size: fontsize)
+#set text(lang: "{{ lang | default(value="en") | typst_string }}", region: "{{ region | typst_string }}", font: font-serif, size: fontsize)
 {% else %}
-#set text(lang: "{{ lang | default(value="en") }}", font: font-serif, size: fontsize)
+#set text(lang: "{{ lang | default(value="en") | typst_string }}", font: font-serif, size: fontsize)
 {% endif %}
 
 #set heading(numbering: "1.1.1.")
@@ -367,36 +367,36 @@
 }
 
 #set document(
-  title: "{{ title | default(value="") }}",
-  author: "{{ author | default(value="") }}",
+  title: "{{ title | default(value="") | typst_string }}",
+  author: "{{ author | default(value="") | typst_string }}",
   {% if date %}date: auto,{% endif %}
 )
 
 // ── Title page ──────────────────────────────────────────────────────────
-{% if logo %}#align(left, image("{{ asset_prefix }}{{ logo }}", height: 2cm)){% endif %}
+{% if logo %}#align(left, image("{{ asset_prefix }}{{ logo | typst_string }}", height: 2cm)){% endif %}
 #v(1fr)
 {% if title %}
 #block(width: 100%,
   stack(dir: ttb, spacing: 8pt,
-    align(right, text(font: font-sans, size: scale-main-font(2.5), weight: "bold", "{{ title }}")),
+    align(right, text(font: font-sans, size: scale-main-font(2.5), weight: "bold", "{{ title | typst_string }}")),
     line(length: 100%, stroke: (thickness: 0.5pt, cap: "round", paint: hfcolor)),
     {% if subtitle %}
-    align(right, text(font: font-sans, size: scale-main-font(1.6), fill: luma(80), "{{ subtitle }}")),
+    align(right, text(font: font-sans, size: scale-main-font(1.6), fill: luma(80), "{{ subtitle | typst_string }}")),
     {% endif %}
   ),
 )
 {% endif %}
 {% if version %}
 #v(2em)
-#align(right, text(font: font-sans, size: scale-main-font(1.45), fill: luma(100), [Version {{ version }}]))
+#align(right, text(font: font-sans, size: scale-main-font(1.45), fill: luma(100), [Version #"{{ version | typst_string }}"]))
 {% endif %}
 #v(2fr)
 {% if date %}
-#align(center, text(size: scale-main-font(1.27), fill: luma(80), "{{ date }}"))
+#align(center, text(size: scale-main-font(1.27), fill: luma(80), "{{ date | typst_string }}"))
 {% endif %}
 {% if author %}
 #v(0.3em)
-#align(center, text(size: scale-main-font(1.1), "{{ author }}"))
+#align(center, text(size: scale-main-font(1.1), "{{ author | typst_string }}"))
 {% endif %}
 #pagebreak()
 

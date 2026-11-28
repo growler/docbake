@@ -159,7 +159,18 @@ pub(crate) fn render_pdf_template(
             context.insert("region", &region);
         }
     }
-    tera::Tera::one_off(template, &context, false).context("failed to render PDF template")
+    let mut tera = tera::Tera::default();
+    tera.register_filter("typst_string", typst_string);
+    tera.render_str(template, &context, false)
+        .context("failed to render PDF template")
+}
+
+/// Tera filter `typst_string`: convert a value to text and escape it for a
+/// Typst string literal.
+fn typst_string(value: tera::Value, _: tera::Kwargs, _: &tera::State) -> String {
+    format!("{value}")
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
 }
 
 fn split_lang_tag(value: &str) -> (String, Option<String>) {
@@ -334,6 +345,40 @@ mod tests {
             (paragraph_gap - list_gap).abs() < 0.5,
             "paragraph gap {paragraph_gap}pt, gap after list {list_gap}pt"
         );
+    }
+
+    /// Front matter values with a double quote, a backslash, and Typst
+    /// markup characters compile and show as literal text.
+    #[test]
+    fn default_theme_pdf_escapes_front_matter_values() {
+        const KEYS: [&str; 5] = ["title", "subtitle", "author", "date", "version"];
+        if which::which("typst").is_err() {
+            eprintln!("skipping metadata escape test: typst not found on PATH");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let theme = Theme::resolve(None, &[]).unwrap();
+        let mut metadata = JsonMap::new();
+        for key in KEYS {
+            metadata.insert(key.into(), format!(r#"{key} "q" \ ] @Y"#).into());
+        }
+        let context =
+            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        let template = theme.template_for(OutputFormat::Pdf).unwrap();
+        let typst = render_pdf_template(&template, &context, "Text.\n").unwrap();
+        for key in KEYS {
+            let quoted = format!(r#""{key} \"q\" \\ ] @Y""#);
+            assert!(typst.contains(&quoted), "{key}: {quoted}");
+        }
+        let input = dir.path().join("meta.typ");
+        std::fs::write(&input, typst).unwrap();
+        let fonts = theme.font_dir().unwrap().unwrap();
+        let output =
+            typst_compile_command(&input, &dir.path().join("meta.pdf"), Some(fonts.path()))
+                .output()
+                .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stderr}");
     }
 
     /// The `toc-depth` theme parameter sets the depth of the PDF outline.
