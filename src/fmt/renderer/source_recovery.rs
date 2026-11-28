@@ -210,7 +210,7 @@ pub(super) fn fenced_div_closing_and_trailing_blank_lines(
                             next_end
                         };
                     }
-                    return Some((line.to_string(), blank_lines));
+                    return Some((line.trim_start().to_string(), blank_lines));
                 }
             }
         } else if let Some(open_run) = parse_colon_fence_opening(line) {
@@ -234,7 +234,7 @@ fn fenced_div_opening_from_source(
     let pos = arena[node_ref].pos()?;
     let line = source_line_at_pos(source, pos)?;
     let trimmed = line.trim_start();
-    trimmed.starts_with(":::").then(|| line.to_string())
+    trimmed.starts_with(":::").then(|| trimmed.to_string())
 }
 
 pub(super) fn opening_fence_from_source(

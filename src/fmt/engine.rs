@@ -533,6 +533,17 @@ mod tests {
     }
 
     #[test]
+    fn keeps_admonition_fence_indent_in_containers() -> Result<()> {
+        for src in [
+            "- Item\n\n  :::note\n  Text.\n  :::\n\n- Next\n",
+            "Text.[^1]\n\n[^1]: Note.\n\n    :::note\n    Body.\n    :::\n",
+        ] {
+            assert_eq!(super::format_markdown(src)?, src);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn keeps_user_lines_that_contain_the_blank_run_marker() -> Result<()> {
         let marker = crate::fmt::renderer::PRESERVE_BLANK_RUN_MARKER;
         let src = format!("> {marker}\n\n```\n> {marker}\n  {marker}\n```\n");
