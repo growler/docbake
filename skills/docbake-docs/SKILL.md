@@ -68,7 +68,6 @@ author:   Author Name
 version:  1.0.0
 lang:     ru-RU
 date:     2025-01-15
-keywords: keyword1, keyword2
 variants: ["enterprise", "internal"]
 logo: assets/logo.svg
 confluence:
@@ -92,9 +91,6 @@ google-docs:
 
 `date`
 :  `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS`.
-
-`keywords`
-:  String or array. Written to PDF properties and HTML metadata.
 
 `variants`
 :  Array of strings. Selects which `if-variant` blocks are visible. See
