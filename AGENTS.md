@@ -110,8 +110,9 @@ downloads `docbake-linux-amd64.tar.gz` for the tag in `github.action_ref` (or
 the `version` input) and verifies it against `SHA256SUMS`; the `binary` input
 skips the download. It installs the opt-in diagram tools (PlantUML, D2, Typst,
 and Draw.io through `xvfb-run`; Typst is always installed for `pdf`), runs
-`docbake check`, then `docbake build`. `docbake build` exits 0 when a diagram
-tool fails, so `check` is the gate. Diagram tool versions are pinned in the
+`docbake check`, then `docbake build`. `docbake build` prints a warning for
+each diagram that fails, writes the output, and exits 1. Diagram tool versions
+are pinned in the
 `env` of the "Install diagram tools" step. User documentation is in
 `doc/en/builder/github-action.md`.
 

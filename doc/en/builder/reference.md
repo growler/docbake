@@ -410,8 +410,9 @@ Syntax Error? (Assumed diagram type: sequence)
 
 `1`
 :  The command found an error. Docbake prints a line that starts with `Error:` to
-   `stderr`. Examples are a broken link, a diagram error in `check`, a file that
-   `fmt --check` must change, and a root file without front matter in `meta`.
+   `stderr`. Examples are a broken link, a diagram error in `check` or `build`, a
+   file that `fmt --check` must change, and a root file without front matter in
+   `meta`.
 
 `2`
 :  The command line is incorrect. Examples are a flag that does not exist, a
@@ -420,8 +421,8 @@ Syntax Error? (Assumed diagram type: sequence)
 
 These cases have the exit status 0:
 
-- `build` when a diagram tool fails. Refer to [Build a document](cli.md#build) in
-  the chapter Command line.
+- `publish gdoc` when a diagram tool fails. Refer to [Build a
+  document](cli.md#build) in the chapter Command line.
 - `check` and `build` when a link refers to an ID that does not exist in the same
   file. Refer to [Handle broken links](cli.md#cli-broken-links) in the chapter
   Command line.
@@ -438,10 +439,10 @@ Docbake writes data to `stdout` and messages to `stderr`.
    `fmt --check`.
 
 `stderr`
-:  All other text: the `check passed` line, the `broken link` lines, the `Error:`
-   lines, and the `--debug-dump` messages. This stream also gets the messages of
-   `fmt`, `init-theme`, `auth`, `serve`, `watch`, and `publish`, and the URL that
-   `publish gdoc` prints.
+:  All other text: the `check passed` line, the `broken link` lines, the `warning:`
+   lines, the `Error:` lines, and the `--debug-dump` messages. This stream also
+   gets the messages of `fmt`, `init-theme`, `auth`, `serve`, `watch`, and
+   `publish`, and the URL that `publish gdoc` prints.
 
 So a script can read the value of `meta` from `stdout`, but it must read the URL
 of `publish gdoc` from `stderr`.

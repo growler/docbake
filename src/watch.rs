@@ -28,8 +28,9 @@ pub(crate) fn watch_command(
     // Resolve base_dir once up front so we know what to watch.
     let (_source, base_dir) = crate::resolve_input_and_base(input, base)?;
 
-    // Initial build.
-    crate::build_command(
+    // Initial build. A diagram that does not render prints a warning and
+    // does not stop the watch.
+    crate::build_output(
         logger,
         cache,
         theme,

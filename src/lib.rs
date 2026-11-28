@@ -576,7 +576,26 @@ pub(crate) struct BuildCommandOptions<'a> {
     pub meta_file: Option<&'a Path>,
 }
 
+/// Build the document, then fail when a diagram did not render. The output
+/// is written also when a diagram fails.
 pub(crate) fn build_command(
+    logger: &DebugDumper,
+    cache: &Cache,
+    theme: &Theme,
+    options: BuildCommandOptions<'_>,
+) -> Result<()> {
+    crate::diagram::take_failures();
+    build_output(logger, cache, theme, options)?;
+    match crate::diagram::take_failures() {
+        0 => Ok(()),
+        1 => bail!("1 diagram failed to render"),
+        n => bail!("{n} diagrams failed to render"),
+    }
+}
+
+/// Build the document. A diagram that does not render prints a warning and
+/// does not stop the build.
+pub(crate) fn build_output(
     logger: &DebugDumper,
     cache: &Cache,
     theme: &Theme,
@@ -1402,5 +1421,47 @@ mod tests {
         .unwrap();
         assert_eq!(file, std::path::Path::new("out/x.docx"));
         assert_eq!(dir, std::path::Path::new("out"));
+    }
+
+    /// `build` writes the output and then fails when a diagram does not
+    /// render. The D2 source is invalid, so the render fails with or
+    /// without `d2` on PATH.
+    #[test]
+    fn build_fails_when_a_diagram_does_not_render() {
+        use crate::cli::OutputFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(
+            &input,
+            "---\ntitle: T\n---\n\n# Heading\n\n```d2\na -> {\n```\n",
+        )
+        .unwrap();
+        let theme = crate::theme::Theme::embedded("default");
+        let cache = crate::cache::Cache::new(None, true).unwrap();
+        for (format, name) in [
+            (OutputFormat::Html, "out.html"),
+            (OutputFormat::Typst, "out.typ"),
+            (OutputFormat::Docx, "out.docx"),
+        ] {
+            let output = dir.path().join(name);
+            let err = super::build_command(
+                &super::DebugDumper::new(false),
+                &cache,
+                &theme,
+                super::BuildCommandOptions {
+                    format,
+                    input: &input,
+                    output: &output,
+                    base: None,
+                    broken_links: crate::cli::BrokenLinkMode::Warn,
+                    meta_drops: &[],
+                    meta_overrides: &[],
+                    meta_file: None,
+                },
+            )
+            .expect_err(name);
+            assert_eq!(err.to_string(), "1 diagram failed to render", "{name}");
+            assert!(output.exists(), "{name}");
+        }
     }
 }

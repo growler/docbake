@@ -202,13 +202,11 @@ impl<'a> DocxRenderer<'a> {
                         .add_run(Run::new().add_image(pic));
                     return Ok(docx.add_paragraph(para));
                 }
-                self.logger
-                    .log("warning: failed to create DOCX image from diagram PNG");
+                crate::diagram::report_failure("failed to create DOCX image from diagram PNG");
                 Ok(docx)
             }
             Err(e) => {
-                self.logger
-                    .log(format!("warning: diagram rendering failed: {e}"));
+                crate::diagram::report_failure(format!("diagram rendering failed: {e}"));
                 let para = Paragraph::new()
                     .style("DiagramError")
                     .add_run(Run::new().add_text(format!("[Diagram rendering error: {e}]")));

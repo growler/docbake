@@ -206,9 +206,10 @@ The action runs `check` with the profile of the `format` input: `html` for
 [Profiles](../markdown/conditional.md#format-profiles) in the chapter
 Conditional content.
 
-Keep the `check` input set to `true`. The `build` command exits with status 0
-when a diagram tool fails, and only the check step makes the workflow fail.
-Refer to [Build a document](cli.md#build) in the chapter Command line.
+Keep the `check` input set to `true`. The check step finds broken links and
+diagram errors before the build starts. The `build` command also makes the
+workflow fail when a diagram does not render. Refer to [Build a
+document](cli.md#build) in the chapter Command line.
 
 ### The Docbake version {#github-action-version}
 

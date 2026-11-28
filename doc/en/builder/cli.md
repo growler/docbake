@@ -143,9 +143,11 @@ When the build is successful, `build` prints no message and exits with the
 status 0. For the `pdf` output format, Typst can print its own warnings.
 
 :::warning
-The `build` command does not stop when a diagram tool fails or is not installed.
-The exit status stays 0, and the output has a text in the position of the
-diagram. To find these errors, run [`check`](#check) before `build`.
+When a diagram tool fails or is not installed, `build` prints a line that starts
+with `warning:` to `stderr` for each diagram that failed. The command writes the
+output with a text in the position of the diagram. Then it prints `Error: N
+diagrams failed to render` and the exit status is 1. To find these errors before
+a build, run [`check`](#check).
 :::
 
 The output shows a diagram that failed in these ways:
@@ -161,8 +163,9 @@ DOCX
 :  The document shows the text `[Diagram rendering error: ...]` with the error
    message.
 
-The `publish gdoc` command continues as `build -f docx` does. The `publish
-confluence` command stops when a diagram tool fails.
+The `publish gdoc` command prints the warnings and publishes the document with
+the error texts. Its exit status stays 0. The `publish confluence` command stops
+when a diagram tool fails.
 
 ## Select the output path {#cli-output-path}
 
@@ -422,7 +425,8 @@ To stop the command, press `Ctrl+C`.
 The command watches the same directories as `serve`, and the default of
 `--broken-links` is also `warn`. If the first build fails, the command stops
 with the exit status 1. If a later build fails, Docbake prints a line that
-starts with `Rebuild failed:` and continues.
+starts with `Rebuild failed:` and continues. If a diagram does not render in the
+first build, Docbake prints a `warning:` line for the diagram and continues.
 
 :::warning
 Keep the output path out of the base directory. If the output is in the base

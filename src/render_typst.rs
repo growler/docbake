@@ -389,8 +389,8 @@ impl TypstRenderer {
                                 }
                             }
                             Err(e) => {
-                                logger.log(format!(
-                                    "warning: failed to render Draw.io diagram for Typst: {e}"
+                                crate::diagram::report_failure(format!(
+                                    "failed to render Draw.io diagram for Typst: {e}"
                                 ));
                                 out.push_str("#raw(\"");
                                 out.push_str(&escape_typst_string(&path.display().to_string()));
@@ -417,8 +417,8 @@ impl TypstRenderer {
                             write!(out, "\"),\n  format: \"svg\"{size_args},\n)\n\n")?;
                         }
                         Err(e) => {
-                            logger.log(format!(
-                                "warning: failed to render D2 diagram for Typst: {e}"
+                            crate::diagram::report_failure(format!(
+                                "failed to render D2 diagram for Typst: {e}"
                             ));
                             out.push_str("#raw(\"");
                             out.push_str(&escape_typst_string(&src));
@@ -484,8 +484,8 @@ impl TypstRenderer {
                             write!(out, "\"),\n  format: \"svg\"{size_args},\n)\n\n")?;
                         }
                         Err(e) => {
-                            logger.log(format!(
-                                "warning: failed to render {:?} diagram for Typst: {e}",
+                            crate::diagram::report_failure(format!(
+                                "failed to render {:?} diagram for Typst: {e}",
                                 diagram.diagram_type()
                             ));
                             // Fallback: emit the raw diagram source as a code block.

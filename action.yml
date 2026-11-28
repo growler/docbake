@@ -144,8 +144,8 @@ runs:
         chmod +x "$bin"/* 2>/dev/null || true
         echo "$bin" >> "$GITHUB_PATH"
 
-    # `build` exits 0 when a diagram tool fails and writes the error into
-    # the output. `check` fails on broken diagrams and links.
+    # `check` fails on broken diagrams and links before the build.
+    # `build` fails when a diagram does not render.
     - name: Check and build
       id: build
       shell: bash

@@ -81,3 +81,21 @@ use transform::{diagram_type_for_path, drawio_page_from_dest};
 
 #[cfg(test)]
 mod tests;
+
+thread_local! {
+    /// Number of diagram render failures on this thread since the last
+    /// [`take_failures`].
+    static FAILURES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Print a diagram render failure to stderr as a warning and count it.
+pub(crate) fn report_failure(message: impl fmt::Display) {
+    eprintln!("warning: {message}");
+    FAILURES.with(|count| count.set(count.get() + 1));
+}
+
+/// Return the number of diagram render failures on this thread and set it
+/// to zero.
+pub(crate) fn take_failures() -> usize {
+    FAILURES.with(|count| count.replace(0))
+}

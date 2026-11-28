@@ -383,11 +383,11 @@ depends on the output format. Refer to [Mermaid in HTML, PDF, and
 DOCX](#mermaid-pdf). To install the tools, refer to [External
 tools](../install.md#external-tools) in the chapter Installation.
 
-If a diagram tool is absent or fails, `build` does not stop. The exit status
-stays 0, and the output has a text in the position of the diagram. Run `check`
-before each build. It finds these errors for each profile, with one exception:
-it does not find a missing `mmdc`. Refer to [Build a
-document](../builder/cli.md#build) and [Validate a document
+If a diagram tool is absent or fails, `build` prints a warning for each diagram
+that failed and writes the output with a text in the position of the diagram.
+Then the exit status is 1. Run `check` before each build. It finds these errors
+for each profile, with one exception: it does not find a missing `mmdc`. Refer
+to [Build a document](../builder/cli.md#build) and [Validate a document
 (`check`)](../builder/cli.md#check) in the chapter Command line.
 
 ## Related topics {#diagrams-related}

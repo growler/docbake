@@ -226,6 +226,7 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                             rd_html::write_html(w, &svg)?;
                         }
                         Err(e) => {
+                            report_failure(format!("failed to render PlantUML diagram: {e}"));
                             rd_html::write_html(w, &format!(
                                     "<pre class=\"plantuml-error\">Error rendering PlantUML diagram: {e}</pre>"
                                 ),
@@ -252,6 +253,7 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                             rd_html::write_html(w, &svg)?;
                         }
                         Err(e) => {
+                            report_failure(format!("failed to render Typst diagram: {e}"));
                             rd_html::write_html(w, &format!(
                                     "<pre class=\"typst-error\">Error rendering Typst diagram: {e}</pre>"
                                 ),
@@ -285,6 +287,7 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                                 rd_html::write_html(w, &svg)?;
                             }
                             Err(e) => {
+                                report_failure(format!("failed to render Draw.io diagram: {e}"));
                                 rd_html::write_html(w, &format!(
                                         "<pre class=\"drawio-error\">Error rendering Draw.io diagram: {e}</pre>"
                                     ),
@@ -310,6 +313,7 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                             rd_html::write_html(w, &svg)?;
                         }
                         Err(e) => {
+                            report_failure(format!("failed to render D2 diagram: {e}"));
                             rd_html::write_html(
                                 w,
                                 &format!(
