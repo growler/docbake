@@ -419,3 +419,25 @@ fn plantuml_png_sets_headless_via_java_tool_options() {
     .unwrap();
     assert_plantuml_headless(&output, "-tpng");
 }
+
+#[test]
+fn mermaid_script_runs_mermaid_explicitly_with_pinned_version() {
+    let options = DiagramHtmlRendererOptions::default();
+    options.state.has_mermaid_diagram.set(true);
+    let mut out = String::new();
+    write_mermaid_script(&mut out, &options).unwrap();
+
+    assert!(
+        out.contains("mermaid.initialize({ startOnLoad: false });"),
+        "{out}"
+    );
+    assert!(
+        out.contains("await mermaid.run({ querySelector: 'pre.mermaid' });"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("@latest"),
+        "Mermaid version must be pinned: {out}"
+    );
+    assert!(out.contains("/npm/mermaid@12.4.0/"), "{out}");
+}

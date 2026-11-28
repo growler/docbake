@@ -64,7 +64,7 @@ fn make_svg_responsive(svg: &str) -> String {
 }
 
 const DEFAULT_MERMAID_CDN_URL: &str =
-    "https://cdn.jsdelivr.net/npm/mermaid@latest/dist/mermaid.esm.min.mjs";
+    "https://cdn.jsdelivr.net/npm/mermaid@12.4.0/dist/mermaid.esm.min.mjs";
 
 /// How Mermaid diagrams should be rendered in HTML output.
 #[derive(Debug, Clone)]
@@ -354,7 +354,11 @@ pub(crate) fn write_mermaid_script<W: TextWrite>(
         let MermaidHtmlMode::ClientSide { ref mermaid_url } = options.mermaid;
         rd_html::write_html(
             w,
-            &format!("<script type=\"module\">\nimport mermaid from '{mermaid_url}';\n</script>\n"),
+            &format!(
+                "<script type=\"module\">\nimport mermaid from '{mermaid_url}';\n\
+                 mermaid.initialize({{ startOnLoad: false }});\n\
+                 await mermaid.run({{ querySelector: 'pre.mermaid' }});\n</script>\n"
+            ),
         )?;
     }
     Ok(())

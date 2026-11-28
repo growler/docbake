@@ -406,9 +406,8 @@ the reader:
   uses the font files in `assets/fonts`.
 - The Fuse.js library for the search, version 6.6.2, from the jsDelivr content
   delivery network (CDN).
-- The Mermaid library, from the same CDN, only on a page with a Mermaid diagram.
-  The page asks for the latest version. So the look of a Mermaid diagram can
-  change after the build.
+- The Mermaid library, version 12.4.0, from the same CDN, only on a page with a
+  Mermaid diagram.
 
 ## Related topics {#formats-related}
 
