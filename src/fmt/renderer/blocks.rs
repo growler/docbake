@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use anyhow::Result;
 use rushdown::as_extension_data;
-use rushdown::ast::{Arena, CodeBlockKind, KindData, NodeRef, Task};
+use rushdown::ast::{Arena, CodeBlockKind, KindData, NodeRef, Task, TextQualifier};
 use rushdown_definition_list::{DefinitionList, Term, TermDefinition};
 use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
@@ -28,7 +28,10 @@ impl MarkdownFmtRenderer {
             KindData::Paragraph(_) => {
                 let mut inline = String::new();
                 self.render_inline_children(&mut inline, arena, node_ref, source)?;
-                let paragraph = self.wrap_paragraph(&inline);
+                let paragraph = match self.grid_like_paragraph_lines(arena, node_ref, source)? {
+                    Some(lines) => lines,
+                    None => self.wrap_paragraph(&inline),
+                };
                 out.push_str(&paragraph);
                 out.push_str("\n\n");
             }
@@ -151,7 +154,11 @@ impl MarkdownFmtRenderer {
                             if tight && matches!(arena[*child].kind_data(), KindData::Paragraph(_))
                             {
                                 self.render_inline_children(&mut rendered, arena, *child, source)?;
-                                rendered = self.wrap_paragraph(&rendered);
+                                rendered =
+                                    match self.grid_like_paragraph_lines(arena, *child, source)? {
+                                        Some(lines) => lines,
+                                        None => self.wrap_paragraph(&rendered),
+                                    };
                             } else {
                                 self.render_block(
                                     &mut rendered,
@@ -569,5 +576,32 @@ impl MarkdownFmtRenderer {
         }
 
         Ok(())
+    }
+
+    /// Renders a paragraph with its source line breaks when each line starts
+    /// with `+` or `|`. A malformed grid table parses as such a paragraph,
+    /// and a reflow would join its rows into one line.
+    fn grid_like_paragraph_lines(
+        &self,
+        arena: &Arena,
+        node_ref: NodeRef,
+        source: &str,
+    ) -> Result<Option<String>> {
+        let mut text = String::new();
+        for child in arena[node_ref].children(arena) {
+            self.render_inline(&mut text, arena, child, source)?;
+            let soft_break = matches!(arena[child].kind_data(),
+                KindData::Text(t) if t.has_qualifiers(TextQualifier::SOFT_LINE_BREAK));
+            if soft_break && text.ends_with(' ') {
+                text.pop();
+                text.push('\n');
+            }
+        }
+        let text = text.trim();
+        let grid_like = text.contains('\n')
+            && text
+                .lines()
+                .all(|line| line.starts_with('+') || line.starts_with('|'));
+        Ok(grid_like.then(|| text.to_string()))
     }
 }

@@ -1940,4 +1940,46 @@ First        row          12.0 Single line.
         );
         assert_eq!(out, fmt(&out), "not idempotent:\n{out}");
     }
+
+    /// A malformed grid table parses as a paragraph. fmt must keep its
+    /// source lines and not join them into one reflowed line.
+    #[test]
+    fn malformed_grid_table_paragraph_keeps_lines() {
+        let src = "\
++-----+------+
+| A   | B    |
++=====+======+
+| 1   | 2    |
++-----+------+
+| x |
++-----+------+
+";
+        assert_eq!(fmt(src), src);
+    }
+
+    /// A malformed grid table in a tight list item keeps its source lines.
+    #[test]
+    fn malformed_grid_table_in_tight_list_item_keeps_lines() {
+        let src = "\
+- +-----+------+
+  | A   | B    |
+  +-----+------+
+  | x |
+  +-----+------+
+";
+        assert_eq!(fmt(src), src);
+    }
+
+    /// A malformed grid table in a blockquote keeps its source lines.
+    #[test]
+    fn malformed_grid_table_in_blockquote_keeps_lines() {
+        let src = "\
+> +-----+------+
+> | A   | B    |
+> +-----+------+
+> | x |
+> +-----+------+
+";
+        assert_eq!(fmt(src), src);
+    }
 }
