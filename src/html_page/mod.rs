@@ -30,7 +30,7 @@ use crate::html::{
     heading_text_html, html_escape, is_admonition_title_heading, render_footnote_reference,
     render_image_tag, render_link_open_tag, ImageRenderData, LinkRenderData, RenderState,
     SharedFormatFencedDivHtmlRenderer, SharedHeadingHtmlRenderer,
-    SuppressFootnoteDefinitionRenderer,
+    SuppressFootnoteDefinitionRenderer, TableWrapHtmlRenderer,
 };
 
 const SKIP_ADMONITION_HEADING: &str = "docbake-skip-admonition-heading";
@@ -573,6 +573,10 @@ where
             || SuppressFootnoteDefinitionRenderer,
             rushdown::renderer::NoRendererOptions,
         );
+        renderer.add_node_renderer(
+            TableWrapHtmlRenderer::new,
+            rushdown::renderer::NoRendererOptions,
+        );
     })
 }
 
@@ -689,6 +693,50 @@ mod tests {
         assert!(html.contains("class=\"footnote-ref\""));
         assert!(html.contains("<div class=\"footnotes\" role=\"doc-endnotes\">"));
         assert!(html.contains("class=\"footnote-backref\""));
+        Ok(())
+    }
+
+    #[test]
+    fn wraps_tables_in_scroll_container() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("doc/index.md"),
+            "# Root\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nTable: Caption\n\n| C |\n|---|\n| 3 |\n",
+        );
+
+        let prepared = prepare_document(
+            &DebugDumper::new(false),
+            root,
+            &root.join("doc/index.md"),
+            Some("test"),
+            BrokenLinkMode::Error,
+        )?;
+        let profile = html_profile();
+        let html = build_html_document(
+            "{{ body }}",
+            &tera::Context::new(),
+            &prepared,
+            &profile,
+            "",
+            &Cache::new(None, true)?,
+            &DiagramThemes::default(),
+        )?;
+
+        assert!(
+            html.contains("<div class=\"table-wrap\">\n<table>"),
+            "{html}"
+        );
+        assert!(html.contains("</table>\n</div>"), "{html}");
+        assert_eq!(
+            html.matches("<div class=\"table-wrap\">").count(),
+            2,
+            "{html}"
+        );
+        let caption = html.find("</figcaption>").expect("no figcaption");
+        let wrap = html.rfind("<div class=\"table-wrap\">").unwrap();
+        let figure_end = html.find("</figure>").expect("no figure");
+        assert!(caption < wrap && wrap < figure_end, "{html}");
         Ok(())
     }
 

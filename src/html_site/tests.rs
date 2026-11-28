@@ -190,6 +190,43 @@ fn renders_page_footnotes_in_multi_page_output() {
 }
 
 #[test]
+fn wraps_tables_in_scroll_container_in_multi_page_output() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Root\n\n| A | B |\n|---|---|\n| 1 | 2 |\n",
+    );
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        Some("test"),
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let profile = html_profile();
+    let pages = build_multi_page_html(
+        "{{ body }}",
+        &tera::Context::new(),
+        &prepared,
+        &profile,
+        root,
+        &Cache::new(None, true).unwrap(),
+        &DiagramThemes::default(),
+    )
+    .unwrap();
+
+    let root_html = page_html(&pages, "index.html");
+    assert!(
+        root_html.contains("<div class=\"table-wrap\">\n<table>"),
+        "{root_html}"
+    );
+    assert!(root_html.contains("</table>\n</div>"), "{root_html}");
+}
+
+#[test]
 fn builds_expanded_and_intra_page_toc_for_current_page() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();

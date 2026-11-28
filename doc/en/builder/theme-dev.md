@@ -616,6 +616,8 @@ The HTML code in the `body` variable uses these classes:
   `<div>` element of an admonition. A title of an admonition has the class
   `admonition-title`.
 - `listing` on the `<figure>` element of a code block with a caption.
+- `table-wrap` on the `<div>` element around each table. The built-in theme
+  scrolls a wide table horizontally in this element.
 - `language-<name>` on the `<code>` element of a code block, for example
   `language-python`.
 - `line-numbers` on the `<pre>` element of a code block with line numbers. Each

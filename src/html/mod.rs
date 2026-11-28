@@ -4,12 +4,12 @@ use std::rc::Rc;
 
 use rushdown::as_extension_data;
 use rushdown::as_kind_data;
-use rushdown::ast::{self, Arena, Heading, Image, KindData, Link, NodeRef, WalkStatus};
+use rushdown::ast::{self, Arena, Heading, Image, KindData, Link, NodeRef, Table, WalkStatus};
 use rushdown::context::{ContextKey, NodeRefValue};
 use rushdown::renderer;
 use rushdown::renderer::html;
 use rushdown::renderer::{
-    BoxRenderNode, NodeRenderer, NodeRendererRegistry, RenderNode, TextWrite,
+    BoxRenderNode, BuiltinNodesRenderer, NodeRenderer, NodeRendererRegistry, RenderNode, TextWrite,
 };
 use rushdown::util::{escape_html, escape_url, EscapeUrlOptions};
 use rushdown_fenced_div::FencedDiv;
@@ -463,5 +463,51 @@ where
 {
     fn register_node_renderer_fn(self, nrr: &mut impl NodeRendererRegistry<'cb, W>) {
         nrr.register_node_renderer_fn(TypeId::of::<FootnoteDefinition>(), BoxRenderNode::new(self));
+    }
+}
+
+/// Render a table inside `<div class="table-wrap">`, so that the theme can
+/// scroll a wide table horizontally.
+pub(crate) struct TableWrapHtmlRenderer<W: TextWrite> {
+    builtin: html::BuiltinNodesRenderer<W>,
+}
+
+impl<W: TextWrite> TableWrapHtmlRenderer<W> {
+    pub(crate) fn new(options: html::Options) -> Self {
+        Self {
+            builtin: html::BuiltinNodesRenderer::new(options),
+        }
+    }
+}
+
+impl<W: TextWrite> RenderNode<W> for TableWrapHtmlRenderer<W> {
+    fn render_node<'a>(
+        &self,
+        w: &mut W,
+        source: &'a str,
+        arena: &'a Arena,
+        node_ref: NodeRef,
+        entering: bool,
+        ctx: &mut renderer::Context,
+    ) -> rushdown::Result<WalkStatus> {
+        if entering {
+            w.write_str("<div class=\"table-wrap\">\n")?;
+        }
+        let status = self
+            .builtin
+            .render_table(w, source, arena, node_ref, entering, ctx)?;
+        if !entering {
+            w.write_str("</div>\n")?;
+        }
+        Ok(status)
+    }
+}
+
+impl<'cb, W> NodeRenderer<'cb, W> for TableWrapHtmlRenderer<W>
+where
+    W: TextWrite + 'cb,
+{
+    fn register_node_renderer_fn(self, nrr: &mut impl NodeRendererRegistry<'cb, W>) {
+        nrr.register_node_renderer_fn(TypeId::of::<Table>(), BoxRenderNode::new(self));
     }
 }

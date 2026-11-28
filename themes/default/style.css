@@ -769,6 +769,15 @@ dd > pre {
 /* A framed table.  The header row has a surface colour and small
    monospace labels; hairlines divide the body rows.                     */
 
+.table-wrap {
+    overflow-x: auto;
+    margin: 1.5rem 0;
+}
+
+.table-wrap > table {
+    margin: 0;
+}
+
 table {
     border-collapse: collapse;
     width: 100%;
@@ -824,19 +833,19 @@ figcaption {
 }
 
 /* Table and listing captions — left-aligned, above the block. */
-figure:has(> table),
+figure:has(> .table-wrap),
 figure.listing {
     text-align: left;
 }
 
-figure:has(> table) > figcaption,
+figure:has(> .table-wrap) > figcaption,
 figure.listing > figcaption {
     margin: 0 0 0.5rem;
     font-weight: 400;
     color: var(--c-heading);
 }
 
-figure > table,
+figure > .table-wrap,
 figure.listing > pre {
     margin-top: 0;
     margin-bottom: 0;

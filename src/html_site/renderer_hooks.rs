@@ -21,7 +21,7 @@ use crate::graph::{DocumentGraph, NodeLocation};
 use crate::html::{
     render_footnote_reference, render_image_tag, render_link_open_tag, ImageRenderData,
     LinkRenderData, RenderState, SharedFormatFencedDivHtmlRenderer, SharedHeadingHtmlRenderer,
-    SuppressFootnoteDefinitionRenderer,
+    SuppressFootnoteDefinitionRenderer, TableWrapHtmlRenderer,
 };
 
 use super::footnotes::FootnotePlan;
@@ -411,6 +411,10 @@ where
         );
         renderer.add_node_renderer(
             || SuppressFootnoteDefinitionRenderer,
+            rushdown::renderer::NoRendererOptions,
+        );
+        renderer.add_node_renderer(
+            TableWrapHtmlRenderer::new,
             rushdown::renderer::NoRendererOptions,
         );
     })
