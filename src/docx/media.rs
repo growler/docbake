@@ -381,31 +381,25 @@ impl<'a> DocxRenderer<'a> {
         let rel = target.strip_prefix("static/").unwrap_or(target);
         let path = self.base_dir.join(rel);
 
-        // SVG images are not supported by the DOCX `image` crate — skip
-        // with a warning and do not read the file.
-        let is_svg = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.eq_ignore_ascii_case("svg"))
-            .unwrap_or(false);
-        if is_svg {
-            self.logger.log(format!(
-                "warning: SVG images are not supported in DOCX output, skipping {}",
-                path.display()
-            ));
-            return None;
-        }
-
         let data = match std::fs::read(&path) {
             Ok(d) => d,
             Err(e) => {
-                self.logger.log(format!(
-                    "warning: cannot read image {}: {e}",
-                    path.display()
-                ));
+                eprintln!("warning: cannot read image {}: {e}", path.display());
                 return None;
             }
         };
+
+        let is_svg = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+        if is_svg {
+            let Some(png) = self.svg_to_png(&data) else {
+                eprintln!("warning: cannot convert SVG image {}", path.display());
+                return None;
+            };
+            return self.pic_from_png(png);
+        }
 
         self.pic_from_png(data)
     }
@@ -424,8 +418,7 @@ impl<'a> DocxRenderer<'a> {
                 Some((pic, px))
             }
             Err(_) => {
-                self.logger
-                    .log("warning: failed to decode image for DOCX embedding");
+                eprintln!("warning: failed to decode image for DOCX embedding");
                 None
             }
         }

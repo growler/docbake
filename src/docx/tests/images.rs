@@ -256,19 +256,25 @@ fn invalid_diagram_length_does_not_read_drawio_file() {
     );
 }
 
-#[cfg(unix)]
 #[test]
-fn svg_image_is_skipped_without_read() {
-    let (opened, err) = opens_fifo("![SVG alt](image.svg)\n", "image.svg");
-    assert!(!opened);
-    assert_eq!(err, None);
+fn svg_image_is_rasterized() {
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="10"><rect width="40" height="10" fill="red"/></svg>"#;
+    let package = render_with(
+        "![SVG alt](image.svg)\n",
+        &[("image.svg", svg.to_vec())],
+        |_| {},
+    )
+    .unwrap();
+    let document = parts(package.into_bytes().unwrap())("word/document.xml");
+    assert!(document.contains("<w:drawing>"), "{document}");
+    assert!(document.contains(&extent(381_000, 95_250)), "{document}");
 }
 
 #[test]
-fn svg_image_gives_alt_text() {
+fn invalid_svg_image_gives_alt_text() {
     let package = render_with(
         "![SVG alt](image.svg){width=1cm}\n",
-        &[("image.svg", b"<svg/>".to_vec())],
+        &[("image.svg", b"not an image".to_vec())],
         |_| {},
     )
     .unwrap();

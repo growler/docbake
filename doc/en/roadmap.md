@@ -36,7 +36,7 @@ Russian. Refer to [Document structure](document.md#document-lang).
 
 These chapters describe limits that are not planned features:
 
-- [Images](markdown/images.md#images-formats) -- SVG images in DOCX output
+- [Images](markdown/images.md#images-formats) -- text in SVG images in DOCX output
 - [Text](markdown/text.md#text-escapes) -- backslash escapes in PDF and DOCX
   output
 - [Text](markdown/text.md#inline-html) -- HTML tags in the source files

@@ -20,7 +20,7 @@ In this chapter:
 
 An image has a description in square brackets and a path in parentheses. A title
 in quotation marks and attributes in curly brackets are optional. DOCX output
-does not show SVG files. Refer to [File formats](#images-formats).
+does not show the text in SVG files. Refer to [File formats](#images-formats).
 
 ~~~markdown
 ![Description](path/to/image.png "Title"){#id .class width=50%}
@@ -55,8 +55,7 @@ This example shows a PNG file at 30% of the text width:
 
 ### File formats {#images-formats}
 
-HTML, PDF, and DOCX output show PNG and JPEG files. Only HTML and PDF output
-show an SVG file:
+HTML, PDF, and DOCX output show PNG, JPEG, and SVG files:
 
 ~~~markdown
 ![A cat](../../assets/cat.svg){#cat width="20%"}
@@ -73,11 +72,13 @@ HTML
     page background. In dark mode, the black cat of this example is on a dark page.
 
 DOCX
-:   The document does not contain SVG images. The description (here "A cat") appears
-    in place of the image, and the build prints no message.
+:   Docbake converts the SVG file to a PNG image. The PNG image has one pixel for
+    each SVG unit. The PNG image does not show the text of the SVG file. If the
+    conversion fails, the description (here "A cat") appears in place of the
+    image, and the build prints a warning.
 
-For a document that you build as DOCX, use PNG or JPEG files. To give each
-output format its own file, refer to [Conditional
+For an SVG file with text in a document that you build as DOCX, use a PNG or
+JPEG file. To give each output format its own file, refer to [Conditional
 content](conditional.md#if-format).
 
 ## Paths to image files {#images-paths}

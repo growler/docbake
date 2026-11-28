@@ -279,8 +279,8 @@ Table of contents
    entry shows the page number 1.
 
 Diagrams and images
-:  Docbake renders each diagram to PNG and converts an SVG logo to PNG. For SVG
-   image files, refer to [Images](../markdown/images.md#images-formats).
+:  Docbake renders each diagram to PNG and converts an SVG logo or image to PNG.
+   For the limits, refer to [Images](../markdown/images.md#images-formats).
 
 Fonts
 :  The file refers to fonts by name and contains no font files. Refer to [Fonts in
@@ -372,8 +372,8 @@ For the differences of one element, refer to these sections:
 - [Inline HTML](../markdown/text.md#inline-html) -- HTML tags in each output.
 - [Links in the document](../markdown/links.md#document-links) -- links that
   become plain text.
-- [Images](../markdown/images.md#images-formats) -- SVG image files in DOCX
-  output.
+- [Images](../markdown/images.md#images-formats) -- text in SVG image files in
+  DOCX output.
 - [Mermaid in HTML, PDF, and DOCX](../markdown/diagrams.md#mermaid-pdf) -- the
   renderer for each output.
 
