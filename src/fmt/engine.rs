@@ -533,6 +533,43 @@ mod tests {
     }
 
     #[test]
+    fn wraps_reference_links_broken_over_lines_in_containers() -> Result<()> {
+        for src in [
+            "Term\n: Some words before a [reference link text that is\n  broken][label] here.\n\n[label]: https://example.com\n",
+            "- Some words before a [reference link text that is\n  broken][label] here.\n\n[label]: https://example.com\n",
+            "> Some words before a [reference link text that is\n> broken][label] here.\n\n[label]: https://example.com\n",
+        ] {
+            let once = super::format_markdown(src)?;
+            assert!(!once.contains("is\n"), "{once:?}");
+            assert_eq!(super::format_markdown(&once)?, once);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_hard_breaks_and_quote_chars_in_reference_link_text() -> Result<()> {
+        for (src, want) in [
+            (
+                "- A [text\\\n  broken][label] here.\n\n[label]: https://example.com\n",
+                "- A [text\\\n  broken][label] here.\n",
+            ),
+            (
+                "> A [text  \n> broken][label] here.\n\n[label]: https://example.com\n",
+                "> A [text  \n> broken][label] here.\n",
+            ),
+            (
+                "> A [text\n>     > b][label] here.\n\n[label]: https://example.com\n",
+                "> A [text > b][label] here.\n",
+            ),
+        ] {
+            let once = super::format_markdown(src)?;
+            assert!(once.starts_with(want), "{once:?}");
+            assert_eq!(super::format_markdown(&once)?, once);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn keeps_admonition_fence_indent_in_containers() -> Result<()> {
         for src in [
             "- Item\n\n  :::note\n  Text.\n  :::\n\n- Next\n",

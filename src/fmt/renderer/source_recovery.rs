@@ -363,12 +363,49 @@ pub(super) fn original_reference_link(
         return None;
     }
 
-    if rest.starts_with('[') {
-        let second_end = parse_link_bracket(source, first_end)?;
-        return source.get(start..second_end).map(ToString::to_string);
-    }
+    let quote_depth = std::iter::successors(arena[node_ref].parent(), |p| arena[*p].parent())
+        .filter(|p| matches!(arena[*p].kind_data(), KindData::Blockquote(_)))
+        .count();
+    let end = if rest.starts_with('[') {
+        parse_link_bracket(source, first_end)?
+    } else {
+        first_end
+    };
+    source
+        .get(start..end)
+        .map(|text| collapse_line_breaks(text, quote_depth))
+}
 
-    source.get(start..first_end).map(ToString::to_string)
+/// Removes the container prefix (indent and `quote_depth` quote markers)
+/// after each line break. A soft line break becomes one space, so the
+/// paragraph wrapper can wrap the link text again. A hard line break stays.
+fn collapse_line_breaks(text: &str, quote_depth: usize) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut lines = text.split('\n');
+    if let Some(first) = lines.next() {
+        out.push_str(first);
+    }
+    for line in lines {
+        if out.ends_with('\\') {
+            out.push('\n');
+        } else if out.ends_with("  ") {
+            out.truncate(out.trim_end().len());
+            out.push_str(super::HARD_BREAK_SPACES_MARKER);
+            out.push('\n');
+        } else {
+            out.truncate(out.trim_end().len());
+            out.push(' ');
+        }
+        let mut rest = line.trim_start();
+        for _ in 0..quote_depth {
+            match rest.strip_prefix('>') {
+                Some(after) => rest = after.trim_start(),
+                None => break,
+            }
+        }
+        out.push_str(rest);
+    }
+    out
 }
 
 fn parse_link_bracket(source: &str, start: usize) -> Option<usize> {
