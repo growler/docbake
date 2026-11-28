@@ -1790,7 +1790,7 @@ Following paragraph.
     #[test]
     fn pandoc_parity_with_header_russian() {
         // Russian text of the sample "Table with a header" from
-        // doc/en/markdown/tables-lists.md. The Cyrillic text checks the
+        // doc/en/markdown/tables.md. The Cyrillic text checks the
         // column-to-byte mapping of multi-byte UTF-8 characters.
         let input = "\
 ---------------------------------------------------------------------
@@ -1834,7 +1834,7 @@ Following paragraph.
     #[test]
     fn pandoc_parity_headerless_russian() {
         // Russian text of the sample "Table without a header" from
-        // doc/en/markdown/tables-lists.md. The Cyrillic text checks the
+        // doc/en/markdown/tables.md. The Cyrillic text checks the
         // column-to-byte mapping of multi-byte UTF-8 characters.
         let input = "\
 ------------ ----------- ------- ------------------------------------

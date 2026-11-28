@@ -1,0 +1,248 @@
+# Themes {#themes}
+
+A theme sets the look of the output: the page layout, the fonts, the colors, and
+the style of the diagrams. This chapter tells you how to select a theme, how to
+set theme parameters, and how the fonts get into each output format. To make
+your own theme, refer to [Custom themes](theme-dev.md).
+
+Docbake has one built-in theme with the name `default`. Theme parameters change
+its look. For example, this command builds the handbook of the [Quick
+start](../quick-start.md) as a PDF file with the IBM Plex fonts:
+
+~~~
+$ docbake --theme-set fonts=corporate build -f pdf \
+    -i handbook/index.md -o out/handbook.pdf
+~~~
+
+## Parts of a theme {#themes-scope}
+
+A theme is a set of files. Each output uses a different part of the theme:
+
+HTML
+:  The page template, the style sheet, the web fonts, and the color modes.
+
+PDF
+:  The Typst template and the font files. The `typst` output format uses the same
+   template.
+
+DOCX
+:  The page size, the margins, the fonts, the colors, and the paragraph styles. The
+   `publish gdoc` command uses the same settings.
+
+Confluence
+:  Only the style of the diagrams.
+
+Markdown
+:  No part. The `markdown` output format does not use the theme.
+
+In each output that shows diagrams, the theme sets the style of PlantUML,
+Mermaid, and D2 diagrams.
+
+## Select a theme {#themes-select}
+
+The global flag `-t` (`--theme`) selects the theme. Without this flag, Docbake
+uses the built-in theme.
+
+~~~
+$ docbake -t my-theme build -f page -i handbook/index.md -o out/handbook.html
+~~~
+
+Docbake reads the value of the flag in this order:
+
+1. The name of the built-in theme, `default`.
+2. The path to a theme directory.
+
+If the value is not `default` and not a directory, the command stops:
+
+~~~
+$ docbake -t no-such-dir build -f page -i handbook/index.md -o out/handbook.html
+Error: failed to resolve theme path no-such-dir
+
+Caused by:
+    No such file or directory (os error 2)
+~~~
+
+:::note
+The values `default`, `./default`, and `default/` select the built-in theme,
+even when a directory with this name exists. To select a local directory with
+the name `default`, give a longer path, for example `themes/default`.
+:::
+
+## The built-in theme {#default-theme}
+
+The built-in theme is a part of the `docbake` executable file, together with its
+font files. It needs no installation.
+
+A font set of the theme has three fonts: a serif font, a sans font, and a mono
+font. The outputs use these fonts in different roles:
+
+HTML
+:  The sans font for body text and headings, and the mono font for code.
+
+PDF
+:  The serif font for body text, the sans font for headings and the title, and the
+   mono font for code.
+
+DOCX
+:  The same roles as in HTML output.
+
+To select a font set, refer to [Font sets](#themes-font-sets).
+
+### Color modes {#themes-color-modes}
+
+HTML output of the built-in theme has a light mode and a dark mode:
+
+- On the first visit, the page uses the color mode of the operating system.
+- The button in the page header changes the color mode.
+- The browser keeps the last selection in its local storage, with the key
+  `docbake-theme`.
+
+Diagrams have the colors of a light page. In dark mode, each diagram stays on a
+light panel. A Draw.io diagram is an exception: it keeps its transparent
+background.
+
+PDF output and DOCX output have one set of colors.
+
+## Set theme parameters {#theme-parameters}
+
+A theme parameter is a named option of a theme. Each theme parameter has a list
+of values and a default value. The global flag `--theme-set KEY=VALUE` selects a
+value, as the command at the start of this chapter shows.
+
+- To set two theme parameters, give the flag twice.
+- If you give the same key twice, the last value applies.
+- A theme parameter without a `--theme-set` flag has its default value.
+
+The built-in theme has two theme parameters: `fonts` and `web-fonts`. A custom
+theme can have other theme parameters, or none.
+
+### Font sets {#themes-font-sets}
+
+The `fonts` theme parameter selects the font set. The default value is
+`academic`.
+
+Table: Values of the `fonts` theme parameter {#themes-font-set-values}
+
+| Value          | Serif font     | Sans font     | Mono font       |
+| -------------- | -------------- | ------------- | --------------- |
+| `academic`     | PT Serif       | PT Sans       | PT Mono         |
+| `corporate`    | IBM Plex Serif | IBM Plex Sans | IBM Plex Mono   |
+| `versatile`    | Source Serif 4 | Source Sans 3 | Source Code Pro |
+| `contemporary` | Literata       | Inter         | Fira Code       |
+| `neutral`      | Noto Serif     | Noto Sans     | Noto Sans Mono  |
+
+Each serif font and each sans font has a regular and a bold weight, each with an
+italic form. Each mono font has a regular and a bold weight, without an italic
+form. PT Mono has only the regular weight.
+
+In HTML output, the `contemporary` font set shows code with the ligatures of
+Fira Code.
+
+### Web fonts {#themes-web-fonts}
+
+The `web-fonts` theme parameter selects the source of the fonts in HTML output.
+The default value is `cdn`.
+
+`cdn`
+:  The page loads the fonts from Google Fonts, a content delivery network (CDN).
+   The browser of the reader must have access to the internet.
+
+`bundled`
+:  Docbake copies the font files of the selected font set to `assets/fonts/<set>/`
+   in the output directory, and the page loads them from there. Publish the
+   `assets` directory together with the HTML files.
+
+If the browser cannot load a font, it shows the text with a system font.
+
+These commands make an HTML site that has its fonts in the output directory:
+
+~~~
+$ docbake --theme-set fonts=neutral --theme-set web-fonts=bundled build -f site \
+    -i handbook/index.md -o out/site
+$ ls out/site/assets/fonts
+neutral
+~~~
+
+### Errors {#themes-parameter-errors}
+
+Docbake stops with an error message when a `--theme-set` flag is not correct.
+The message for an unknown key lists the theme parameters of the theme:
+
+~~~
+$ docbake --theme-set color=red check -f html -i handbook/index.md
+Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts
+~~~
+
+The message for an unknown value lists the values of the theme parameter. A flag
+without a key or without a value gives the message `expected KEY=VALUE`. If a
+theme has no theme parameters, each `--theme-set` flag is an error.
+
+Docbake reads the `-t` and `--theme-set` flags in all commands. An incorrect
+flag also stops a command that does not use the theme, for example `fmt`.
+
+:::tip
+To keep a selection without the `--theme-set` flag, export the theme with the
+selected values as its defaults. Refer to [Export a theme with different
+defaults](theme-dev.md#theme-yaml-export) in the chapter Custom themes.
+:::
+
+## Fonts in each output format {#theme-fonts}
+
+The font set is the same in all outputs, but each output gets the font files in
+a different way:
+
+HTML
+:  The `web-fonts` theme parameter selects the source of the fonts. Refer to [Web
+   fonts](#themes-web-fonts).
+
+PDF
+:  PDF output embeds the fonts in the PDF file. The reader needs no installed
+   fonts.
+
+DOCX
+:  DOCX output and `publish gdoc` do not embed the fonts. The file refers to the
+   fonts by name. If a font is not installed on the computer of the reader, the
+   word processor shows the text with another font.
+
+For PDF output, Docbake gives the font files of the theme to Typst with the
+`--font-path` flag. For the built-in theme, it writes them to a temporary
+directory during the build.
+
+Typst also searches the fonts that are installed on the computer. An installed
+font of the same family can replace the theme files or add to them. For example,
+an installed PT Mono Bold font gives bold code text with the `academic` font
+set, which has no bold mono file. An installed Fira Code font can replace the
+Fira Code files of the `contemporary` font set. To see the fonts in a PDF file,
+use a PDF tool, for example `pdffonts out/handbook.pdf`.
+
+PlantUML and the Mermaid CLI measure the text of a diagram with the installed
+fonts. Refer to [Fonts for diagrams](../install.md#diagram-fonts) in the chapter
+Installation.
+
+### Compile a Typst file with the fonts of the theme {#themes-fonts-typst}
+
+The `typst` output format does not write the font files of the theme. To compile
+the `.typ` file with these fonts, give the font directory to Typst. For the
+built-in theme, export the theme first:
+
+~~~
+$ docbake init-theme my-theme
+Theme 'default' exported to my-theme
+$ docbake build -f typst -i handbook/index.md -o out/typst
+$ typst compile --font-path my-theme/fonts out/typst/index.typ
+~~~
+
+## Logo {#themes-logo}
+
+The built-in theme has no logo. To give a document a logo, set the `logo`
+document parameter. Refer to [Logo](../document.md#document-logo) in the chapter
+Document structure. To give a theme its own logo, refer to [Theme
+logo](theme-dev.md#logo) in the chapter Custom themes.
+
+## Related topics {#themes-related}
+
+- [Custom themes](theme-dev.md) -- your own templates, styles, and theme
+  parameters.
+- [Output formats](formats.md) -- the files that each output format writes.
+- [Command line](cli.md) -- the global flags and the `build` command.
+- [Installation](../install.md#diagram-fonts) -- the fonts for diagrams.

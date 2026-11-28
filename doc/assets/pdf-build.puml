@@ -1,0 +1,12 @@
+@startuml
+hide footbox
+
+participant Writer
+participant Docbake
+participant Typst
+
+Writer -> Docbake: build -f pdf
+Docbake -> Typst: document.typ
+Typst --> Docbake: document.pdf
+Docbake --> Writer: document.pdf
+@enduml

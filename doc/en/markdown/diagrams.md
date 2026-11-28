@@ -1,11 +1,48 @@
-# Diagrams
+# Diagrams {#diagrams}
 
-## PlantUML diagrams
+A diagram is text source that Docbake renders to an image at build time. You
+keep the source in the Markdown file or in a separate file, and the image is
+always up to date. This chapter shows the five diagram types and the rules that
+apply to all of them.
 
-The builder generates diagrams from PlantUML source code. A diagram uses the
-`Figure:` (or `figure:`) caption, in the same way as a table caption.
+Table: Diagram types {#diagrams-types}
 
-~~~~~markdown
+| Type     | Language of the code block | File extensions      | Tool             |
+| -------- | -------------------------- | -------------------- | ---------------- |
+| PlantUML | `plantuml`                 | `.puml`, `.plantuml` | `plantuml`, Java |
+| Mermaid  | `mermaid`                  | `.mmd`, `.mermaid`   | `mmdc`           |
+| D2       | `d2`                       | `.d2`                | `d2`             |
+| Typst    | `typst`                    | `.typ`               | `typst`          |
+| Draw.io  | No code block              | `.drawio`            | `drawio`         |
+
+Each output gets the diagram in a form that it can show:
+
+HTML
+:   Docbake puts each diagram into the page as inline SVG. Mermaid is the exception:
+    the browser renders it.
+
+PDF
+:   Each diagram is a vector image: SVG, or PDF for Draw.io. Typst source goes
+    directly into the document.
+
+DOCX
+:   Each diagram is a PNG image. Google Docs gets the same images.
+
+Confluence
+:   Each diagram is an SVG attachment of the page. Refer to
+    [Confluence](../builder/publish.md#confluence) in the chapter Publishing.
+
+Markdown
+:   The output keeps the diagram source and does not render it.
+
+## PlantUML {#plantuml-diagrams}
+
+[PlantUML](https://plantuml.com/) renders sequence diagrams, class diagrams, and
+other diagrams of the Unified Modeling Language (UML). Write the source in a
+code block with the language `plantuml`. Docbake sends the source to the
+`plantuml` command.
+
+~~~~markdown
 Figure: PlantUML diagram example {#plantuml-example}
 
 ~~~plantuml
@@ -14,7 +51,10 @@ Alice -> Bob: Authentication Request
 Bob --> Alice: Authentication Response
 @enduml
 ~~~
-~~~~~
+~~~~
+
+:::related
+# Result
 
 Figure: PlantUML diagram example {#plantuml-example}
 
@@ -24,414 +64,338 @@ Alice -> Bob: Authentication Request
 Bob --> Alice: Authentication Response
 @enduml
 ~~~
+:::
 
-### Diagrams from files
+## Mermaid {#mermaid-diagrams}
 
-You can include a diagram from an external file with the standard Markdown image
-syntax. The builder supports these file extensions:
+[Mermaid](https://mermaid.js.org/) renders flowcharts, sequence diagrams, and
+other diagrams. Write the source in a code block with the language `mermaid`.
 
-- `.puml`, `.plantuml` -- PlantUML
-- `.mmd`, `.mermaid` -- Mermaid
-- `.typ` -- Typst
-- `.drawio` -- Draw.io
-- `.d2` -- D2
-
-~~~markdown
-![Description](diagram.puml)
-~~~
-
-The builder replaces an image that refers to a file with a supported extension
-with the rendered diagram. Captions work in the same way as for inline diagrams:
-
-~~~markdown
-Figure: Diagram caption {#label}
-
-![Description](diagram.puml)
-~~~
-
-Figure: PlantUML diagram from a file {#plantuml-file-example}
-
-![Build flow](../../assets/build-flow.puml)
-
-### Show the diagram code {#show-diagram-code}
-
-Sometimes you must show the source code of a diagram without rendering, for
-example in training materials. To do this, add the `.as-code` class to the code
-block:
-
-~~~markdown
-```mermaid {.as-code}
-graph LR
-  A --> B
-```
-~~~
-
-The builder shows a code block with the `.as-code` class as a usual code block
-with syntax highlighting. The builder does not convert it to a diagram. This
-works for all diagram types: `mermaid`, `plantuml`, `typst`, `d2`.
-
-## Mermaid diagrams
-
-The builder supports diagrams in the [Mermaid](https://mermaid.js.org/) format.
-
-~~~~~markdown
+~~~~markdown
 Figure: Mermaid diagram example {#mermaid-example}
 
 ~~~mermaid
 sequenceDiagram
     Alice->>Bob: Authentication Request
-    Bob->>Alice: Authentication Response
+    Bob-->>Alice: Authentication Response
 ~~~
-~~~~~
+~~~~
+
+:::related
+# Result
 
 Figure: Mermaid diagram example {#mermaid-example}
 
-```mermaid
+~~~mermaid
 sequenceDiagram
     Alice->>Bob: Authentication Request
-    Bob->>Alice: Authentication Response
-```
+    Bob-->>Alice: Authentication Response
+~~~
+:::
 
-### Mermaid and PDF {#mermaid-pdf}
+### Mermaid in HTML, PDF, and DOCX {#mermaid-pdf}
 
-Mermaid diagrams are best for HTML documents. In HTML, the browser renders the
-diagrams with the Mermaid JavaScript library by default.
+Each output renders a Mermaid diagram in a different way, and only some of them
+need the Mermaid CLI (`mmdc`):
 
-For PDF, the builder generates Mermaid diagrams locally with `mmdc`
-(mermaid-cli) or with the built-in renderer.
+HTML
+:   Docbake writes the diagram source into the page. The browser of the reader
+    renders the diagram with the Mermaid JavaScript library. The page loads the
+    library from jsDelivr, a content delivery network (CDN), so the reader must have
+    access to the internet. The build needs no tool.
 
-The `mermaid_render` theme parameter sets the Mermaid render mode:
+PDF
+:   Docbake renders the diagram to SVG at build time. If `mmdc` is in `PATH`,
+    Docbake uses it. If `mmdc` is not in `PATH` or fails, Docbake uses its built-in
+    renderer.
 
-- `client` (default for HTML) -- the browser renders the diagram with a library
-  from a CDN.
-- `cli` -- the builder generates SVG locally with `mmdc` (mermaid-cli).
-- `builtin` -- the builder generates SVG locally with the built-in renderer
-  (experimental).
+DOCX
+:   Docbake renders the diagram to PNG with `mmdc`. There is no built-in renderer
+    for PNG. Without `mmdc`, the document contains an error message in place of the
+    diagram, and `check -f docx` does not find this. The same applies to Google
+    Docs.
 
-For PDF, if `mermaid_render` is not set, the builder tries `mmdc` first. If
-`mmdc` is not available, the builder uses the built-in renderer.
+Confluence
+:   Docbake renders the diagram as for PDF output.
 
-## Typst diagrams
+:::warning
+In PDF output, a Mermaid flowchart that `mmdc` renders has no text in its nodes.
+`build -f pdf` then prints `warning: image contains foreign object`. Look at
+each Mermaid flowchart in the PDF. A sequence diagram keeps its text.
+:::
 
-The builder supports diagrams in the [Typst](https://typst.app/) language. You
-can use Typst libraries to make diagrams, for example
-[CeTZ](https://typst.app/universe/package/cetz/) or
+## D2 {#d2-diagrams}
+
+[D2](https://d2lang.com/) is a declarative language for diagrams. Write the
+source in a code block with the language `d2`. Docbake sends the source to the
+`d2` command.
+
+~~~~markdown
+Figure: D2 diagram example {#d2-example}
+
+~~~d2 {width=60%}
+vars: {
+  d2-config: {
+    layout-engine: elk
+    theme-id: 4
+    pad: 10
+  }
+}
+direction: right
+Markdown -> Docbake -> PDF
+Docbake.shape: hexagon
+~~~
+~~~~
+
+:::related
+# Result
+
+Figure: D2 diagram example {#d2-example}
+
+~~~d2 {width=60%}
+vars: {
+  d2-config: {
+    layout-engine: elk
+    theme-id: 4
+    pad: 10
+  }
+}
+direction: right
+Markdown -> Docbake -> PDF
+Docbake.shape: hexagon
+~~~
+:::
+
+The `vars` block holds the configuration of one diagram, for example the layout
+engine, the D2 theme, and the padding. The command `d2 themes` shows the theme
+numbers.
+
+Set `width` for each D2 diagram. In HTML output, a D2 diagram without `width`
+fills the full width of the text column.
+
+## Typst {#typst-diagrams}
+
+[Typst](https://typst.app/) is the typesetting system that Docbake uses for PDF
+output. A code block with the language `typst` holds Typst markup, and the
+result of this markup is the diagram. You can use Typst packages for diagrams,
+for example [CeTZ](https://typst.app/universe/package/cetz/) or
 [Fletcher](https://typst.app/universe/package/fletcher/).
 
-A diagram block uses the `typst` language. To show Typst code without a rendered
-diagram, use the `.as-code` class (see [Show the diagram
-code](#show-diagram-code)).
-
-~~~~~markdown
+~~~~markdown
 Figure: Typst diagram example {#typst-example}
 
 ~~~typst
-// adapted from https://github.com/cetz-package/cetz/blob/a082e02a/gallery/waves.typ
-#import "@preview/cetz:0.4.2": canvas, draw, matrix, vector
-#import draw: content, grid, group, line, rotate, scale, set-transform
+#import "@preview/cetz:0.4.2": canvas, draw
 
 #canvas({
-  // Set up the transformation matrix
-  set-transform(matrix.transform-rotate-dir((1, 1, -1.3), (0, 1, .4)))
-  scale(x: 1.5, z: -1)
-  let arrow-style = (mark: (end: "stealth", fill: black, scale: 0.5))
-  // Coordinate axes labels and arrows
-  draw.line((0, -2, 0), (0, 2.5, 0), ..arrow-style)
-  draw.line((-0.5, 0, 0), (8.5, 0, 0), ..arrow-style)
-  draw.line((0, 0, -1.5), (0, 0, 2), ..arrow-style)
-  content((0, 0, 2.3), [$arrow(E)$])
-  content((0, 3, 0), [$arrow(B)$])
-  content((8.7, 0, 0), [$arrow(v)$])
-
-  grid(
-    (0, -2),
-    (8, 2),
-    stroke: gray + .5pt,
-  )
-
-  // Draw a sine wave on the xy plane
-  let wave(amplitude: 1, fill: none, phases: 2, scale: 8, samples: 100) = {
-    line(
-      ..(
-        for x in range(0, samples + 1) {
-          let x = x / samples
-          let p = (2 * phases * calc.pi) * x
-          ((x * scale, calc.sin(p) * amplitude),)
-        }
-      ),
-      fill: fill,
-    )
-
-    let subdivs = 8
-    for phase in range(0, phases) {
-      let x = phase / phases
-      for div in range(1, subdivs + 1) {
-        let p = 2 * calc.pi * (div / subdivs)
-        let y = calc.sin(p) * amplitude
-        let x = x * scale + div / subdivs * scale / phases
-        line((x, 0), (x, y), stroke: rgb(0, 0, 0, 150) + .5pt)
-      }
-    }
-  }
-
-  // Draw waves
-  group({
-    rotate(x: 90deg)
-    wave(amplitude: 1.6, fill: rgb(0, 0, 255, 50))
-  })
-  wave(amplitude: 1, fill: rgb(255, 0, 0, 50))
+  import draw: *
+  circle((0, 0), radius: 1, fill: blue.lighten(80%), name: "in")
+  rect((3, -0.7), (6, 0.7), fill: green.lighten(80%), name: "out")
+  line("in", "out", mark: (end: ">"))
+  content("in", [Source])
+  content("out", [Output])
 })
 ~~~
-~~~~~
+~~~~
+
+:::related
+# Result
 
 Figure: Typst diagram example {#typst-example}
 
 ~~~typst
-// adapted from https://github.com/cetz-package/cetz/blob/a082e02a/gallery/waves.typ
-#import "@preview/cetz:0.4.2": canvas, draw, matrix, vector
-#import draw: content, grid, group, line, rotate, scale, set-transform
+#import "@preview/cetz:0.4.2": canvas, draw
 
 #canvas({
-  // Set up the transformation matrix
-  set-transform(matrix.transform-rotate-dir((1, 1, -1.3), (0, 1, .4)))
-  scale(x: 1.5, z: -1)
-  let arrow-style = (mark: (end: "stealth", fill: black, scale: 0.5))
-  // Coordinate axes labels and arrows
-  draw.line((0, -2, 0), (0, 2.5, 0), ..arrow-style)
-  draw.line((-0.5, 0, 0), (8.5, 0, 0), ..arrow-style)
-  draw.line((0, 0, -1.5), (0, 0, 2), ..arrow-style)
-  content((0, 0, 2.3), [$arrow(E)$])
-  content((0, 3, 0), [$arrow(B)$])
-  content((8.7, 0, 0), [$arrow(v)$])
-
-  grid(
-    (0, -2),
-    (8, 2),
-    stroke: gray + .5pt,
-  )
-
-  // Draw a sine wave on the xy plane
-  let wave(amplitude: 1, fill: none, phases: 2, scale: 8, samples: 100) = {
-    line(
-      ..(
-        for x in range(0, samples + 1) {
-          let x = x / samples
-          let p = (2 * phases * calc.pi) * x
-          ((x * scale, calc.sin(p) * amplitude),)
-        }
-      ),
-      fill: fill,
-    )
-
-    let subdivs = 8
-    for phase in range(0, phases) {
-      let x = phase / phases
-      for div in range(1, subdivs + 1) {
-        let p = 2 * calc.pi * (div / subdivs)
-        let y = calc.sin(p) * amplitude
-        let x = x * scale + div / subdivs * scale / phases
-        line((x, 0), (x, y), stroke: rgb(0, 0, 0, 150) + .5pt)
-      }
-    }
-  }
-
-  // Draw waves
-  group({
-    rotate(x: 90deg)
-    wave(amplitude: 1.6, fill: rgb(0, 0, 255, 50))
-  })
-  wave(amplitude: 1, fill: rgb(255, 0, 0, 50))
+  import draw: *
+  circle((0, 0), radius: 1, fill: blue.lighten(80%), name: "in")
+  rect((3, -0.7), (6, 0.7), fill: green.lighten(80%), name: "out")
+  line("in", "out", mark: (end: ">"))
+  content("in", [Source])
+  content("out", [Output])
 })
 ~~~
-
-For PDF, the builder puts the diagram directly into the Typst source of the
-document. Thus the diagram can use all features of the language (fonts, colors,
-packages).
-
-For HTML, the builder generates an SVG image from the diagram source with `typst
-compile`. The builder wraps the source in a minimal document with `#set
-page(width: auto, height: auto, margin: 0pt)`. As a result, the SVG has no
-margins around the content.
-
-You can also include Typst diagrams from external `.typ` files:
-
-~~~markdown
-![Description](diagram.typ)
-~~~
-
-The `typst` command must be in `PATH`.
-
-## Draw.io diagrams
-
-The builder supports [Draw.io](https://www.drawio.com/) diagrams (`.drawio`
-files). You can include Draw.io diagrams only from external files. The builder
-does not support inline code blocks for Draw.io.
-
-~~~markdown
-![Description](diagram.drawio)
-~~~
-
-If the file has more than one page, set the page number in the link fragment.
-Page numbers start at 1:
-
-~~~markdown
-![Description](diagram.drawio#2)
-~~~
-
-Captions work in the same way as for other diagrams:
-
-~~~markdown
-Figure: High-level architecture {#arch-drawio}
-
-![Architecture](../assets/high-level.drawio)
-~~~
-
-Figure: High-level architecture {#arch-drawio}
-
-![High-level architecture](../../assets/high-level.drawio)
-
-During the build, the `drawio` command-line tool converts `.drawio` files to
-SVG. The tool must be installed and available in `PATH`.
-
-## D2 diagrams
-
-The builder supports diagrams in the [D2](https://d2lang.com/) format. D2 is a
-declarative language for diagrams.
-
-~~~~~markdown
-Figure: D2 diagram example {#d2-example}
-
-~~~d2 {width=50%}
-vars: {
-  d2-config: {
-    layout-engine: elk
-    # Terminal theme code
-    theme-id: 300
-  }
-}
-network: {
-  cell tower: {
-    satellites: {
-      shape: stored_data
-      style.multiple: true
-    }
-
-    transmitter
-
-    satellites -> transmitter: send
-    satellites -> transmitter: send
-    satellites -> transmitter: send
-  }
-
-  online portal: {
-    ui: {shape: hexagon}
-  }
-
-  data processor: {
-    storage: {
-      shape: cylinder
-      style.multiple: true
-    }
-  }
-
-  cell tower.transmitter -> data processor.storage: phone logs
-}
-
-user: {
-  shape: person
-  width: 130
-}
-
-user -> network.cell tower: make call
-user -> network.online portal.ui: access {
-  style.stroke-dash: 3
-}
-
-api server -> network.online portal.ui: display
-api server -> logs: persist
-logs: {shape: page; style.multiple: true}
-
-network.data processor -> api server
-~~~
-~~~~~
-
-Figure: D2 diagram example {#d2-example}
-
-```d2 {width=50%}
-vars: {
-  d2-config: {
-    layout-engine: elk
-    # Terminal theme code
-    theme-id: 300
-  }
-}
-network: {
-  cell tower: {
-    satellites: {
-      shape: stored_data
-      style.multiple: true
-    }
-
-    transmitter
-
-    satellites -> transmitter: send
-    satellites -> transmitter: send
-    satellites -> transmitter: send
-  }
-
-  online portal: {
-    ui: {shape: hexagon}
-  }
-
-  data processor: {
-    storage: {
-      shape: cylinder
-      style.multiple: true
-    }
-  }
-
-  cell tower.transmitter -> data processor.storage: phone logs
-}
-
-user: {
-  shape: person
-  width: 130
-}
-
-user -> network.cell tower: make call
-user -> network.online portal.ui: access {
-  style.stroke-dash: 3
-}
-
-api server -> network.online portal.ui: display
-api server -> logs: persist
-logs: {shape: page; style.multiple: true}
-
-network.data processor -> api server
-```
-
-You can also include D2 diagrams from external `.d2` files:
-
-~~~markdown
-![Description](diagram.d2)
-~~~
-
-Captions work in the same way as for other diagrams:
-
-~~~markdown
-Figure: Diagram caption {#label}
-
-![Description](diagram.d2)
-~~~
-
-During the build, the `d2` command-line tool generates SVG from D2 diagrams. The
-tool must be installed and available in `PATH`.
-
-:::caution
-## Caution
-
-At this time, the D2 project looks
-[abandoned](https://github.com/terrastruct/d2/issues/2735). D2 shows some
-diagram types well, for example entity diagrams. But do not use D2 in new
-documents.
 :::
+
+HTML
+:   Docbake compiles the source to SVG with `typst compile`. It puts the line `#set
+    page(width: auto, height: auto, margin: 0pt)` before the source. As a result,
+    the SVG has the size of the content and no margins.
+
+PDF
+:   Docbake puts the source directly into the Typst source of the document, so the
+    diagram uses the fonts and the text settings of the document. Each diagram has
+    its own scope: the names of one diagram do not change another diagram.
+
+DOCX
+:   Docbake compiles the source to PNG, as for HTML output.
+
+## Draw.io {#drawio-diagrams}
+
+[Draw.io](https://www.drawio.com/) is a graphical editor. Its diagrams are
+`.drawio` files. Docbake has no code block for Draw.io. To add a diagram, use
+the image syntax with the path of the file:
+
+~~~markdown
+Figure: Draw.io diagram example {#arch-drawio}
+
+![From Markdown to the outputs](../../assets/pipeline.drawio)
+~~~
+
+Result:
+
+Figure: Draw.io diagram example {#arch-drawio}
+
+![From Markdown to the outputs](../../assets/pipeline.drawio)
+
+If the file has more than one page, Docbake uses the first page. To select
+another page, write the page number after `#`. Page numbers start at 1:
+
+~~~markdown
+![Second page](diagram.drawio#2)
+~~~
+
+The `drawio` command converts the file at build time: to SVG for HTML output, to
+PDF for PDF output, and to PNG for DOCX output. The rules of [Diagrams from
+files](#diagrams-from-files) apply.
+
+## Diagrams from files {#diagrams-from-files}
+
+You can keep the source of each diagram type in a separate file. To add the
+diagram, use the image syntax. The file extension selects the diagram type.
+Refer to the table [Diagram types](#diagrams-types).
+
+~~~markdown
+Figure: PlantUML diagram from a file {#plantuml-file-example}
+
+![A PDF build](../../assets/pdf-build.puml)
+~~~
+
+Result:
+
+Figure: PlantUML diagram from a file {#plantuml-file-example}
+
+![A PDF build](../../assets/pdf-build.puml)
+
+The path rules are the rules of images. Refer to [Paths to image
+files](images.md#images-paths).
+
+:::warning
+Put the image alone in a paragraph at the top level of the Markdown file.
+Docbake does not render a diagram file in a list item, in a [fenced
+div](../markdown.md#fenced-divs) such as an admonition, or in a line of text.
+`check` passes, HTML output shows a broken image, `build -f pdf` stops with
+`unknown image format`, and `build -f docx` prints a `panicked` message. In
+these blocks, use a code block.
+:::
+
+## Diagram source as code {#show-diagram-code}
+
+To show the source of a diagram and not the image, add the class `.as-code` to
+the code block. This is necessary in a text that teaches a diagram language.
+
+~~~~markdown
+~~~mermaid {.as-code}
+graph LR
+  A --> B
+~~~
+~~~~
+
+:::related
+# Result
+
+~~~mermaid {.as-code}
+graph LR
+  A --> B
+~~~
+:::
+
+Docbake shows the block as a code block. The class works for `plantuml`,
+`mermaid`, `d2`, and `typst`. HTML output shows the source as plain text,
+without syntax highlighting. PDF output highlights only `typst` source.
+
+## Captions and size {#diagrams-size}
+
+A diagram accepts a `Figure:` caption and the `width` and `height` attributes.
+For captions, refer to [Captions](links.md#captions).
+
+Attributes of a code block
+:   Write them in curly brackets after the language: `~~~d2 {#net width=50%}`.
+
+Attributes of a diagram file
+:   Write them after the closing parenthesis: `![Net](net.d2){width=50%}`.
+
+The `width` attribute sets the width of the diagram. Use `width` in `%`, as for
+an image. In HTML output, the units of a diagram are different from the units of
+an image:
+
+HTML
+:   The page reads the value as a length of Cascading Style Sheets (CSS), for
+    example `50%`, `300px`, or `8cm`. A number without a unit has no effect.
+    `height` sets only the height of the box around the diagram, and the diagram
+    keeps its size.
+
+PDF
+:   Typst accepts `%`, `cm`, `mm`, `in`, `pt`, and `em`. For `px` or a number
+    without a unit, `build -f pdf` stops with an error from Typst.
+
+DOCX
+:   Docbake accepts the units of images. Refer to [Units](images.md#images-units) in
+    the chapter Images.
+
+A diagram without `width` and `height` has the size that the diagram tool gives:
+
+HTML
+:   The diagram is not wider than the text column. If the diagram has another
+    attribute, for example an ID, the SVG fills the full width of the text column.
+
+PDF
+:   The diagram is not wider than the text area.
+
+DOCX
+:   The size comes from the pixels of the PNG image: at 144 dots per inch (DPI) for
+    Typst, at 192 DPI for D2, and at 96 DPI for the other types. The rules of [Image
+    size in DOCX](images.md#images-docx-size) apply.
+
+## Diagram themes {#diagrams-themes}
+
+A theme can add lines to the source of each PlantUML, Mermaid, and D2 diagram.
+The built-in theme uses this to give PlantUML and Mermaid diagrams a font of the
+theme. If a Mermaid diagram contains its own `%%{init: ...}%%` directive,
+Docbake does not add the lines of the theme to this diagram.
+
+Refer to [Diagram themes](../builder/theme-dev.md#diagram-themes) in the chapter
+Custom themes and to [Fonts for diagrams](../install.md#diagram-fonts) in the
+chapter Installation.
+
+## Artifact cache {#diagrams-cache}
+
+Docbake keeps each rendered diagram in the artifact cache. If the source of a
+diagram does not change, the subsequent build reads the image from the cache and
+does not start the diagram tool. Refer to [Artifact
+cache](../builder/cli.md#cache) in the chapter Command line.
+
+## Required tools {#diagrams-tools}
+
+Each diagram type needs its command in `PATH` at build time. The table [Diagram
+types](#diagrams-types) gives the commands. For Mermaid, the necessary tool
+depends on the output format. Refer to [Mermaid in HTML, PDF, and
+DOCX](#mermaid-pdf). To install the tools, refer to [External
+tools](../install.md#external-tools) in the chapter Installation.
+
+If a diagram tool is absent or fails, `build` does not stop. The exit status
+stays 0, and the output has a text in the position of the diagram. Run `check`
+before each build. It finds these errors for each profile, with one exception:
+it does not find a missing `mmdc`. Refer to [Build a
+document](../builder/cli.md#build) and [Validate a document
+(`check`)](../builder/cli.md#check) in the chapter Command line.
+
+## Related topics {#diagrams-related}
+
+- [Images](images.md) -- paths, captions, and the units of `width` and `height`.
+- [Code blocks](code.md#code-block-attributes) -- attributes of a code block.
+- [Installation](../install.md#external-tools) -- the diagram tools and fonts.
+- [Custom themes](../builder/theme-dev.md#diagram-themes) -- theme files for
+  PlantUML, Mermaid, and D2.
+- [Command line](../builder/cli.md#cache) -- the artifact cache and the `check`
+  command.

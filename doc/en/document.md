@@ -1,203 +1,397 @@
-# Document source structure
+# Document structure {#document-structure}
 
-A document has one or more files in [Markdown] format. Files can include [other
-files](#include). The root file of the document is the _main_ file.
+A Docbake document is a tree of [Markdown](markdown.md) files with one root
+file. Read this chapter before you divide a document into files.
 
-## Document parameters
+In this chapter:
 
-Each file can start with a front matter block in [YAML] format. The front matter
-sets the document parameters. The block starts and ends with a line of three
-hyphens. All parameters are optional.
+- [Root file](#document-root-file) -- the file that you build
+- [File inclusion](#include) -- include blocks and heading levels
+- [Base directory](#base-dir) -- how Docbake finds a file from a path
+- [Front matter](#document-front-matter) -- the block that sets the parameters
+- [Document parameters](#document-parameters) -- the reference of all parameters
 
-`lang`
+The examples use the handbook of the [Quick start](quick-start.md), with three
+more files:
 
-:  The document language in [RFC 5646](https://tools.ietf.org/html/rfc5646) format,
-   for example `en-US` or `ru-RU`.
-
-`title`
-
-:  The document title. The PDF title page and the PDF document properties use it.
-
-`subtitle`
-
-:  The document subtitle. The PDF title page and the PDF document properties use
-   it.
-
-`author`
-
-:  The document author. The PDF title page and the PDF document properties use it.
-
-`version`
-
-:  The document version. The PDF title page uses it.
-
-`logo`
-
-:  The path to the document logo file. The file format must be SVG, PNG, or
-   JPEG. A relative path starts from the directory of the main file. A path that
-   starts with `/` starts from the base directory. The file must be in the base
-   directory.
-
-   The logo replaces the logo of the theme. If you do not set `logo`, the
-   document uses the theme logo. If the theme has no logo, the document has no
-   logo. If the file does not exist or has a different format, the build stops
-   with an error.
-
-   Example:
-
-   ~~~yaml
-   logo: images/logo.svg
-   ~~~
-
-`keywords`
-
-:  The document keywords. The PDF document properties and the HTML document
-   metadata use them. You can set them as an array or as a string.
-
-`date`
-
-:  The document modification date. The PDF document properties and the HTML
-   document metadata use it. The format is `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS`.
-
-`variants`
-
-:  An array of document variant strings. The `if-variant` attribute uses them to
-   show or hide fenced divs.
-
-   Example:
-
-   ~~~yaml
-   variants: ["enterprise", "internal"]
-   ~~~
-
-   You can also add a variant with the `--meta variants <value>` flag. You can use
-   this flag more than one time.
-
-`confluence`
-
-:  A dictionary of parameters for publication to Confluence. It contains these
-   keys:
-
-   `server`
-
-   :  The URL of the Confluence server (for example,
-      `https://confluence.example.com`).
-
-   `space`
-
-   :  The key of the Confluence space (for example, `PROJ`).
-
-   `path`
-
-   :  The path to the page. It can be a string or an array of strings.
-
-      If `path` is a string, it is the title of a page at the root of the space.
-
-      If `path` is an array, the last item is the title of the page. The other items
-      are the chain of ancestor pages. Each item can be a page title or a literal ID
-      in the format `id:12345678`.
-
-All parameters are optional.
-
-You can override each front matter parameter at build time with the `--meta`,
-`--meta-drop`, and `--meta-file` flags (refer to [Metadata
-override](builder/index.md#metadata-overrides)).
-
-Example:
-
-~~~markdown
-‑‑‑
-title:    Documentation Build System
-author:   Jane Doe
-lang:     en-US
-version:  0.1.0
-keywords: documentation, markdown, tools
-variants: ["enterprise"]
-confluence:
-  server: https://confluence.example.com
-  space:  PROJ
-  path:
-    - "Parent page"
-    - "Document title"
-‑‑‑
+~~~text
+handbook/
+  index.md          the root file
+  first-day.md
+  tools.md
+  tools/
+    git.md
+  assets/
+    logo.svg
 ~~~
 
-The builder reads the document parameters from the YAML front matter of the main
-file.
+## Root file {#document-root-file}
+
+The root file is the file that you give to the `-i` flag. It does two things:
+
+- Its front matter sets the document parameters, for example the title.
+- Its text and its include blocks set the sequence of the chapters.
+
+Any Markdown file can be a root file, so you can build one chapter alone. A link
+from the chapter to a file that is not in this build is then a broken link.
+Refer to [Command line](builder/cli.md#cli-broken-links).
 
 ## File inclusion {#include}
 
-A file can include other files with the special `include` block. The block
-contains links to other files in the project. The link text is only for
-reference. It does not change the output document.
+An include block puts the contents of other files into a file. The block starts
+with the line `:::include` and ends with the line `:::`. Each line in the block
+is a heading that contains one link to a file.
 
-The links in the `include` block must have the form of [Markdown] headings. The
-heading level sets the shift of the heading levels in the included file. For
-example, if you include a file with a level 2 heading, all headings in that file
-move down by one level.
+In the handbook, the root file includes two files, and `tools.md` includes a
+third file:
 
-For example, a project has this structure:
-
-`project`
-
-:  ~~~plantuml
-   @startsalt
-   {
-       {T
-        + project/
-        ++ hld/
-        +++ arch.md
-        +++ index.md
-        ++ index.md
-       }
-   }
-   @endsalt
-   ~~~
-
-`project/index.md`
-
+`index.md`
 :  ~~~markdown
-   # System purpose
+   # Welcome {#welcome}
 
-    :::include
-   # [HLD](hld/index.md)
+   :::include
+   # [First day](first-day.md)
+   # [Team tools](tools.md)
    :::
    ~~~
 
-`project/hld/index.md`
+`tools.md`
+:  ~~~markdown
+   # Team tools
 
-:  ~~~ markdown
-   # High-level design
-
-    :::include
-   ## [Architecture](arch.md)
+   :::include
+   ## [Git](tools/git.md)
    :::
    ~~~
 
-`project/hld/arch.md`
-
+`tools/git.md`
 :  ~~~markdown
-   # Architecture
+   # Git
 
-    ## Basic principles
+   ## Branch names
    ~~~
 
-The result has this structure:
+The `markdown` output format writes the result as one file. Its headings show
+the structure of the document:
 
-~~~markdown
-# System purpose
-
-# High-level design
-
-## Architecture
-
-### Basic principles
+~~~
+$ docbake build -f markdown -i index.md -o out/handbook.md
+$ grep "^#" out/handbook.md
+# Welcome {#welcome}
+# First day {#first-day}
+# Team tools {#team-tools}
+## Git {#git}
+### Branch names {#branch-names}
 ~~~
 
-<!-- Links -->
+The entry for `tools/git.md` is a level 2 heading, so each heading of this file
+moves down by one level.
+
+These are the primary rules:
+
+- The link text of an entry is only for the writer. The output shows the headings
+  of the included file.
+- A relative path starts from the directory of the file that contains the block. A
+  path that starts with `/` starts from the [base directory](#base-dir).
+- An include block is a [fenced div](markdown.md#fenced-divs): a block between two
+  lines that start with `:::`. It must be at the top level of the file. It cannot
+  be in a list, in an admonition, or in another fenced div.
+- Docbake removes the front matter of an included file.
+
+### Heading level shift {#document-level-shift}
+
+The heading level of an entry in the include block sets the shift for the
+headings of the included file. The table shows the result for a level 1 heading
+and a level 2 heading of the file.
+
+Table: Heading level shift {#document-level-shift-table}
+
+| Entry in the include block | `# Title` becomes | `## Section` becomes |
+| -------------------------- | ----------------- | -------------------- |
+| `# [Title](file.md)`       | Level 1           | Level 2              |
+| `## [Title](file.md)`      | Level 2           | Level 3              |
+| `### [Title](file.md)`     | Level 3           | Level 4              |
+
+Level 6 is the deepest heading level. If the shift gives a level that is more
+than 6, the heading gets level 6.
+
+:::tip
+Start each file with a level 1 heading. Then only the include block sets the
+depth of the file in the document, and you can use the same file at another
+depth in another document.
+:::
+
+### More rules for include blocks {#document-include-rules}
+
+The contents of a block:
+
+- A block can have two or more entries. Docbake includes the files in the sequence
+  of the entries.
+- Text in the block that is not a heading with one link stops the build.
+- The link target is a file path without a fragment (`#id`). The heading of an
+  entry cannot have attributes.
+- A file can have more than one include block, with text between the blocks. Text
+  after a block comes after the text of the included files.
+
+The included files:
+
+- If the file of an entry does not exist, the build stops with the error `failed
+  to resolve` and the full path that Docbake looked for. The message does not name
+  the file that contains the include block.
+- An included file can have its own include blocks. A file that includes itself,
+  directly or through other files, stops the build with the error `include cycle
+  detected`.
+- You can include one file two or more times if its headings have no explicit IDs.
+  Docbake adds `-1`, `-2` to the automatic IDs of the copies. A repeated explicit
+  ID stops the build.
+
+The joined document:
+
+- A link to a source file becomes a link to the related heading in the output.
+  Refer to [Links and footnotes](markdown/links.md#document-links).
+- In the `site` output format, each included file becomes one HTML page. Refer to
+  [Output formats](builder/formats.md#formats-site).
+
+## Base directory {#base-dir}
+
+The base directory is the root of the document sources. It has two functions:
+
+- A path that starts with `/` starts from the base directory. This rule applies to
+  include blocks, links, images, and the `logo` parameter.
+- All files of the document must be in the base directory. A path that goes out of
+  the base directory is an error: `escapes the project root`.
+
+If you do not set the base directory, it is the directory of the root file. For
+the handbook, this is the `handbook` directory. The path `/assets/logo.svg` in
+the file `tools/git.md` is thus the file `handbook/assets/logo.svg`.
+
+Table: Path resolution {#document-path-table}
+
+| Path                                     | Start point                                 |
+| ---------------------------------------- | ------------------------------------------- |
+| `image.png` in a Markdown file           | The directory of the file that has the path |
+| `../assets/image.png` in a Markdown file | The directory of the file that has the path |
+| `logo: assets/logo.svg` in front matter  | The directory of the root file              |
+| `/assets/image.png` in any location      | The base directory                          |
+
+The `-b` (`--base`) flag sets the base directory. You need it when a file refers
+to a file above the directory of the root file. For example, the root file of
+this guide is `doc/en/index.md`, and its logo is `../assets/logo.svg`. Each
+command for this guide has the flag `-b doc`:
+
+~~~
+$ docbake build -f page -i doc/en/index.md -o out.html -b doc
+~~~
+
+The base directory has two more effects:
+
+- The [`serve`](builder/cli.md#serve) and [`watch`](builder/cli.md#watch) commands
+  build the document again when a file in the base directory changes.
+- HTML output copies images to the `static` directory of the output. Each image
+  keeps its path from the base directory. Refer to [Output
+  formats](builder/formats.md#formats-html-files).
+
+:::tip
+Use relative paths in links and images. Then you can move a directory of
+chapters into another document, and its links stay correct.
+:::
+
+## Front matter {#document-front-matter}
+
+The front matter is a block of text in the [YAML] data format at the start of
+the root file. The block starts and ends with a line of three hyphens. The front
+matter of the handbook sets seven document parameters:
+
+~~~markdown
+---
+title:    Team Handbook
+subtitle: For new team members
+author:   Jane Doe
+version:  "1.0"
+date:     2026-01-15
+lang:     en-US
+logo:     assets/logo.svg
+---
+# Welcome {#welcome}
+~~~
+
+These rules apply:
+
+- The first line of hyphens must be the first line of the file. If text or an
+  empty line comes before it, Docbake reads the block as document text and sets no
+  document parameters.
+- Docbake uses only the front matter of the root file.
+- The front matter must be a YAML mapping (lines of the form `key: value`). If it
+  is not, the build stops with the error `invalid YAML front matter`.
+
+:::warning
+The built-in theme needs the `title` parameter for the `page` and `site` output
+formats. Without `title`, the build stops with the error ``Variable `title` is
+not defined``. All other document parameters are optional.
+:::
+
+## Document parameters {#document-parameters}
+
+A document parameter is a key of the front matter.
+
+### Title page parameters {#document-title-parameters}
+
+Five parameters describe the document: `title`, `subtitle`, `author`, `version`,
+and `date`. The built-in theme shows them in these places:
+
+HTML
+:  The page header shows `title` and `subtitle`. In the `page` output format, it
+   also shows `author` and `date`. The browser tab shows `title`. HTML output does
+   not show `version`.
+
+PDF
+:  The title page shows the five values. The page header shows `title`, and the
+   page footer shows `version`. The file properties contain `title` and `author`.
+
+DOCX
+:  The title page shows the five values. The page header shows `title`, and the
+   page footer shows `version`. The file properties contain `title`.
+
+Markdown
+:  The output file has no front matter.
+
+`title`
+:  The title of the document. Docbake also uses it as the name of the Google Docs
+   document. If `confluence.path` is not set, `title` is the title of the
+   Confluence page.
+
+`subtitle`
+:  A second line below the title.
+
+`author`
+:  The author of the document, as one string. For two or more authors, write the
+   names in one string: `author: Jane Doe, John Roe`. A YAML list, for example
+   `author: [Ann, Bob]`, works only in PDF output, which shows `Ann, Bob`. The
+   `page` output format and DOCX output then show no author.
+
+`version`
+:  The version of the document. On the title page, the text is "Version" and the
+   value. Put the value in quotation marks. Without them, YAML reads `1.10` as the
+   number 1.1.
+
+`date`
+:  The date of the document. Docbake shows the text as you write it and does not
+   examine its format. The recommended format is `YYYY-MM-DD`.
+
+:::warning
+Do not use the double quotation mark (`"`) in `title`, `subtitle`, `author`, and
+`date`. The built-in theme puts these values into the Typst source as they are.
+A double quotation mark stops the PDF build.
+:::
+
+### Language {#document-lang}
+
+`lang`
+:  The language tag of the document, for example `en-US` or `ru-RU`. The default is
+   `en`. The Internet standard [RFC 5646] gives the form of the tag.
+
+HTML
+:  The `lang` attribute of the page gets the tag.
+
+PDF
+:  [Typst](install.md#install-typst) gets the language and the region. Typst uses
+   them for hyphenation, and it translates the words "Contents", "Table", and
+   "Figure". Docbake translates the word "Listing" only to Russian. For all other
+   languages, this word is in English.
+
+DOCX
+:  The text gets the language. The words "Table", "Figure", and "Listing" in
+   captions are Russian for the language `ru` and English for all other languages.
+   A tag that is not valid stops the DOCX build with the error `invalid language
+   tag`.
+
+### Logo {#document-logo}
+
+`logo`
+:  The path to the logo file of the document, for example `logo: assets/logo.svg`.
+   The file format must be SVG, PNG, or JPEG.
+
+The logo of the document replaces the logo of the theme. These rules apply:
+
+- A relative path starts from the directory of the root file. A path that starts
+  with `/` starts from the [base directory](#base-dir).
+- The file must be in the base directory.
+- If the file does not exist or has another format, the build stops with an error.
+- If you do not set `logo`, the document uses the theme logo. If the theme has no
+  logo, the document has no logo. Refer to [Custom
+  themes](builder/theme-dev.md#logo) for the logo of a theme.
+
+HTML
+:  The page header shows the logo.
+
+PDF
+:  The logo is on the title page and in the page header of the pages after the
+   title page.
+
+DOCX
+:  The logo is in the same positions as in PDF output. Docbake converts an SVG logo
+   to PNG.
+
+### Variants {#document-variants}
+
+`variants`
+:  A list of variant names, for example `variants: ["enterprise", "internal"]`. The
+   `if-variant` attribute of a fenced div uses these names to show or hide the
+   content of the fenced div.
+
+The value must be a YAML list of strings. Any other value stops the build. Refer
+to [Conditional content](markdown/conditional.md#if-variant).
+
+### Publishing targets {#document-publish-parameters}
+
+Two parameters tell the `publish` command where to put the document.
+
+`confluence`
+:  The target page in Confluence, with the keys `server`, `space`, and `path`.
+   Refer to [Publishing](builder/publish.md#confluence).
+
+`google-docs`
+:  The target document in Google Docs, with the keys `id` and `folder`. Refer to
+   [Publishing](builder/publish.md#google-docs).
+
+### Other keys {#document-other-keys}
+
+`abstract`
+:  A summary of the document. Only the `page` output format shows it, in the header
+   of the page. The value is HTML text. Markdown markup has no effect in it.
+
+`abstract_title`
+:  The heading of the abstract. The default is "Abstract".
+
+You can add your own keys to the front matter. Docbake gives each key of the
+front matter to the templates of the theme as a variable. The built-in theme
+uses only the document parameters of this chapter. For example, it does not use
+a `keywords` key. A custom theme can use any key. Refer to [Custom
+themes](builder/theme-dev.md#templates).
+
+### Parameter overrides {#document-parameter-override}
+
+The `--meta`, `--meta-drop`, and `--meta-file` flags change the document
+parameters for one build. They do not change the root file.
+
+~~~
+$ docbake build -f pdf -i index.md -o out/handbook.pdf --meta version "1.1"
+~~~
+
+Refer to [Command line](builder/cli.md#metadata-overrides). To read a document
+parameter in a script, use the `meta` command. Refer to [Command
+line](builder/cli.md#meta).
+
+## Related topics {#document-structure-related}
+
+- [Links and footnotes](markdown/links.md) -- links between files and IDs.
+- [Conditional content](markdown/conditional.md#if-variant) -- the use of
+  `variants`.
+- [Command line](builder/cli.md) -- the `build` command and the flags that change
+  document parameters.
+- [Publishing](builder/publish.md) -- the `confluence` and `google-docs`
+  parameters in use.
 
 [YAML]: https://yaml.org/
 
-[Markdown]: markdown.md
-
-[Builder]: builder/index.md
+[RFC 5646]: https://tools.ietf.org/html/rfc5646

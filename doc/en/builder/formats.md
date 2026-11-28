@@ -1,357 +1,421 @@
-# Output formats
+# Output formats {#output-formats}
 
-The builder supports these formats:
+Docbake builds one set of Markdown files into six output formats. This chapter
+shows what each output format writes and where the files go. It also lists the
+differences between the outputs, and the conditions for a reproducible build.
 
-`page`
+## Format comparison {#formats-comparison}
 
-:  A linear HTML page with all content.
+Select the output format by the use of the document:
 
-`site`
+- A reader opens one file in a browser and uses the search: `page`. Refer to [HTML
+  page and site](#html).
+- A web server shows one page for each source file: `site`. Refer to [HTML page
+  and site](#html).
+- A reader prints the document or gets it as one file: `pdf`. Refer to
+  [PDF](#pdf).
+- A reviewer edits the document in a word processor: `docx`. Refer to
+  [DOCX](#docx).
+- You change the Typst markup before the PDF build: `typst`. Refer to
+  [Typst](#typst).
+- A program reads the full document as plain Markdown: `markdown`. Refer to
+  [Markdown](#format-markdown).
+- Your team reads Confluence or Google Docs: the `publish` command. Refer to
+  [Publishing](publish.md).
 
-:  A set of HTML pages that shows the structure of the source document. Each `.md`
-   document becomes a separate page.
+Table: Commands and their results {#formats-table}
 
-`pdf`
+| Command              | Result                             | Profile      |
+| -------------------- | ---------------------------------- | ------------ |
+| `build -f page`      | One HTML file                      | `html`       |
+| `build -f site`      | One HTML file for each source file | `html`       |
+| `build -f pdf`       | One PDF file                       | `pdf`        |
+| `build -f typst`     | One `.typ` file                    | `pdf`        |
+| `build -f docx`      | One DOCX file                      | `docx`       |
+| `build -f markdown`  | One Markdown file                  | `markdown`   |
+| `publish confluence` | One Confluence page                | `confluence` |
+| `publish gdoc`       | One Google Docs document           | `docx`       |
 
-:  A PDF document. The [`typst`](https://typst.app/) typesetting system makes this
-   document.
+The profile is the name that `if-format` conditions and the `check -f` flag use.
+Refer to [Conditional content](../markdown/conditional.md#format-profiles).
 
-`typst`
+Only the `pdf` output format needs an external tool for the output file itself:
+Typst. Diagrams need their own tools. Refer to [External
+tools](../install.md#external-tools) in the chapter Installation.
 
-:  An intermediate Typst file (`.typ`). The builder does not run `typst compile`
-   for this format. To compile the file, give the theme font directory to Typst
-   with `typst compile --font-path <theme>/fonts` (see [Theme
-   fonts](config.md#theme-fonts)).
+The `-f` flag also accepts three other names: `html` for `page`, `html-multi`
+for `site`, and `docx-gdoc` for `docx`. For the rules of the `-o` flag, refer to
+[Select the output path](cli.md#cli-output-path) in the chapter Command line.
 
-`docx`
+The `build` command does not stop when a diagram tool fails. Refer to [Build a
+document](cli.md#build) in the chapter Command line.
 
-:  A DOCX document. The same renderer makes the DOCX file for `publish gdoc`. The
-   name `docx-gdoc` is an alias of `docx`.
+The examples in this chapter use the `handbook` project of the [Quick
+start](../quick-start.md): the root file `index.md` and the chapter file
+`first-day.md`. Run the commands in the `handbook` directory.
 
-`markdown`
+## HTML page and site {#html}
 
-:  A linear Markdown document with all content, after the builder processes all
-   `include` blocks. AI agents can use this format.
+The `page` and `site` output formats write HTML. They use the same theme and the
+`html` profile. The `page` output format puts the full document into one file.
+The `site` output format writes one page for each source file.
 
-:::note
-After `publish gdoc`, the Google Docs document contains a Google Docs table of
-contents. The page numbers in this table of contents are incorrect until you
-update it. To update the table of contents, click it in Google Docs. Then click
-the "Update table of contents" button.
-:::
+To see the result in a browser while you write, use the [`serve`
+command](cli.md#serve). For the fonts and the color modes of the pages, refer to
+[Themes](themes.md#default-theme).
 
-## Format-specific blocks
+### Single page {#formats-page}
 
-Some parts of the text must appear only in specified output profiles. For this
-purpose, use the conditional attributes of a fenced div:
-
-- `if-format="..."` -- a condition on the format.
-- `if-variant="..."` -- a condition on the document variant.
-
-~~~markdown
-:::{if-format="html confluence"}
-This block is visible only in HTML and Confluence.
-:::
-
-:::{if-variant="enterprise"}
-This block is visible only when the metadata contains variants: ["enterprise"].
-:::
-
-:::{if-format="html" if-variant="enterprise"}
-This block is visible only when both conditions are true.
-:::
+~~~
+$ docbake build -f page -i index.md -o out/handbook.html
 ~~~
 
-### Condition rules
+This command writes the file `out/handbook.html`. The file contains the text of
+all source files, the styles, the scripts, and the search index.
 
-- Spaces separate the values in `if-format`. The values use the OR rule.
-- Spaces separate the values in `if-variant`. The values use the OR rule.
-- Different attributes (`if-format` and `if-variant`) use the AND rule.
-- A block without conditional attributes is visible.
-- An empty `if-format` or `if-variant` value causes a build error.
-- An unknown format in `if-format` causes a build error.
+### Site {#formats-site}
 
-A hidden conditional block does not exist in the selected profile. The builder
-does not use it for rendering, the TOC, the search index, footnote placement,
-diagram checks, or asset copies.
-
-Conditional attributes are control attributes. They do not appear in the output
-(HTML, Markdown, DOCX, or Confluence).
-
-### Format names in `if-format`
-
-Conditions use only these names:
-
-- `html`
-- `pdf`
-- `docx`
-- `confluence`
-- `markdown`
-
-These names match the commands as follows:
-
-- `build -f page` and `build -f site` → `html`
-- `build -f pdf` and `build -f typst` → `pdf`
-- `build -f docx` → `docx`
-- `publish confluence` → `confluence`
-- `publish gdoc` → `docx`
-- `build -f markdown` → `markdown`
-- `check -f ...` uses the same profile names
-
-### Variants (`if-variant`)
-
-The document metadata (`variants`) gives the variants.
-
-~~~yaml
-variants: ["enterprise", "foo"]
+~~~
+$ docbake build -f site -i index.md -o out/site
 ~~~
 
-You can also set variants on the command line:
+This command writes these files:
 
-~~~bash
-docbake build -f page -i doc.md -o out.html \
-  --meta variants enterprise \
-  --meta variants foo
+~~~text
+out/site/
+  index.html
+  first-day.html
 ~~~
 
-The builder collects repeated `--meta variants ...` values into an array. The
-values in `variants` must be strings.
+Docbake makes the pages with these rules:
 
-> Note: Only the `if-format` and `if-variant` attributes control conditional
-> visibility. Classes such as `:::pdf` or `:::{.html .pdf}` are regular CSS
-> classes of a fenced div.
+- Each source file that has visible content becomes one page. A root file that
+  contains only an include block gives no page.
+- The path of a page is the path of its source file from the directory of the root
+  file. The extension is `.html`. So a root file with a name other than `index.md`
+  gives no `index.html`.
+- A source file that is not below the directory of the root file gets its path
+  from the base directory.
+- The headings of a page keep the levels that they have in the source file.
+- A link to another source file becomes a link to the page of that file.
+- Each page has its own footnotes. The footnote numbers start at 1 on each page.
 
-## HTML {#html}
+Each page has these navigation elements:
 
-The builder makes a single-page HTML document. This file contains all content,
-including the styles. The builder copies image files and other resources to the
-`static` subdirectory of the output directory. It also changes the links to
-these files in the HTML.
+- A sidebar with the tree of all pages. The title of a page is its first heading.
+  A page without headings shows its file name.
+- Links to the previous page and to the next page.
+- For a page below another page, the path from the top of the tree.
+- A list of the headings of the page, with the title "On this page". The built-in
+  theme shows this list only in a window that is wider than 1280 pixels.
 
-### HTML template
+The heading level in the [include block](../document.md#include) sets the
+position of a page in the tree. A file that you include with `##` goes below the
+last file that you included with `#`.
 
-The [Tera](https://keats.github.io/tera/) template engine makes the HTML page.
-The template is the `template.html` file in the [theme
-directory](config.md#theme-dir).
+:::tip
+Use the name `index.md` for the root file, and put some text into it. A web
+server then finds `index.html` as the start page.
+:::
 
-The template gets these variables:
+Docbake does not delete files from the output directory. If you rename or remove
+a source file, delete the output directory before the next build.
 
-`title`
-:  The document title from the metadata.
+### Document files and theme files {#formats-html-files}
 
-`subtitle`
-:  The document subtitle (if set).
+The `page` and `site` output formats can write two directories. For `site`, they
+are in the output directory. For `page`, they are next to the HTML file.
 
-`lang`
-:  The document language (for example, `en-US`). The default is `en`.
+`static`
+:  The files of the document: the images, the logo, and the other local files that
+   the visible text links to. Each file keeps its path from the [base
+   directory](../document.md#base-dir).
 
-`date`
-:  The document date (if set).
+`assets`
+:  The files of the theme: the `assets` directory of a custom theme, and the files
+   that the selected theme parameters need. The built-in theme writes this
+   directory only for `--theme-set web-fonts=bundled`. It then contains the font
+   files in `assets/fonts`.
 
-`authors`
-:  An array of document authors (if set).
+For example, the handbook gets the image `images/office.png` and the logo
+`assets/logo.svg`. The `site` build then writes these files:
 
-`abstract`
-:  The document abstract (if set), in HTML format.
-
-`abstract_title`
-:  The title of the abstract. The default is `Abstract`.
-
-`style`
-:  The content of the `style.css` file from the theme directory (if the file
-   exists). The template outputs it with the `| safe` filter because it contains
-   CSS code.
-
-`body`
-:  The rendered HTML code of the document body. The template outputs it with the `|
-   safe` filter.
-
-`toc`
-:  The table of contents as nested `<ul>/<li>` elements. The template outputs it
-   with the `| safe` filter.
-
-`front_matter`
-:  An object with all metadata from the YAML front matter of the document. If the
-   build uses `--meta` flags, this object contains their values.
-
-`asset_prefix`
-:  The relative path to the output root. For single-page HTML, it is an empty
-   string. For multi-page HTML, the builder calculates it for each page (for
-   example, `../`). Use it for links to files in the `assets/` directory of the
-   theme.
-
-`logo`
-:  The path to the document logo, relative to the output root (if the document has
-   a logo). Use it with `asset_prefix`, for example `{{ asset_prefix }}{{ logo }}`.
-   See [Logo](config.md#logo).
-
-`theme`
-:  The theme parameters, for example `theme.fonts.sans`. See [Theme
-   parameters](config.md#theme-parameters).
-
-### HTML template example
-
-~~~html
-<!DOCTYPE html>
-<html lang="{{ lang }}">
-<head>
-  <meta charset="utf-8" />
-  <title>{{ title }}</title>
-  <style>{{ style | safe }}</style>
-</head>
-<body>
-  {% if title %}
-  <header>
-    <h1 class="title">{{ title }}</h1>
-    {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
-  </header>
-  {% endif %}
-
-  <nav id="toc" role="doc-toc">
-    {{ toc | safe }}
-  </nav>
-
-  <main>
-    {{ body | safe }}
-  </main>
-</body>
-</html>
+~~~text
+out/site/
+  index.html
+  first-day.html
+  static/
+    assets/
+      logo.svg
+    images/
+      office.png
 ~~~
 
-### Table of contents
+All links from the HTML files to these directories are relative. To publish the
+result, copy the HTML files together with the two directories.
 
-The builder makes the table of contents from all document headings, including
-the headings from included files. Headings with the `.unlisted` class are not in
-the table of contents. Headings with the `.unnumbered` class are in the table of
-contents, but they have no numbers.
+### Table of contents and search {#formats-html-toc}
 
-### Syntax highlighting
+In the `page` output format, the sidebar shows the table of contents of the full
+document. In the `site` output format, the "On this page" list shows the
+headings of one page. To remove a heading from these lists, refer to
+[Headings](../markdown/text.md#headings) in the chapter Text.
 
-In HTML output, the builder highlights code blocks that specify a language. Each
-syntax token is a `<span>` element with `hl-` classes, one class for each part
-of the scope name of the token. For example, a line comment in Rust has the
-classes `hl-comment hl-line hl-double-slash hl-rust`. The `style.css` file of
-the theme sets the colours of these classes.
+The header of each page has a search field. The search finds sections by their
+heading, by their caption, and by their text. In the `site` output format, the
+search finds sections on all pages. To go to the search field, press `/`.
 
-### Colour modes
+### Diagrams in HTML {#formats-html-diagrams}
 
-The default theme has a light mode and a dark mode. The button in the page
-header changes the mode. The browser keeps the last selection in local storage
-under the `docbake-theme` key. If there is no stored selection, the page uses
-the colour mode of the system.
+Docbake renders PlantUML, D2, Draw.io, and Typst diagrams during the build. It
+puts each result into the HTML file as inline SVG, so diagrams add no files to
+the output directory. The browser of the reader renders Mermaid diagrams. Refer
+to [Mermaid in HTML, PDF, and DOCX](../markdown/diagrams.md#mermaid-pdf) in the
+chapter Diagrams.
 
-The templates set the `data-theme` attribute of the `<html>` element to `light`
-or `dark`. The `style.css` file defines the colours of each mode as CSS custom
-properties. In dark mode, diagrams stay on a light panel.
-
-### Footnotes
-
-The builder collects footnotes at the end of the document in a `<div
-class="footnotes">` block. Each footnote has a back link to the place where the
-text uses it.
+The pages load their fonts and two script libraries from the internet. Refer to
+[Reproducible output](#formats-reproducible).
 
 ## PDF {#pdf}
 
-The builder makes a PDF through an intermediate Typst representation. First, the
-builder translates the document content to Typst markup. Then it makes the final
-`.typ` file from the template. Then it runs the external command `typst compile`
-to make the PDF.
+The `pdf` output format writes one PDF file. Docbake makes the PDF with the
+[Typst](https://typst.app/) typesetting system. The `typst` command must be in
+`PATH`. Refer to [External tools](../install.md#external-tools) in the chapter
+Installation.
 
-PDF output needs `typst` installed and available in `PATH` (see
-[Installation](index.md#installation)).
-
-The builder runs `typst compile` with `--font-path` set to the `fonts/`
-directory of the theme (see [Theme fonts](config.md#theme-fonts)).
-
-### PDF template
-
-The [Tera](https://keats.github.io/tera/) template engine also processes the PDF
-template. The result is Typst markup, not HTML.
-
-The template gets the same metadata variables as HTML (`title`, `subtitle`,
-`lang`, `date`, `author`, `version`, and more). It also gets these variables:
-
-`body`
-:  The rendered Typst code of the document body. The template outputs it with the
-   `| safe` filter.
-
-`lang`
-:  The language code without the region, for example `en`. The default is `en`.
-
-`region`
-:  The region code (if set in the metadata), for example `US`.
-
-`asset_prefix`
-:  The relative path to the output root. For PDF, it is always an empty string.
-
-`logo`
-:  The path to the document logo, relative to the output root (if the document has
-   a logo). See [Logo](config.md#logo).
-
-`theme`
-:  The theme parameters, for example `theme.fonts.serif`. See [Theme
-   parameters](config.md#theme-parameters).
-
-The `template.typ` template sets the fonts, colors, resource paths, and other
-design parameters. To make your own design, export the built-in theme with the
-`docbake init-theme` command. Then edit the file.
-
-### PDF template example
-
-~~~typst {.as-code}
-#set page(paper: "a4", margin: 2cm)
-#set text(lang: "{{ lang | default(value="en") }}", size: 11pt)
-
-{% if title %}
-#align(center, text(size: 22pt, weight: "bold", "{{ title }}"))
-{% endif %}
-{% if author %}
-#align(center, text(size: 12pt, "{{ author }}"))
-{% endif %}
-
-{{ body | safe }}
+~~~
+$ docbake build -f pdf -i index.md -o out/handbook.pdf
 ~~~
 
-### PDF output details
+This command writes `out/handbook.pdf` and no other files.
 
-- Footnotes appear at the bottom of the applicable page. This is the standard
-  behavior of Typst `#footnote[...]`.
-- The builder ignores inline HTML. Use only Markdown markup.
-- The builder translates links to labels in the document to Typst links to labels
-  (`#link(<label>)[...]`). If the label does not exist, the link is plain text.
-- Table and diagram captions become `#figure(caption: [...])`.
-- Code block captions (`Listing:`) become `#figure(kind: raw, caption: [...])`.
-  Their numbers are separate from the numbers of tables and figures. Their prefix
-  is "Listing" (or the equivalent word for the document language).
-- Code blocks become `#raw()` calls with the language.
+Figure: The steps of a PDF build {#formats-pdf-steps}
 
-## Confluence {#confluence}
-
-The `publish confluence` command uses the `confluence` profile.
-
-In Confluence output, the builder adds the native table of contents (TOC) macro
-at the start of the page.
-
-The first visible node of the final document can be a fenced div admonition with
-the `warning`, `caution`, or `important` class. The builder determines this node
-after it expands `include` and applies `if-format` and `if-variant`. In this
-case, the builder puts this block before the TOC.
-
-Thus you can put a critical warning at the top of the page:
-
-~~~markdown
-:::{.warning if-format="confluence"}
-This page is generated automatically.
-:::
+~~~plantuml
+@startuml
+left to right direction
+rectangle "Markdown\nfiles" as md
+rectangle "Typst markup\nof the text" as body
+rectangle "Full\n.typ file" as typ
+rectangle "PDF\nfile" as pdf
+md --> body : Docbake
+body --> typ : template.typ
+typ --> pdf : typst compile
+@enduml
 ~~~
+
+A PDF build has these steps:
+
+1. Docbake translates the text of the document to Typst markup.
+2. Docbake puts this markup into the `template.typ` template of the theme. The
+   result is the full `.typ` file. Refer to [PDF
+   template](theme-dev.md#pdf-template) in the chapter Custom themes.
+3. Docbake writes the `.typ` file and the document files to a temporary directory.
+4. Docbake runs `typst compile` and gives the fonts of the theme to Typst. Refer to
+   [Fonts in each output format](themes.md#theme-fonts) in the chapter Themes.
+5. Typst writes the PDF file to the output path.
+
+If the `typst` command is not in `PATH`, the build stops with this message:
+
+~~~
+$ docbake build -f pdf -i index.md -o out/handbook.pdf
+Error: failed to start `typst compile`
+
+Caused by:
+    No such file or directory (os error 2)
+~~~
+
+## Typst {#typst}
+
+The `typst` output format writes the `.typ` file of a PDF build and stops before
+the `typst compile` step. Use it to examine or to change the Typst markup, or to
+compile the PDF on another computer.
+
+~~~
+$ docbake build -f typst -i index.md -o out/typst
+~~~
+
+For this output format, the `-o` flag always gives a directory. The command
+writes `out/typst/index.typ`. The output directory can contain more files:
+
+- The `.typ` file has the name of the root file. It contains the PlantUML,
+  Mermaid, D2, and Typst diagrams as SVG text.
+- A `static` directory contains the images of the document, as for HTML output.
+- An `assets` directory contains the static files of the theme, if the theme has
+  an `assets` directory. Refer to [Static
+  assets](theme-dev.md#custom-themes-assets) in the chapter Custom themes.
+- Each Draw.io diagram is a PDF file next to the `.typ` file, for example
+  `drawio-0.pdf`.
+
+To make the PDF file, run `typst compile out/typst/index.typ`. The output
+directory does not contain the fonts of the theme. To give them to Typst, refer
+to [Fonts in each output format](themes.md#theme-fonts) in the chapter Themes.
+
+## DOCX {#docx}
+
+The `docx` output format writes one DOCX file for Microsoft Word and compatible
+programs. The file contains all images and diagrams.
+
+~~~
+$ docbake build -f docx -i index.md -o out/handbook.docx
+~~~
+
+The `publish gdoc` command uses the same renderer. So `build -f docx` shows you
+the document that Docbake sends to Google Docs. Refer to [Google
+Docs](publish.md#google-docs) in the chapter Publishing.
+
+The DOCX file has these properties:
+
+Styles
+:  Each element has a named style, for example `Title`, `Heading1`, `Caption`,
+   `CodeBlock`, `Quote`, or `DataTable` for tables. To change the page size, the
+   fonts, and the colors, refer to [DOCX styles](theme-dev.md#docx-styles) in the
+   chapter Custom themes.
+
+Table of contents
+:  The table of contents is a field of the word processor. Each entry shows the
+   page number 1 until you update the field in the word processor.
+
+Diagrams and images
+:  Docbake renders each diagram to PNG and converts an SVG logo to PNG. For SVG
+   image files, refer to [Images](../markdown/images.md#images-formats).
+
+Fonts
+:  The file refers to fonts by name and contains no font files. Refer to [Fonts in
+   each output format](themes.md#theme-fonts) in the chapter Themes.
+
+Document properties
+:  The title of the document, and a custom property `Version`.
 
 ## Markdown {#format-markdown}
 
-The Markdown format makes one Markdown file. The builder expands all
-`:::include` directives, rewrites links, collects footnotes, and normalizes
-heading levels. Use this format to debug a document, or to export a document to
-systems that use plain Markdown.
+The `markdown` output format writes the full document as one Markdown file. Use
+it to see the document after Docbake joins the source files. You can also give
+the file to a program that reads plain Markdown.
 
 ~~~
-$ docbake build -f markdown -i doc/en/index.md -o target/doc-out/ -b doc
+$ docbake build -f markdown -i index.md -o out/handbook.md
 ~~~
+
+Docbake makes these changes to the source text:
+
+- It replaces each include block with the text of the included files.
+- It removes the front matter.
+- It moves each heading to the level that the include block sets.
+- It gives each heading an explicit identifier (ID).
+- It changes each link to another source file into a link to an ID.
+- It moves all footnote definitions to the end of the file.
+- It removes the blocks that are hidden for the `markdown` profile.
+- It changes each image path to a path from the base directory.
+- It formats the text with the rules of the [`fmt` command](cli.md#fmt).
+
+For example, `first-day.md` has the link `[welcome page](index.md#welcome)`. In
+the output file, this link is `[welcome page](#welcome)`.
+
+Other parts of the text stay as they are in the source:
+
+- Docbake does not render diagrams. A diagram code block stays a code block, and a
+  link to a diagram file stays an image link. So this output format needs no
+  diagram tools.
+- Docbake does not copy image files.
+- Inline HTML stays in the text.
+- A conditional block that is visible keeps its `if-format` and `if-variant`
+  attributes.
+- A footnote keeps its label.
+
+:::note
+If two source files use the same footnote label, the output contains two
+definitions with this label. Use labels that are unique in the document when you
+build this output format.
+:::
+
+## Differences between the outputs {#formats-differences}
+
+Each syntax chapter shows how its element differs between the outputs, directly
+after the example. This list has the differences that belong to the full
+document:
+
+HTML
+:  The page header shows the title. There is no title page. Headings have no
+   numbers. The table of contents has all heading levels.
+
+PDF
+:  The document starts with a title page and a table of contents with three heading
+   levels. Headings have numbers, for example `1.2.1.` The page header shows the
+   logo and the title. The page footer shows the version and the page number.
+
+DOCX
+:  The document starts with a title page and a table of contents with three heading
+   levels. Headings have no numbers. The page header and the page footer are the
+   same as in PDF output. A document without the `title` parameter has no title
+   page.
+
+Confluence
+:  The page starts with the table of contents macro of Confluence. Refer to
+   [Confluence](publish.md#confluence) in the chapter Publishing.
+
+Markdown
+:  The file has no title page and no table of contents.
+
+The title page shows the logo, the title, the subtitle, the version, the date,
+and the author. Docbake reads these values from the [document
+parameters](../document.md#document-parameters). A value that the document does
+not set is missing on the title page.
+
+For the differences of one element, refer to these sections:
+
+- [Captions](../markdown/links.md#captions) -- position and numbers.
+- [Footnotes](../markdown/links.md#footnotes) -- end of the document or bottom of
+  the page.
+- [Inline HTML](../markdown/text.md#inline-html) -- HTML tags in each output.
+- [Links in the document](../markdown/links.md#document-links) -- links that
+  become plain text.
+- [Images](../markdown/images.md#images-formats) -- SVG image files in DOCX
+  output.
+- [Mermaid in HTML, PDF, and DOCX](../markdown/diagrams.md#mermaid-pdf) -- the
+  renderer for each output.
+
+## Reproducible output {#formats-reproducible}
+
+Two builds give the same output files when these items are the same: the source
+files, the Docbake version, the theme with its theme parameters, and the
+versions of the diagram tools. This is true for the output formats `page`,
+`site`, `typst`, `docx`, and `markdown`.
+
+A PDF file contains its creation time, so two builds give different files. To
+get the same PDF file, set the `SOURCE_DATE_EPOCH` environment variable to a
+fixed time before each build. Typst reads this variable.
+
+~~~
+$ SOURCE_DATE_EPOCH=1700000000 docbake build -f pdf -i index.md -o out/handbook.pdf
+~~~
+
+Docbake reads a rendered diagram from the artifact cache when the diagram source
+is the same. A new version of a diagram tool does not change a cached diagram.
+Refer to [Artifact cache](cli.md#cache) in the chapter Command line.
+
+The `build` and `check` commands open no network connection. The `publish`
+command and the `auth gdoc` command connect to the Confluence server or to
+Google.
+
+A PDF file, a DOCX file, and a Markdown file need no network when a reader opens
+them. An HTML page of the built-in theme loads these resources in the browser of
+the reader:
+
+- The fonts, from Google Fonts. With `--theme-set web-fonts=bundled`, the page
+  uses the font files in `assets/fonts`.
+- The Fuse.js library for the search, version 6.6.2, from the jsDelivr content
+  delivery network (CDN).
+- The Mermaid library, from the same CDN, only on a page with a Mermaid diagram.
+  The page asks for the latest version. So the look of a Mermaid diagram can
+  change after the build.
+
+## Related topics {#formats-related}
+
+- [Command line](cli.md) -- the `build` command and the output path.
+- [Conditional content](../markdown/conditional.md#if-format) -- text that only
+  some output formats show.
+- [Publishing](publish.md) -- Confluence and Google Docs.
+- [Themes](themes.md) -- theme selection, fonts, and color modes.
+- [Custom themes](theme-dev.md#templates) -- the templates of the HTML and PDF
+  output formats.
