@@ -172,6 +172,7 @@ fn split_lang_tag(value: &str) -> (String, Option<String>) {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+    use std::process::Command;
 
     use serde_json::Map as JsonMap;
 
@@ -239,6 +240,50 @@ mod tests {
             let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(output.status.success(), "{set}: {stderr}");
             assert!(!stderr.contains("unknown font family"), "{set}: {stderr}");
+        }
+    }
+
+    /// Puts an admonition after a varied number of filler paragraphs, so
+    /// that for some counts the title bar falls at the bottom of a page.
+    /// The title bar and the body must be on the same page.
+    #[test]
+    fn default_theme_pdf_keeps_admonition_title_with_body() {
+        if which::which("typst").is_err() {
+            eprintln!("skipping admonition title test: typst not found on PATH");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let theme = Theme::resolve(None, &[]).unwrap();
+        let context =
+            build_template_context(&JsonMap::new(), None, &theme.parameters().unwrap()).unwrap();
+        let template = theme.template_for(OutputFormat::Pdf).unwrap();
+        let fonts = theme.font_dir().unwrap().unwrap();
+        let page = |label: &str, input: &Path| -> String {
+            let output = Command::new("typst")
+                .args(["query", "--font-path"])
+                .arg(fonts.path())
+                .arg(input)
+                .arg(format!("<{label}>"))
+                .args(["--field", "value", "--one"])
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        };
+        for n in 29..=33 {
+            let mut body = "Filler paragraph.\n\n".repeat(n);
+            body.push_str(
+                "#admonition(\"note\", [Note #context [#metadata(here().page()) <t>]])\
+                 [Body #context [#metadata(here().page()) <b>]]\n",
+            );
+            let typst = render_pdf_template(&template, &context, &body).unwrap();
+            let input = dir.path().join(format!("adm{n}.typ"));
+            std::fs::write(&input, typst).unwrap();
+            assert_eq!(page("t", &input), page("b", &input), "filler count {n}");
         }
     }
 }

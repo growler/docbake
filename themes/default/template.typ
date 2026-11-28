@@ -113,21 +113,24 @@
     radius: (right: 4pt),
     fill: bg,
     clip: true,
-    stack(dir: ttb,
-      // Title bar
+    {
+      // Title bar. Sticky keeps it on the same page as the body.
       block(
         width: 100%,
         inset: (x: 10pt, y: 7pt),
+        below: 0pt,
+        sticky: true,
         fill: accent.lighten(85%),
         text(font: font-sans, weight: "bold", size: fontsize, fill: accent, title),
-      ),
+      )
       // Body
       block(
         width: 100%,
         inset: (x: 10pt, y: 8pt),
+        above: 0pt,
         body,
-      ),
-    ),
+      )
+    },
   )
 }
 
