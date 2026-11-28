@@ -209,9 +209,9 @@ the "Update table of contents" button.
 :::warning
 The `publish gdoc` command does not stop when a diagram tool fails. The document
 then shows the text `[Diagram rendering error: ...]` in the place of the
-diagram. Mermaid diagrams in this output need the Mermaid CLI (`mmdc`), and
-`check -f docx` does not find a missing `mmdc`. Refer to [Command
-line](cli.md#check).
+diagram. Mermaid diagrams in this output need the Mermaid CLI (`mmdc`). Run
+`check -f docx` before you publish. It fails if `mmdc` is not in `PATH`. Refer
+to [Command line](cli.md#check).
 :::
 
 ### Set the target document {#publishing-gdoc-target}

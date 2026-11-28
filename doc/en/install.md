@@ -242,9 +242,9 @@ Install the Mermaid CLI with a package manager, for example `brew install
 mermaid-cli` or `npm install -g @mermaid-js/mermaid-cli`.
 
 :::warning
-The `check` command does not tell you that `mmdc` is not installed. Before you
-build DOCX output with Mermaid diagrams, make sure that `mmdc` is in `PATH`.
-Refer to [Command line](builder/cli.md#check).
+The `build -f docx` command does not stop when `mmdc` is not installed. Run
+`check -f docx` before the build. It fails if `mmdc` is not in `PATH`. Refer to
+[Command line](builder/cli.md#check).
 :::
 
 ### D2 {#install-d2}

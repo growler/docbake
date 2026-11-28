@@ -112,8 +112,8 @@ PDF
 DOCX
 :   Docbake renders the diagram to PNG with `mmdc`. There is no built-in renderer
     for PNG. Without `mmdc`, the document contains an error message in place of the
-    diagram, and `check -f docx` does not find this. The same applies to Google
-    Docs.
+    diagram. `check -f docx` fails if `mmdc` is not in `PATH`. The same applies
+    to Google Docs.
 
 Confluence
 :   Docbake renders the diagram as for PDF output.

@@ -975,6 +975,18 @@ pub(crate) fn visible_asset_targets_for_profile(
     Ok(visible_assets)
 }
 
+/// Render a Mermaid diagram the same way the build for `format` does.
+/// DOCX embeds PNG, which only `mmdc` renders; the other formats use SVG
+/// with the built-in renderer as fallback.
+fn check_render_mermaid(format: CheckFormat, mmdc: Option<&str>, src: &str) -> Result<Vec<u8>> {
+    if matches!(format, CheckFormat::Docx) {
+        crate::diagram::render_mermaid_png(mmdc, src)
+            .map_err(|e| anyhow!("DOCX renders Mermaid only with mmdc: {e}"))
+    } else {
+        crate::diagram::render_mermaid_svg_auto(mmdc, src, None).map(|s| s.into_bytes())
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn check_command(
     logger: &DebugDumper,
@@ -1088,9 +1100,13 @@ fn check_command(
             crate::diagram::DiagramType::Mermaid => {
                 let themed =
                     crate::diagram::apply_mermaid_theme(&src, diagram_themes.mermaid.as_deref());
-                crate::diagram::cached_render_bytes(cache, themed.as_bytes(), "mermaid.svg", || {
-                    crate::diagram::render_mermaid_svg_auto(None, &themed, None)
-                        .map(|s| s.into_bytes())
+                let tag = if matches!(format, CheckFormat::Docx) {
+                    "mermaid.png"
+                } else {
+                    "mermaid.svg"
+                };
+                crate::diagram::cached_render_bytes(cache, themed.as_bytes(), tag, || {
+                    check_render_mermaid(format, None, &themed)
                 })
                 .map(|_| ())
             }
@@ -1463,5 +1479,24 @@ mod tests {
             assert_eq!(err.to_string(), "1 diagram failed to render", "{name}");
             assert!(output.exists(), "{name}");
         }
+    }
+
+    /// `check -f docx` renders Mermaid to PNG with `mmdc` only, as the
+    /// DOCX build does. Without `mmdc` the check fails; HTML falls back to
+    /// the built-in SVG renderer.
+    #[test]
+    fn check_mermaid_docx_requires_mmdc() {
+        use crate::cli::CheckFormat;
+        let missing = "/nonexistent/mmdc";
+        let src = "flowchart LR; A-->B";
+        let err = super::check_render_mermaid(CheckFormat::Docx, Some(missing), src)
+            .expect_err("docx without mmdc");
+        assert!(
+            err.to_string()
+                .starts_with("DOCX renders Mermaid only with mmdc:"),
+            "{err}"
+        );
+        super::check_render_mermaid(CheckFormat::Html, Some(missing), src)
+            .expect("html falls back to the built-in renderer");
     }
 }

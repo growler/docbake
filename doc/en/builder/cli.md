@@ -470,22 +470,18 @@ Syntax Error? (Assumed diagram type: sequence)
 Error: aborting due to 1 diagram error
 ~~~
 
-The command renders the diagrams in the same way for each profile:
+The command renders the diagrams as follows:
 
 - It runs PlantUML, D2, Typst, and Draw.io for the diagrams of these types. If one
   of these tools is not installed, the message is `cannot find binary path`.
-- It renders a Mermaid diagram with the Mermaid CLI (`mmdc`). If `mmdc` is not
-  installed, it uses the built-in renderer of Docbake.
+- For the `docx` profile, it renders a Mermaid diagram to PNG with the Mermaid
+  CLI (`mmdc`), as DOCX output and `publish gdoc` do. If `mmdc` is not
+  installed, the message is `DOCX renders Mermaid only with mmdc: cannot find
+  binary path`.
+- For the other profiles, it renders a Mermaid diagram with `mmdc`. If `mmdc` is
+  not installed, it uses the built-in renderer of Docbake.
 - It does not render a diagram that is in the artifact cache. To render all
   diagrams again, add `--no-cache`.
-
-:::warning
-The `check` command does not find a missing `mmdc`. DOCX output and `publish
-gdoc` render Mermaid diagrams only with `mmdc`. Without it, `check -f docx`
-passes, and the DOCX file shows an error message for each Mermaid diagram. Refer
-to [Mermaid in HTML, PDF, and DOCX](../markdown/diagrams.md#mermaid-pdf) in the
-chapter Diagrams.
-:::
 
 The command accepts `-b`, `--meta`, `--meta-drop`, and `--meta-file`. The
 `variants` document parameter changes the blocks that are visible. Run `check`
