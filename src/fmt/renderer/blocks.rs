@@ -506,7 +506,8 @@ impl MarkdownFmtRenderer {
             self.render_inline_children(out, arena, term_ref, source)?;
             out.push('\n');
 
-            if !tight && !definitions.is_empty() {
+            let has_definitions = !definitions.is_empty();
+            if !tight && has_definitions {
                 out.push('\n');
             }
 
@@ -572,7 +573,12 @@ impl MarkdownFmtRenderer {
                     }
                 }
             }
-            out.push('\n');
+            let next_is_term = children
+                .get(index)
+                .is_some_and(|next| rushdown::matches_extension_kind!(arena, *next, Term));
+            if has_definitions || !next_is_term {
+                out.push('\n');
+            }
         }
 
         Ok(())

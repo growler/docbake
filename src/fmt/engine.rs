@@ -243,6 +243,18 @@ mod tests {
     }
 
     #[test]
+    fn keeps_consecutive_terms_together() -> Result<()> {
+        for src in [
+            "Apple\nPear\n: A fruit.\n",
+            "Apple\nPear\n\n: A fruit.\n\nPlum\n\n: Another.\n",
+        ] {
+            let formatted = super::format_markdown(src)?;
+            assert_eq!(formatted, src);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn keeps_sparse_definition_list_spacing() -> Result<()> {
         let src = "Term\n\n:  Definition\n\n    ```\n    code example\n    ```\n";
         let formatted = super::format_markdown(src)?;
