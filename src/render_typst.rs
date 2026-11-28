@@ -288,6 +288,9 @@ impl TypstRenderer {
                 if let Some(adm_type) = crate::admonition_type(&classes) {
                     self.render_admonition(out, context, node_ref, adm_type)?;
                 } else {
+                    if let Some(id) = arena[node_ref].attributes().get("id") {
+                        writeln!(out, "#metadata(none) <{}>", id.str(source))?;
+                    }
                     for child in arena[node_ref].children(arena) {
                         self.render_block(out, context, child)?;
                     }
@@ -539,6 +542,12 @@ impl TypstRenderer {
             (Self::admonition_default_title(adm_type).to_string(), false)
         };
 
+        // Label the title heading with its explicit id, if it has one.
+        if skip_first {
+            if let Some(id) = arena[children[0]].attributes().get("id") {
+                writeln!(out, "#metadata(none) <{}>", id.str(source))?;
+            }
+        }
         write!(
             out,
             "#admonition(\"{}\", \"{}\")[",

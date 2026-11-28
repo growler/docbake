@@ -792,4 +792,38 @@ mod tests {
             .contains("Result Admonition text."));
         Ok(())
     }
+
+    #[test]
+    fn admonition_title_keeps_explicit_id() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("doc/index.md"),
+            "# Root\n\n[t](#tipid)\n\n:::tip\n## Tip {#tipid}\n\nText.\n:::\n",
+        );
+
+        let prepared = prepare_document(
+            &DebugDumper::new(false),
+            root,
+            &root.join("doc/index.md"),
+            Some("test"),
+            BrokenLinkMode::Error,
+        )?;
+        let profile = html_profile();
+        let html = build_html_document(
+            "{{ body }}",
+            &tera::Context::new(),
+            &prepared,
+            &profile,
+            "",
+            &Cache::new(None, true)?,
+            &DiagramThemes::default(),
+        )?;
+
+        assert!(
+            html.contains("<p class=\"admonition-title\" id=\"tipid\">Tip</p>"),
+            "{html}"
+        );
+        Ok(())
+    }
 }

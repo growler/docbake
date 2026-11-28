@@ -395,7 +395,14 @@ impl<W: TextWrite> RenderNode<W> for SharedFormatFencedDivHtmlRenderer<W> {
                 if let Some(first_child) = arena[node_ref].children(arena).next() {
                     if matches!(arena[first_child].kind_data(), KindData::Heading(_)) {
                         let title_html = heading_text_html(arena, first_child, source);
-                        w.write_str("<p class=\"admonition-title\">")?;
+                        w.write_str("<p class=\"admonition-title\"")?;
+                        if let Some(id) = arena[first_child].attributes().get("id") {
+                            w.write_str(" id=\"")?;
+                            let escaped = escape_html(id.bytes(source));
+                            w.write_str(std::str::from_utf8(&escaped).unwrap_or_default())?;
+                            w.write_str("\"")?;
+                        }
+                        w.write_str(">")?;
                         w.write_str(&title_html)?;
                         w.write_str("</p>\n")?;
                         ctx.insert(self.skip_heading_key, first_child);

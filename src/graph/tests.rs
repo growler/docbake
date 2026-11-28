@@ -2191,3 +2191,45 @@ fn typst_text_resolves_backslash_escapes_and_entities() {
 
     assert!(rendered.contains("\\*x\\* © ©"), "{rendered}");
 }
+
+#[test]
+fn typst_labels_admonition_title_and_plain_fenced_div() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        concat!(
+            "# Doc\n\n[t](#tipid) [b](#boxid)\n\n",
+            ":::tip\n## Tip {#tipid}\n\nText.\n:::\n\n",
+            ":::{#boxid}\nBox text.\n:::\n",
+        ),
+    );
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let rendered = crate::render_typst::TypstRenderer::new(
+        root.to_path_buf(),
+        Default::default(),
+        None,
+        None,
+        None,
+        RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
+    )
+    .render_document(&prepared, &DebugDumper::new(false))
+    .unwrap();
+
+    assert!(
+        rendered.contains("#metadata(none) <tipid>\n#admonition(\"tip\", \"Tip\")["),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("#metadata(none) <boxid>\nBox text."),
+        "{rendered}"
+    );
+}
