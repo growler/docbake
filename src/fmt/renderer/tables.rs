@@ -230,7 +230,7 @@ impl MarkdownFmtRenderer {
         for cell in arena[row_ref].children(arena) {
             let mut text = String::new();
             self.render_pipe_cell_inline_children(&mut text, arena, cell, source)?;
-            row.push(text.trim().to_string());
+            row.push(escape_cell_pipes(text.trim()));
         }
         Ok(row)
     }
@@ -796,6 +796,25 @@ impl MarkdownFmtRenderer {
     }
 }
 
+/// Escapes each `|` of a pipe-table cell that splits the cell on re-parse.
+///
+/// The table parser removes the `\` of `\|` before it parses the cell
+/// inlines, so a code span gets a bare `|`. Text keeps its source `\|`.
+/// The parser reads `\` and the next character as a pair, so a `|` after
+/// an even number of `\` is a cell delimiter and gets one more `\`.
+fn escape_cell_pipes(cell: &str) -> String {
+    let mut out = String::with_capacity(cell.len());
+    let mut backslashes = 0;
+    for c in cell.chars() {
+        if c == '|' && backslashes % 2 == 0 {
+            out.push('\\');
+        }
+        backslashes = if c == '\\' { backslashes + 1 } else { 0 };
+        out.push(c);
+    }
+    out
+}
+
 /// Returns true when the previous sibling is a `Text` with
 /// `HARD_LINE_BREAK`.
 fn follows_hard_break(arena: &Arena, node_ref: NodeRef) -> bool {
@@ -1261,6 +1280,27 @@ mod tests {
                 .any(|line| line.starts_with("---") && !line.contains('|')),
             "unexpected solid dash rule in pipe-table output: {out:?}"
         );
+    }
+
+    /// An escaped pipe in a code span in a pipe table cell keeps its
+    /// backslash, also in emphasis, strong, and link, and after `\\`.
+    /// The cell does not split on re-parse.
+    #[test]
+    fn pipe_cell_code_span_keeps_escaped_pipe() {
+        let cells = [
+            "`a\\|b`",
+            "*`a\\|b`*",
+            "**`a\\|b`**",
+            "[`a\\|b`](#t)",
+            "`a\\\\\\|b`",
+            "a\\|b",
+        ];
+        for cell in cells {
+            let src = format!("| A | B |\n|---|---|\n| {cell} | x |\n");
+            let out = fmt(&src);
+            assert!(out.contains(cell), "escaped pipe lost: {out:?}");
+            assert_eq!(fmt(&out), out, "second pass changed output");
+        }
     }
 
     /// With-header multiline table round-trips through format_markdown.
