@@ -979,3 +979,11 @@ fn prefetch_collects_diagram_in_definition_body() {
     let in_definition = diagram_jobs(&format!("Term\n: Text.\n\n  {indented}"));
     assert_eq!(in_definition, top_level);
 }
+
+#[test]
+fn text_resolves_backslash_escapes_and_entities() {
+    let part = render_parts("\\*x\\* &copy; &#169;\n").unwrap();
+    let document = part("word/document.xml");
+    assert!(document.contains(">*x* ©</w:t>"), "{document}");
+    assert!(document.contains("> ©</w:t>"), "{document}");
+}

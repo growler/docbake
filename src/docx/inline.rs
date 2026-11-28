@@ -17,7 +17,7 @@ impl<'a> DocxRenderer<'a> {
         let source = context.source;
         let runs = match arena[node_ref].kind_data() {
             KindData::Text(text) => {
-                let content = text.value().str(source);
+                let content = text.value().value(source);
                 // A link with no text has one empty text node. It gives no
                 // run, so that the link stays without text.
                 let mut runs = Vec::new();
@@ -134,7 +134,7 @@ impl<'a> DocxRenderer<'a> {
         for child in arena[node_ref].children(arena) {
             match arena[child].kind_data() {
                 KindData::Text(t) => {
-                    text.push_str(&t.value().str(source));
+                    text.push_str(&t.value().value(source));
                     if t.has_qualifiers(TextQualifier::SOFT_LINE_BREAK) {
                         text.push(' ');
                     } else if t.has_qualifiers(TextQualifier::HARD_LINE_BREAK) {
@@ -179,7 +179,7 @@ impl<'a> DocxRenderer<'a> {
         for child in arena[node_ref].children(arena) {
             match arena[child].kind_data() {
                 KindData::Text(text) => {
-                    buf.push_str(&text.value().str(source));
+                    buf.push_str(&text.value().value(source));
                     if text.has_qualifiers(TextQualifier::SOFT_LINE_BREAK) {
                         buf.push(' ');
                     } else if text.has_qualifiers(TextQualifier::HARD_LINE_BREAK) {

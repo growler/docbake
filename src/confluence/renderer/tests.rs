@@ -341,3 +341,21 @@ fn listed() {}
         );
     }
 }
+
+#[test]
+fn text_resolves_backslash_escapes_and_entities() {
+    let tmp = TempDir::new().unwrap();
+    let base_dir = tmp.path().to_path_buf();
+    let source = base_dir.join("index.md");
+    write_text(
+        &source,
+        "\\*x\\* &copy; &#169;\n\n![\\*alt\\* &copy;](a.png)\n",
+    );
+    write_bytes(&base_dir.join("a.png"), b"image");
+
+    let prepared = build_prepared(&base_dir, &source);
+    let rendered = render_document(&prepared, &base_dir);
+
+    assert!(rendered.body.contains("*x* © ©"), "{}", rendered.body);
+    assert!(rendered.body.contains("*alt* ©"), "{}", rendered.body);
+}

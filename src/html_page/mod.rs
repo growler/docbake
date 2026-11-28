@@ -638,6 +638,28 @@ mod tests {
     }
 
     #[test]
+    fn toc_resolves_backslash_escapes_and_entities() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        write(
+            &root.join("doc/index.md"),
+            "# \\*x\\* &copy; &#169; &lt;b&gt;\n",
+        );
+
+        let prepared = prepare_document(
+            &DebugDumper::new(false),
+            root,
+            &root.join("doc/index.md"),
+            Some("test"),
+            BrokenLinkMode::Error,
+        )
+        .unwrap();
+
+        let toc = build_toc(prepared.graph(), &html_profile()).unwrap();
+        assert!(toc.contains("*x* © © &lt;b&gt;"), "{toc}");
+    }
+
+    #[test]
     fn renders_endnotes_for_single_page_html() -> Result<()> {
         let temp = TempDir::new()?;
         let root = temp.path();

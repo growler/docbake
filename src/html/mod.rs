@@ -52,7 +52,7 @@ pub(crate) fn heading_text_html(arena: &Arena, node_ref: NodeRef, source: &str) 
             return Ok(WalkStatus::Continue);
         }
         match arena[child_ref].kind_data() {
-            KindData::Text(value) => html.push_str(&html_escape(&value.value().str(source))),
+            KindData::Text(value) => html.push_str(&html_escape(&value.value().value(source))),
             KindData::CodeSpan(cs) => {
                 html.push_str("<code>");
                 html.push_str(&html_escape(&cs.value().value(source)));

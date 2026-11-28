@@ -2163,3 +2163,31 @@ fn admonition_title_heading_gets_no_id() {
         vec![Some("doc".to_string()), Some("result".to_string())]
     );
 }
+
+#[test]
+fn typst_text_resolves_backslash_escapes_and_entities() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(&root.join("doc/index.md"), "\\*x\\* &copy; &#169;\n");
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let rendered = crate::render_typst::TypstRenderer::new(
+        root.to_path_buf(),
+        Default::default(),
+        None,
+        None,
+        None,
+        RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
+    )
+    .render_document(&prepared, &DebugDumper::new(false))
+    .unwrap();
+
+    assert!(rendered.contains("\\*x\\* © ©"), "{rendered}");
+}

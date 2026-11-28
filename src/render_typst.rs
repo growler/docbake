@@ -851,7 +851,7 @@ impl TypstRenderer {
         let logger = context.logger;
         match arena[node_ref].kind_data() {
             KindData::Text(text) => {
-                out.push_str(&escape_typst_markup(&text.value().str(source)));
+                out.push_str(&escape_typst_markup(&text.value().value(source)));
                 if text.has_qualifiers(TextQualifier::HARD_LINE_BREAK) {
                     out.push_str(" \\\n");
                 } else if text.has_qualifiers(TextQualifier::SOFT_LINE_BREAK) {

@@ -39,7 +39,7 @@ impl<'a> ConfluenceRenderer<'a> {
         self.render_anchor_if_node_has_id(out, arena, source, node_ref)?;
         match arena[node_ref].kind_data() {
             KindData::Text(text) => {
-                out.push_str(&xml_escape(&text.value().str(source)));
+                out.push_str(&xml_escape(&text.value().value(source)));
                 if text.has_qualifiers(TextQualifier::HARD_LINE_BREAK) {
                     out.push_str("<br />\n");
                 } else if text.has_qualifiers(TextQualifier::SOFT_LINE_BREAK) {
@@ -240,7 +240,7 @@ fn collect_image_alt_text(arena: &Arena, node_ref: NodeRef, source: &str) -> Str
     let mut alt = String::new();
     for child in arena[node_ref].children(arena) {
         match arena[child].kind_data() {
-            KindData::Text(text) => alt.push_str(&text.value().str(source)),
+            KindData::Text(text) => alt.push_str(&text.value().value(source)),
             KindData::CodeSpan(cs) => alt.push_str(&cs.value().value(source)),
             _ => {}
         }
