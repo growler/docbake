@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use rushdown::ast::{Arena, KindData, Meta, NodeRef};
+use rushdown::ast::{Arena, NodeRef};
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -40,18 +40,12 @@ pub(crate) struct DocumentOccurrence {
     pub(crate) doc_ref: NodeRef,
     pub(super) includes: Vec<(NodeRef, Vec<IncludeEntry>)>,
     pub(crate) footnote_definitions: HashMap<String, FootnoteDefinitionEntry>,
+    pub(crate) metadata: JsonMap<String, JsonValue>,
 }
 
 impl DocumentOccurrence {
     pub(crate) fn document_metadata(&self) -> JsonMap<String, JsonValue> {
-        let mut map = JsonMap::new();
-        let KindData::Document(doc) = self.arena[self.doc_ref].kind_data() else {
-            return map;
-        };
-        for (key, value) in doc.metadata() {
-            map.insert(key.clone(), meta_to_json(value));
-        }
-        map
+        self.metadata.clone()
     }
 
     pub(super) fn include_entries(&self, node_ref: NodeRef) -> Option<&[IncludeEntry]> {
@@ -62,24 +56,5 @@ impl DocumentOccurrence {
 
     pub(crate) fn footnote_definition(&self, label: &str) -> Option<&FootnoteDefinitionEntry> {
         self.footnote_definitions.get(label)
-    }
-}
-
-pub(crate) fn meta_to_json(meta: &Meta) -> JsonValue {
-    match meta {
-        Meta::Null => JsonValue::Null,
-        Meta::Bool(value) => JsonValue::Bool(*value),
-        Meta::Int(value) => JsonValue::Number((*value).into()),
-        Meta::Float(value) => serde_json::Number::from_f64(*value)
-            .map(JsonValue::Number)
-            .unwrap_or(JsonValue::Null),
-        Meta::String(value) => JsonValue::String(value.clone()),
-        Meta::Sequence(values) => JsonValue::Array(values.iter().map(meta_to_json).collect()),
-        Meta::Mapping(values) => JsonValue::Object(
-            values
-                .iter()
-                .map(|(key, value)| (key.clone(), meta_to_json(value)))
-                .collect(),
-        ),
     }
 }

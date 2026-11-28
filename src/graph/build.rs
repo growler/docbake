@@ -8,6 +8,7 @@ use rushdown::parser::AstTransformer as _;
 use rushdown::text::BasicReader;
 use rushdown_fenced_div::FencedDiv;
 use rushdown_meta::MetaBlock;
+use serde_json::{Map as JsonMap, Value as JsonValue};
 
 use super::types::{DocumentOccurrence, FootnoteDefinitionEntry, IncludeEntry};
 use super::DocumentGraph;
@@ -114,7 +115,7 @@ impl GraphBuilder {
         let parser = markdown_parser();
         let (mut arena, doc_ref) =
             parser.parse(&parsed_source, rushdown::parser::ParseOptions::default());
-        remove_front_matter_block(&mut arena, doc_ref, &canonical)?;
+        let metadata = remove_front_matter_block(&mut arena, doc_ref, &parsed_source, &canonical)?;
 
         // Transform diagram images (.puml, .mmd, .drawio) into Diagram AST nodes.
         let source_dir = canonical.parent().unwrap_or(&self.base_dir);
@@ -155,6 +156,7 @@ impl GraphBuilder {
             doc_ref,
             includes: Vec::new(),
             footnote_definitions,
+            metadata,
         });
 
         self.stack.push(canonical.clone());
@@ -316,24 +318,36 @@ fn resolve_include_target(base_dir: &Path, base: &Path, target: &str) -> Result<
 }
 
 /// Deletes the front matter block that the meta parser puts first in the
-/// document at `doc_ref`. The metadata stays in the `Document` node.
-/// Returns an error when the front matter of `path` is not a YAML mapping.
+/// document at `doc_ref` and returns its YAML mapping. serde_yaml parses the
+/// block text. Returns an error when the front matter of `path` is not a YAML
+/// mapping.
 pub(crate) fn remove_front_matter_block(
     arena: &mut Arena,
     doc_ref: NodeRef,
+    source: &str,
     path: &Path,
-) -> Result<()> {
+) -> Result<JsonMap<String, JsonValue>> {
     let Some(first) = arena[doc_ref].first_child() else {
-        return Ok(());
+        return Ok(JsonMap::new());
     };
     if !rushdown::matches_extension_kind!(arena, first, MetaBlock) {
-        return Ok(());
+        return Ok(JsonMap::new());
     }
-    if let Some(error) = rushdown::as_extension_data!(arena, first, MetaBlock).error() {
-        bail!("{}: invalid YAML front matter: {error}", path.display());
-    }
+    let yaml: String = rushdown::as_extension_data!(arena, first, MetaBlock)
+        .value()
+        .iter()
+        .map(|segment| segment.str(source))
+        .collect();
+    let metadata = match serde_yaml::from_str(&yaml) {
+        Ok(JsonValue::Object(map)) => map,
+        Ok(_) => bail!(
+            "{}: invalid YAML front matter: YAML metadata must be a mapping",
+            path.display()
+        ),
+        Err(error) => bail!("{}: invalid YAML front matter: {error}", path.display()),
+    };
     first.delete(arena);
-    Ok(())
+    Ok(metadata)
 }
 
 pub(crate) fn split_front_matter(input: &str) -> (Option<String>, &str) {

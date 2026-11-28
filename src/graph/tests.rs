@@ -2226,3 +2226,57 @@ fn typst_labels_admonition_title_and_plain_fenced_div() {
         "{rendered}"
     );
 }
+
+#[test]
+fn front_matter_key_without_value_is_null() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "---\ntitle: T\nempty:\nauthor: Ann\ndate: 2024\n---\n\n# Root\n",
+    );
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let metadata = prepared.document_metadata();
+
+    assert_eq!(
+        serde_json::Value::Object(metadata),
+        serde_json::json!({"title": "T", "empty": null, "author": "Ann", "date": 2024})
+    );
+}
+
+fn root_metadata(text: &str) -> Result<serde_json::Value> {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(&root.join("doc/index.md"), text);
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )?;
+    Ok(serde_json::Value::Object(prepared.document_metadata()))
+}
+
+#[test]
+fn front_matter_closed_by_long_separator() {
+    let metadata = root_metadata("---\ntitle: T\n----\n\n# Root\n\n---\n\nText\n").unwrap();
+    assert_eq!(metadata, serde_json::json!({"title": "T"}));
+}
+
+#[test]
+fn front_matter_rejected_by_yaml_parser_is_an_error() {
+    let error = root_metadata("---\ntitle: !custom T\n---\n\n# Root\n").unwrap_err();
+    assert!(
+        format!("{error:#}").contains("invalid YAML front matter"),
+        "{error:#}"
+    );
+}

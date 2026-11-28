@@ -457,11 +457,8 @@ pub(crate) fn apply_meta_overrides(
 /// If the key is not found, prints nothing and returns `Ok(())`.
 /// Dot-separated keys traverse nested objects (e.g. `confluence.server`).
 fn meta_command(input: &Path, key: &str) -> Result<()> {
-    use rushdown::ast::KindData;
     use rushdown_meta::meta_parser_extension;
-    use serde_json::{Map as JsonMap, Value as JsonValue};
-
-    use crate::graph::types::meta_to_json;
+    use serde_json::Value as JsonValue;
 
     let content =
         fs::read_to_string(input).with_context(|| format!("failed to read {}", input.display()))?;
@@ -477,17 +474,8 @@ fn meta_command(input: &Path, key: &str) -> Result<()> {
         meta_parser_extension(),
     );
     let (mut arena, doc_ref) = parser.parse(&content, rushdown::parser::ParseOptions::default());
-    crate::graph::build::remove_front_matter_block(&mut arena, doc_ref, input)?;
-
-    let KindData::Document(doc) = arena[doc_ref].kind_data() else {
-        bail!("{}: failed to parse document", input.display());
-    };
-
-    let metadata: JsonMap<String, JsonValue> = doc
-        .metadata()
-        .iter()
-        .map(|(k, v)| (k.clone(), meta_to_json(v)))
-        .collect();
+    let metadata =
+        crate::graph::build::remove_front_matter_block(&mut arena, doc_ref, &content, input)?;
 
     if metadata.is_empty() {
         bail!("{}: no YAML front matter", input.display());
