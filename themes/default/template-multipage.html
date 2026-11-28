@@ -55,11 +55,11 @@
    All front-matter keys are optional.
    ────────────────────────────────────────────────────────────────────────── #}
 <!DOCTYPE html>
-<html lang="{{ lang }}">
+<html lang="{{ lang | str | escape }}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>{% if page_title %}{{ page_title }}{% if title %} — {% endif %}{% endif %}{{ title | default(value="") }}</title>
+  <title>{% if page_title %}{{ page_title | escape }}{% if title %} — {% endif %}{% endif %}{{ title | default(value="") | str | escape }}</title>
   {% set fonts = theme.fonts %}
   {% if theme["web-fonts"].name == "cdn" %}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -109,13 +109,13 @@
       </button>
       <div class="title-brand">
         {% if logo %}
-        <a class="title-logo" href="{{ root_href }}" aria-label="{{ title }}">
-          <img class="site-logo" src="{{ asset_prefix }}{{ logo }}" alt="" />
+        <a class="title-logo" href="{{ root_href }}" aria-label="{{ title | str | escape }}">
+          <img class="site-logo" src="{{ asset_prefix }}{{ logo | escape }}" alt="" />
         </a>
         {% endif %}
         <div class="title-meta">
-          <h1 class="title"><a href="{{ root_href }}">{{ title }}</a></h1>
-          {% if subtitle is defined %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+          <h1 class="title"><a href="{{ root_href }}">{{ title | str | escape }}</a></h1>
+          {% if subtitle is defined %}<p class="subtitle">{{ subtitle | str | escape }}</p>{% endif %}
         </div>
       </div>
       {% if search_index is defined %}
@@ -154,10 +154,10 @@
       <nav class="breadcrumbs" aria-label="Breadcrumbs">
         {% for crumb in breadcrumbs %}
           {% if not loop.last %}
-            <a href="{{ crumb.href }}">{{ crumb.title }}</a>
+            <a href="{{ crumb.href }}">{{ crumb.title | escape }}</a>
             <span class="breadcrumb-sep">/</span>
           {% else %}
-            <span class="breadcrumb-current">{{ crumb.title }}</span>
+            <span class="breadcrumb-current">{{ crumb.title | escape }}</span>
           {% endif %}
         {% endfor %}
       </nav>
@@ -167,10 +167,10 @@
 
       <div class="page-nav">
         {% if prev %}
-          <a class="prev" href="{{ prev.href }}">{{ prev.title }}</a>
+          <a class="prev" href="{{ prev.href }}">{{ prev.title | escape }}</a>
         {% endif %}
         {% if next %}
-          <a class="next" href="{{ next.href }}">{{ next.title }}</a>
+          <a class="next" href="{{ next.href }}">{{ next.title | escape }}</a>
         {% endif %}
       </div>
     </main>

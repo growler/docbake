@@ -45,11 +45,11 @@
    `default(value=...)` filters to handle missing values gracefully.
    ────────────────────────────────────────────────────────────────────────── #}
 <!DOCTYPE html>
-<html lang="{{ lang }}">
+<html lang="{{ lang | str | escape }}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>{{ title | default(value="") }}</title>
+  <title>{{ title | default(value="") | str | escape }}</title>
   {% set fonts = theme.fonts %}
   {% if theme["web-fonts"].name == "cdn" %}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -99,18 +99,18 @@
       <div class="title-brand">
         {% if logo %}
         <span class="title-logo" aria-hidden="true">
-          <img class="site-logo" src="{{ asset_prefix | default(value="") }}{{ logo }}" alt="" />
+          <img class="site-logo" src="{{ asset_prefix | default(value="") }}{{ logo | escape }}" alt="" />
         </span>
         {% endif %}
         <div class="title-meta">
-          <h1 class="title">{{ title }}</h1>
-          {% if subtitle is defined %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+          <h1 class="title">{{ title | str | escape }}</h1>
+          {% if subtitle is defined %}<p class="subtitle">{{ subtitle | str | escape }}</p>{% endif %}
           {% if authors is defined %}
             {% for author in authors %}
-              <p class="author">{{ author }}</p>
+              <p class="author">{{ author | str | escape }}</p>
             {% endfor %}
           {% endif %}
-          {% if date is defined %}<p class="date">{{ date }}</p>{% endif %}
+          {% if date is defined %}<p class="date">{{ date | str | escape }}</p>{% endif %}
         </div>
       </div>
       {% if search_index is defined %}
@@ -130,7 +130,7 @@
     </div>
     {% if abstract is defined %}
       <div class="abstract">
-        <div class="abstract-title">{{ abstract_title | default(value="Abstract") }}</div>
+        <div class="abstract-title">{{ abstract_title | default(value="Abstract") | str | escape }}</div>
         {{ abstract | safe }}
       </div>
     {% endif %}

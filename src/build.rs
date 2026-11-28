@@ -347,6 +347,52 @@ mod tests {
         );
     }
 
+    /// The default HTML templates escape each front matter value and page
+    /// title that they print as text or in an attribute.
+    #[test]
+    fn default_theme_html_escapes_front_matter_values() {
+        let theme = Theme::resolve(None, &[]).unwrap();
+        let mut metadata = JsonMap::new();
+        for key in [
+            "title",
+            "subtitle",
+            "author",
+            "date",
+            "abstract_title",
+            "lang",
+        ] {
+            metadata.insert(key.into(), format!("<i>{key}</i>\"").into());
+        }
+        metadata.insert("abstract".into(), "<p>abstract</p>".into());
+        let mut context =
+            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        context.insert("logo", "<i>logo</i>\"");
+        context.insert("toc", "");
+        context.insert("body", "");
+        context.insert("toc_page", "");
+        context.insert("root_href", "index.html");
+        let link = serde_json::json!({"href": "a.html", "title": "<i>link</i>\""});
+        context.insert("page_title", "<i>page_title</i>\"");
+        context.insert("breadcrumbs", &[&link, &link]);
+        context.insert("prev", &link);
+        context.insert("next", &link);
+        for format in [OutputFormat::Html, OutputFormat::HtmlMulti] {
+            let template = theme.template_for(format).unwrap();
+            let html = tera::Tera::one_off(&template, &context, false).unwrap();
+            assert!(!html.contains("<i>"), "{format:?}: raw value in {html}");
+            assert!(html.contains("&lt;i&gt;title&lt;"), "{format:?}");
+        }
+
+        let mut metadata = JsonMap::new();
+        metadata.insert("title".into(), 2024.into());
+        metadata.insert("date".into(), 2024.into());
+        let context =
+            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        let template = theme.template_for(OutputFormat::Html).unwrap();
+        let html = tera::Tera::one_off(&template, &context, false).unwrap();
+        assert!(html.contains("<title>2024</title>"));
+    }
+
     /// Front matter values with a double quote, a backslash, and Typst
     /// markup characters compile and show as literal text.
     #[test]
