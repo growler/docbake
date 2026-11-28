@@ -34,6 +34,7 @@
 //   theme.fonts.mono_weights, theme.fonts.ligatures, theme.fonts.google
 //                      — used by the HTML templates
 //   theme["web-fonts"].name — web font source of HTML output (cdn, bundled)
+//   theme["toc-depth"].name — heading levels in the table of contents (1-6)
 //
 // The `replace` filters escape `\` and `"` in Typst strings.
 // docbake compiles the PDF with `--font-path` set to the theme fonts/
@@ -400,7 +401,7 @@
 #pagebreak()
 
 // ── Table of contents ───────────────────────────────────────────────────
-#outline(indent: 1.5em, depth: 3)
+#outline(indent: 1.5em, depth: {{ theme["toc-depth"].name }})
 #pagebreak()
 
 {{ body | safe }}

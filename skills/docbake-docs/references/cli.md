@@ -8,8 +8,9 @@
 `--theme-set KEY=VALUE`
 :  Select a value of a theme parameter from the theme `theme.yaml`. Repeatable. The
    built-in theme has the parameters `fonts` (`academic` (default), `corporate`,
-   `versatile`, `contemporary`, `neutral`) and `web-fonts` (`cdn` (default),
-   `bundled`). An unknown key or value is an error.
+   `versatile`, `contemporary`, `neutral`), `web-fonts` (`cdn` (default),
+   `bundled`) and `toc-depth` (`1` to `6`, default `3`: heading levels in the
+   PDF table of contents). An unknown key or value is an error.
 
 `--cache <dir>`
 :  Directory for rendered diagrams. The default is the user cache directory of the

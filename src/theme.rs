@@ -907,7 +907,7 @@ mod tests {
     fn theme_set_unknown_key_is_error() {
         assert_eq!(
             default_theme_error(&["colour=red"]),
-            "--theme-set colour=red: unknown parameter 'colour'; parameters: fonts, web-fonts"
+            "--theme-set colour=red: unknown parameter 'colour'; parameters: fonts, web-fonts, toc-depth"
         );
     }
 

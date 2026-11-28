@@ -113,8 +113,8 @@ value, as the command at the start of this chapter shows.
 - If you give the same key twice, the last value applies.
 - A theme parameter without a `--theme-set` flag has its default value.
 
-The built-in theme has two theme parameters: `fonts` and `web-fonts`. A custom
-theme can have other theme parameters, or none.
+The built-in theme has three theme parameters: `fonts`, `web-fonts`, and
+`toc-depth`. A custom theme can have other theme parameters, or none.
 
 ### Font sets {#themes-font-sets}
 
@@ -163,6 +163,17 @@ $ ls out/site/assets/fonts
 neutral
 ~~~
 
+### Table of contents depth {#themes-toc-depth}
+
+The `toc-depth` theme parameter sets the number of heading levels in the table
+of contents of PDF output. The values are `1` to `6`. The default value is `3`.
+
+This command makes a PDF file with two heading levels in the table of contents:
+
+~~~
+$ docbake --theme-set toc-depth=2 build -f pdf -i handbook/index.md -o out/handbook.pdf
+~~~
+
 ### Errors {#themes-parameter-errors}
 
 Docbake stops with an error message when a `--theme-set` flag is not correct.
@@ -170,7 +181,7 @@ The message for an unknown key lists the theme parameters of the theme:
 
 ~~~
 $ docbake --theme-set color=red check -f html -i handbook/index.md
-Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts
+Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, toc-depth
 ~~~
 
 The message for an unknown value lists the values of the theme parameter. A flag

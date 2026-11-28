@@ -343,8 +343,9 @@ HTML
 
 PDF
 :  The document starts with a title page and a table of contents with three heading
-   levels. Headings have numbers, for example `1.2.1.` The page header shows the
-   logo and the title. The page footer shows the version and the page number.
+   levels. The `toc-depth` theme parameter sets the number of levels. Headings
+   have numbers, for example `1.2.1.` The page header shows the logo and the
+   title. The page footer shows the version and the page number.
 
 DOCX
 :  The document starts with a title page and a table of contents with three heading

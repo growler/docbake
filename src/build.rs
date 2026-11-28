@@ -335,4 +335,21 @@ mod tests {
             "paragraph gap {paragraph_gap}pt, gap after list {list_gap}pt"
         );
     }
+
+    /// The `toc-depth` theme parameter sets the depth of the PDF outline.
+    #[test]
+    fn default_theme_pdf_toc_depth_follows_theme_parameter() {
+        for (sets, depth) in [(vec![], 3), (vec!["toc-depth=2".to_string()], 2)] {
+            let theme = Theme::resolve(None, &sets).unwrap();
+            let context =
+                build_template_context(&JsonMap::new(), None, &theme.parameters().unwrap())
+                    .unwrap();
+            let template = theme.template_for(OutputFormat::Pdf).unwrap();
+            let typst = render_pdf_template(&template, &context, "").unwrap();
+            assert!(
+                typst.contains(&format!("#outline(indent: 1.5em, depth: {depth})")),
+                "{sets:?}"
+            );
+        }
+    }
 }
