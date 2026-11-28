@@ -298,7 +298,7 @@
 #let dl-entry-below      = 0.4em    // space after each entry
 #let dl-term-desc-gap    = 5pt      // gap between term and description
 
-#show terms: it => {
+#show terms: it => context block(below: par.spacing, {
   for child in it.children {
     block(above: dl-entry-above, below: dl-entry-below,
       stack(dir: ttb, spacing: dl-term-desc-gap,
@@ -307,7 +307,7 @@
       ),
     )
   }
-}
+})
 
 // ── Tables ──────────────────────────────────────────────────────────────
 #set table(

@@ -286,4 +286,53 @@ mod tests {
             assert_eq!(page("t", &input), page("b", &input), "filler count {n}");
         }
     }
+
+    /// Puts a paragraph after a tight definition list. The gap from the
+    /// last description line to the paragraph must be equal to the gap
+    /// between two paragraphs.
+    #[test]
+    fn default_theme_pdf_spaces_paragraph_after_definition_list() {
+        if which::which("typst").is_err() {
+            eprintln!("skipping definition list spacing test: typst not found on PATH");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let theme = Theme::resolve(None, &[]).unwrap();
+        let context =
+            build_template_context(&JsonMap::new(), None, &theme.parameters().unwrap()).unwrap();
+        let template = theme.template_for(OutputFormat::Pdf).unwrap();
+        let fonts = theme.font_dir().unwrap().unwrap();
+        let body = "#let mark(l) = context [#metadata(here().position().y.pt()) #label(l)]\n\
+                    #mark(\"a\")ParaA\n\n#mark(\"b\")ParaB\n\n\
+                    #terms(tight: true, terms.item([TermX], [#mark(\"c\")DescX]))\n\n\
+                    #mark(\"d\")ParaC\n";
+        let typst = render_pdf_template(&template, &context, body).unwrap();
+        let input = dir.path().join("dl.typ");
+        std::fs::write(&input, typst).unwrap();
+        let y = |label: &str| -> f64 {
+            let output = Command::new("typst")
+                .args(["query", "--font-path"])
+                .arg(fonts.path())
+                .arg(&input)
+                .arg(format!("<{label}>"))
+                .args(["--field", "value", "--one"])
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            String::from_utf8_lossy(&output.stdout)
+                .trim()
+                .parse()
+                .unwrap()
+        };
+        let paragraph_gap = y("b") - y("a");
+        let list_gap = y("d") - y("c");
+        assert!(
+            (paragraph_gap - list_gap).abs() < 0.5,
+            "paragraph gap {paragraph_gap}pt, gap after list {list_gap}pt"
+        );
+    }
 }
