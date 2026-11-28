@@ -466,8 +466,17 @@ impl MarkdownFmtRenderer {
 
         out.push_str(&closing);
         out.push('\n');
-        out.push_str(PRESERVE_BLANK_RUN_MARKER);
-        out.push('\n');
+        // List and quote renderers prefix each line, so post_process
+        // can match the marker only outside of these containers.
+        let top_level = std::iter::successors(arena[node_ref].parent(), |p| arena[*p].parent())
+            .all(|p| {
+                matches!(arena[p].kind_data(), KindData::Document(_))
+                    || rushdown::matches_extension_kind!(arena, p, FencedDiv)
+            });
+        if top_level {
+            out.push_str(PRESERVE_BLANK_RUN_MARKER);
+            out.push('\n');
+        }
         for _ in 0..trailing_blank_lines.max(1) {
             out.push('\n');
         }

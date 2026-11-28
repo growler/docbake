@@ -518,4 +518,26 @@ mod tests {
         assert_eq!(formatted, src);
         Ok(())
     }
+
+    #[test]
+    fn keeps_blank_run_marker_out_of_nested_admonitions() -> Result<()> {
+        let marker = crate::fmt::renderer::PRESERVE_BLANK_RUN_MARKER;
+        for src in [
+            "- Item\n\n  :::note\n  Text.\n  :::\n\n- Next\n",
+            "> :::warning\n> Text.\n> :::\n>\n> After.\n",
+        ] {
+            let formatted = super::format_markdown(src)?;
+            assert!(!formatted.contains(marker), "{formatted:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_user_lines_that_contain_the_blank_run_marker() -> Result<()> {
+        let marker = crate::fmt::renderer::PRESERVE_BLANK_RUN_MARKER;
+        let src = format!("> {marker}\n\n```\n> {marker}\n  {marker}\n```\n");
+        let formatted = super::format_markdown(&src)?;
+        assert_eq!(formatted, src);
+        Ok(())
+    }
 }
