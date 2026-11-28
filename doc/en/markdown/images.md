@@ -232,9 +232,11 @@ HTML
     ignores the letters of other units: `width=5cm` gives a width of 5 pixels.
 
 PDF
-:   Typst accepts `%`, `cm`, `mm`, `in`, `pt`, and `em`. For `px` or a number
-    without a unit, `build -f pdf` stops with an error from Typst. The `check`
-    command does not find this error.
+:   Docbake accepts `%`, `cm`, `mm`, `in`, `pt`, `em`, `px`, and `auto`. A `px`
+    value is in pixels at 96 DPI: `200px` gives `150pt`. The units are lowercase.
+    A number without a unit or a value with a different unit stops `build -f
+    pdf` with an error that gives the file and the line. `check -f pdf` finds
+    the same errors.
 
 DOCX
 :   Docbake accepts `%`, `cm`, `mm`, `in`, `pt`, `em`, `px`, and a number without a

@@ -321,18 +321,14 @@ impl TypstRenderer {
                 // Read width/height attributes so they can be forwarded to
                 // #image() calls (or #block() wrappers for embedded Typst
                 // diagrams), mirroring how regular images handle these.
-                let attrs = arena[node_ref].attributes();
-                let width_attr = attrs.get("width").map(|v| v.str(source).to_string());
-                let height_attr = attrs.get("height").map(|v| v.str(source).to_string());
-                // Build a suffix like ", width: 50%, height: 200px" for
+                // Build a suffix like ", width: 50%, height: 150pt" for
                 // #image() argument lists.
-                let mut size_args = String::new();
-                if let Some(w) = &width_attr {
-                    write!(size_args, ", width: {w}")?;
-                }
-                if let Some(h) = &height_attr {
-                    write!(size_args, ", height: {h}")?;
-                }
+                let size_args = typst_size_args(
+                    arena,
+                    node_ref,
+                    source,
+                    &context.prepared.graph().document(context.scope.doc_id).path,
+                )?;
 
                 if diagram.diagram_type() == crate::diagram::DiagramType::Typst {
                     // Typst diagrams are embedded directly into the Typst
@@ -946,17 +942,14 @@ impl TypstRenderer {
                     .unwrap_or_default();
                 let has_inline_class = classes.split_whitespace().any(|c| c == "inline-image");
                 let is_inline = has_inline_class || crate::html::is_inline_image(arena, node_ref);
-                let width_attr = attrs.get("width").map(|v| v.str(source).to_string());
-                let height_attr = attrs.get("height").map(|v| v.str(source).to_string());
-
                 // Build the image(...) argument list (no leading #).
                 let mut image_args = format!("\"{}\"", escape_typst_string(&dest));
-                if let Some(w) = &width_attr {
-                    write!(image_args, ", width: {w}")?;
-                }
-                if let Some(h) = &height_attr {
-                    write!(image_args, ", height: {h}")?;
-                }
+                image_args.push_str(&typst_size_args(
+                    arena,
+                    node_ref,
+                    source,
+                    &prepared.graph().document(scope.doc_id).path,
+                )?);
 
                 if is_inline {
                     // Delegate sizing to the template's inline-image()
@@ -1048,6 +1041,66 @@ impl TypstRenderer {
     }
 }
 
+/// Gives the `width` and `height` attributes of `node_ref` as Typst
+/// arguments, for example `, width: 150pt, height: 50%`. An attribute
+/// that is not a valid length is an error with the path and line.
+pub(crate) fn typst_size_args(
+    arena: &Arena,
+    node_ref: NodeRef,
+    source: &str,
+    path: &std::path::Path,
+) -> Result<String> {
+    let attrs = arena[node_ref].attributes();
+    let mut args = String::new();
+    for name in ["width", "height"] {
+        let Some(value) = attrs.get(name) else {
+            continue;
+        };
+        let raw = value.str(source);
+        let length = typst_length(&raw).map_err(|message| {
+            let pos = match value {
+                rushdown::text::Value::Index(idx, _) => Some(idx.start()),
+                _ => arena[node_ref].pos(),
+            };
+            let line = pos
+                .map(|p| format!(":{}", source[..p].matches('\n').count() + 1))
+                .unwrap_or_default();
+            anyhow!(
+                "{}{line}: invalid {name} `{raw}` for PDF: {message}",
+                path.display()
+            )
+        })?;
+        write!(args, ", {name}: {length}")?;
+    }
+    Ok(args)
+}
+
+/// Converts the value of a `width` or `height` attribute to a Typst
+/// length. The value is `auto` or a number and one of the units `pt`,
+/// `mm`, `cm`, `in`, `em`, `%` or `px`. A `px` value becomes `pt` at
+/// 96 DPI (1px = 0.75pt).
+fn typst_length(value: &str) -> std::result::Result<String, String> {
+    let value = value.trim();
+    if value == "auto" {
+        return Ok(value.to_owned());
+    }
+    let split = value
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(value.len());
+    let (number, unit) = value.split_at(split);
+    let Ok(n) = number.parse::<f64>() else {
+        return Err("use a number and a unit such as 150pt, 5cm or 50%".to_owned());
+    };
+    match unit {
+        "px" => Ok(format!("{}pt", n * 0.75)),
+        "pt" | "mm" | "cm" | "in" | "em" | "%" => Ok(format!("{n}{unit}")),
+        "" => Err("missing unit; use a unit such as 150pt, 5cm or 50%".to_owned()),
+        other => Err(format!(
+            "unknown unit `{other}`; use pt, mm, cm, in, em, % or px"
+        )),
+    }
+}
+
 /// Escape a string for use inside Typst string literals (double-quoted `"..."`).
 fn escape_typst_string(value: &str) -> String {
     value
@@ -1109,4 +1162,22 @@ fn collect_labels(prepared: &PreparedDocument, profile: &RenderProfile) -> Resul
         }
     }
     Ok(labels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::typst_length;
+
+    #[test]
+    fn typst_length_maps_px_and_rejects_bare_numbers() {
+        assert_eq!(typst_length("200px").unwrap(), "150pt");
+        assert_eq!(typst_length("50%").unwrap(), "50%");
+        assert_eq!(typst_length("2in").unwrap(), "2in");
+        assert_eq!(typst_length("auto").unwrap(), "auto");
+        assert!(typst_length("200").unwrap_err().starts_with("missing unit"));
+        assert!(typst_length("2ft").unwrap_err().starts_with("unknown unit"));
+        assert_eq!(typst_length(" 1.cm ").unwrap(), "1cm");
+        assert_eq!(typst_length(".5in").unwrap(), "0.5in");
+        assert!(typst_length("px").is_err());
+    }
 }

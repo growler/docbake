@@ -1053,6 +1053,42 @@ fn check_command(
         })
         .count();
 
+    // ── Image and diagram sizes for PDF ─────────────────────────────────
+    if matches!(format, CheckFormat::Pdf) {
+        let mut size_errors = Vec::new();
+        for (doc_id, node_ref, _) in &visible_nodes {
+            let doc = graph.document(*doc_id);
+            let is_image = matches!(
+                doc.arena[*node_ref].kind_data(),
+                rushdown::ast::KindData::Image(_)
+            );
+            if !is_image
+                && !rushdown::matches_extension_kind!(
+                    &doc.arena,
+                    *node_ref,
+                    crate::diagram::Diagram
+                )
+            {
+                continue;
+            }
+            if let Err(e) =
+                crate::render_typst::typst_size_args(&doc.arena, *node_ref, &doc.source, &doc.path)
+            {
+                size_errors.push(e.to_string());
+            }
+        }
+        if !size_errors.is_empty() {
+            for err in &size_errors {
+                eprintln!("{err}");
+            }
+            bail!(
+                "aborting due to {} invalid size{}",
+                size_errors.len(),
+                if size_errors.len() == 1 { "" } else { "s" }
+            );
+        }
+    }
+
     // ── Diagram themes ──────────────────────────────────────────────────
     let diagram_themes = crate::diagram::DiagramThemes {
         plantuml: theme.plantuml_theme()?,
@@ -1575,5 +1611,36 @@ mod tests {
         let err = check(CheckFormat::Pdf).expect_err("hidden anchor");
         assert_eq!(err.to_string(), "aborting due to 1 visible broken target");
         check(CheckFormat::Html).expect("visible anchor");
+    }
+
+    /// `check -f pdf` fails on an image width without a unit. A `px`
+    /// width passes.
+    #[test]
+    fn check_pdf_fails_on_image_width_without_unit() {
+        use crate::cli::CheckFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(dir.path().join("img.png"), b"").unwrap();
+        let theme = crate::theme::Theme::embedded("default");
+        let cache = crate::cache::Cache::new(None, true).unwrap();
+        let check = |body: &str| {
+            std::fs::write(&input, body).unwrap();
+            super::check_command(
+                &super::DebugDumper::new(false),
+                &cache,
+                &theme,
+                CheckFormat::Pdf,
+                &input,
+                None,
+                &[],
+                &[],
+                None,
+            )
+        };
+        let err = check("# H\n\n![a](img.png){width=200}\n").expect_err("bare number");
+        assert_eq!(err.to_string(), "aborting due to 1 invalid size");
+        check("# H\n\n![a](img.png){width=200px}\n").expect("px width");
+        check("# H\n\n:::{if-format=\"html\"}\n![a](img.png){width=200}\n:::\n")
+            .expect("hidden bare number");
     }
 }
