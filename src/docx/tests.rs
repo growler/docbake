@@ -435,6 +435,23 @@ fn title_page_uses_styles_and_title_field() {
     assert_eq!(to_title.matches("<w:p ").count(), 1, "{to_title}");
 }
 
+/// A YAML author list shows on the title page as one comma-separated line.
+#[test]
+fn title_page_joins_author_list() {
+    let document = render_parts("---\ntitle: T\nauthor: [Ann, Bob]\n---\n# One\n").unwrap()(
+        "word/document.xml",
+    );
+    let p = between(
+        &document,
+        r#"<w:pStyle w:val="DocumentAuthor" />"#,
+        "</w:p>",
+    );
+    assert!(
+        p.contains(r#"<w:t xml:space="preserve">Ann, Bob</w:t>"#),
+        "{p}"
+    );
+}
+
 #[test]
 fn core_properties_have_title() {
     let core = render_parts(TITLE_PAGE).unwrap()("docProps/core.xml");

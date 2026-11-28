@@ -8,7 +8,7 @@ use super::DocxRenderer;
 pub(super) struct TitleFields<'m> {
     pub(super) title: &'m str,
     pub(super) subtitle: &'m str,
-    pub(super) author: &'m str,
+    pub(super) author: String,
     pub(super) version: String,
     pub(super) date: &'m str,
 }
@@ -24,10 +24,15 @@ impl<'m> TitleFields<'m> {
             .get("subtitle")
             .and_then(|v| v.as_str())
             .unwrap_or_default();
-        let author = metadata
-            .get("author")
-            .and_then(|v| v.as_str())
-            .unwrap_or_default();
+        let author = match metadata.get("author") {
+            Some(serde_json::Value::String(s)) => s.clone(),
+            Some(serde_json::Value::Array(values)) => values
+                .iter()
+                .filter_map(|v| v.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            _ => String::new(),
+        };
         let version_str = metadata
             .get("version")
             .map(|v| match v {
@@ -74,7 +79,7 @@ impl<'a> DocxRenderer<'a> {
         for (style, text) in [
             ("Subtitle", fields.subtitle),
             ("DocumentVersion", version.as_deref().unwrap_or_default()),
-            ("DocumentAuthor", fields.author),
+            ("DocumentAuthor", fields.author.as_str()),
             ("DocumentDate", fields.date),
         ] {
             if !text.is_empty() {

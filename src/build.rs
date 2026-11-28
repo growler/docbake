@@ -103,18 +103,17 @@ pub(crate) fn build_template_context(
     if let Some(author) = data.get("author").cloned() {
         match &author {
             JsonValue::String(name) => {
-                data.insert(
-                    "authors".to_string(),
-                    JsonValue::Array(vec![JsonValue::String(name.clone())]),
-                );
+                data.entry("authors")
+                    .or_insert_with(|| JsonValue::Array(vec![JsonValue::String(name.clone())]));
             }
             JsonValue::Array(values) => {
-                let joined = values
+                let names = values
                     .iter()
                     .filter_map(|value| value.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                data.insert("author".to_string(), JsonValue::String(joined));
+                    .collect::<Vec<_>>();
+                data.entry("authors")
+                    .or_insert_with(|| JsonValue::from(names.clone()));
+                data.insert("author".to_string(), JsonValue::String(names.join(", ")));
             }
             _ => {}
         }
@@ -391,6 +390,42 @@ mod tests {
         let template = theme.template_for(OutputFormat::Html).unwrap();
         let html = tera::Tera::one_off(&template, &context, false).unwrap();
         assert!(html.contains("<title>2024</title>"));
+    }
+
+    /// A YAML author list shows each author on the HTML title page.
+    #[test]
+    fn default_theme_html_shows_author_list() {
+        let theme = Theme::resolve(None, &[]).unwrap();
+        let mut metadata = JsonMap::new();
+        metadata.insert("title".into(), "T".into());
+        metadata.insert("author".into(), serde_json::json!(["Ann", "<Bob>"]));
+        let mut context =
+            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        context.insert("toc", "");
+        context.insert("body", "");
+        let template = theme.template_for(OutputFormat::Html).unwrap();
+        let html = tera::Tera::one_off(&template, &context, false).unwrap();
+        assert!(html.contains(r#"<p class="author">Ann</p>"#), "{html}");
+        assert!(
+            html.contains(r#"<p class="author">&lt;Bob&gt;</p>"#),
+            "{html}"
+        );
+    }
+
+    /// An explicit `authors` key stays as the user set it.
+    #[test]
+    fn explicit_authors_key_is_kept() {
+        let mut metadata = JsonMap::new();
+        metadata.insert("author".into(), serde_json::json!(["Ann", "Bob"]));
+        metadata.insert("authors".into(), serde_json::json!(["Team"]));
+        let context = build_template_context(&metadata, None, &JsonMap::new()).unwrap();
+        let out = tera::Tera::one_off(
+            "{% for a in authors %}[{{ a }}]{% endfor %} {{ author }}",
+            &context,
+            false,
+        )
+        .unwrap();
+        assert_eq!(out, "[Team] Ann, Bob");
     }
 
     /// Front matter values with a double quote, a backslash, and Typst
