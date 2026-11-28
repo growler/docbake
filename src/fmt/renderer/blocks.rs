@@ -125,7 +125,7 @@ impl MarkdownFmtRenderer {
                 let list_marker = list.marker() as char;
                 let unordered_marker = if ordered { '-' } else { list_marker };
                 let ordered_marker = list_marker;
-                let start = list.start().max(1) as usize;
+                let start = list.start() as usize;
                 for (index, item) in (start..).zip(arena[node_ref].children(arena)) {
                     let mut marker = if ordered {
                         format!("{index}{ordered_marker} ")

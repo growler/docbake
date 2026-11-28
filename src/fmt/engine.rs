@@ -234,6 +234,14 @@ mod tests {
     }
 
     #[test]
+    fn keeps_ordered_list_start_number_zero() -> Result<()> {
+        let src = "0. zero\n1. one\n2. two\n";
+        let formatted = super::format_markdown(src)?;
+        assert!(formatted.contains("0. zero\n1. one\n2. two"));
+        Ok(())
+    }
+
+    #[test]
     fn keeps_definition_list_structure() -> Result<()> {
         let src = "Term\n:  Definition\n\nTerm\n:  Definition\n";
         let formatted = super::format_markdown(src)?;
