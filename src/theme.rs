@@ -1477,4 +1477,18 @@ mod tests {
             "custom"
         );
     }
+
+    #[test]
+    fn multipage_template_scrolls_sidebar_to_current_page() {
+        let template = Theme::embedded(EMBEDDED_DEFAULT_THEME)
+            .template_for(crate::cli::OutputFormat::HtmlMulti)
+            .unwrap();
+        let start = template.find("var currentLi = nav.querySelector('li.current');");
+        let script = &template[start.unwrap()..];
+        let script = &script[..script.find("</script>").unwrap()];
+        assert!(
+            script.contains("currentLink.scrollIntoView({ block: 'nearest' })"),
+            "{script}"
+        );
+    }
 }

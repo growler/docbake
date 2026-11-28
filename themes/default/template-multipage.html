@@ -389,6 +389,10 @@
       };
     })(li));
   }
+
+  /* Scroll the sidebar so that the current page's link is visible */
+  var currentLink = currentLi && currentLi.querySelector('a');
+  if (currentLink && currentLink.scrollIntoView) currentLink.scrollIntoView({ block: 'nearest' });
 })();
 </script>
 
