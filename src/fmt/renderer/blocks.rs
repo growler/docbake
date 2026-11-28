@@ -133,7 +133,7 @@ impl MarkdownFmtRenderer {
                         format!("{unordered_marker} ")
                     };
                     let indent = " ".repeat(marker.len());
-                    if let (false, KindData::ListItem(li)) = (ordered, arena[item].kind_data()) {
+                    if let KindData::ListItem(li) = arena[item].kind_data() {
                         match li.task() {
                             Some(Task::Completed) => marker.push_str("[x] "),
                             Some(Task::Active) => marker.push_str("[ ] "),

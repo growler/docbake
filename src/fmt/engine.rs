@@ -260,6 +260,8 @@ mod tests {
             "- [ ] task\n\n  More text.\n",
             "- [x] done\n\n  More text.\n",
             "- [ ] task\n  - [x] nested\n",
+            "1. [ ] one\n2. [x] two\n",
+            "1. [ ] task\n\n   More text.\n",
         ] {
             let formatted = super::format_markdown(src)?;
             assert_eq!(formatted, src);
