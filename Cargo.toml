@@ -43,3 +43,4 @@ sha2 = "0.11"
 rand = "0.10"
 similar = { version = "3.1.0", features = ["inline"] }
 zip = { version = "9.8", default-features = false, features = ["deflate"] }
+unicode-ident = "1"

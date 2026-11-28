@@ -149,8 +149,12 @@ impl TypstRenderer {
                 out.push_str(&"=".repeat(level));
                 out.push(' ');
                 self.render_inline_children(out, context, node_ref)?;
+                // A `label(..)` call inside the heading line labels the
+                // heading text, so it goes on the next line.
                 if let Some(id) = arena[node_ref].attributes().get("id") {
-                    write!(out, " <{}>", id.str(source))?;
+                    let label = typst_label(&id.str(source));
+                    let separator = if label.starts_with('<') { " " } else { "\n#" };
+                    write!(out, "{separator}{label}")?;
                 }
                 out.push_str("\n\n");
             }
@@ -187,7 +191,7 @@ impl TypstRenderer {
                 }
                 out.push(')');
                 if let Some(id) = arena[node_ref].attributes().get("id") {
-                    write!(out, " <{}>", id.str(source))?;
+                    write!(out, " {}", typst_label_markup(&id.str(source)))?;
                 }
                 out.push_str("\n\n");
             }
@@ -289,7 +293,11 @@ impl TypstRenderer {
                     self.render_admonition(out, context, node_ref, adm_type)?;
                 } else {
                     if let Some(id) = arena[node_ref].attributes().get("id") {
-                        writeln!(out, "#metadata(none) <{}>", id.str(source))?;
+                        writeln!(
+                            out,
+                            "#metadata(none) {}",
+                            typst_label_markup(&id.str(source))
+                        )?;
                     }
                     for child in arena[node_ref].children(arena) {
                         self.render_block(out, context, child)?;
@@ -541,7 +549,11 @@ impl TypstRenderer {
         // Label the title heading with its explicit id, if it has one.
         if skip_first {
             if let Some(id) = arena[children[0]].attributes().get("id") {
-                writeln!(out, "#metadata(none) <{}>", id.str(source))?;
+                writeln!(
+                    out,
+                    "#metadata(none) {}",
+                    typst_label_markup(&id.str(source))
+                )?;
             }
         }
         write!(
@@ -562,7 +574,7 @@ impl TypstRenderer {
         out.push(']');
         // Emit Typst label if the fenced div has an id attribute.
         if let Some(id) = arena[node_ref].attributes().get("id") {
-            write!(out, " <{}>", id.str(source))?;
+            write!(out, " {}", typst_label_markup(&id.str(source)))?;
         }
         out.push_str("\n\n");
         Ok(())
@@ -834,7 +846,7 @@ impl TypstRenderer {
         }
         out.push(']');
         if let Some(id) = arena[node_ref].attributes().get("id") {
-            write!(out, " <{}>", id.str(source))?;
+            write!(out, " {}", typst_label_markup(&id.str(source)))?;
         }
         out.push_str("\n\n");
         Ok(())
@@ -904,7 +916,7 @@ impl TypstRenderer {
                                 self.render_inline_children(out, context, node_ref)?;
                                 return Ok(());
                             }
-                            write!(out, "#link(<{}>)[", label)?;
+                            write!(out, "#link({})[", typst_label(label))?;
                         } else {
                             write!(out, "#link(\"{}\")[", escape_typst_string(&dest))?;
                         }
@@ -960,7 +972,7 @@ impl TypstRenderer {
                 }
 
                 if let Some(id) = attrs.get("id") {
-                    write!(out, " <{}>", id.str(source))?;
+                    write!(out, " {}", typst_label_markup(&id.str(source)))?;
                 }
             }
             KindData::Extension(_)
@@ -993,7 +1005,7 @@ impl TypstRenderer {
             {
                 self.render_inline_children(out, context, node_ref)?;
                 if let Some(id) = arena[node_ref].attributes().get("id") {
-                    write!(out, " <{}>", id.str(source))?;
+                    write!(out, " {}", typst_label_markup(&id.str(source)))?;
                 }
             }
             KindData::Extension(_) => {}
@@ -1098,6 +1110,30 @@ fn typst_length(value: &str) -> std::result::Result<String, String> {
         other => Err(format!(
             "unknown unit `{other}`; use pt, mm, cm, in, em, % or px"
         )),
+    }
+}
+
+/// Typst code expression for a label: `<id>` when the ID uses only ASCII
+/// label characters, else `label("id")`.
+fn typst_label(id: &str) -> String {
+    if !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':' | '.'))
+    {
+        format!("<{id}>")
+    } else {
+        format!("label(\"{}\")", escape_typst_string(id))
+    }
+}
+
+/// Typst markup that attaches a label to the preceding element.
+fn typst_label_markup(id: &str) -> String {
+    let label = typst_label(id);
+    if label.starts_with('<') {
+        label
+    } else {
+        format!("#{label};")
     }
 }
 

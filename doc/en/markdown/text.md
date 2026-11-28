@@ -146,29 +146,23 @@ the markup.
 - Docbake removes digits, hyphens, and underscores from the start of the text and
   changes all letters to lowercase.
 - Each sequence of spaces, hyphens, and underscores becomes one hyphen.
-- All other punctuation of the ASCII character set (the basic Latin letters,
-  digits, and punctuation) goes away. Letters, digits, and all non-ASCII
-  characters stay.
+- All other punctuation and symbols go away, for example `.`, `&`, `«`, and
+  `—`. Letters, digits, and combining marks stay, non-ASCII ones included.
 - An empty result becomes `heading`. If the document already has the ID, Docbake
   adds `-1`, `-2`, and so on, in the order of the included files.
 
 Table: Examples of automatic heading identifiers {#text-heading-id-examples}
 
-| Heading                   | Identifier            |
-| ------------------------- | --------------------- |
-| `# 1. Introduction`       | `introduction`        |
-| `## Hello_World: Foo.Bar` | `hello-world-foobar`  |
-| `## C++ & C#`             | `c-c`                 |
-| `## Параметры документа`  | `параметры-документа` |
-| `## ???`                  | `heading`             |
-| `## Repeat` (first)       | `repeat`              |
-| `## Repeat` (second)      | `repeat-1`            |
-
-:::warning
-Give an explicit ID to a heading that contains non-ASCII punctuation, for
-example `«` or `»`. Typst does not accept these characters in a link target, and
-the automatic ID of such a heading stops a PDF build.
-:::
+| Heading                    | Identifier            |
+| -------------------------- | --------------------- |
+| `# 1. Introduction`        | `introduction`        |
+| `## Hello_World: Foo.Bar`  | `hello-world-foobar`  |
+| `## C++ & C#`              | `c-c`                 |
+| `## Параметры документа`   | `параметры-документа` |
+| `## Price «special» offer` | `price-special-offer` |
+| `## ???`                   | `heading`             |
+| `## Repeat` (first)        | `repeat`              |
+| `## Repeat` (second)       | `repeat-1`            |
 
 ### Headings and the table of contents {#text-toc}
 

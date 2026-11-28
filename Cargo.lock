@@ -604,6 +604,7 @@ dependencies = [
  "tempfile",
  "tera",
  "tiny_http",
+ "unicode-ident",
  "ureq",
  "which",
  "zip 9.8.2",

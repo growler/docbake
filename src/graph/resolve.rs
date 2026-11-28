@@ -478,7 +478,10 @@ fn generate_heading_id(value: &str, seen: &HashSet<String>) -> String {
     let mut current_dash = false;
     let mut output = String::new();
     for character in trimmed.chars().flat_map(char::to_lowercase) {
-        if character.is_ascii_lowercase() || character.is_ascii_digit() || !character.is_ascii() {
+        if character.is_ascii_lowercase()
+            || character.is_ascii_digit()
+            || (!character.is_ascii() && unicode_ident::is_xid_continue(character))
+        {
             output.push(character);
             current_dash = false;
         } else if (character.is_whitespace() || character == '-' || character == '_')

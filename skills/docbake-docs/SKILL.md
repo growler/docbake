@@ -151,8 +151,8 @@ Every heading gets an automatic ID derived from its text:
 1. Remove leading digits, hyphens, and underscores: `1. Intro` gives `intro`.
 2. Convert to lowercase.
 3. Change each run of spaces, hyphens, and underscores to one hyphen.
-4. Delete all other ASCII punctuation. Keep `a`-`z`, `0`-`9`, and every
-   non-ASCII character, non-ASCII punctuation included.
+4. Delete all other punctuation and symbols, `«` and `—` included. Keep
+   letters, digits, and combining marks, non-ASCII ones included.
 5. An empty result becomes `heading`.
 
 Examples: `Hello_World: Foo.Bar` gives `hello-world-foobar`.

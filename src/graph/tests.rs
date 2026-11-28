@@ -2228,6 +2228,63 @@ fn typst_labels_admonition_title_and_plain_fenced_div() {
 }
 
 #[test]
+fn typst_labels_stay_valid_for_punctuation_in_ids() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        concat!(
+            "# Price «special» offer\n\n## Dash — here\n\n## Привет\n\n## हिन्दी\n\n",
+            "## Explicit {#a«b}\n\n[l](#a«b)\n",
+        ),
+    );
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let rendered = crate::render_typst::TypstRenderer::new(
+        root.to_path_buf(),
+        Default::default(),
+        None,
+        None,
+        None,
+        RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
+    )
+    .render_document(&prepared, &DebugDumper::new(false))
+    .unwrap();
+
+    assert!(rendered.contains(" <price-special-offer>\n"), "{rendered}");
+    assert!(rendered.contains(" <dash-here>\n"), "{rendered}");
+    assert!(rendered.contains("\n#label(\"привет\")\n"), "{rendered}");
+    assert!(rendered.contains("\n#label(\"हिन्दी\")\n"), "{rendered}");
+    assert!(rendered.contains("\n#label(\"a«b\")\n"), "{rendered}");
+    assert!(rendered.contains("#link(label(\"a«b\"))["), "{rendered}");
+
+    if which::which("typst").is_err() {
+        eprintln!("skipping typst compile: typst not found on PATH");
+        return;
+    }
+    let input = root.join("labels.typ");
+    std::fs::write(&input, &rendered).unwrap();
+    let output = std::process::Command::new("typst")
+        .arg("compile")
+        .arg(&input)
+        .arg(root.join("labels.pdf"))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
 fn front_matter_key_without_value_is_null() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
