@@ -429,6 +429,7 @@ fn rewrite_graph_targets(
                 // Insert the original target as a fallback so rendering can
                 // still proceed (useful in warn mode).
                 let location = NodeLocation::new(info.doc_id, info.node_ref);
+                graph.broken_targets.insert(location.clone());
                 if info.is_image {
                     graph
                         .image_targets

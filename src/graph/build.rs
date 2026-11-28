@@ -52,6 +52,7 @@ pub(crate) fn parse_document_graph_with_options(
         anchor_targets: HashMap::new(),
         link_targets: HashMap::new(),
         image_targets: HashMap::new(),
+        broken_targets: HashSet::new(),
         asset_targets: HashSet::new(),
     };
     graph.build_occurrence_index();

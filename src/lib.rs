@@ -887,7 +887,7 @@ pub(crate) fn enforce_visible_target_policy(
         if let rushdown::ast::KindData::Link(link) = doc.arena[node_ref].kind_data() {
             let destination = link.destination().str(&doc.source);
             let target = graph.link_target(doc_id, node_ref).unwrap_or(&destination);
-            if !is_resolved_internal_target(target) {
+            if graph.is_broken_target(doc_id, node_ref) || !is_resolved_internal_target(target) {
                 issues.push(format!(
                     "{location}: unresolved visible link target `{}`",
                     normalize_target(target)
@@ -898,7 +898,7 @@ pub(crate) fn enforce_visible_target_policy(
         if let rushdown::ast::KindData::Image(image) = doc.arena[node_ref].kind_data() {
             let destination = image.destination().str(&doc.source);
             let target = graph.image_target(doc_id, node_ref).unwrap_or(&destination);
-            if !is_resolved_internal_target(target) {
+            if graph.is_broken_target(doc_id, node_ref) || !is_resolved_internal_target(target) {
                 issues.push(format!(
                     "{location}: unresolved visible image target `{}`",
                     normalize_target(target)
@@ -1498,5 +1498,28 @@ mod tests {
         );
         super::check_render_mermaid(CheckFormat::Html, Some(missing), src)
             .expect("html falls back to the built-in renderer");
+    }
+
+    /// `check` fails on a visible link to an anchor that the document
+    /// does not have.
+    #[test]
+    fn check_fails_on_broken_same_file_anchor() {
+        use crate::cli::CheckFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(&input, "# Heading\n\nSee [x](#missing).\n").unwrap();
+        let err = super::check_command(
+            &super::DebugDumper::new(false),
+            &crate::cache::Cache::new(None, true).unwrap(),
+            &crate::theme::Theme::embedded("default"),
+            CheckFormat::Html,
+            &input,
+            None,
+            &[],
+            &[],
+            None,
+        )
+        .expect_err("broken anchor");
+        assert_eq!(err.to_string(), "aborting due to 1 visible broken target");
     }
 }

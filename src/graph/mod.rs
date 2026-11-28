@@ -37,6 +37,7 @@ pub(crate) struct DocumentGraph {
     pub(super) anchor_targets: HashMap<(usize, String), String>,
     pub(super) link_targets: HashMap<NodeLocation, String>,
     pub(super) image_targets: HashMap<NodeLocation, String>,
+    pub(super) broken_targets: HashSet<NodeLocation>,
     pub(super) asset_targets: HashSet<PathBuf>,
 }
 
@@ -71,6 +72,12 @@ impl DocumentGraph {
         self.image_targets
             .get(&NodeLocation::new(doc_id, node_ref))
             .map(String::as_str)
+    }
+
+    /// True when the link or image target at this node did not resolve.
+    pub(crate) fn is_broken_target(&self, doc_id: usize, node_ref: NodeRef) -> bool {
+        self.broken_targets
+            .contains(&NodeLocation::new(doc_id, node_ref))
     }
 
     pub(crate) fn asset_targets(&self) -> &HashSet<PathBuf> {
