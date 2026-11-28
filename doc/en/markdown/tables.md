@@ -163,12 +163,6 @@ Table: Alignment of a column in a multiline table {#tables-multiline-alignment}
 | Starts after the first dash and ends before the last dash | Center    |
 | Starts at the first dash and ends at the last dash        | Default   |
 
-:::warning
-Make sure that at least one body row uses two lines. If each body row uses one
-line, the `fmt` command joins the rows. Refer to the `fmt` section of [Command
-line](../builder/cli.md#fmt).
-:::
-
 ## Grid tables {#grid-tables}
 
 A grid table draws the border of each cell with the `+`, `-`, `=`, and `|`

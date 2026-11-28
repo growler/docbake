@@ -405,15 +405,11 @@ impl MarkdownFmtRenderer {
             out.push('\n');
         }
 
-        // Step 6: body rows; insert a blank line between rows when any row
-        // (current or next) spans more than one physical line.
-        let any_multiline_row = rendered_body
-            .iter()
-            .any(|row| row.iter().any(|cell| cell.len() > 1));
-
+        // Step 6: body rows; insert a blank line between rows. The parser
+        // reads consecutive lines without a blank line as one row.
         for (idx, row) in rendered_body.iter().enumerate() {
             emit_row_physical_lines(out, row, &widths, &aligns);
-            if any_multiline_row && idx + 1 < rendered_body.len() {
+            if idx + 1 < rendered_body.len() {
                 out.push('\n');
             }
         }
@@ -1340,6 +1336,25 @@ Second       row             5.0 Another row.
         assert!(out.contains("two physical lines."));
         assert!(out.contains("Second"));
         assert!(!out.contains(" | "));
+    }
+
+    /// A multiline table with one-line body rows keeps the empty line between
+    /// the rows, so the rows stay separate.
+    #[test]
+    fn multiline_one_line_rows_round_trip() {
+        let src = "\
+# Heading
+
+-----------------
+  Name    Value
+-------- --------
+ alpha     one
+
+  beta     two
+-----------------
+";
+        let out = fmt(src);
+        assert_eq!(out, src, "one-line rows changed:\n{out}");
     }
 
     /// Cyrillic content in cells (regression guard for the parser's UTF-8

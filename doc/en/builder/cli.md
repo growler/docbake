@@ -576,9 +576,6 @@ format a file that has one of them, look at the diff of `fmt --check`.
 - The characters `\|` in a code span of a pipe table. `fmt` removes the backslash,
   and the `|` character then divides the cell. Refer to
   [Tables](../markdown/tables.md#pipe-tables).
-- A multiline table in which each body row has one line. `fmt` removes the empty
-  lines between the rows, and the rows become one row. Refer to
-  [Tables](../markdown/tables.md#multiline-tables).
 - A `<br>` tag in a multiline table or a grid table. `fmt` replaces the tag with a
   backslash and a line break. After a tag at the end of a cell line of a multiline
   table, `fmt` adds an empty line, and the row becomes two rows. Refer to
