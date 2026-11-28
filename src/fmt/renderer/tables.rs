@@ -556,7 +556,11 @@ impl MarkdownFmtRenderer {
                     out.push('\\');
                 }
                 out.push_str(CELL_SOFT_BREAK_MARKER);
-            } else if text.has_qualifiers(TextQualifier::SOFT_LINE_BREAK) {
+            } else if text.has_qualifiers(TextQualifier::SOFT_LINE_BREAK)
+                && !(s.trim().is_empty() && follows_hard_break(arena, node_ref))
+            {
+                // A `<br>` at the end of a cell line already ends the
+                // line; its line-end soft break needs no second marker.
                 out.push_str(CELL_SOFT_BREAK_MARKER);
             }
             return Ok(());
@@ -790,6 +794,15 @@ impl MarkdownFmtRenderer {
 
         Ok(())
     }
+}
+
+/// Returns true when the previous sibling is a `Text` with
+/// `HARD_LINE_BREAK`.
+fn follows_hard_break(arena: &Arena, node_ref: NodeRef) -> bool {
+    arena[node_ref].previous_sibling().is_some_and(|prev| {
+        matches!(arena[prev].kind_data(),
+            KindData::Text(t) if t.has_qualifiers(TextQualifier::HARD_LINE_BREAK))
+    })
 }
 
 /// Reads a `colspan` / `rowspan` node attribute as a `usize`, defaulting
@@ -1840,5 +1853,51 @@ First        row          12.0 Single line.
             once, twice,
             "fmt not idempotent on hard breaks:\nfirst:\n{once}\nsecond:\n{twice}"
         );
+    }
+
+    /// `<br>` at the end of a multiline cell line must not add an empty
+    /// cell line: the next source line stays in the same row.
+    #[test]
+    fn multiline_cell_trailing_br_keeps_row() {
+        let src = "\
+# Heading
+
+-----------  -----------
+ one<br>     cell text
+ more        here
+-----------  -----------
+";
+        let out = fmt(src);
+        assert!(
+            out.contains("one\\") && out.contains("more"),
+            "lost cell text: {out}"
+        );
+        let body: Vec<&str> = out
+            .lines()
+            .skip_while(|l| !l.contains("one\\"))
+            .take_while(|l| !l.starts_with('-'))
+            .collect();
+        assert_eq!(body.len(), 2, "expected 2 cell lines, got:\n{out}");
+        assert_eq!(out, fmt(&out), "not idempotent:\n{out}");
+    }
+
+    /// `<br>` at the end of a grid cell line must not add an empty cell
+    /// line.
+    #[test]
+    fn grid_cell_trailing_br_keeps_lines() {
+        let src = "\
++------------+-------+
+| one<br>    | x     |
+| more       | y     |
++------------+-------+
+";
+        let out = fmt(src);
+        let body: Vec<&str> = out.lines().filter(|l| l.starts_with('|')).collect();
+        assert_eq!(body.len(), 2, "expected 2 cell lines, got:\n{out}");
+        assert!(
+            body[0].contains("one\\") && body[1].contains("more"),
+            "{out}"
+        );
+        assert_eq!(out, fmt(&out), "not idempotent:\n{out}");
     }
 }
