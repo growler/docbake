@@ -106,7 +106,7 @@ fn round(n: u128, d: u128) -> u128 {
 mod tests {
     use super::*;
 
-    /// The text width and the text height of the blank theme.
+    /// The text width and the text height of the default theme.
     const TEXT: (u64, u64) = (6_480_175, 9_251_950);
 
     /// 100% and 1em for the tests.

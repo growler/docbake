@@ -37,12 +37,14 @@ Commands:
 
 Options:
       --debug-dump
-  -t, --theme <THEME>  Theme name or directory
-      --cache <CACHE>  Override the default cache directory for rendered
-                       artifacts
-      --no-cache       Disable artifact caching entirely
-  -h, --help           Print help (see more with '--help')
-  -V, --version        Print version
+  -t, --theme <THEME>          Theme name or directory
+      --theme-set <KEY=VALUE>  Set a theme parameter from the theme
+                               `theme.yaml` (repeatable)
+      --cache <CACHE>          Override the default cache directory for
+                               rendered artifacts
+      --no-cache               Disable artifact caching entirely
+  -h, --help                   Print help (see more with '--help')
+  -V, --version                Print version
 ~~~
 
 ~~~
@@ -58,6 +60,8 @@ Options:
                                      site, pdf, typst, markdown, docx]
   -i, --input <INPUT>                Root markdown file
   -t, --theme <THEME>                Theme name or directory
+      --theme-set <KEY=VALUE>        Set a theme parameter from the theme
+                                     `theme.yaml` (repeatable)
       --cache <CACHE>                Override the default cache directory
                                      for rendered artifacts
   -o, --output <OUTPUT>              Output file or directory
@@ -96,6 +100,8 @@ Options:
                                      site, pdf, typst, markdown, docx]
   -i, --input <INPUT>                Root markdown file
   -t, --theme <THEME>                Theme name or directory
+      --theme-set <KEY=VALUE>        Set a theme parameter from the theme
+                                     `theme.yaml` (repeatable)
   -b, --base <BASE>                  Base directory for absolute path
                                      resolution. Defaults to the parent
                                      directory of the input file
@@ -541,21 +547,18 @@ To make PDF documents, also install these tools:
    the system, or download the installer from the [Adoptium
    site](https://adoptium.net/en-GB/).
 
-[IBM Plex Fonts](https://fonts.google.com/?query=IBM+Plex):
+Fonts for diagrams
 
-:  The built-in default theme uses the IBM Plex fonts:
+:  The built-in default theme has the fonts for PDF and HTML output. The diagram
+   themes `theme.puml` and `theme.mmd` use the sans and the mono fonts of the
+   selected font set. PlantUML and Mermaid measure the text with the fonts that are
+   installed on the system. Install the fonts of the font set on your system to get
+   the correct box sizes in diagrams. For example, on Debian and Ubuntu, install
+   the `fonts-ibm-plex` package for the `corporate` set. Refer to [Diagram
+   themes](config.md#diagram-themes).
 
-   - [IBM Plex Serif](https://fonts.google.com/specimen/IBM+Plex+Serif) -- the main font for PDF
-   - [IBM Plex Sans](https://fonts.google.com/specimen/IBM+Plex+Sans) -- the main font for HTML
-   - [IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Mono) -- the monospace font
-
-   Download these fonts and install them on your system. On Debian and Ubuntu,
-   install the `fonts-ibm-plex` package.
-
-   The theme files set the fonts: `template.typ` and `style.css` for the main text,
-   `theme.puml` and `theme.mmd` for PlantUML and Mermaid diagrams. To make a theme
-   with different fonts, export the built-in theme with the `docbake init-theme`
-   command and edit the files.
+   Refer to [Default theme](config.md#default-theme) for the font sets of the
+   default theme.
 
 [Draw.io](https://www.drawio.com/)
 

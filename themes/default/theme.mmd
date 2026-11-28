@@ -1,0 +1,12 @@
+%% Mermaid theme for docbake.
+%% Lines below are prepended to every Mermaid diagram source. If a
+%% diagram has its own %%{init: ...}%% directive, docbake does not
+%% apply this theme.
+%%
+%% Docbake renders this file with Tera before it uses it. The `theme`
+%% variable holds the theme parameters from theme.yaml and --theme-set,
+%% for example `theme.fonts.sans`. Then docbake removes the comment lines.
+%% The `replace` filters escape `\` and `"` in JSON strings.
+%%
+%% To customise, run `docbake init-theme <dir>` and edit the copy.
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "{{ theme.fonts.sans | replace(from="\\", to="\\\\") | replace(from="\"", to="\\\"") }}"}}}%%

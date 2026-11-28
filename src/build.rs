@@ -42,17 +42,26 @@ pub(crate) fn markdown_parser() -> parser::Parser {
     )
 }
 
-pub(crate) fn compile_typst(input: &Path, output: &Path) -> Result<()> {
-    let status = Command::new("typst")
-        .arg("compile")
-        .arg(input)
-        .arg(output)
+/// Run `typst compile`. `font_dir` is the theme font directory, which is
+/// given to Typst with `--font-path`.
+pub(crate) fn compile_typst(input: &Path, output: &Path, font_dir: Option<&Path>) -> Result<()> {
+    let status = typst_compile_command(input, output, font_dir)
         .status()
         .with_context(|| "failed to start `typst compile`")?;
     if !status.success() {
         bail!("`typst compile` failed with status {status}");
     }
     Ok(())
+}
+
+fn typst_compile_command(input: &Path, output: &Path, font_dir: Option<&Path>) -> Command {
+    let mut command = Command::new("typst");
+    command.arg("compile");
+    if let Some(dir) = font_dir {
+        command.arg("--font-path").arg(dir);
+    }
+    command.arg(input).arg(output);
+    command
 }
 
 pub(crate) fn copy_assets(
@@ -80,11 +89,12 @@ pub(crate) fn copy_assets(
     Ok(())
 }
 
-/// Build a Tera template context from document front-matter metadata and
-/// optional CSS content.
+/// Build a Tera template context from document front-matter metadata,
+/// optional CSS content, and the `theme` parameter namespace.
 pub(crate) fn build_template_context(
     metadata: &JsonMap<String, JsonValue>,
     style: Option<&str>,
+    theme: &JsonMap<String, JsonValue>,
 ) -> Result<tera::Context> {
     let mut data = metadata.clone();
 
@@ -119,6 +129,8 @@ pub(crate) fn build_template_context(
     if context.get("lang").is_none() {
         context.insert("lang", "en");
     }
+    // Theme parameters from `theme.yaml` and `--theme-set`.
+    context.insert("theme", theme);
     // Inject CSS content.
     if let Some(css) = style {
         context.insert("style", css);
@@ -154,5 +166,79 @@ fn split_lang_tag(value: &str) -> (String, Option<String>) {
     match value.split_once('-') {
         Some((lang, region)) => (lang.to_string(), Some(region.to_string())),
         None => (value.to_string(), None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use serde_json::Map as JsonMap;
+
+    use super::{build_template_context, render_pdf_template, typst_compile_command};
+    use crate::cli::OutputFormat;
+    use crate::theme::Theme;
+
+    #[test]
+    fn typst_command_passes_font_path() {
+        let command = typst_compile_command(
+            Path::new("in.typ"),
+            Path::new("out.pdf"),
+            Some(Path::new("fonts")),
+        );
+        let args: Vec<_> = command.get_args().collect();
+        assert_eq!(
+            args,
+            ["compile", "--font-path", "fonts", "in.typ", "out.pdf"]
+        );
+    }
+
+    #[test]
+    fn typst_command_without_font_dir() {
+        let command = typst_compile_command(Path::new("in.typ"), Path::new("out.pdf"), None);
+        let args: Vec<_> = command.get_args().collect();
+        assert_eq!(args, ["compile", "in.typ", "out.pdf"]);
+    }
+
+    /// Compiles the default theme template with each font set and no
+    /// system fonts. Typst must find each font family of the template in
+    /// the theme fonts.
+    #[test]
+    fn default_theme_pdf_uses_bundled_fonts() {
+        if which::which("typst").is_err() {
+            eprintln!("skipping default_theme_pdf_uses_bundled_fonts: typst not found on PATH");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        for set in [
+            "academic",
+            "corporate",
+            "versatile",
+            "contemporary",
+            "neutral",
+        ] {
+            let theme = Theme::resolve(None, &[format!("fonts={set}")]).unwrap();
+            let mut metadata = JsonMap::new();
+            metadata.insert("title".into(), "Fonts".into());
+            let context =
+                build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+            let template = theme.template_for(OutputFormat::Pdf).unwrap();
+            let body = "= Heading\n\nText _italic_ *bold*.\n\n#inline-code(\"a != b\")\n";
+            let typst = render_pdf_template(&template, &context, body).unwrap();
+            let input = dir.path().join(format!("{set}.typ"));
+            std::fs::write(&input, typst).unwrap();
+            let fonts = theme.font_dir().unwrap().unwrap();
+            let output = typst_compile_command(
+                &input,
+                &dir.path().join(format!("{set}.pdf")),
+                Some(fonts.path()),
+            )
+            .arg("--ignore-system-fonts")
+            .output()
+            .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{set}: {stderr}");
+            assert!(!stderr.contains("unknown font family"), "{set}: {stderr}");
+        }
     }
 }

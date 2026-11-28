@@ -2020,7 +2020,7 @@ lists:
 
     #[test]
     fn text_width() {
-        let params = crate::theme::Theme::Embedded("blank")
+        let params = crate::theme::Theme::embedded("default")
             .docx_params()
             .unwrap();
         assert_eq!(params.page.text_width(), 10205);
@@ -2047,7 +2047,7 @@ lists:
 
     #[test]
     fn text_height() {
-        let params = crate::theme::Theme::Embedded("blank")
+        let params = crate::theme::Theme::embedded("default")
             .docx_params()
             .unwrap();
         assert_eq!(params.page.text_height(), 14570);

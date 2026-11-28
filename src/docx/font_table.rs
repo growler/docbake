@@ -49,19 +49,18 @@ mod tests {
     use crate::theme::Theme;
     use quick_xml::Reader;
 
-    const BLANK_YAML: &str = include_str!("../../themes/blank/docx.yaml");
-
-    fn blank() -> String {
-        let params = Theme::Embedded("blank").docx_params().unwrap();
+    fn default_theme() -> String {
+        let params = Theme::embedded("default").docx_params().unwrap();
         xml(&params)
     }
 
-    /// Gives the parameters of the `blank` theme with the font role
+    /// Gives the parameters of the `default` theme with the font role
     /// `extra` set to `name`. `name` is a YAML value.
     fn with_extra_font(name: &str) -> DocxParams {
-        let yaml = BLANK_YAML.replace(
-            "  mono: IBM Plex Mono\n",
-            &format!("  mono: IBM Plex Mono\n  extra: {name}\n"),
+        let (_, yaml) = Theme::embedded("default").docx_yaml().unwrap();
+        let yaml = yaml.replace(
+            "  mono: \"PT Mono\"\n",
+            &format!("  mono: \"PT Mono\"\n  extra: {name}\n"),
         );
         DocxParams::from_yaml(&yaml).unwrap()
     }
@@ -72,7 +71,7 @@ mod tests {
 
     #[test]
     fn output_is_well_formed() {
-        let xml = blank();
+        let xml = default_theme();
         assert!(xml.starts_with(
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:font "#
         ));
@@ -105,7 +104,7 @@ mod tests {
             .stdin
             .take()
             .unwrap()
-            .write_all(blank().as_bytes())
+            .write_all(default_theme().as_bytes())
             .unwrap();
         let output = child.wait_with_output().unwrap();
         assert!(
@@ -117,26 +116,26 @@ mod tests {
 
     #[test]
     fn one_entry_for_each_font_name() {
-        let xml = blank();
+        let xml = default_theme();
         assert!(xml.ends_with(concat!(
             r#"<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
-            r#"<w:font w:name="IBM Plex Mono"/><w:font w:name="IBM Plex Sans"/></w:fonts>"#,
+            r#"<w:font w:name="PT Mono"/><w:font w:name="PT Sans"/></w:fonts>"#,
         )));
-        assert_eq!(xml.matches(r#"w:name="IBM Plex Sans""#).count(), 1);
+        assert_eq!(xml.matches(r#"w:name="PT Sans""#).count(), 1);
     }
 
     #[test]
     fn unused_font_role_is_listed() {
-        let xml = xml(&with_extra_font("Noto Serif"));
+        let xml = xml(&with_extra_font("Times New Roman"));
         assert!(xml.contains(concat!(
-            r#"<w:font w:name="IBM Plex Mono"/><w:font w:name="IBM Plex Sans"/>"#,
-            r#"<w:font w:name="Noto Serif"/></w:fonts>"#,
+            r#"<w:font w:name="PT Mono"/><w:font w:name="PT Sans"/>"#,
+            r#"<w:font w:name="Times New Roman"/></w:fonts>"#,
         )));
     }
 
     #[test]
     fn name_only() {
-        let xml = blank();
+        let xml = default_theme();
         for part in [
             "w:altName",
             "w:charset",
@@ -158,7 +157,7 @@ mod tests {
 
     #[test]
     fn style_fonts_are_listed() {
-        let params = Theme::Embedded("blank").docx_params().unwrap();
+        let params = Theme::embedded("default").docx_params().unwrap();
         let styles = String::from_utf8(styles_xml(&params, "en")).unwrap();
         let fonts = xml(&params);
         let mut count = 0;

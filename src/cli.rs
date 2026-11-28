@@ -15,12 +15,18 @@ pub struct Cli {
     /// Theme name or directory.
     ///
     /// Resolution order:
-    /// 1. built-in embedded theme name (`blank`)
+    /// 1. built-in embedded theme name (`default`)
     /// 2. local filesystem directory
     ///
-    /// When omitted the built-in `blank` theme is used.
+    /// When omitted the built-in `default` theme is used.
     #[arg(short = 't', long, global = true)]
     pub theme: Option<PathBuf>,
+
+    /// Set a theme parameter from the theme `theme.yaml` (repeatable).
+    ///
+    /// Example: `--theme-set fonts=corporate`.
+    #[arg(long = "theme-set", value_name = "KEY=VALUE", global = true)]
+    pub theme_set: Vec<String>,
 
     /// Override the default cache directory for rendered artifacts.
     #[arg(long, global = true)]
@@ -262,7 +268,9 @@ pub enum Command {
 
     /// Export the selected theme to a directory for customisation.
     ///
-    /// Without `-t/--theme`, exports the built-in `blank` theme.
+    /// Without `-t/--theme`, exports the built-in `default` theme. With
+    /// `--theme-set KEY=VALUE`, the exported `theme.yaml` has VALUE as the
+    /// default of the parameter KEY.
     InitTheme {
         /// Target directory to create (must not already exist).
         target: PathBuf,

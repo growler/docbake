@@ -82,7 +82,7 @@ fn with_renderer<T>(
     let themes = DiagramThemes::default();
     let logger = DebugDumper::new(false);
     let profile = RenderProfile::from_metadata(EffectiveFormat::Docx, &JsonMap::new()).unwrap();
-    let params = Theme::Embedded("blank").docx_params().unwrap();
+    let params = Theme::embedded("default").docx_params().unwrap();
     let renderer = DocxRenderer::new(
         &cache,
         &themes,
@@ -167,17 +167,17 @@ fn logo_at_height_keeps_aspect_ratio() {
 const LOGO_SVG: &[u8] = include_bytes!("../testdata/logo.svg");
 
 /// The test logo, rasterised to PNG one time for all renders.
-static BLANK_LOGO_PNG: LazyLock<(Vec<u8>, String)> = LazyLock::new(|| {
+static LOGO_PNG: LazyLock<(Vec<u8>, String)> = LazyLock::new(|| {
     let png = with_renderer(None, |r| r.svg_to_png(LOGO_SVG)).unwrap();
     (png, "png".to_string())
 });
 
-/// Renders `markdown` with the blank theme and the test logo.
+/// Renders `markdown` with the default theme and the test logo.
 fn render_package(markdown: &str) -> Result<Package> {
-    render_package_with_logo(markdown, Some(BLANK_LOGO_PNG.clone()))
+    render_package_with_logo(markdown, Some(LOGO_PNG.clone()))
 }
 
-/// Renders `markdown` with the blank theme and the logo `logo_asset`.
+/// Renders `markdown` with the default theme and the logo `logo_asset`.
 fn render_package_with_logo(
     markdown: &str,
     logo_asset: Option<(Vec<u8>, String)>,
@@ -217,7 +217,7 @@ fn render_with(
 }
 
 /// Renders `markdown` as `index.md` in the directory `dir` with the
-/// blank theme, no logo and the artifact cache `cache`. `edit` changes
+/// default theme, no logo and the artifact cache `cache`. `edit` changes
 /// the prepared document before the render.
 fn render_in(
     dir: &Path,
@@ -225,7 +225,7 @@ fn render_in(
     cache: &Cache,
     edit: impl FnOnce(&mut PreparedDocument),
 ) -> Result<Package> {
-    let params = Theme::Embedded("blank").docx_params().unwrap();
+    let params = Theme::embedded("default").docx_params().unwrap();
     render_in_with_params(dir, markdown, cache, &params, edit)
 }
 
@@ -252,7 +252,7 @@ fn render_in_with_params(
     renderer.render(&prepared, &metadata)
 }
 
-/// Renders `markdown` with the blank theme and the test logo, and gives the
+/// Renders `markdown` with the default theme and the test logo, and gives the
 /// parts of the DOCX file by name.
 fn render_parts(markdown: &str) -> Result<impl Fn(&str) -> String> {
     Ok(parts(render_package(markdown)?.into_bytes()?))

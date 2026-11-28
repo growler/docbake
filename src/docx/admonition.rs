@@ -142,7 +142,7 @@ mod tests {
         let types: Vec<_> = ADMONITION_STYLES.iter().map(|(t, ..)| *t).collect();
         assert_eq!(types, ADMONITION_TYPES);
         for name in EMBEDDED_THEME_NAMES {
-            let params = Theme::Embedded(name).docx_params().unwrap();
+            let params = Theme::embedded(name).docx_params().unwrap();
             for (t, header, body, _) in ADMONITION_STYLES {
                 for (id, base) in [(header, "AdmonitionHeader"), (body, "AdmonitionBody")] {
                     let style = params

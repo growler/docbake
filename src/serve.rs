@@ -267,9 +267,11 @@ fn rebuild(
     }
     copy_assets(base_dir, output_dir, &document_assets, logger)?;
     theme.copy_assets_to(output_dir)?;
+    theme.copy_parameter_assets_to(output_dir)?;
 
     let style = theme.style_css()?;
-    let mut template_context = build_template_context(&metadata, style.as_deref())?;
+    let mut template_context =
+        build_template_context(&metadata, style.as_deref(), &theme.parameters()?)?;
     Logo::insert_into(logo.as_ref(), &mut template_context);
     template_context.insert("live_update", LIVE_UPDATE_JS);
 

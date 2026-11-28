@@ -137,7 +137,7 @@ mod tests {
     /// A custom theme directory without a logo.
     fn theme_without_logo() -> (tempfile::TempDir, Theme) {
         let dir = tempfile::tempdir().unwrap();
-        let theme = Theme::Custom(dir.path().to_path_buf());
+        let theme = Theme::custom(dir.path());
         (dir, theme)
     }
 
@@ -149,7 +149,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("assets")).unwrap();
         fs::write(dir.path().join("assets/logo.svg"), LOGO_SVG).unwrap();
-        let theme = Theme::Custom(dir.path().to_path_buf());
+        let theme = Theme::custom(dir.path());
         (dir, theme)
     }
 
@@ -219,9 +219,9 @@ mod tests {
     }
 
     #[test]
-    fn blank_theme_has_no_logo() {
+    fn default_theme_has_no_logo() {
         let project = Project::new();
-        let theme = Theme::Embedded("blank");
+        let theme = Theme::embedded("default");
         assert!(project.resolve(&theme, None).unwrap().is_none());
     }
 
@@ -297,15 +297,15 @@ mod tests {
         output
     }
 
-    /// The blank theme exported to a directory, with the logo
+    /// The default theme exported to a directory, with the logo
     /// `assets/logo.svg`.
     fn exported_theme_with_logo() -> (tempfile::TempDir, Theme) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("theme");
-        Theme::Embedded("blank").export_to(&path).unwrap();
+        Theme::embedded("default").export_to(&path).unwrap();
         fs::create_dir(path.join("assets")).unwrap();
         fs::write(path.join("assets/logo.svg"), LOGO_SVG).unwrap();
-        (dir, Theme::Custom(path))
+        (dir, Theme::custom(&path))
     }
 
     const FRONT_MATTER_LOGO: &str = "logo: img/logo.svg\n";
@@ -314,7 +314,7 @@ mod tests {
     fn typst_without_logo_has_no_image() {
         use crate::cli::OutputFormat;
         let project = Project::new();
-        let theme = Theme::Embedded("blank");
+        let theme = Theme::embedded("default");
         let dir = build(&project, &theme, "", OutputFormat::Typst, "typst");
         let typ = fs::read_to_string(dir.join("index.typ")).unwrap();
         assert!(!typ.contains("image(\""), "{typ}");
@@ -325,7 +325,7 @@ mod tests {
         use crate::cli::OutputFormat;
         let project = Project::new();
         project.write("doc/en/img/logo.svg", LOGO_SVG);
-        let theme = Theme::Embedded("blank");
+        let theme = Theme::embedded("default");
         let dir = build(
             &project,
             &theme,
@@ -346,7 +346,7 @@ mod tests {
     fn html_without_logo_has_no_logo_image() {
         use crate::cli::OutputFormat;
         let project = Project::new();
-        let theme = Theme::Embedded("blank");
+        let theme = Theme::embedded("default");
         let html = build(&project, &theme, "", OutputFormat::Html, "doc.html");
         let html = fs::read_to_string(html).unwrap();
         assert!(html.contains("<h1 class=\"title\">T</h1>"), "{html}");
@@ -371,7 +371,7 @@ mod tests {
         use crate::cli::OutputFormat;
         let project = Project::new();
         project.write("doc/en/img/logo.svg", LOGO_SVG);
-        let theme = Theme::Embedded("blank");
+        let theme = Theme::embedded("default");
         let site = build(
             &project,
             &theme,
@@ -395,7 +395,7 @@ mod tests {
             bytes.windows(11).any(|w| w == b"word/media/")
         };
         let project = Project::new();
-        let theme = Theme::Embedded("blank");
+        let theme = Theme::embedded("default");
         assert!(!has_media(build(
             &project,
             &theme,

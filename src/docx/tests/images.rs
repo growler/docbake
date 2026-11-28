@@ -11,7 +11,7 @@ use super::super::media::DiagramJob;
 use super::super::params::DocxParams;
 use super::{parts, png, render_in, render_in_with_params, render_with, text_paragraphs};
 
-/// The text width and the text height of the blank theme in EMU.
+/// The text width and the text height of the default theme in EMU.
 const TEXT_WIDTH: u32 = 6_480_175;
 const TEXT_HEIGHT: u32 = 9_251_950;
 
@@ -30,10 +30,12 @@ fn document_with_png(markdown: &str, width: u32, height: u32) -> String {
     parts(package.into_bytes().unwrap())("word/document.xml")
 }
 
-/// Gives the DOCX parameters of the blank theme with the first `from`
+/// Gives the DOCX parameters of the default theme with the first `from`
 /// in its `docx.yaml` replaced by `to`.
-fn blank_params_with(from: &str, to: &str) -> DocxParams {
-    let yaml = include_str!("../../../themes/blank/docx.yaml");
+fn default_params_with(from: &str, to: &str) -> DocxParams {
+    let (_, yaml) = crate::theme::Theme::embedded("default")
+        .docx_yaml()
+        .unwrap();
     assert!(yaml.contains(from), "{from}");
     DocxParams::from_theme_yaml(&yaml.replacen(from, to, 1)).unwrap()
 }
@@ -483,7 +485,7 @@ fn image_paragraph_width_comes_from_own_style() {
 fn normal_style_indent_limits_top_level_image() {
     // The `Normal` indent of 360 twips is 228600 EMU. `ImageBlock` is
     // based on `Normal`. 625157.5 EMU rounds up.
-    let params = blank_params_with(
+    let params = default_params_with(
         "  Normal:\n    font: body\n",
         "  Normal:\n    font: body\n    indent: 360tw\n",
     );
@@ -590,7 +592,7 @@ fn diagram_check_before_render_uses_admonition_body_width() {
     // The admonition body width is 8205 twips, 5210175 EMU. 350% of it is
     // less than 22in. 350% of the quote width is more. 2605087.5 EMU
     // rounds up.
-    let params = blank_params_with(
+    let params = default_params_with(
         "  AdmonitionBody:\n    based_on: Normal\n",
         "  AdmonitionBody:\n    based_on: Normal\n    indent: 2000tw\n",
     );

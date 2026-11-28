@@ -401,7 +401,7 @@ mod tests {
 
     #[test]
     fn generated_parts_replace_docx_rs_parts() {
-        let params = Theme::Embedded("blank").docx_params().unwrap();
+        let params = Theme::embedded("default").docx_params().unwrap();
         let bytes = Package::new(Docx::new(), &params, "ru-RU", "Title", "1.0", &[], None)
             .unwrap()
             .into_bytes()

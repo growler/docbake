@@ -3,11 +3,17 @@
 ## Global flags
 
 `-t/--theme <name-or-dir>`
-:  Built-in theme name (`blank`) or a theme directory. The default is `blank`.
+:  Built-in theme name (`default`) or a theme directory. The default is `default`.
+
+`--theme-set KEY=VALUE`
+:  Select a value of a theme parameter from the theme `theme.yaml`. Repeatable. The
+   built-in theme has the parameters `fonts` (`academic` (default), `corporate`,
+   `versatile`, `contemporary`, `neutral`) and `web-fonts` (`cdn` (default),
+   `bundled`). An unknown key or value is an error.
 
 `--cache <dir>`
-:  Directory for rendered diagrams. The default is the user cache directory of
-   the platform.
+:  Directory for rendered diagrams. The default is the user cache directory of the
+   platform.
 
 `--no-cache`
 :  Turn off the diagram cache.
@@ -25,9 +31,9 @@ docbake build -f docx -i doc/en/index.md -o target/doc-out/builder.docx -b doc
 ```
 
 `-o` names a file when it ends in `.html`, `.pdf`, `.md`, or `.docx`. Otherwise
-it names a directory and the file name comes from the input file. For `site`
-and `typst`, `-o` is always a directory. `-b` sets the base directory used to resolve
-absolute paths, and defaults to the directory of the input file.
+it names a directory and the file name comes from the input file. For `site` and
+`typst`, `-o` is always a directory. `-b` sets the base directory used to
+resolve absolute paths, and defaults to the directory of the input file.
 
 `--broken-links warn|error` sets what a broken link does. `error` stops the
 build and is the default for `build` and `publish`. `warn` prints the problem
@@ -58,9 +64,9 @@ docbake fmt --check doc/en
 `fmt` takes a file or a directory. It wraps ordinary paragraphs at 80 columns,
 aligns pipe tables, changes setext headings to ATX headings, renumbers ordered
 lists, strips trailing whitespace except for hard line breaks, collapses
-repeated blank lines, and ensures a final newline. `--check` prints a
-diff for each file that needs formatting and exits non-zero. Use it in CI and
-pre-commit hooks.
+repeated blank lines, and ensures a final newline. `--check` prints a diff for
+each file that needs formatting and exits non-zero. Use it in CI and pre-commit
+hooks.
 
 ## Preview and watch
 
@@ -127,16 +133,16 @@ compact JSON.
 
 `--meta KEY VALUE`
 :  Override one value. Repeatable. The key supports dotted notation for nested
-   objects, and missing intermediate objects are created. For `variants`, each
-   flag adds one value to the array from the front matter.
+   objects, and missing intermediate objects are created. For `variants`, each flag
+   adds one value to the array from the front matter.
 
 `--meta-drop KEY`
-:  Remove a key before `--meta` is applied. This is the only way to remove an
-   array or a nested object.
+:  Remove a key before `--meta` is applied. This is the only way to remove an array
+   or a nested object.
 
 `--meta-file path.yml`
-:  Merge a YAML file with the front matter at the top level of keys. The merge
-   is shallow, so a `confluence` key in the file replaces the whole `confluence`
+:  Merge a YAML file with the front matter at the top level of keys. The merge is
+   shallow, so a `confluence` key in the file replaces the whole `confluence`
    object from the front matter.
 
 Order of application: front matter, then `--meta-file`, then `--meta-drop`, then
@@ -165,10 +171,31 @@ docbake publish confluence -i doc.md \
 ```bash
 docbake init-theme my-theme
 docbake -t my-theme init-theme my-copy
+docbake --theme-set fonts=corporate init-theme my-corporate
+```
+
+```bash
+docbake --theme-set fonts=corporate build -f pdf -i doc/en/index.md -o out.pdf
+docbake --theme-set web-fonts=bundled build -f site -i doc/en/index.md -o out
 ```
 
 `init-theme` exports the selected theme to a new directory for customisation.
-The target directory must not exist.
+The target directory must not exist. With `--theme-set KEY=VALUE`, the exported
+`theme.yaml` has `VALUE` as the default of `KEY`; the other lines do not change.
+
+PDF output gives the theme `fonts/` directory to Typst with `--font-path`.
+`build -f typst` writes the `.typ` file and the document assets, but not the
+theme fonts: run `typst compile --font-path <theme>/fonts <file>.typ` to compile
+it. DOCX output does not embed fonts.
+
+Typst also searches the system fonts. An installed font of the same family (for
+example a variable Fira Code, or PT Mono Bold) can replace or add to the theme
+font files. Check the PDF with `pdffonts`.
+
+`theme.puml`, `theme.mmd`, and `theme.d2` are Tera templates with the `theme`
+variable, for example `{{ theme.fonts.sans }}`. PlantUML and Mermaid measure
+text with the installed system fonts. If the fonts of the font set are not
+installed, diagram text can go out of its boxes in HTML and PDF output.
 
 ## Debugging the parser
 

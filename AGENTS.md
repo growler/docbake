@@ -69,7 +69,8 @@ cargo run -- parse doc/en/index.md       # dump parsed AST
 
 ### CLI Flags
 
-Global: `--debug-dump`, `-t/--theme <dir>`, `--cache <dir>`, `--no-cache`
+Global: `--debug-dump`, `-t/--theme <dir>`, `--theme-set KEY=VALUE`
+(repeatable), `--cache <dir>`, `--no-cache`
 
 Build: `-f/--format <page|site|pdf|typst|markdown|docx>`,
 `-i/--input <file.md>`, `-o/--output <target>`, `-b/--base <dir>`
@@ -137,12 +138,48 @@ theme-dir/
   theme.mmd                  # Mermaid theme (prepended to diagrams)
   theme.d2                   # D2 theme (prepended to diagrams)
   docx.yaml                  # DOCX style parameters (page, fonts, colours, styles)
+  theme.yaml                 # Theme parameters (`--theme-set KEY=VALUE`)
   assets/                    # Static files referenced by templates
+  fonts/                     # Font files, given to Typst with --font-path
 ```
 
 Embedded themes are bundled from `themes/` via `include_dir`.
-Current built-in: `blank` (default).
+Current built-in: `default`.
 Use `init-theme` to export a selected theme for customisation.
+
+`theme.yaml` has `parameters: {<key>: {default, values}}`. `values` is a list
+of names or a map name -> fields. `Theme::parameters()` builds the `theme`
+namespace of the Tera context: `theme.<key>` is the fields of the selected
+value plus `name`. Dashed keys need `theme["web-fonts"]` in Tera. The
+`assets` field of a value lists theme-relative paths (rendered with Tera
+against `theme`); HTML outputs (page/site/serve/watch) copy them to
+`assets/<path>` (`Theme::copy_parameter_assets_to`). `--theme-set` errors on a
+malformed pair, an unknown key or value, or a theme without `theme.yaml`.
+`docx.yaml` is rendered with Tera against `theme` before parsing; a custom
+theme without `docx.yaml` uses the default theme file rendered with the
+default theme's parameter defaults. `theme.puml`, `theme.mmd` and `theme.d2`
+are also rendered with Tera against `theme` (whole file, comments included),
+then comment-only lines are stripped (`'`, `#`, `%%` except `%%{`
+directives). The diagram cache key is the themed source, so a different
+`--theme-set` gives new cache entries. `init-theme` exports files
+unrendered; with `--theme-set` it rewrites only the `default:` line of each
+given parameter in the exported `theme.yaml` (`set_parameter_defaults`; a
+parameter in flow style is an error).
+
+The `default` theme has the parameters `fonts` (`academic` (default):
+PT Serif/Sans/Mono; `corporate`: IBM Plex; `versatile`: Source Serif 4,
+Source Sans 3, Source Code Pro; `contemporary`: Literata, Inter, Fira Code;
+`neutral`: Noto Serif, Noto Sans, Noto Sans Mono) and `web-fonts` (`cdn`
+(default): Google Fonts link; `bundled`: copies `fonts/<set>/` to
+`assets/fonts/<set>/` and emits `@font-face` rules). Font files are static TTF
+named `<role>-<weight>-<style>.ttf` in `themes/default/fonts/<set>/` with one
+`LICENSE-<family>.txt` per family. Roles: PDF body serif, headings sans; HTML
+and DOCX body sans; code mono. PDF builds pass `--font-path` (the embedded
+`fonts/` tree is written to a temp dir; a custom theme uses `<theme>/fonts`).
+`-f typst` does not write the theme fonts. DOCX does not embed fonts.
+Typst also searches the system fonts (no `--ignore-system-fonts`), so an
+installed font of the same family can replace or add to the bundled files.
+PlantUML and Mermaid measure text with the installed system fonts.
 
 Template context variables are documented in comments at the top of each default
 template file.

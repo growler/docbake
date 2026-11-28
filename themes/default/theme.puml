@@ -1,0 +1,15 @@
+' PlantUML theme for docbake.
+' Lines below are inserted into every PlantUML diagram right after
+' the @start* directive.
+'
+' Docbake renders this file with Tera before it uses it. The `theme`
+' variable holds the theme parameters from theme.yaml and --theme-set,
+' for example `theme.fonts.sans`. Then docbake removes the comment lines.
+' PlantUML reads the text between the first and the last quote of a
+' skinparam value as it is. Thus a font name needs no escape.
+' PlantUML measures text with the fonts that are installed on the system.
+'
+' To customise, run `docbake init-theme <dir>` and edit the copy.
+
+skinparam defaultFontName "{{ theme.fonts.sans }}"
+skinparam defaultMonospacedFontName "{{ theme.fonts.mono }}"

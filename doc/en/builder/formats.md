@@ -19,7 +19,9 @@ The builder supports these formats:
 `typst`
 
 :  An intermediate Typst file (`.typ`). The builder does not run `typst compile`
-   for this format.
+   for this format. To compile the file, give the theme font directory to Typst
+   with `typst compile --font-path <theme>/fonts` (see [Theme
+   fonts](config.md#theme-fonts)).
 
 `docx`
 
@@ -179,9 +181,13 @@ The template gets these variables:
    theme.
 
 `logo`
-:  The path to the document logo, relative to the output root (if the document
-   has a logo). Use it with `asset_prefix`, for example
-   `{{ asset_prefix }}{{ logo }}`. See [Logo](config.md#logo).
+:  The path to the document logo, relative to the output root (if the document has
+   a logo). Use it with `asset_prefix`, for example `{{ asset_prefix }}{{ logo }}`.
+   See [Logo](config.md#logo).
+
+`theme`
+:  The theme parameters, for example `theme.fonts.sans`. See [Theme
+   parameters](config.md#theme-parameters).
 
 ### HTML template example
 
@@ -254,6 +260,9 @@ to make the PDF.
 PDF output needs `typst` installed and available in `PATH` (see
 [Installation](index.md#installation)).
 
+The builder runs `typst compile` with `--font-path` set to the `fonts/`
+directory of the theme (see [Theme fonts](config.md#theme-fonts)).
+
 ### PDF template
 
 The [Tera](https://keats.github.io/tera/) template engine also processes the PDF
@@ -276,12 +285,16 @@ The template gets the same metadata variables as HTML (`title`, `subtitle`,
 :  The relative path to the output root. For PDF, it is always an empty string.
 
 `logo`
-:  The path to the document logo, relative to the output root (if the document
-   has a logo). See [Logo](config.md#logo).
+:  The path to the document logo, relative to the output root (if the document has
+   a logo). See [Logo](config.md#logo).
+
+`theme`
+:  The theme parameters, for example `theme.fonts.serif`. See [Theme
+   parameters](config.md#theme-parameters).
 
 The `template.typ` template sets the fonts, colors, resource paths, and other
-design parameters. To make your own design, export the
-built-in theme with the `docbake init-theme` command. Then edit the file.
+design parameters. To make your own design, export the built-in theme with the
+`docbake init-theme` command. Then edit the file.
 
 ### PDF template example
 

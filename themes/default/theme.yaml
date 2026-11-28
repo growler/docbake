@@ -1,0 +1,69 @@
+# Theme parameters. Select a value with `--theme-set KEY=VALUE`.
+#
+# Each parameter has a `default` value and a list of permitted `values`.
+# The templates and docx.yaml read the selected value as `theme.<key>`:
+# an object with the fields of the value and `name`, the value name.
+# A key with a dash needs the bracket form, for example
+# `theme["web-fonts"].name`.
+#
+# An `assets` field lists paths relative to the theme directory. HTML
+# output copies each path to `assets/<path>`. Docbake renders each path
+# with Tera against the `theme` namespace.
+parameters:
+  # Font sets. Each set has files in fonts/<set>/:
+  #   serif-<weight>-<style>.ttf, sans-<weight>-<style>.ttf and
+  #   mono-<weight>-normal.ttf, with the weights 400 and 700 and the
+  #   styles normal and italic.
+  # Fields:
+  #   serif, sans, mono  -- font family names
+  #   mono_weights       -- the weights of the mono font files
+  #   ligatures          -- true turns on ligatures in code
+  #   google             -- Google Fonts css2 query for the sans and mono
+  #                         families (web-fonts=cdn)
+  fonts:
+    default: academic
+    values:
+      academic:
+        serif: PT Serif
+        sans: PT Sans
+        mono: PT Mono
+        mono_weights: [400]
+        ligatures: false
+        google: "PT+Sans:ital,wght@0,400;0,700;1,400;1,700&family=PT+Mono"
+      corporate:
+        serif: IBM Plex Serif
+        sans: IBM Plex Sans
+        mono: IBM Plex Mono
+        mono_weights: [400, 700]
+        ligatures: false
+        google: "IBM+Plex+Sans:ital,wght@0,400;0,700;1,400;1,700&family=IBM+Plex+Mono:wght@400;700"
+      versatile:
+        serif: Source Serif 4
+        sans: Source Sans 3
+        mono: Source Code Pro
+        mono_weights: [400, 700]
+        ligatures: false
+        google: "Source+Sans+3:ital,wght@0,400;0,700;1,400;1,700&family=Source+Code+Pro:wght@400;700"
+      contemporary:
+        serif: Literata
+        sans: Inter
+        mono: Fira Code
+        mono_weights: [400, 700]
+        ligatures: true
+        google: "Inter:ital,wght@0,400;0,700;1,400;1,700&family=Fira+Code:wght@400;700"
+      neutral:
+        serif: Noto Serif
+        sans: Noto Sans
+        mono: Noto Sans Mono
+        mono_weights: [400, 700]
+        ligatures: false
+        google: "Noto+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Noto+Sans+Mono:wght@400;700"
+  # Source of the web fonts in HTML output.
+  #   cdn      -- load the fonts from Google Fonts
+  #   bundled  -- copy the font files of the set to assets/fonts/<set>/
+  web-fonts:
+    default: cdn
+    values:
+      cdn: {}
+      bundled:
+        assets: ["fonts/{{ theme.fonts.name }}"]

@@ -52,7 +52,7 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 pub fn run(cli: Cli) -> Result<()> {
     let logger = DebugDumper::new(cli.debug_dump);
     let cache = Cache::new(cli.cache.clone(), cli.no_cache)?;
-    let theme = Theme::resolve(cli.theme.as_deref())?;
+    let theme = Theme::resolve(cli.theme.as_deref(), &cli.theme_set)?;
 
     match cli.command {
         cli::Command::Build {
@@ -721,9 +721,13 @@ pub(crate) fn build_command(
     }
     copy_assets(&base_dir, &work_dir, &document_assets, logger)?;
     theme.copy_assets_to(&work_dir)?;
+    if matches!(format, OutputFormat::Html | OutputFormat::HtmlMulti) {
+        theme.copy_parameter_assets_to(&work_dir)?;
+    }
 
     let style = theme.style_css()?;
-    let mut template_context = build_template_context(&metadata, style.as_deref())?;
+    let mut template_context =
+        build_template_context(&metadata, style.as_deref(), &theme.parameters()?)?;
     Logo::insert_into(logo.as_ref(), &mut template_context);
 
     // ── Diagram themes ──────────────────────────────────────────────────
@@ -808,7 +812,12 @@ pub(crate) fn build_command(
             let pdf_path = output_file.with_extension("pdf");
             fs::write(&typst_path, &typst)
                 .with_context(|| format!("failed to write {}", typst_path.display()))?;
-            compile_typst(&typst_path, &pdf_path)?;
+            let font_dir = theme.font_dir()?;
+            compile_typst(
+                &typst_path,
+                &pdf_path,
+                font_dir.as_ref().map(|dir| dir.path()),
+            )?;
             logger.log(format!("wrote {}", pdf_path.display()));
         }
         OutputFormat::Typst => {

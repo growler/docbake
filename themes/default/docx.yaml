@@ -11,6 +11,11 @@
 #     Put hex values that contain only digits in quotes.
 #
 # The schema and the checks are in src/docx/params.rs.
+#
+# Docbake renders this file with Tera before it reads it. The `theme`
+# variable holds the theme parameters from theme.yaml and --theme-set,
+# for example `theme.fonts.sans`. The `replace` filters escape `\` and `"`
+# in YAML double-quoted strings. DOCX output does not embed the fonts.
 
 page:
   size: a4
@@ -29,9 +34,9 @@ logo:
   header_height: 10.5pt # 210 tw, page header
 
 fonts:
-  body: IBM Plex Sans
-  heading: IBM Plex Sans
-  mono: IBM Plex Mono
+  body: "{{ theme.fonts.sans | replace(from="\\", to="\\\\") | replace(from="\"", to="\\\"") }}"
+  heading: "{{ theme.fonts.sans | replace(from="\\", to="\\\\") | replace(from="\"", to="\\\"") }}"
+  mono: "{{ theme.fonts.mono | replace(from="\\", to="\\\\") | replace(from="\"", to="\\\"") }}"
 
 colors:
   accent: 0F4C81

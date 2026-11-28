@@ -85,7 +85,7 @@ fn cell_width(cell: &str) -> u32 {
         .unwrap()
 }
 
-/// The text width of the blank theme in twips.
+/// The text width of the default theme in twips.
 const TEXT_WIDTH: u32 = 10205;
 
 #[test]

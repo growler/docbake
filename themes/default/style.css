@@ -46,8 +46,8 @@ pre code .hl-support                  { color: var(--hl-support); }
 pre code .hl-variable.hl-parameter,
 pre code .hl-variable.hl-language,
 pre code .hl-variable.hl-other        { color: var(--hl-variable); }
-pre code .hl-markup.hl-heading        { color: var(--hl-entity); font-weight: 600; }
-pre code .hl-markup.hl-bold           { font-weight: 600; }
+pre code .hl-markup.hl-heading        { color: var(--hl-entity); font-weight: 700; }
+pre code .hl-markup.hl-bold           { font-weight: 700; }
 pre code .hl-markup.hl-italic         { font-style: italic; }
 pre code .hl-markup.hl-inserted       { color: var(--hl-inserted); }
 pre code .hl-markup.hl-deleted,
@@ -186,7 +186,7 @@ code, pre, kbd, samp {
 }
 
 b, strong {
-    font-weight: 600;
+    font-weight: 700;
     color: var(--c-heading);
 }
 
@@ -263,7 +263,7 @@ b, strong {
 
 #title-block-header .title {
     font-size: 1rem;
-    font-weight: 500;
+    font-weight: 400;
     line-height: 1.2;
     margin: 0;
     color: var(--c-heading);
@@ -424,13 +424,13 @@ main h2 {
 
 main h3 {
     font-size: 1.1875rem;
-    font-weight: 500;
+    font-weight: 400;
     margin: 2.1rem 0 0.6rem;
 }
 
 main h4 {
     font-size: 1rem;
-    font-weight: 600;
+    font-weight: 700;
     margin: 1.75rem 0 0.5rem;
 }
 
@@ -647,7 +647,7 @@ blockquote > :last-child {
 .admonition:not(:has(> .admonition-title))::before {
     display: block;
     margin: 0 0 0.25rem;
-    font-weight: 500;
+    font-weight: 400;
     line-height: 1.5;
     color: var(--adm-color);
 }
@@ -747,7 +747,7 @@ dl {
 }
 
 dt {
-    font-weight: 600;
+    font-weight: 700;
     margin-top: 1.1rem;
     color: var(--c-heading);
 }
@@ -832,7 +832,7 @@ figure.listing {
 figure:has(> table) > figcaption,
 figure.listing > figcaption {
     margin: 0 0 0.5rem;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--c-heading);
 }
 
@@ -939,7 +939,7 @@ sup a {
 
 #sidebar > ul > li > a,
 #sidebar > ul > li > .toc-link-row > a {
-    font-weight: 500;
+    font-weight: 400;
     color: var(--c-heading);
 }
 
@@ -1327,7 +1327,7 @@ sup a {
 .search-results .search-title {
     display: block;
     font-size: 0.875rem;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--c-heading);
     line-height: 1.35;
 }

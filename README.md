@@ -15,7 +15,7 @@ documentation for the latest release is at
 - Output formats: `page`, `site`, `pdf`, `typst`, `markdown`, `docx`
 - Diagrams: PlantUML, Mermaid, D2, Typst, DrawIO -- docbake renders them to SVG
   and caches the result
-- Themes: the built-in theme `blank` (the default) and custom themes
+- Themes: the built-in theme `default` and custom themes
 - Live reload: the `serve` command rebuilds the document when files change
 - Validation: the `check` command validates links and renders all diagrams
 - Formatting: the `fmt` command aligns tables and wraps paragraphs
@@ -90,7 +90,7 @@ these targets:
 
 ## Themes
 
-Export a theme to customize it (the default is `blank`):
+Export a theme to customize it (the built-in theme is `default`):
 
 ```bash
 docbake init-theme my-theme
@@ -108,13 +108,23 @@ my-theme/
   theme.mmd                  # Theme for Mermaid diagrams
   theme.d2                   # Theme for D2 diagrams
   docx.yaml                  # DOCX style parameters
+  theme.yaml                 # Theme parameters for --theme-set
   assets/                    # Static files for the templates
+  fonts/                     # Font files for PDF output
 ```
 
 Select a theme:
 
-- `docbake -t blank build ...` -- the built-in theme, by name
+- `docbake -t default build ...` -- the built-in theme, by name
 - `docbake -t my-theme build ...` -- a local theme directory
+
+Select a theme parameter with `--theme-set KEY=VALUE`. The built-in theme has
+the font sets `academic` (the default), `corporate`, `versatile`,
+`contemporary`, and `neutral`:
+
+- `docbake --theme-set fonts=corporate build ...` -- the IBM Plex fonts
+- `docbake --theme-set web-fonts=bundled build -f site ...` -- HTML output
+  with the font files in the output directory
 
 ## Publication to Confluence
 

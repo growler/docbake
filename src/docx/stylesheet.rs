@@ -717,8 +717,8 @@ lists:
 styles:
 "#;
 
-    fn blank() -> String {
-        let params = Theme::Embedded("blank").docx_params().unwrap();
+    fn default_theme() -> String {
+        let params = Theme::embedded("default").docx_params().unwrap();
         xml(&params, "ru-RU")
     }
 
@@ -754,7 +754,7 @@ styles:
 
     #[test]
     fn output_is_well_formed() {
-        let xml = blank();
+        let xml = default_theme();
         assert!(xml.starts_with(
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults>"#
         ));
@@ -766,7 +766,7 @@ styles:
                 _ => continue,
             }
         }
-        let params = Theme::Embedded("blank").docx_params().unwrap();
+        let params = Theme::embedded("default").docx_params().unwrap();
         assert_eq!(xml.matches("<w:style ").count(), params.styles.len() + 4);
     }
 
@@ -789,7 +789,7 @@ styles:
             .stdin
             .take()
             .unwrap()
-            .write_all(blank().as_bytes())
+            .write_all(default_theme().as_bytes())
             .unwrap();
         let output = child.wait_with_output().unwrap();
         assert!(
@@ -801,8 +801,8 @@ styles:
 
     #[test]
     fn all_styles_present_with_type() {
-        let xml = blank();
-        let params = Theme::Embedded("blank").docx_params().unwrap();
+        let xml = default_theme();
+        let params = Theme::embedded("default").docx_params().unwrap();
         for (id, s) in &params.styles {
             let kind = s.kind.as_str();
             assert!(
@@ -829,12 +829,12 @@ styles:
 
     #[test]
     fn doc_defaults_from_normal() {
-        let xml = blank();
+        let xml = default_theme();
         assert_has(
             &xml,
             concat!(
                 "<w:docDefaults><w:rPrDefault><w:rPr>",
-                r#"<w:rFonts w:ascii="IBM Plex Sans" w:hAnsi="IBM Plex Sans" w:eastAsia="IBM Plex Sans" w:cs="IBM Plex Sans"/>"#,
+                r#"<w:rFonts w:ascii="PT Sans" w:hAnsi="PT Sans" w:eastAsia="PT Sans" w:cs="PT Sans"/>"#,
                 r#"<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="ru-RU"/>"#,
                 "</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>",
                 r#"<w:spacing w:after="120" w:line="240" w:lineRule="auto"/>"#,
@@ -857,7 +857,7 @@ styles:
 
     #[test]
     fn default_and_custom_flags() {
-        let xml = blank();
+        let xml = default_theme();
         assert_eq!(xml.matches(r#"w:default="1""#).count(), 4);
         for id in ["Normal", "DefaultParagraphFont", "TableNormal", "NoList"] {
             assert_has(style(&xml, id), r#"w:default="1""#);
@@ -887,7 +887,7 @@ styles:
 
     #[test]
     fn based_on_and_next() {
-        let xml = blank();
+        let xml = default_theme();
         for (id, base) in [
             ("CodeBlock", "Normal"),
             ("AdmonitionNoteBody", "AdmonitionBody"),
@@ -911,7 +911,7 @@ styles:
 
     #[test]
     fn heading1_properties_in_schema_order() {
-        let xml = blank();
+        let xml = default_theme();
         let h1 = style(&xml, "Heading1");
         assert_has(
             h1,
@@ -933,7 +933,7 @@ styles:
             h1,
             concat!(
                 "<w:rPr>",
-                r#"<w:rFonts w:ascii="IBM Plex Sans" w:hAnsi="IBM Plex Sans" w:eastAsia="IBM Plex Sans" w:cs="IBM Plex Sans"/>"#,
+                r#"<w:rFonts w:ascii="PT Sans" w:hAnsi="PT Sans" w:eastAsia="PT Sans" w:cs="PT Sans"/>"#,
                 r#"<w:b/><w:bCs/><w:color w:val="0F4C81"/><w:sz w:val="56"/><w:szCs w:val="56"/>"#,
                 "</w:rPr></w:style>",
             ),
@@ -948,7 +948,7 @@ styles:
 
     #[test]
     fn code_block_properties() {
-        let xml = blank();
+        let xml = default_theme();
         let code = style(&xml, "CodeBlock");
         assert_has(
             code,
@@ -968,7 +968,7 @@ styles:
             code,
             concat!(
                 "<w:rPr>",
-                r#"<w:rFonts w:ascii="IBM Plex Mono" w:hAnsi="IBM Plex Mono" w:eastAsia="IBM Plex Mono" w:cs="IBM Plex Mono"/>"#,
+                r#"<w:rFonts w:ascii="PT Mono" w:hAnsi="PT Mono" w:eastAsia="PT Mono" w:cs="PT Mono"/>"#,
                 r#"<w:noProof/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>"#,
             ),
         );
@@ -976,7 +976,7 @@ styles:
 
     #[test]
     fn contextual_spacing() {
-        let xml = blank();
+        let xml = default_theme();
         for id in ["CodeBlock", "AdmonitionBody", "Title"] {
             assert_has(style(&xml, id), "<w:contextualSpacing/>");
         }
@@ -992,7 +992,7 @@ styles:
 
     #[test]
     fn character_style_properties() {
-        let xml = blank();
+        let xml = default_theme();
         let code = style(&xml, "InlineCode");
         assert_lacks(code, "<w:pPr>");
         assert_has(
@@ -1000,7 +1000,7 @@ styles:
             concat!(
                 r#"<w:name w:val="Inline Code"/><w:basedOn w:val="DefaultParagraphFont"/><w:qFormat/>"#,
                 "<w:rPr>",
-                r#"<w:rFonts w:ascii="IBM Plex Mono" w:hAnsi="IBM Plex Mono" w:eastAsia="IBM Plex Mono" w:cs="IBM Plex Mono"/>"#,
+                r#"<w:rFonts w:ascii="PT Mono" w:hAnsi="PT Mono" w:eastAsia="PT Mono" w:cs="PT Mono"/>"#,
                 r#"<w:b w:val="0"/><w:bCs w:val="0"/><w:i w:val="0"/><w:iCs w:val="0"/><w:noProof/>"#,
                 r#"<w:sz w:val="20"/><w:szCs w:val="20"/>"#,
                 r#"<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/></w:rPr></w:style>"#,
@@ -1022,7 +1022,7 @@ styles:
 
     #[test]
     fn title_and_toc_properties() {
-        let xml = blank();
+        let xml = default_theme();
         let title = style(&xml, "Title");
         assert_has(
             title,
@@ -1045,7 +1045,7 @@ styles:
 
     #[test]
     fn data_table_style() {
-        let xml = blank();
+        let xml = default_theme();
         let table = style(&xml, "DataTable");
         let edge = r#" w:val="single" w:sz="2" w:space="0" w:color="000000"/>"#;
         let borders: String = ["top", "left", "bottom", "right", "insideH", "insideV"]
@@ -1086,7 +1086,7 @@ styles:
     #[test]
     fn table_header_bold_is_in_paragraph_style() {
         for name in EMBEDDED_THEME_NAMES {
-            let params = Theme::Embedded(name).docx_params().unwrap();
+            let params = Theme::embedded(name).docx_params().unwrap();
             let xml = xml(&params, "en");
             assert_has(style(&xml, "TableHeader"), "<w:b/><w:bCs/>");
             let table = style(&xml, "DataTable");
@@ -1397,7 +1397,7 @@ styles:
 
     #[test]
     fn schema_order() {
-        assert_schema_order(&blank());
+        assert_schema_order(&default_theme());
         let xml = sample(concat!(
             "  Normal:\n",
             "    font: mono\n",

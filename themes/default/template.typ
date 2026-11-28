@@ -24,9 +24,31 @@
 //
 // All front-matter keys are optional.
 //
-// Theme choices (fonts, colours) are hardcoded below.
+// Theme parameters (from theme.yaml and --theme-set):
+//
+//   theme.fonts.name   — font set name (academic, corporate, versatile,
+//                        contemporary, neutral)
+//   theme.fonts.serif  — body font family
+//   theme.fonts.sans   — heading and title font family
+//   theme.fonts.mono   — code font family
+//   theme.fonts.mono_weights, theme.fonts.ligatures, theme.fonts.google
+//                      — used by the HTML templates
+//   theme["web-fonts"].name — web font source of HTML output (cdn, bundled)
+//
+// The `replace` filters escape `\` and `"` in Typst strings.
+// docbake compiles the PDF with `--font-path` set to the theme fonts/
+// directory.
+//
+// Colours are hardcoded below.
 // To customise, run `docbake init-theme <dir>` and edit the copy.
 // ─────────────────────────────────────────────────────────────────────────
+
+// fonts
+#let font-serif = "{{ theme.fonts.serif | replace(from="\\", to="\\\\") | replace(from="\"", to="\\\"") }}"
+#let font-sans = "{{ theme.fonts.sans | replace(from="\\", to="\\\\") | replace(from="\"", to="\\\"") }}"
+#let font-mono = "{{ theme.fonts.mono | replace(from="\\", to="\\\\") | replace(from="\"", to="\\\"") }}"
+// Typst sets its own font in raw text. This rule selects the theme font.
+#show raw: set text(font: font-mono)
 
 // the highlight color
 #let hfcolor = color.rgb("#0f4c81")
@@ -97,7 +119,7 @@
         width: 100%,
         inset: (x: 10pt, y: 7pt),
         fill: accent.lighten(85%),
-        text(font: "IBM Plex Sans", weight: "bold", size: fontsize, fill: accent, title),
+        text(font: font-sans, weight: "bold", size: fontsize, fill: accent, title),
       ),
       // Body
       block(
@@ -143,16 +165,16 @@
 #set par(justify: true)
 
 {% if region %}
-#set text(lang: "{{ lang | default(value="en") }}", region: "{{ region }}", font: "IBM Plex Serif", size: fontsize)
+#set text(lang: "{{ lang | default(value="en") }}", region: "{{ region }}", font: font-serif, size: fontsize)
 {% else %}
-#set text(lang: "{{ lang | default(value="en") }}", font: "IBM Plex Serif", size: fontsize)
+#set text(lang: "{{ lang | default(value="en") }}", font: font-serif, size: fontsize)
 {% endif %}
 
 #set heading(numbering: "1.1.1.")
 
 // ── Heading styles ──────────────────────────────────────────────────────
 // Sans-serif for all headings; larger sizes and accent for top levels.
-#show heading: set text(font: "IBM Plex Sans")
+#show heading: set text(font: font-sans)
 
 #show heading.where(level: 1): it => {
   v(0.4em)
@@ -208,7 +230,7 @@
     show link: it => it.body
     show underline: it => it.body
     text(
-      font: "IBM Plex Mono",
+      font: font-mono,
       size: scale-main-font(0.9),
       if start-line == none {
         raw(body, block: true, lang: lang) 
@@ -244,7 +266,7 @@
     show link: it => it.body
     show underline: it => it.body
     text(
-      font: "IBM Plex Mono",
+      font: font-mono,
       size: scale-main-font(0.9),
       raw(body, block: false)
     )
@@ -265,7 +287,7 @@
 
 // ── Definition lists ────────────────────────────────────────────────────
 // Customise these values to change the definition-list appearance.
-#let dl-term-font        = "IBM Plex Sans"
+#let dl-term-font        = font-sans
 #let dl-term-weight      = "bold"
 #let dl-term-size        = fontsize
 #let dl-description-indent = 2em
@@ -299,7 +321,7 @@
 #let data-table(has-header: true, ..args) = {
   show table.cell.where(y: 0): it => {
     if has-header {
-      set text(weight: "bold", font: "IBM Plex Sans", size: fontsize - 0.5pt)
+      set text(weight: "bold", font: font-sans, size: fontsize - 0.5pt)
     }
     it
   }
@@ -352,17 +374,17 @@
 {% if title %}
 #block(width: 100%,
   stack(dir: ttb, spacing: 8pt,
-    align(right, text(font: "IBM Plex Sans", size: scale-main-font(2.5), weight: "bold", "{{ title }}")),
+    align(right, text(font: font-sans, size: scale-main-font(2.5), weight: "bold", "{{ title }}")),
     line(length: 100%, stroke: (thickness: 0.5pt, cap: "round", paint: hfcolor)),
     {% if subtitle %}
-    align(right, text(font: "IBM Plex Sans", size: scale-main-font(1.6), fill: luma(80), "{{ subtitle }}")),
+    align(right, text(font: font-sans, size: scale-main-font(1.6), fill: luma(80), "{{ subtitle }}")),
     {% endif %}
   ),
 )
 {% endif %}
 {% if version %}
 #v(2em)
-#align(right, text(font: "IBM Plex Sans", size: scale-main-font(1.45), fill: luma(100), [Version {{ version }}]))
+#align(right, text(font: font-sans, size: scale-main-font(1.45), fill: luma(100), [Version {{ version }}]))
 {% endif %}
 #v(2fr)
 {% if date %}

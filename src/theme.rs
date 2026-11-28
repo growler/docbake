@@ -3,6 +3,8 @@ use std::path::{Component, Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context, Result};
 use include_dir::{include_dir, Dir, DirEntry};
+use serde::Deserialize;
+use serde_json::{Map as JsonMap, Value as JsonValue};
 
 use crate::cli::OutputFormat;
 use crate::docx::params::DocxParams;
@@ -13,8 +15,8 @@ use crate::docx::params::DocxParams;
 
 static EMBEDDED_THEMES_ROOT: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/themes");
 
-pub(crate) const EMBEDDED_DEFAULT_THEME: &str = "blank";
-pub(crate) const EMBEDDED_THEME_NAMES: &[&str] = &["blank"];
+pub(crate) const EMBEDDED_DEFAULT_THEME: &str = "default";
+pub(crate) const EMBEDDED_THEME_NAMES: &[&str] = &["default"];
 
 // ============================================================================
 // Convention file names
@@ -28,7 +30,9 @@ const THEME_PUML: &str = "theme.puml";
 const THEME_MMD: &str = "theme.mmd";
 const THEME_D2: &str = "theme.d2";
 const DOCX_YAML: &str = "docx.yaml";
+const THEME_YAML: &str = "theme.yaml";
 const ASSETS_DIR: &str = "assets";
+const FONTS_DIR: &str = "fonts";
 
 // ============================================================================
 // Theme
@@ -36,46 +40,105 @@ const ASSETS_DIR: &str = "assets";
 
 /// A theme provides templates, CSS, diagram theme files, and static assets.
 ///
+/// `sets` are the `--theme-set KEY=VALUE` pairs that select the values of
+/// the parameters in `theme.yaml`.
+#[derive(Clone, Debug)]
+pub(crate) struct Theme {
+    source: ThemeSource,
+    sets: Vec<String>,
+}
+
 /// `Embedded` resolves files from the binary-bundled theme tree.
 /// `Custom` resolves files from a directory on the filesystem.
 #[derive(Clone, Debug)]
-pub(crate) enum Theme {
+enum ThemeSource {
     Embedded(&'static str),
     Custom(PathBuf),
 }
 
+/// The `theme.yaml` file of a theme.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ThemeYaml {
+    parameters: serde_yaml::Mapping,
+}
+
+/// One parameter in `theme.yaml`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Parameter {
+    default: String,
+    values: ParameterValues,
+}
+
+/// A permitted value of a parameter: the name and the fields.
+type NamedValue = (String, JsonMap<String, JsonValue>);
+
+/// The permitted values of a parameter: a list of names, or a map from
+/// each name to the fields of the value.
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    expecting = "`values` must be a list of names or a map of name to fields"
+)]
+enum ParameterValues {
+    Names(Vec<String>),
+    Fields(serde_yaml::Mapping),
+}
+
 impl Theme {
-    /// Resolve theme selection from CLI `-t/--theme`.
+    /// Resolve theme selection from CLI `-t/--theme` and `--theme-set`.
     ///
     /// Resolution order for provided values:
-    /// 1. embedded top-level theme directory (`blank`)
+    /// 1. embedded top-level theme directory (`default`)
     /// 2. local filesystem directory
-    pub fn resolve(selected: Option<&Path>) -> Result<Self> {
-        match selected {
-            None => Self::embedded_by_name(EMBEDDED_DEFAULT_THEME),
-            Some(raw) => {
-                if let Some(name) = top_level_name(raw) {
-                    if EMBEDDED_THEME_NAMES.contains(&name) {
-                        return Self::embedded_by_name(name);
+    pub fn resolve(selected: Option<&Path>, sets: &[String]) -> Result<Self> {
+        let source = match selected {
+            None => embedded_by_name(EMBEDDED_DEFAULT_THEME)?,
+            Some(raw) => match top_level_name(raw) {
+                Some(name) if EMBEDDED_THEME_NAMES.contains(&name) => embedded_by_name(name)?,
+                _ => {
+                    let dir = raw.canonicalize().with_context(|| {
+                        format!("failed to resolve theme path {}", raw.display())
+                    })?;
+                    if !dir.is_dir() {
+                        bail!("theme path is not a directory: {}", dir.display());
                     }
+                    ThemeSource::Custom(dir)
                 }
+            },
+        };
+        let theme = Theme {
+            source,
+            sets: sets.to_vec(),
+        };
+        theme.parameters()?;
+        Ok(theme)
+    }
 
-                let dir = raw
-                    .canonicalize()
-                    .with_context(|| format!("failed to resolve theme path {}", raw.display()))?;
-                if !dir.is_dir() {
-                    bail!("theme path is not a directory: {}", dir.display());
-                }
-                Ok(Theme::Custom(dir))
-            }
+    /// The embedded theme `name` with the default parameter values.
+    #[cfg(test)]
+    pub(crate) fn embedded(name: &'static str) -> Self {
+        Theme {
+            source: ThemeSource::Embedded(name),
+            sets: Vec::new(),
+        }
+    }
+
+    /// The theme in the directory `dir` with the default parameter values.
+    #[cfg(test)]
+    pub(crate) fn custom(dir: &Path) -> Self {
+        Theme {
+            source: ThemeSource::Custom(dir.to_path_buf()),
+            sets: Vec::new(),
         }
     }
 
     /// Human-readable theme id for diagnostics.
     pub fn id(&self) -> String {
-        match self {
-            Theme::Embedded(name) => (*name).to_string(),
-            Theme::Custom(path) => path.display().to_string(),
+        match &self.source {
+            ThemeSource::Embedded(name) => (*name).to_string(),
+            ThemeSource::Custom(path) => path.display().to_string(),
         }
     }
 
@@ -83,10 +146,144 @@ impl Theme {
     ///
     /// Embedded themes live in the binary and therefore have no watch path.
     pub fn watch_directory(&self) -> Option<&Path> {
-        match self {
-            Theme::Embedded(_) => None,
-            Theme::Custom(dir) => Some(dir.as_path()),
+        match &self.source {
+            ThemeSource::Embedded(_) => None,
+            ThemeSource::Custom(dir) => Some(dir.as_path()),
         }
+    }
+
+    /// Return the `theme` namespace of the template context.
+    ///
+    /// The namespace has one object for each parameter in `theme.yaml`. The
+    /// object holds the fields of the selected value and `name`, the name
+    /// of the value. The selected value is the `--theme-set` value, or else
+    /// the parameter default. The `assets` field is rendered with Tera
+    /// against this namespace. A theme without `theme.yaml` gives an empty
+    /// namespace and accepts no `--theme-set` pair.
+    pub fn parameters(&self) -> Result<JsonMap<String, JsonValue>> {
+        let Some(text) = self.read_text_file(THEME_YAML)? else {
+            if let Some(pair) = self.sets.first() {
+                bail!(
+                    "--theme-set {pair}: theme '{}' has no {THEME_YAML}",
+                    self.id()
+                );
+            }
+            return Ok(JsonMap::new());
+        };
+        let file: ThemeYaml = serde_yaml::from_str(&text)
+            .with_context(|| format!("invalid {THEME_YAML} in theme '{}'", self.id()))?;
+
+        // The key, the selected value and the permitted values of each
+        // parameter, in file order.
+        let mut params: Vec<(String, String, Vec<NamedValue>)> = Vec::new();
+        for (key, value) in file.parameters {
+            let key = yaml_string(&key)
+                .with_context(|| format!("invalid {THEME_YAML} in theme '{}'", self.id()))?;
+            let param: Parameter = serde_yaml::from_value(value).with_context(|| {
+                format!(
+                    "invalid {THEME_YAML} in theme '{}': parameters.{key}",
+                    self.id()
+                )
+            })?;
+            let values = match param.values {
+                ParameterValues::Names(names) => {
+                    names.into_iter().map(|n| (n, JsonMap::new())).collect()
+                }
+                ParameterValues::Fields(map) => map
+                    .into_iter()
+                    .map(|(name, fields)| {
+                        let name = yaml_string(&name)?;
+                        let fields = match serde_json::to_value(fields)? {
+                            JsonValue::Object(fields) => fields,
+                            JsonValue::Null => JsonMap::new(),
+                            _ => bail!("value '{name}' is not a mapping"),
+                        };
+                        if fields.contains_key("name") {
+                            bail!("value '{name}' has the reserved field 'name'");
+                        }
+                        Ok((name, fields))
+                    })
+                    .collect::<Result<Vec<_>>>()
+                    .with_context(|| {
+                        format!(
+                            "invalid {THEME_YAML} in theme '{}': parameters.{key}",
+                            self.id()
+                        )
+                    })?,
+            };
+            if !values.iter().any(|(name, _)| *name == param.default) {
+                bail!(
+                    "invalid {THEME_YAML} in theme '{}': parameters.{key}: default '{}' is not in values",
+                    self.id(),
+                    param.default
+                );
+            }
+            params.push((key, param.default, values));
+        }
+
+        for pair in &self.sets {
+            let Some((key, value)) = pair
+                .split_once('=')
+                .filter(|(k, v)| !k.is_empty() && !v.is_empty())
+            else {
+                bail!("--theme-set {pair}: expected KEY=VALUE");
+            };
+            let Some((_, selected, values)) = params.iter_mut().find(|(k, _, _)| k == key) else {
+                let keys: Vec<_> = params.iter().map(|(k, _, _)| k.as_str()).collect();
+                bail!(
+                    "--theme-set {pair}: unknown parameter '{key}'; parameters: {}",
+                    keys.join(", ")
+                );
+            };
+            if !values.iter().any(|(name, _)| name == value) {
+                let names: Vec<_> = values.iter().map(|(n, _)| n.as_str()).collect();
+                bail!(
+                    "--theme-set {pair}: unknown value '{value}' for parameter '{key}'; values: {}",
+                    names.join(", ")
+                );
+            }
+            *selected = value.to_string();
+        }
+
+        let mut namespace = JsonMap::new();
+        for (key, selected, values) in params {
+            let (name, mut fields) = values
+                .into_iter()
+                .find(|(name, _)| *name == selected)
+                .expect("selected value is in values");
+            fields.insert("name".to_string(), JsonValue::String(name));
+            namespace.insert(key, JsonValue::Object(fields));
+        }
+
+        // Render the `assets` paths against the complete namespace.
+        let mut context = tera::Context::new();
+        context.insert("theme", &namespace);
+        for (key, value) in namespace.iter_mut() {
+            let Some(assets) = value.get_mut("assets") else {
+                continue;
+            };
+            let JsonValue::Array(paths) = assets else {
+                bail!(
+                    "invalid {THEME_YAML} in theme '{}': parameters.{key}: assets is not a list",
+                    self.id()
+                );
+            };
+            for path in paths {
+                let JsonValue::String(text) = path else {
+                    bail!(
+                        "invalid {THEME_YAML} in theme '{}': parameters.{key}: an assets entry is not a string",
+                        self.id()
+                    );
+                };
+                *text = tera::Tera::one_off(text, &context, false).with_context(|| {
+                    format!(
+                        "invalid {THEME_YAML} in theme '{}': parameters.{key}: failed to render assets entry '{text}'",
+                        self.id()
+                    )
+                })?;
+            }
+        }
+        Ok(namespace)
     }
 
     /// Return logo bytes from theme assets (`assets/logo.*`) for the DOCX
@@ -160,14 +357,14 @@ impl Theme {
     /// Copy the theme's `assets/` directory contents to `output_dir/assets/`.
     pub fn copy_assets_to(&self, output_dir: &Path) -> Result<()> {
         let target_dir = output_dir.join(ASSETS_DIR);
-        match self {
-            Theme::Embedded(name) => {
+        match &self.source {
+            ThemeSource::Embedded(name) => {
                 let assets_path = format!("{name}/{ASSETS_DIR}");
                 if let Some(src) = embedded_theme_dir(name)?.get_dir(assets_path) {
                     copy_embedded_dir_recursive(src, &target_dir)?;
                 }
             }
-            Theme::Custom(dir) => {
+            ThemeSource::Custom(dir) => {
                 let src = dir.join(ASSETS_DIR);
                 if src.exists() && src.is_dir() {
                     copy_dir_recursive(&src, &target_dir)?;
@@ -177,20 +374,108 @@ impl Theme {
         Ok(())
     }
 
+    /// Copy the `assets` paths of the selected parameter values to
+    /// `output_dir/assets/`. Each path is a file or a directory relative to
+    /// the theme directory, and keeps this relative path below `assets/`.
+    pub fn copy_parameter_assets_to(&self, output_dir: &Path) -> Result<()> {
+        for value in self.parameters()?.values() {
+            let Some(JsonValue::Array(paths)) = value.get("assets") else {
+                continue;
+            };
+            for path in paths.iter().filter_map(JsonValue::as_str) {
+                let rel = Path::new(path);
+                if path.is_empty() || !rel.components().all(|c| matches!(c, Component::Normal(_))) {
+                    bail!(
+                        "theme '{}': asset path '{path}' is not a relative path in the theme",
+                        self.id()
+                    );
+                }
+                let target = output_dir.join(ASSETS_DIR).join(rel);
+                let missing =
+                    || anyhow!("theme '{}': asset path '{path}' does not exist", self.id());
+                match &self.source {
+                    ThemeSource::Embedded(name) => {
+                        let root = embedded_theme_dir(name)?;
+                        let full = format!("{name}/{path}");
+                        if let Some(dir) = root.get_dir(&full) {
+                            copy_embedded_dir_recursive(dir, &target)?;
+                        } else {
+                            let file = root.get_file(&full).ok_or_else(missing)?;
+                            create_parent_dir(&target)?;
+                            fs::write(&target, file.contents())
+                                .with_context(|| format!("failed to write {}", target.display()))?;
+                        }
+                    }
+                    ThemeSource::Custom(dir) => {
+                        let src = dir.join(rel);
+                        if src.is_dir() {
+                            copy_dir_recursive(&src, &target)?;
+                        } else if src.is_file() {
+                            create_parent_dir(&target)?;
+                            fs::copy(&src, &target).with_context(|| {
+                                format!("failed to copy {} to {}", src.display(), target.display())
+                            })?;
+                        } else {
+                            return Err(missing());
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Return the theme `fonts/` directory on the filesystem, for the
+    /// Typst `--font-path` option.
+    ///
+    /// An embedded theme writes its `fonts/` tree to a temporary directory.
+    /// This directory exists while the returned value is alive.
+    pub fn font_dir(&self) -> Result<Option<FontDir>> {
+        match &self.source {
+            ThemeSource::Embedded(name) => {
+                let Some(src) = embedded_theme_dir(name)?.get_dir(format!("{name}/{FONTS_DIR}"))
+                else {
+                    return Ok(None);
+                };
+                let temp = tempfile::tempdir()
+                    .context("failed to create temporary directory for theme fonts")?;
+                copy_embedded_dir_recursive(src, temp.path())?;
+                Ok(Some(FontDir {
+                    path: temp.path().to_path_buf(),
+                    _temp: Some(temp),
+                }))
+            }
+            ThemeSource::Custom(dir) => {
+                let path = dir.join(FONTS_DIR);
+                Ok(path.is_dir().then_some(FontDir { path, _temp: None }))
+            }
+        }
+    }
+
     /// Export the entire resolved theme to a directory (for `init-theme`).
+    ///
+    /// The `--theme-set` values become the defaults in the exported
+    /// `theme.yaml`.
     pub fn export_to(&self, target_dir: &Path) -> Result<()> {
         if target_dir.exists() {
             bail!("target directory already exists: {}", target_dir.display());
         }
+        let theme_yaml = match self.read_text_file(THEME_YAML)? {
+            Some(text) if !self.sets.is_empty() => Some(
+                set_parameter_defaults(&text, &self.sets)
+                    .with_context(|| format!("invalid {THEME_YAML} in theme '{}'", self.id()))?,
+            ),
+            _ => None,
+        };
         fs::create_dir_all(target_dir)
             .with_context(|| format!("failed to create {}", target_dir.display()))?;
 
-        match self {
-            Theme::Embedded(name) => {
+        match &self.source {
+            ThemeSource::Embedded(name) => {
                 let src = embedded_theme_dir(name)?;
                 copy_embedded_dir_recursive(src, target_dir)?;
             }
-            Theme::Custom(dir) => {
+            ThemeSource::Custom(dir) => {
                 copy_dir_recursive(dir, target_dir)?;
                 let target = target_dir.join(DOCX_YAML);
                 if !target.exists() {
@@ -200,28 +485,25 @@ impl Theme {
                 }
             }
         }
+        if let Some(text) = theme_yaml {
+            let target = target_dir.join(THEME_YAML);
+            fs::write(&target, text)
+                .with_context(|| format!("failed to write {}", target.display()))?;
+        }
         Ok(())
     }
 
-    fn embedded_by_name(name: &str) -> Result<Self> {
-        let name_static = EMBEDDED_THEME_NAMES
-            .iter()
-            .copied()
-            .find(|candidate| *candidate == name)
-            .ok_or_else(|| anyhow!("unknown embedded theme: {name}"))?;
-        let _ = embedded_theme_dir(name_static)?;
-        Ok(Theme::Embedded(name_static))
-    }
-
     /// Return the id of the theme that owns the `docx.yaml` in use, and the
-    /// file text.
-    fn docx_yaml(&self) -> Result<(String, String)> {
+    /// file text rendered with Tera against the `theme` namespace of this
+    /// owner. The embedded default theme renders with its parameter
+    /// defaults when it gives the file to a custom theme.
+    pub(crate) fn docx_yaml(&self) -> Result<(String, String)> {
         if let Some(text) = self.read_text_file(DOCX_YAML)? {
-            return Ok((self.id(), text));
+            return Ok((self.id(), self.render_theme_file(DOCX_YAML, &text)?));
         }
         // A broken symlink or a path that cannot be checked is an error. Only
         // a missing file selects the default theme.
-        if let Theme::Custom(dir) = self {
+        if let ThemeSource::Custom(dir) = &self.source {
             let path = dir.join(DOCX_YAML);
             match fs::symlink_metadata(&path) {
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
@@ -234,16 +516,28 @@ impl Theme {
                 ),
             }
         }
-        let default = Theme::Embedded(EMBEDDED_DEFAULT_THEME);
+        let default = Theme {
+            source: ThemeSource::Embedded(EMBEDDED_DEFAULT_THEME),
+            sets: Vec::new(),
+        };
         let text = default.read_text_file(DOCX_YAML)?.ok_or_else(|| {
             anyhow!("embedded theme '{EMBEDDED_DEFAULT_THEME}' has no {DOCX_YAML}")
         })?;
-        Ok((default.id(), text))
+        Ok((default.id(), default.render_theme_file(DOCX_YAML, &text)?))
+    }
+
+    /// Render the text of the theme file `name` with Tera against the
+    /// `theme` namespace.
+    fn render_theme_file(&self, name: &str, text: &str) -> Result<String> {
+        let mut context = tera::Context::new();
+        context.insert("theme", &self.parameters()?);
+        tera::Tera::one_off(text, &context, false)
+            .with_context(|| format!("failed to render {name} in theme '{}'", self.id()))
     }
 
     fn read_text_file(&self, rel: &str) -> Result<Option<String>> {
-        match self {
-            Theme::Embedded(name) => {
+        match &self.source {
+            ThemeSource::Embedded(name) => {
                 let dir = embedded_theme_dir(name)?;
                 match dir.get_file(format!("{name}/{rel}")) {
                     Some(file) => {
@@ -255,7 +549,7 @@ impl Theme {
                     None => Ok(None),
                 }
             }
-            Theme::Custom(dir) => {
+            ThemeSource::Custom(dir) => {
                 let path = dir.join(rel);
                 if path.exists() {
                     Ok(Some(fs::read_to_string(&path).with_context(|| {
@@ -269,14 +563,14 @@ impl Theme {
     }
 
     fn read_bytes_file(&self, rel: &str) -> Result<Option<Vec<u8>>> {
-        match self {
-            Theme::Embedded(name) => {
+        match &self.source {
+            ThemeSource::Embedded(name) => {
                 let dir = embedded_theme_dir(name)?;
                 Ok(dir
                     .get_file(format!("{name}/{rel}"))
                     .map(|file| file.contents().to_vec()))
             }
-            Theme::Custom(dir) => {
+            ThemeSource::Custom(dir) => {
                 let path = dir.join(rel);
                 if path.exists() {
                     Ok(Some(fs::read(&path).with_context(|| {
@@ -289,11 +583,13 @@ impl Theme {
         }
     }
 
-    /// Read an optional theme file and strip comment-only content.
+    /// Read an optional theme file, render it with Tera and strip
+    /// comment-only content.
     fn read_optional_theme_file(&self, name: &str) -> Result<Option<String>> {
         let Some(content) = self.read_text_file(name)? else {
             return Ok(None);
         };
+        let content = self.render_theme_file(name, &content)?;
         let trimmed = strip_comment_lines(&content);
         if trimmed.is_empty() {
             Ok(None)
@@ -315,6 +611,126 @@ fn top_level_name(path: &Path) -> Option<&str> {
         (Some(Component::Normal(value)), None) => value.to_str(),
         _ => None,
     }
+}
+
+/// A directory with font files. A temporary directory is deleted when the
+/// value is dropped.
+pub(crate) struct FontDir {
+    path: PathBuf,
+    _temp: Option<tempfile::TempDir>,
+}
+
+impl FontDir {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn embedded_by_name(name: &str) -> Result<ThemeSource> {
+    let name_static = EMBEDDED_THEME_NAMES
+        .iter()
+        .copied()
+        .find(|candidate| *candidate == name)
+        .ok_or_else(|| anyhow!("unknown embedded theme: {name}"))?;
+    let _ = embedded_theme_dir(name_static)?;
+    Ok(ThemeSource::Embedded(name_static))
+}
+
+/// Return `text`, a `theme.yaml` file, with the `default:` line of each
+/// parameter in `sets` (`KEY=VALUE` pairs, the last pair of a key wins) set
+/// to the value. The other lines do not change. Each parameter must be a
+/// block mapping with `default:` on its own line.
+fn set_parameter_defaults(text: &str, sets: &[String]) -> Result<String> {
+    let mut defaults: Vec<(&str, &str)> = Vec::new();
+    for pair in sets {
+        let (key, value) = pair
+            .split_once('=')
+            .ok_or_else(|| anyhow!("--theme-set {pair}: expected KEY=VALUE"))?;
+        defaults.retain(|(k, _)| *k != key);
+        defaults.push((key, value));
+    }
+
+    let mut lines: Vec<String> = text.split_inclusive('\n').map(str::to_string).collect();
+    for (key, value) in &defaults {
+        let index = default_line(&lines, key).ok_or_else(|| {
+            anyhow!("parameters.{key}: found no `default:` line to set the value '{value}'")
+        })?;
+        let line = &lines[index];
+        let start = line.find("default:").expect("default line") + "default:".len();
+        let body = line[start..].trim_end_matches(['\r', '\n']);
+        let comment = body.find(" #").map_or("", |i| &body[i..]);
+        let ending = &line[start + body.len()..];
+        let value = serde_yaml::to_string(value)?;
+        lines[index] = format!("{} {}{comment}{ending}", &line[..start], value.trim_end());
+    }
+    let out = lines.concat();
+
+    // Check the result, so that a file of an unexpected form is an error
+    // and not a wrong file.
+    let file: ThemeYaml = serde_yaml::from_str(&out)?;
+    for (key, value) in &defaults {
+        let default = file
+            .parameters
+            .get(*key)
+            .and_then(|param| param.get("default"))
+            .and_then(serde_yaml::Value::as_str);
+        if default != Some(*value) {
+            bail!("parameters.{key}: failed to set the default to '{value}'");
+        }
+    }
+    Ok(out)
+}
+
+/// Return the index of the `default:` line of the parameter `key` in the
+/// lines of a `theme.yaml` file.
+fn default_line(lines: &[String], key: &str) -> Option<usize> {
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    // The lines that are not empty and not only a comment.
+    let content = |from: usize| {
+        lines.iter().enumerate().skip(from).filter(|(_, line)| {
+            let trimmed = line.trim();
+            !trimmed.is_empty() && !trimmed.starts_with('#')
+        })
+    };
+    let starts_with_key = |line: &str, key: &str| {
+        line.trim_start()
+            .strip_prefix(key)
+            .is_some_and(|rest| rest.starts_with(':'))
+    };
+
+    let (params, _) =
+        content(0).find(|(_, line)| indent(line) == 0 && starts_with_key(line, "parameters"))?;
+    let key_indent = indent(content(params + 1).next()?.1);
+    if key_indent == 0 {
+        return None;
+    }
+    let (key_line, _) = content(params + 1)
+        .take_while(|(_, line)| indent(line) >= key_indent)
+        .find(|(_, line)| indent(line) == key_indent && starts_with_key(line, key))?;
+    let child_indent = indent(content(key_line + 1).next()?.1);
+    if child_indent <= key_indent {
+        return None;
+    }
+    content(key_line + 1)
+        .take_while(|(_, line)| indent(line) > key_indent)
+        .find(|(_, line)| indent(line) == child_indent && starts_with_key(line, "default"))
+        .map(|(index, _)| index)
+}
+
+/// Return a YAML mapping key as a string.
+fn yaml_string(value: &serde_yaml::Value) -> Result<String> {
+    value
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| anyhow!("key {value:?} is not a string"))
+}
+
+fn create_parent_dir(path: &Path) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("failed to create {}", parent.display()))?;
+    }
+    Ok(())
 }
 
 fn embedded_theme_dir(name: &str) -> Result<&'static Dir<'static>> {
@@ -373,8 +789,9 @@ fn copy_embedded_dir_recursive(src: &Dir<'_>, dst: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Strip lines that are only comments (PlantUML `'`, Mermaid `%%` prefix,
-/// D2 `#`) and return the remaining non-empty content.
+/// Strip lines that are only comments (PlantUML `'`, Mermaid `%%` prefix
+/// except a `%%{` directive, D2 `#`) and return the remaining non-empty
+/// content.
 fn strip_comment_lines(content: &str) -> String {
     content
         .lines()
@@ -383,7 +800,7 @@ fn strip_comment_lines(content: &str) -> String {
             !trimmed.is_empty()
                 && !trimmed.starts_with('\'')
                 && !trimmed.starts_with('#')
-                && !trimmed.starts_with("%%")
+                && (!trimmed.starts_with("%%") || trimmed.starts_with("%%{"))
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -391,7 +808,10 @@ fn strip_comment_lines(content: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Theme, DOCX_YAML, EMBEDDED_DEFAULT_THEME, EMBEDDED_THEME_NAMES};
+    use super::{
+        Theme, ThemeSource, DOCX_YAML, EMBEDDED_DEFAULT_THEME, EMBEDDED_THEME_NAMES, THEME_MMD,
+        THEME_PUML, THEME_YAML,
+    };
     use crate::docx::params::{
         Border, BorderSpace, EighthPoints, LineSpacing, Rgb, Twips, REQUIRED_STYLES,
     };
@@ -412,41 +832,352 @@ mod tests {
         "AdmonitionBody",
     ];
 
+    /// The `docx.yaml` of the default theme, rendered with the parameter
+    /// defaults.
     fn default_docx_yaml() -> String {
-        Theme::Embedded(EMBEDDED_DEFAULT_THEME)
-            .read_text_file(DOCX_YAML)
+        Theme::embedded(EMBEDDED_DEFAULT_THEME)
+            .docx_yaml()
             .unwrap()
-            .unwrap()
+            .1
     }
 
     #[test]
-    fn resolve_uses_blank_by_default() {
-        let theme = Theme::resolve(None).unwrap();
-        assert!(matches!(theme, Theme::Embedded(name) if name == EMBEDDED_DEFAULT_THEME));
+    fn resolve_uses_default_by_default() {
+        let theme = Theme::resolve(None, &[]).unwrap();
+        assert!(
+            matches!(theme.source, ThemeSource::Embedded(name) if name == EMBEDDED_DEFAULT_THEME)
+        );
     }
 
     #[test]
     fn resolve_prefers_embedded_name() {
-        let theme = Theme::resolve(Some(Path::new("blank"))).unwrap();
-        assert!(matches!(theme, Theme::Embedded("blank")));
+        let theme = Theme::resolve(Some(Path::new("default")), &[]).unwrap();
+        assert!(matches!(theme.source, ThemeSource::Embedded("default")));
     }
 
     #[test]
     fn resolve_falls_back_to_local_directory() {
         let dir = tempfile::tempdir().unwrap();
-        let theme = Theme::resolve(Some(dir.path())).unwrap();
-        assert!(matches!(theme, Theme::Custom(_)));
+        let theme = Theme::resolve(Some(dir.path()), &[]).unwrap();
+        assert!(matches!(theme.source, ThemeSource::Custom(_)));
+    }
+
+    fn sets(pairs: &[&str]) -> Vec<String> {
+        pairs.iter().map(|p| p.to_string()).collect()
+    }
+
+    /// The error of `Theme::resolve` for the default theme and `pairs`.
+    fn default_theme_error(pairs: &[&str]) -> String {
+        let err = Theme::resolve(None, &sets(pairs)).unwrap_err();
+        format!("{err:#}")
+    }
+
+    #[test]
+    fn parameters_use_defaults() {
+        let params = Theme::embedded("default").parameters().unwrap();
+        assert_eq!(params["fonts"]["name"], "academic");
+        assert_eq!(params["fonts"]["serif"], "PT Serif");
+        assert_eq!(params["fonts"]["mono"], "PT Mono");
+        assert_eq!(params["web-fonts"]["name"], "cdn");
+        assert!(params["web-fonts"].get("assets").is_none());
+    }
+
+    #[test]
+    fn theme_set_overrides_defaults() {
+        let theme = Theme::resolve(None, &sets(&["fonts=corporate", "web-fonts=bundled"])).unwrap();
+        let params = theme.parameters().unwrap();
+        assert_eq!(params["fonts"]["name"], "corporate");
+        assert_eq!(params["fonts"]["sans"], "IBM Plex Sans");
+        assert_eq!(params["web-fonts"]["name"], "bundled");
+        assert_eq!(
+            params["web-fonts"]["assets"],
+            serde_json::json!(["fonts/corporate"])
+        );
+        let docx = theme.docx_params().unwrap();
+        assert_eq!(docx.fonts["mono"], "IBM Plex Mono");
+    }
+
+    #[test]
+    fn theme_set_last_pair_wins() {
+        let theme = Theme::resolve(None, &sets(&["fonts=corporate", "fonts=neutral"])).unwrap();
+        assert_eq!(theme.parameters().unwrap()["fonts"]["name"], "neutral");
+    }
+
+    #[test]
+    fn theme_set_unknown_key_is_error() {
+        assert_eq!(
+            default_theme_error(&["colour=red"]),
+            "--theme-set colour=red: unknown parameter 'colour'; parameters: fonts, web-fonts"
+        );
+    }
+
+    #[test]
+    fn theme_set_unknown_value_lists_values() {
+        assert_eq!(
+            default_theme_error(&["fonts=comic"]),
+            "--theme-set fonts=comic: unknown value 'comic' for parameter 'fonts'; \
+             values: academic, corporate, versatile, contemporary, neutral"
+        );
+    }
+
+    #[test]
+    fn theme_set_malformed_pair_is_error() {
+        for pair in ["fonts", "=academic", "fonts="] {
+            assert_eq!(
+                default_theme_error(&[pair]),
+                format!("--theme-set {pair}: expected KEY=VALUE")
+            );
+        }
+    }
+
+    #[test]
+    fn theme_set_without_theme_yaml_is_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = Theme::resolve(Some(dir.path()), &sets(&["fonts=corporate"])).unwrap_err();
+        let dir = dir.path().canonicalize().unwrap();
+        assert_eq!(
+            format!("{err:#}"),
+            format!(
+                "--theme-set fonts=corporate: theme '{}' has no theme.yaml",
+                dir.display()
+            )
+        );
+    }
+
+    #[test]
+    fn theme_without_theme_yaml_has_empty_namespace() {
+        let dir = tempfile::tempdir().unwrap();
+        let params = Theme::custom(dir.path()).parameters().unwrap();
+        assert!(params.is_empty());
+    }
+
+    #[test]
+    fn list_values_give_name_object() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(THEME_YAML),
+            "parameters:\n  mode:\n    default: light\n    values: [light, dark]\n",
+        )
+        .unwrap();
+        let theme = Theme::resolve(Some(dir.path()), &sets(&["mode=dark"])).unwrap();
+        assert_eq!(
+            theme.parameters().unwrap()["mode"],
+            serde_json::json!({"name": "dark"})
+        );
+    }
+
+    #[test]
+    fn default_not_in_values_is_error() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(THEME_YAML),
+            "parameters:\n  mode:\n    default: grey\n    values: [light, dark]\n",
+        )
+        .unwrap();
+        let err = format!("{:#}", Theme::custom(dir.path()).parameters().unwrap_err());
+        assert!(
+            err.ends_with("parameters.mode: default 'grey' is not in values"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn malformed_values_error_says_what_is_expected() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(THEME_YAML),
+            "parameters:\n  mode:\n    default: light\n    values: 5\n",
+        )
+        .unwrap();
+        let theme = Theme::custom(dir.path());
+        let err = format!("{:#}", theme.parameters().unwrap_err());
+        assert!(
+            err.starts_with(&format!(
+                "invalid theme.yaml in theme '{}': parameters.mode: \
+                 `values` must be a list of names or a map of name to fields",
+                theme.id()
+            )),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn docx_yaml_escapes_font_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let theme_yaml = Theme::embedded("default")
+            .read_text_file(THEME_YAML)
+            .unwrap()
+            .unwrap()
+            .replace("mono: PT Mono", r#"mono: 'A\"B'"#);
+        fs::write(dir.path().join(THEME_YAML), theme_yaml).unwrap();
+        let docx_yaml = Theme::embedded("default")
+            .read_text_file(DOCX_YAML)
+            .unwrap()
+            .unwrap();
+        fs::write(dir.path().join(DOCX_YAML), docx_yaml).unwrap();
+        let params = Theme::custom(dir.path()).docx_params().unwrap();
+        assert_eq!(params.fonts["mono"], r#"A\"B"#);
+    }
+
+    #[test]
+    fn mermaid_theme_keeps_init_directive() {
+        let mmd = Theme::embedded("default").mermaid_theme().unwrap().unwrap();
+        assert!(mmd.starts_with("%%{init:"), "{mmd}");
+    }
+
+    #[test]
+    fn diagram_themes_use_selected_font_set() {
+        let theme = Theme::resolve(None, &sets(&["fonts=corporate"])).unwrap();
+        assert_eq!(
+            theme.plantuml_theme().unwrap().unwrap(),
+            "skinparam defaultFontName \"IBM Plex Sans\"\n\
+             skinparam defaultMonospacedFontName \"IBM Plex Mono\""
+        );
+        assert_eq!(
+            theme.mermaid_theme().unwrap().unwrap(),
+            r#"%%{init: {"theme": "base", "themeVariables": {"fontFamily": "IBM Plex Sans"}}}%%"#
+        );
+        assert!(theme.d2_theme().unwrap().is_none());
+    }
+
+    #[test]
+    fn diagram_themes_escape_font_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let embedded = Theme::embedded("default");
+        for name in [THEME_YAML, THEME_PUML, THEME_MMD] {
+            let text = embedded.read_text_file(name).unwrap().unwrap();
+            let text = text.replace("sans: PT Sans", r#"sans: 'A"B\C'"#);
+            fs::write(dir.path().join(name), text).unwrap();
+        }
+        let theme = Theme::custom(dir.path());
+        let puml = theme.plantuml_theme().unwrap().unwrap();
+        assert!(
+            puml.starts_with(r#"skinparam defaultFontName "A"B\C""#),
+            "{puml}"
+        );
+        let mmd = theme.mermaid_theme().unwrap().unwrap();
+        let json = mmd
+            .strip_prefix(r#"%%{init: {"theme": "base", "themeVariables": {"fontFamily": "#)
+            .and_then(|rest| rest.strip_suffix("}}}%%"))
+            .unwrap();
+        assert_eq!(serde_json::from_str::<String>(json).unwrap(), r#"A"B\C"#);
+    }
+
+    #[test]
+    fn diagram_theme_without_theme_yaml_is_used() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(THEME_PUML),
+            "' comment\nskinparam defaultFontName \"Arial\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            Theme::custom(dir.path()).plantuml_theme().unwrap().unwrap(),
+            "skinparam defaultFontName \"Arial\""
+        );
+    }
+
+    #[test]
+    fn dashed_key_is_reachable_in_tera() {
+        let theme = Theme::resolve(None, &sets(&["web-fonts=bundled"])).unwrap();
+        let mut context = tera::Context::new();
+        context.insert("theme", &theme.parameters().unwrap());
+        let out = tera::Tera::one_off(
+            r#"{{ theme["web-fonts"].name }} {% if theme.fonts.ligatures %}on{% else %}off{% endif %}"#,
+            &context,
+            false,
+        )
+        .unwrap();
+        assert_eq!(out, "bundled off");
+    }
+
+    #[test]
+    fn parameter_assets_are_copied_below_assets() {
+        let out = tempfile::tempdir().unwrap();
+        let theme = Theme::resolve(None, &sets(&["fonts=corporate", "web-fonts=bundled"])).unwrap();
+        theme.copy_parameter_assets_to(out.path()).unwrap();
+        let dir = out.path().join("assets/fonts/corporate");
+        assert!(dir.join("sans-400-normal.ttf").is_file());
+        assert!(dir.join("LICENSE-ibm-plex-sans.txt").is_file());
+        assert!(!out.path().join("assets/fonts/academic").exists());
+    }
+
+    #[test]
+    fn cdn_web_fonts_copy_no_assets() {
+        let out = tempfile::tempdir().unwrap();
+        Theme::embedded("default")
+            .copy_parameter_assets_to(out.path())
+            .unwrap();
+        assert!(!out.path().join("assets").exists());
+    }
+
+    #[test]
+    fn parameter_asset_outside_theme_is_error() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(THEME_YAML),
+            "parameters:\n  x:\n    default: a\n    values:\n      a: {assets: [\"../secret\"]}\n",
+        )
+        .unwrap();
+        let out = tempfile::tempdir().unwrap();
+        assert!(Theme::custom(dir.path())
+            .copy_parameter_assets_to(out.path())
+            .is_err());
+    }
+
+    #[test]
+    fn empty_parameter_asset_path_is_error() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(THEME_YAML),
+            "parameters:\n  x:\n    default: a\n    values:\n      a: {assets: [\"\"]}\n",
+        )
+        .unwrap();
+        let out = tempfile::tempdir().unwrap();
+        assert!(Theme::custom(dir.path())
+            .copy_parameter_assets_to(out.path())
+            .is_err());
+        assert!(!out.path().join("assets").join(THEME_YAML).exists());
+    }
+
+    #[test]
+    fn embedded_font_dir_has_font_sets() {
+        let fonts = Theme::embedded("default").font_dir().unwrap().unwrap();
+        for set in [
+            "academic",
+            "corporate",
+            "versatile",
+            "contemporary",
+            "neutral",
+        ] {
+            assert!(
+                fonts
+                    .path()
+                    .join(set)
+                    .join("serif-400-normal.ttf")
+                    .is_file(),
+                "{set}"
+            );
+        }
+        let path = fonts.path().to_path_buf();
+        drop(fonts);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn custom_font_dir_is_theme_fonts() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(Theme::custom(dir.path()).font_dir().unwrap().is_none());
+        fs::create_dir(dir.path().join("fonts")).unwrap();
+        let fonts = Theme::custom(dir.path()).font_dir().unwrap().unwrap();
+        assert_eq!(fonts.path(), dir.path().join("fonts"));
     }
 
     #[test]
     fn embedded_themes_have_docx_params() {
         for name in EMBEDDED_THEME_NAMES {
-            let theme = Theme::Embedded(name);
-            assert_eq!(
-                theme.read_text_file(DOCX_YAML).unwrap(),
-                Some(default_docx_yaml()),
-                "{name}"
-            );
+            let theme = Theme::embedded(name);
+            assert_eq!(theme.docx_yaml().unwrap().1, default_docx_yaml(), "{name}");
             let params = theme.docx_params().unwrap();
             let ids: Vec<_> = REQUIRED_STYLES
                 .iter()
@@ -463,8 +1194,8 @@ mod tests {
     }
 
     #[test]
-    fn blank_docx_params_match_template() {
-        let params = Theme::Embedded("blank").docx_params().unwrap();
+    fn default_docx_params_match_template() {
+        let params = Theme::embedded("default").docx_params().unwrap();
         let accent = Rgb([0x0F, 0x4C, 0x81]);
         let accent_rule = Border {
             width: EighthPoints(4),
@@ -491,14 +1222,14 @@ mod tests {
         assert_eq!(params.lists.hanging, Twips(360));
 
         let normal = &params.styles["Normal"];
-        assert_eq!(normal.font.as_deref(), Some("IBM Plex Sans"));
+        assert_eq!(normal.font.as_deref(), Some("PT Sans"));
         assert_eq!(normal.size.map(|s| s.0), Some(22));
         assert_eq!(normal.after, Some(Twips(120)));
         assert_eq!(normal.line, Some(LineSpacing::Auto(240)));
 
         let h1 = &params.styles["Heading1"];
         assert_eq!(h1.based_on.as_deref(), Some("Normal"));
-        assert_eq!(h1.font.as_deref(), Some("IBM Plex Sans"));
+        assert_eq!(h1.font.as_deref(), Some("PT Sans"));
         assert_eq!(h1.size.map(|s| s.0), Some(56));
         assert_eq!(h1.bold, Some(true));
         assert_eq!(h1.color, Some(accent));
@@ -516,7 +1247,7 @@ mod tests {
         assert_eq!(title.borders.bottom, Some(accent_rule));
 
         let code = &params.styles["CodeBlock"];
-        assert_eq!(code.font.as_deref(), Some("IBM Plex Mono"));
+        assert_eq!(code.font.as_deref(), Some("PT Mono"));
         assert_eq!(code.contextual_spacing, Some(true));
         let code_border = |space| Border {
             width: EighthPoints(4),
@@ -534,7 +1265,7 @@ mod tests {
     #[test]
     fn custom_theme_without_docx_yaml_uses_default() {
         let dir = tempfile::tempdir().unwrap();
-        let theme = Theme::Custom(dir.path().to_path_buf());
+        let theme = Theme::custom(dir.path());
         let params = theme.docx_params().unwrap();
         assert_eq!(params.styles["Heading1"].size.map(|s| s.0), Some(56));
     }
@@ -545,18 +1276,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(dir.path().join("missing.yaml"), dir.path().join(DOCX_YAML))
             .unwrap();
-        let theme = Theme::Custom(dir.path().to_path_buf());
+        let theme = Theme::custom(dir.path());
         assert!(theme.docx_params().is_err());
     }
 
     #[test]
     fn custom_theme_docx_yaml_is_used() {
         let dir = tempfile::tempdir().unwrap();
-        let text = default_docx_yaml().replace("  mono: IBM Plex Mono", "  mono: Courier New");
+        let text = default_docx_yaml().replace("  mono: \"PT Mono\"", "  mono: Courier New");
         fs::write(dir.path().join(DOCX_YAML), text).unwrap();
-        let params = Theme::Custom(dir.path().to_path_buf())
-            .docx_params()
-            .unwrap();
+        let params = Theme::custom(dir.path()).docx_params().unwrap();
         assert_eq!(params.fonts["mono"], "Courier New");
     }
 
@@ -565,7 +1294,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let text = default_docx_yaml().replacen("before: 18pt", "before: 18", 1);
         fs::write(dir.path().join(DOCX_YAML), text).unwrap();
-        let theme = Theme::Custom(dir.path().to_path_buf());
+        let theme = Theme::custom(dir.path());
         let err = format!("{:#}", theme.docx_params().unwrap_err());
         let context = format!("invalid docx.yaml in theme '{}'", theme.id());
         assert!(err.starts_with(&context), "{err}");
@@ -584,7 +1313,7 @@ mod tests {
             1,
         );
         fs::write(dir.path().join(DOCX_YAML), text).unwrap();
-        let theme = Theme::Custom(dir.path().to_path_buf());
+        let theme = Theme::custom(dir.path());
         let err = format!("{:#}", theme.docx_params().unwrap_err());
         assert!(err.contains("table.header: unknown field `bold`"), "{err}");
     }
@@ -606,7 +1335,7 @@ mod tests {
             }
         }
         fs::write(dir.path().join(DOCX_YAML), text).unwrap();
-        let theme = Theme::Custom(dir.path().to_path_buf());
+        let theme = Theme::custom(dir.path());
         let err = format!("{:#}", theme.docx_params().unwrap_err());
         (theme, err)
     }
@@ -640,8 +1369,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         for name in EMBEDDED_THEME_NAMES {
             let target = dir.path().join(name);
-            Theme::Embedded(name).export_to(&target).unwrap();
-            let expected = Theme::Embedded(name)
+            Theme::embedded(name).export_to(&target).unwrap();
+            let expected = Theme::embedded(name)
                 .read_bytes_file(DOCX_YAML)
                 .unwrap()
                 .unwrap();
@@ -650,14 +1379,85 @@ mod tests {
     }
 
     #[test]
+    fn export_with_theme_set_writes_defaults() {
+        let out = tempfile::tempdir().unwrap();
+        let target = out.path().join("theme");
+        let theme = Theme::resolve(None, &sets(&["fonts=neutral", "fonts=corporate"])).unwrap();
+        theme.export_to(&target).unwrap();
+
+        let original = Theme::embedded("default")
+            .read_text_file(THEME_YAML)
+            .unwrap()
+            .unwrap();
+        let exported = fs::read_to_string(target.join(THEME_YAML)).unwrap();
+        let changed: Vec<_> = original
+            .lines()
+            .zip(exported.lines())
+            .filter(|(a, b)| a != b)
+            .collect();
+        assert_eq!(
+            changed,
+            [("    default: academic", "    default: corporate")]
+        );
+        assert_eq!(original.lines().count(), exported.lines().count());
+
+        let params = Theme::resolve(Some(&target), &[])
+            .unwrap()
+            .parameters()
+            .unwrap();
+        assert_eq!(params["fonts"]["name"], "corporate");
+        assert_eq!(params["web-fonts"]["name"], "cdn");
+    }
+
+    #[test]
+    fn export_custom_theme_with_theme_set_keeps_comments() {
+        let src = tempfile::tempdir().unwrap();
+        let text = "# Head\r\nparameters:\r\n  # Mode.\r\n  mode:\r\n    values:\r\n      \
+                    default: {}\r\n      dark: {}\r\n    default: default # the mode\r\n  \
+                    size:\r\n    default: s\r\n    values: [s, m]\r\n";
+        fs::write(src.path().join(THEME_YAML), text).unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let target = out.path().join("theme");
+        Theme::resolve(Some(src.path()), &sets(&["mode=dark"]))
+            .unwrap()
+            .export_to(&target)
+            .unwrap();
+        assert_eq!(
+            fs::read_to_string(target.join(THEME_YAML)).unwrap(),
+            text.replace("default: default #", "default: dark #")
+        );
+    }
+
+    #[test]
+    fn export_with_theme_set_needs_default_line() {
+        let src = tempfile::tempdir().unwrap();
+        fs::write(
+            src.path().join(THEME_YAML),
+            "parameters:\n  mode: {default: light, values: [light, dark]}\n",
+        )
+        .unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let target = out.path().join("theme");
+        let theme = Theme::resolve(Some(src.path()), &sets(&["mode=dark"])).unwrap();
+        let err = format!("{:#}", theme.export_to(&target).unwrap_err());
+        assert_eq!(
+            err,
+            format!(
+                "invalid theme.yaml in theme '{}': parameters.mode: \
+                 found no `default:` line to set the value 'dark'",
+                theme.id()
+            )
+        );
+        assert!(!target.exists());
+    }
+
+    #[test]
     fn export_custom_theme_adds_default_docx_yaml() {
         let src = tempfile::tempdir().unwrap();
         fs::write(src.path().join("style.css"), "body {}").unwrap();
         let out = tempfile::tempdir().unwrap();
         let target = out.path().join("theme");
-        Theme::Custom(src.path().to_path_buf())
-            .export_to(&target)
-            .unwrap();
+        Theme::custom(src.path()).export_to(&target).unwrap();
         assert_eq!(
             fs::read_to_string(target.join(DOCX_YAML)).unwrap(),
             default_docx_yaml()
@@ -671,9 +1471,7 @@ mod tests {
         fs::write(src.path().join(DOCX_YAML), "custom").unwrap();
         let out = tempfile::tempdir().unwrap();
         let target = out.path().join("theme");
-        Theme::Custom(src.path().to_path_buf())
-            .export_to(&target)
-            .unwrap();
+        Theme::custom(src.path()).export_to(&target).unwrap();
         assert_eq!(
             fs::read_to_string(target.join(DOCX_YAML)).unwrap(),
             "custom"
