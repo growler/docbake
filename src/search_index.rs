@@ -105,9 +105,15 @@ fn collect_entries(
         let source = &doc.source;
 
         // Check whether this node carries an ID (anchor point).
+        // An admonition title heading renders without its ID, so it is not
+        // an anchor point; its text goes into the current chunk body.
         let node_id = arena[node_ref]
             .attributes()
             .get("id")
+            .filter(|_| {
+                !(matches!(arena[node_ref].kind_data(), KindData::Heading(_))
+                    && crate::html::is_admonition_title_heading(arena, node_ref, source))
+            })
             .map(|v| v.str(source).to_string());
 
         if let Some(id) = node_id {

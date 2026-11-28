@@ -669,4 +669,57 @@ mod tests {
         assert!(html.contains("class=\"footnote-backref\""));
         Ok(())
     }
+
+    #[test]
+    fn search_index_hrefs_point_to_rendered_ids() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("doc/index.md"),
+            concat!(
+                "# Root\n\n",
+                ":::note\n",
+                "# Result\n",
+                "Admonition text.\n",
+                ":::\n\n",
+                "## Next\n\nMore text.\n",
+            ),
+        );
+
+        let prepared = prepare_document(
+            &DebugDumper::new(false),
+            root,
+            &root.join("doc/index.md"),
+            Some("test"),
+            BrokenLinkMode::Error,
+        )?;
+        let profile = html_profile();
+        let html = build_html_document(
+            "{{ body }}",
+            &tera::Context::new(),
+            &prepared,
+            &profile,
+            "",
+            &Cache::new(None, true)?,
+            &DiagramThemes::default(),
+        )?;
+        let index = crate::search_index::build_search_index(&prepared, &profile)?;
+        let entries: Vec<serde_json::Value> = serde_json::from_str(&index)?;
+
+        assert!(!entries.is_empty());
+        for entry in &entries {
+            let href = entry["href"].as_str().unwrap();
+            let id = href.strip_prefix('#').unwrap();
+            assert!(
+                html.contains(&format!("id=\"{id}\"")),
+                "search entry {href} has no target in the HTML"
+            );
+        }
+        let root_entry = entries.iter().find(|e| e["href"] == "#root").unwrap();
+        assert!(root_entry["body"]
+            .as_str()
+            .unwrap()
+            .contains("Result Admonition text."));
+        Ok(())
+    }
 }
