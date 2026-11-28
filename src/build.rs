@@ -160,6 +160,7 @@ pub(crate) fn render_pdf_template(
     }
     let mut tera = tera::Tera::default();
     tera.register_filter("typst_string", typst_string);
+    tera.register_filter("typst_date", typst_date);
     tera.render_str(template, &context, false)
         .context("failed to render PDF template")
 }
@@ -170,6 +171,34 @@ fn typst_string(value: tera::Value, _: tera::Kwargs, _: &tera::State) -> String 
     format!("{value}")
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
+}
+
+/// Tera filter `typst_date`: convert a `YYYY-MM-DD` date to a Typst
+/// `datetime(...)` expression. Other values give `auto`.
+fn typst_date(value: tera::Value, _: tera::Kwargs, _: &tera::State) -> String {
+    match value.as_str().and_then(parse_date) {
+        Some((year, month, day)) => format!("datetime(year: {year}, month: {month}, day: {day})"),
+        None => "auto".to_string(),
+    }
+}
+
+/// Parse a valid `YYYY-MM-DD` date to year, month, and day.
+fn parse_date(date: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = date.split('-');
+    let (y, m, d) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() || y.len() != 4 || m.len() != 2 || d.len() != 2 {
+        return None;
+    }
+    let (year, month, day) = (y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
+    };
+    (1..=days).contains(&day).then_some((year, month, day))
 }
 
 fn split_lang_tag(value: &str) -> (String, Option<String>) {
@@ -460,6 +489,59 @@ mod tests {
                 .unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{stderr}");
+    }
+
+    /// A front matter date in the form `YYYY-MM-DD` sets the PDF document
+    /// date. Other date values keep `auto`.
+    #[test]
+    fn default_theme_pdf_sets_document_date() {
+        let theme = Theme::resolve(None, &[]).unwrap();
+        let template = theme.template_for(OutputFormat::Pdf).unwrap();
+        for (date, expected) in [
+            (
+                "2020-03-04",
+                "date: datetime(year: 2020, month: 3, day: 4),",
+            ),
+            (
+                "2024-02-29",
+                "date: datetime(year: 2024, month: 2, day: 29),",
+            ),
+            ("2023-02-29", "date: auto,"),
+            ("2020-13-01", "date: auto,"),
+            ("March 2020", "date: auto,"),
+        ] {
+            let mut metadata = JsonMap::new();
+            metadata.insert("date".into(), date.into());
+            let context =
+                build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+            let typst = render_pdf_template(&template, &context, "").unwrap();
+            assert!(typst.contains(expected), "{date}: {expected}");
+        }
+    }
+
+    /// The default HTML templates write the front matter date to a
+    /// `<meta name="date">` element.
+    #[test]
+    fn default_theme_html_writes_date_meta() {
+        let theme = Theme::resolve(None, &[]).unwrap();
+        let mut metadata = JsonMap::new();
+        metadata.insert("title".into(), "T".into());
+        metadata.insert("date".into(), "2020-03-04".into());
+        let mut context =
+            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        context.insert("toc", "");
+        context.insert("body", "");
+        context.insert("toc_page", "");
+        context.insert("root_href", "index.html");
+        context.insert("breadcrumbs", &Vec::<String>::new());
+        for format in [OutputFormat::Html, OutputFormat::HtmlMulti] {
+            let template = theme.template_for(format).unwrap();
+            let html = tera::Tera::one_off(&template, &context, false).unwrap();
+            assert!(
+                html.contains(r#"<meta name="date" content="2020-03-04" />"#),
+                "{format:?}"
+            );
+        }
     }
 
     /// The `toc-depth` theme parameter sets the depth of the PDF outline.

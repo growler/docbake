@@ -49,6 +49,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  {% if date is defined %}<meta name="date" content="{{ date | str | escape }}" />{% endif %}
   <title>{{ title | default(value="") | str | escape }}</title>
   {% set fonts = theme.fonts %}
   {% if theme["web-fonts"].name == "cdn" %}

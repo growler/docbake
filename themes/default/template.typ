@@ -369,7 +369,7 @@
 #set document(
   title: "{{ title | default(value="") | typst_string }}",
   author: "{{ author | default(value="") | typst_string }}",
-  {% if date %}date: auto,{% endif %}
+  {% if date %}date: {{ date | typst_date }},{% endif %}
 )
 
 // ── Title page ──────────────────────────────────────────────────────────
