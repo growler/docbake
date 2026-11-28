@@ -598,6 +598,21 @@ fn document_without_toc_entries_has_no_toc() {
 }
 
 #[test]
+fn toc_makes_word_update_fields() {
+    let settings = render_parts("# One[^1]\n\n[^1]: Note.\n").unwrap()("word/settings.xml");
+    assert_in_order(
+        &settings,
+        &[
+            r#"<w:updateFields w:val="true"/>"#,
+            "<w:footnotePr>",
+            "<w:compat>",
+        ],
+    );
+    let settings = render_parts("#### Four\n").unwrap()("word/settings.xml");
+    assert!(!settings.contains("updateFields"), "{settings}");
+}
+
+#[test]
 fn toc_uses_toc_styles_in_sdt() {
     let document = render_parts(SAMPLE).unwrap()("word/document.xml");
     assert!(!document.contains("ToC"), "{document}");

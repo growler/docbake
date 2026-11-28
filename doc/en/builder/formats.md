@@ -273,8 +273,10 @@ Styles
    chapter Custom themes.
 
 Table of contents
-:  The table of contents is a field of the word processor. Each entry shows the
-   page number 1 until you update the field in the word processor.
+:  The table of contents is a field of the word processor. The file tells Word
+   to update the fields when it opens the file. Word then asks to update the
+   fields and shows the correct page numbers. Until the fields update, each
+   entry shows the page number 1.
 
 Diagrams and images
 :  Docbake renders each diagram to PNG and converts an SVG logo to PNG. For SVG

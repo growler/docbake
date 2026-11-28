@@ -202,7 +202,7 @@ impl<'a> DocxRenderer<'a> {
             docx = self.add_title_page(docx.title_pg(), &fields, logo.as_ref());
         }
 
-        docx = self.add_table_of_contents(docx, graph)?;
+        let (mut docx, has_toc) = self.add_table_of_contents(docx, graph)?;
 
         self.prefetch_diagrams(graph)?;
 
@@ -220,6 +220,7 @@ impl<'a> DocxRenderer<'a> {
             &fields.version,
             &self.tables.take(),
             self.footnotes.take().finish(),
+            has_toc,
         )?;
         package.set_external_links(&self.document_links.take(), &self.footnote_links.take())?;
         Ok(package)

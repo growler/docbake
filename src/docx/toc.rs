@@ -22,7 +22,8 @@ const TOC_STYLES: [&str; 9] = [
 
 impl<'a> DocxRenderer<'a> {
     /// Add the field-based table of contents and the page break after it.
-    /// A document without TOC entries gets neither.
+    /// A document without TOC entries gets neither. The flag is true if
+    /// the document has a table of contents.
     ///
     /// Also collects the targets of the internal links and resets the
     /// bookmark counter that `render_block` uses for the bookmark of each
@@ -31,12 +32,12 @@ impl<'a> DocxRenderer<'a> {
         &self,
         mut docx: Docx,
         graph: &DocumentGraph,
-    ) -> Result<Docx> {
+    ) -> Result<(Docx, bool)> {
         let toc_entries = self.collect_toc_entries(graph)?;
         *self.bookmark_counter.borrow_mut() = 0;
 
         let Some(last) = toc_entries.last() else {
-            return Ok(docx);
+            return Ok((docx, false));
         };
 
         // ── Field-based table of contents ───────────────────────────────
@@ -93,7 +94,7 @@ impl<'a> DocxRenderer<'a> {
             .add_structured_data_tag(sdt)
             .add_paragraph(Paragraph::new().add_run(Run::new().add_break(BreakType::Page)));
 
-        Ok(docx)
+        Ok((docx, true))
     }
 
     /// Gives the TOC entries, and collects the targets of the internal
