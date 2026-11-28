@@ -93,7 +93,7 @@ impl<'a> ConfluenceRenderer<'a> {
                     self.cache,
                     themed.as_bytes(),
                     "mermaid.svg",
-                    || crate::diagram::render_mermaid_svg_auto(None, &themed),
+                    || crate::diagram::render_mermaid_svg_auto(None, &themed, None),
                 )
                 .map(|s| s.into_bytes())
             }

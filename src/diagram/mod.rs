@@ -69,6 +69,7 @@ pub(crate) use backends::{
     cached_render_bytes, cached_render_svg, collect_diagram_source, drawio_cache_key,
     render_d2_png, render_d2_svg, render_drawio, render_mermaid_png, render_mermaid_svg_auto,
     render_plantuml_png, render_plantuml_svg, render_typst_png, render_typst_svg, DrawioFormat,
+    MERMAID_TYPST_CONFIG,
 };
 pub(crate) use theme::{apply_d2_theme, apply_mermaid_theme, apply_plantuml_theme};
 pub(crate) use transform::{paragraph_has_sole_image, transform_diagram_images};

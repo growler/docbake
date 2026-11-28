@@ -92,6 +92,25 @@ fn mermaid_builtin_rendering() {
 }
 
 #[test]
+fn mermaid_typst_config_gives_svg_text_labels() {
+    if which::which("mmdc").is_err() {
+        eprintln!("skipping: mmdc not found");
+        return;
+    }
+    let svg = render_mermaid_svg_auto(
+        None,
+        "flowchart LR\n  A[Alpha] --> B[Beta]\n",
+        Some(MERMAID_TYPST_CONFIG),
+    )
+    .unwrap();
+    assert!(
+        !svg.contains("foreignObject"),
+        "Typst does not draw foreignObject labels"
+    );
+    assert!(svg.contains("Alpha") && svg.contains("Beta"));
+}
+
+#[test]
 fn typst_code_block_becomes_diagram_node() {
     let source = "```typst\n#rect(width: 50pt, height: 30pt)\n```\n";
     let (arena, doc_ref) = parse(source);

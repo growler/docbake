@@ -447,14 +447,25 @@ impl TypstRenderer {
                         }
                         _ => unreachable!(),
                     };
+                    // The mmdc config is part of the Mermaid cache key.
+                    let mut cache_key = render_src.as_bytes().to_vec();
+                    if diagram.diagram_type() == crate::diagram::DiagramType::Mermaid {
+                        cache_key.extend_from_slice(b"\0config:");
+                        cache_key
+                            .extend_from_slice(crate::diagram::MERMAID_TYPST_CONFIG.as_bytes());
+                    }
                     let svg_result = crate::diagram::cached_render_bytes(
                         &self.cache,
-                        render_src.as_bytes(),
+                        &cache_key,
                         renderer_tag,
                         || match diagram.diagram_type() {
                             crate::diagram::DiagramType::Mermaid => {
-                                crate::diagram::render_mermaid_svg_auto(None, &render_src)
-                                    .map(|s| s.into_bytes())
+                                crate::diagram::render_mermaid_svg_auto(
+                                    None,
+                                    &render_src,
+                                    Some(crate::diagram::MERMAID_TYPST_CONFIG),
+                                )
+                                .map(|s| s.into_bytes())
                             }
                             crate::diagram::DiagramType::PlantUml => {
                                 crate::diagram::render_plantuml_svg(None, render_src.as_bytes())

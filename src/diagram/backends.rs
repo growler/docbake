@@ -81,20 +81,40 @@ pub(super) fn render_mermaid_svg(src: &str) -> anyhow::Result<String> {
     mermaid_rs_renderer::render(src)
 }
 
+/// `mmdc` configuration for SVG that Typst embeds.  Typst does not draw
+/// `<foreignObject>`, so labels must be SVG `<text>` elements.
+pub(crate) const MERMAID_TYPST_CONFIG: &str =
+    r#"{"htmlLabels":false,"flowchart":{"htmlLabels":false}}"#;
+
 /// Render a Mermaid diagram to SVG by shelling out to `mmdc` (mermaid-cli).
 ///
 /// If `command` is `None`, the binary is located via `which::which("mmdc")`.
+/// `config` is the JSON text of an `mmdc` configuration file.
 fn render_mermaid_svg_cli(
     command: Option<&str>,
     src: &str,
+    config: Option<&str>,
 ) -> std::result::Result<String, Box<dyn std::error::Error>> {
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("mmdc")?,
     };
 
-    let mut child = Command::new(path)
-        .args(["-i", "-", "-o", "-", "-e", "svg", "-q"])
+    let config_file = match config {
+        Some(json) => {
+            let mut f = tempfile::Builder::new().suffix(".json").tempfile()?;
+            f.write_all(json.as_bytes())?;
+            Some(f)
+        }
+        None => None,
+    };
+
+    let mut cmd = Command::new(path);
+    cmd.args(["-i", "-", "-o", "-", "-e", "svg", "-q"]);
+    if let Some(f) = &config_file {
+        cmd.arg("-c").arg(f.path());
+    }
+    let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -114,14 +134,18 @@ fn render_mermaid_svg_cli(
 }
 
 /// Render a Mermaid diagram to SVG, trying `mmdc` first and falling back
-/// to the built-in `mermaid-rs-renderer`.
-pub(crate) fn render_mermaid_svg_auto(command: Option<&str>, src: &str) -> anyhow::Result<String> {
+/// to the built-in `mermaid-rs-renderer`.  `config` goes to `mmdc` only.
+pub(crate) fn render_mermaid_svg_auto(
+    command: Option<&str>,
+    src: &str,
+    config: Option<&str>,
+) -> anyhow::Result<String> {
     let mmdc_available = match command {
         Some(_) => true,
         None => which::which("mmdc").is_ok(),
     };
     if mmdc_available {
-        if let Ok(svg) = render_mermaid_svg_cli(command, src) {
+        if let Ok(svg) = render_mermaid_svg_cli(command, src, config) {
             return Ok(svg);
         }
     }

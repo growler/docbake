@@ -1070,7 +1070,8 @@ fn check_command(
                 let themed =
                     crate::diagram::apply_mermaid_theme(&src, diagram_themes.mermaid.as_deref());
                 crate::diagram::cached_render_bytes(cache, themed.as_bytes(), "mermaid.svg", || {
-                    crate::diagram::render_mermaid_svg_auto(None, &themed).map(|s| s.into_bytes())
+                    crate::diagram::render_mermaid_svg_auto(None, &themed, None)
+                        .map(|s| s.into_bytes())
                 })
                 .map(|_| ())
             }
