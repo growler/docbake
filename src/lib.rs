@@ -1538,6 +1538,46 @@ mod tests {
         }
     }
 
+    /// The default theme renders page and site output when the front
+    /// matter has no `title`.
+    #[test]
+    fn build_html_without_title() {
+        use crate::cli::OutputFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(&input, "# Heading\n\nText.\n").unwrap();
+        let theme = crate::theme::Theme::embedded("default");
+        let cache = crate::cache::Cache::new(None, true).unwrap();
+        for (format, name) in [
+            (OutputFormat::Html, "out.html"),
+            (OutputFormat::HtmlMulti, "site"),
+        ] {
+            let output = dir.path().join(name);
+            super::build_command(
+                &super::DebugDumper::new(false),
+                &cache,
+                &theme,
+                super::BuildCommandOptions {
+                    format,
+                    input: &input,
+                    output: &output,
+                    base: None,
+                    broken_links: crate::cli::BrokenLinkMode::Warn,
+                    meta_drops: &[],
+                    meta_overrides: &[],
+                    meta_file: None,
+                },
+            )
+            .unwrap_or_else(|err| panic!("{name}: {err:#}"));
+        }
+        let html = std::fs::read_to_string(dir.path().join("out.html")).unwrap();
+        assert!(html.contains("<title></title>"), "{html}");
+        assert!(!html.contains("<h1 class=\"title\">"), "{html}");
+        let site = std::fs::read_to_string(dir.path().join("site/index.html")).unwrap();
+        assert!(site.contains("<title>Heading</title>"), "{site}");
+        assert!(!site.contains("<h1 class=\"title\">"), "{site}");
+    }
+
     /// `check -f docx` renders Mermaid to PNG with `mmdc` only, as the
     /// DOCX build does. Without `mmdc` the check fails; HTML falls back to
     /// the built-in SVG renderer.

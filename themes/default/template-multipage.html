@@ -59,7 +59,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>{% if page_title %}{{ page_title }} — {% endif %}{{ title }}</title>
+  <title>{% if page_title %}{{ page_title }}{% if title %} — {% endif %}{% endif %}{{ title | default(value="") }}</title>
   {% set fonts = theme.fonts %}
   {% if theme["web-fonts"].name == "cdn" %}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
