@@ -1615,6 +1615,51 @@ mod tests {
         }
     }
 
+    /// `build -f docx` stops with an error when a drawio image has other
+    /// content in its paragraph. The build does not write the output.
+    #[test]
+    fn build_docx_rejects_inline_drawio_image() {
+        use crate::cli::OutputFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let page = "<diagram name=\"P\"><mxGraphModel><root><mxCell id=\"0\" />\
+                    </root></mxGraphModel></diagram>";
+        std::fs::write(
+            dir.path().join("two.drawio"),
+            format!("<mxfile>{page}{page}</mxfile>"),
+        )
+        .unwrap();
+        let theme = crate::theme::Theme::embedded("default");
+        let cache = crate::cache::Cache::new(None, true).unwrap();
+        for dest in ["two.drawio", "two.drawio#2"] {
+            let input = dir.path().join("index.md");
+            std::fs::write(&input, format!("x ![]({dest}) y\n")).unwrap();
+            let output = dir.path().join("out.docx");
+            let err = super::build_command(
+                &super::DebugDumper::new(false),
+                &cache,
+                &theme,
+                super::BuildCommandOptions {
+                    format: OutputFormat::Docx,
+                    input: &input,
+                    output: &output,
+                    base: None,
+                    broken_links: crate::cli::BrokenLinkMode::Warn,
+                    meta_drops: &[],
+                    meta_overrides: &[],
+                    meta_file: None,
+                },
+            )
+            .expect_err(dest);
+            assert!(
+                format!("{err:#}").contains(&format!(
+                    "diagram image `{dest}` must be the only content of its paragraph"
+                )),
+                "{err:#}"
+            );
+            assert!(!output.exists(), "{dest}");
+        }
+    }
+
     /// The default theme renders page and site output when the front
     /// matter has no `title`.
     #[test]
