@@ -85,8 +85,12 @@ impl<'a, W: TextWrite> RenderNode<W> for MultiLinkHtmlRenderer<'a, W> {
         if entering {
             let link = as_kind_data!(arena, node_ref, Link);
             let raw_dest = link.destination().str(source);
+            let has_title = link
+                .title()
+                .as_option()
+                .is_some_and(|title| !title.str(source).trim().is_empty());
             let target = self
-                .rewrite_link(node_ref, &raw_dest)
+                .rewrite_link(node_ref, &raw_dest, has_title)
                 .map_err(|e| rushdown::Error::io(format!("link rewrite error: {e}"), None))?;
             render_link_open_tag(
                 w,
@@ -107,7 +111,12 @@ impl<'a, W: TextWrite> RenderNode<W> for MultiLinkHtmlRenderer<'a, W> {
 }
 
 impl<'a, W: TextWrite> MultiLinkHtmlRenderer<'a, W> {
-    fn rewrite_link(&self, source_node_ref: NodeRef, raw_target: &str) -> Result<String> {
+    fn rewrite_link(
+        &self,
+        source_node_ref: NodeRef,
+        raw_target: &str,
+        has_title: bool,
+    ) -> Result<String> {
         let target = raw_target.trim();
         let wrapped = target.starts_with('<') && target.ends_with('>');
         let target = target.trim_matches(['<', '>']);
@@ -169,6 +178,17 @@ impl<'a, W: TextWrite> MultiLinkHtmlRenderer<'a, W> {
                 None => return Ok(graph_target.to_string()),
             };
             format!("{relative}#{final_id}")
+        } else if let Some(title_id) = has_title
+            .then(|| {
+                graph_target
+                    .trim()
+                    .trim_matches(['<', '>'])
+                    .strip_prefix('#')
+            })
+            .flatten()
+        {
+            // The graph resolved the link title to an anchor in the target file.
+            format!("{relative}#{title_id}")
         } else {
             relative
         };

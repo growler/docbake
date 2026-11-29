@@ -485,3 +485,43 @@ fn keeps_root_page_with_only_an_include_block() {
     );
     assert_eq!(plan.pages[0].title, "Book");
 }
+
+#[test]
+fn keeps_heading_fragment_of_link_by_title() {
+    let temp = TempDir::new().unwrap();
+    let base_dir = temp.path().canonicalize().unwrap();
+    let root_doc = base_dir.join("index.md");
+    write(
+        &root_doc,
+        "# Root\n\n[x](b.md \"Plain heading\")\n\n[z](b.md)\n\n:::include\n# [B](b.md)\n:::\n",
+    );
+    write(&base_dir.join("b.md"), "# B\n\n## Plain heading\n");
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        &base_dir,
+        &root_doc,
+        Some("test"),
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+
+    let context = tera::Context::new();
+    let cache = Cache::new(None, true).unwrap();
+    let pages = build_multi_page_html(
+        "{{ body }}",
+        &context,
+        &prepared,
+        &html_profile(),
+        &base_dir,
+        &cache,
+        &DiagramThemes::default(),
+    )
+    .unwrap();
+
+    let root_html = page_html(&pages, "index.html");
+    assert!(
+        root_html.contains("href=\"b.html#plain-heading\""),
+        "{root_html}"
+    );
+    assert!(root_html.contains("href=\"b.html\""), "{root_html}");
+}

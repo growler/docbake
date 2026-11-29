@@ -202,8 +202,6 @@ identifiers](text.md#text-heading-ids). Then it looks for this ID in the file.
 - The link finds a heading that has an automatic ID. For a heading with an
   explicit ID, write the ID in the link.
 - The link also finds a caption or a code block description with the same text.
-- In the `site` output format, a link by title to a different file opens the page
-  of the file at its start.
 
 ### Links to other files {#links-files}
 
