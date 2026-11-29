@@ -31,10 +31,10 @@ docbake build -f site -i doc/en/index.md -o target/doc-out/builder      -b doc
 docbake build -f docx -i doc/en/index.md -o target/doc-out/builder.docx -b doc
 ```
 
-`-o` names a file when it ends in `.html`, `.pdf`, `.md`, or `.docx`. Otherwise
-it names a directory and the file name comes from the input file. For `site` and
-`typst`, `-o` is always a directory. `-b` sets the base directory used to
-resolve absolute paths, and defaults to the directory of the input file.
+`-o` names a file when it ends in `.html`, `.pdf`, `.md`, `.docx`, or `.typ`.
+Otherwise it names a directory and the file name comes from the input file. For
+`site`, `-o` is always a directory. `-b` sets the base directory used to resolve
+absolute paths, and defaults to the directory of the input file.
 
 `--broken-links warn|error` sets what a broken link does. `error` stops the
 build and is the default for `build` and `publish`. `warn` prints the problem

@@ -188,12 +188,17 @@ Table: Result of the `-o` flag for the root file `index.md` {#cli-output-table}
 | `docx`        | `out/handbook.docx`     | `out/index.docx` |
 | `markdown`    | `out/handbook.md`       | `out/index.md`   |
 
-For `site` and `typst`, the value is always the output directory:
+For `site`, the value is always the output directory.
+`-f site -o out/site` writes `out/site/index.html` and one HTML file for each
+included file. Refer to [Site](formats.md#formats-site) in the chapter Output
+formats.
 
-- `-f site -o out/site` writes `out/site/index.html` and one HTML file for each
-  included file. Refer to [Site](formats.md#formats-site) in the chapter Output
-  formats.
-- `-f typst -o out/typst` writes `out/typst/index.typ`.
+For `typst`:
+
+- If the value ends with `.typ`, the value is the name of the output file.
+  `-f typst -o out/handbook.typ` writes `out/handbook.typ`.
+- If not, the value is the output directory.
+  `-f typst -o out/typst` writes `out/typst/index.typ`.
 
 Docbake creates the directories of the output path that do not exist. The output
 formats `page`, `site`, and `typst` also copy images into the output directory.

@@ -239,8 +239,9 @@ compile the PDF on another computer.
 $ docbake build -f typst -i index.md -o out/typst
 ~~~
 
-For this output format, the `-o` flag always gives a directory. The command
-writes `out/typst/index.typ`. The output directory can contain more files:
+The command writes `out/typst/index.typ`. If the `-o` flag ends with `.typ`, it
+gives the output file, and the directory of that file is the output directory.
+The output directory can contain more files:
 
 - The `.typ` file has the name of the root file. It contains the PlantUML,
   Mermaid, D2, and Typst diagrams as SVG text.

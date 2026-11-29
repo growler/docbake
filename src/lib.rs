@@ -521,19 +521,14 @@ fn resolve_output(output: &Path, input: &Path, format: OutputFormat) -> Result<(
             let file = dir.join("index.html"); // sentinel; actual pages are written individually
             Ok((file, dir))
         }
-        OutputFormat::Typst => {
-            // typst always produces a self-contained directory with .typ + assets.
-            let dir = output.to_path_buf();
-            let file = dir.join(format!("{stem}.typ"));
-            Ok((file, dir))
-        }
         _ => {
             let ext = match format {
                 OutputFormat::Html => "html",
                 OutputFormat::Pdf => "pdf",
                 OutputFormat::Markdown => "md",
                 OutputFormat::Docx => "docx",
-                OutputFormat::HtmlMulti | OutputFormat::Typst => unreachable!(),
+                OutputFormat::Typst => "typ",
+                OutputFormat::HtmlMulti => unreachable!(),
             };
             // If -o has a recognised extension, treat as a file path. The
             // extension must match the format.
@@ -1508,6 +1503,18 @@ mod tests {
     }
 
     #[test]
+    fn resolve_output_typst_keeps_explicit_file_path() {
+        let (file, dir) = super::resolve_output(
+            std::path::Path::new("out/x.typ"),
+            std::path::Path::new("doc/index.md"),
+            crate::cli::OutputFormat::Typst,
+        )
+        .unwrap();
+        assert_eq!(file, std::path::Path::new("out/x.typ"));
+        assert_eq!(dir, std::path::Path::new("out"));
+    }
+
+    #[test]
     fn resolve_output_rejects_extension_of_other_format() {
         let err = super::resolve_output(
             std::path::Path::new("out/x.pdf"),
@@ -1523,6 +1530,13 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.to_string().contains(".pdf"), "{err}");
+        let err = super::resolve_output(
+            std::path::Path::new("out/x.pdf"),
+            std::path::Path::new("doc/index.md"),
+            crate::cli::OutputFormat::Typst,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains(".typ"), "{err}");
     }
 
     /// `build` writes the output and then fails when a diagram does not
