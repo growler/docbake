@@ -8,7 +8,8 @@ For the tasks, refer to [Command line](cli.md).
 
 Each usage line in this chapter is the line that the `-h` flag of the command
 prints. The `-h` flag prints a short help text, and the `--help` flag prints a
-longer text. Docbake does not wrap the lines of the help text.
+longer text. Docbake wraps the help text to the width of the terminal, to a
+maximum of 100 columns. Docbake does not wrap the usage lines.
 
 ## docbake {#ref-docbake}
 
@@ -456,6 +457,10 @@ Docbake reads these environment variables:
 :  Docbake looks in `PATH` for the external tools: `typst`, `plantuml`, `mmdc`,
    `d2`, and `drawio`. Refer to [External tools](../install.md#external-tools) in
    the chapter Installation.
+
+`COLUMNS`
+:  The width of the help text when the output is not a terminal. The maximum is 100
+   columns. If the variable is not set, the width is 100 columns.
 
 `CONFLUENCE_TOKEN`
 :  The Confluence personal access token for `publish confluence`. This variable has

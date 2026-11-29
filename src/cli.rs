@@ -6,6 +6,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 #[command(
     name = "docbake",
     version,
+    max_term_width = 100,
     about = "Produce single-page HTML, multi-page HTML, PDF, or DOCX from markdown"
 )]
 pub struct Cli {
@@ -408,4 +409,29 @@ pub enum PublishTarget {
         #[arg(long)]
         write_id: bool,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Cli;
+    use clap::CommandFactory;
+
+    #[test]
+    fn help_wraps_to_term_width() {
+        let mut cmd = Cli::command().term_width(40);
+        cmd.build();
+        for sub in ["build", "init-theme"] {
+            let help = cmd
+                .find_subcommand_mut(sub)
+                .unwrap()
+                .clone()
+                .term_width(40)
+                .render_help()
+                .to_string();
+            // clap does not wrap the usage line.
+            for line in help.lines().filter(|l| !l.starts_with("Usage:")) {
+                assert!(line.chars().count() <= 40, "{sub}: {line:?}");
+            }
+        }
+    }
 }
