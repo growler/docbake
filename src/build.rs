@@ -162,6 +162,7 @@ pub(crate) fn render_pdf_template(
     tera.register_filter("typst_string", typst_string);
     tera.register_filter("typst_date", typst_date);
     tera.render_str(template, &context, false)
+        .map_err(|err| crate::theme::note_empty_theme(err.into(), &context))
         .context("failed to render PDF template")
 }
 
@@ -438,6 +439,19 @@ mod tests {
         assert!(
             html.contains(r#"<p class="author">&lt;Bob&gt;</p>"#),
             "{html}"
+        );
+    }
+
+    /// A template that uses a theme parameter fails with a note when the
+    /// `theme` namespace is empty.
+    #[test]
+    fn template_with_empty_theme_notes_missing_parameters() {
+        let context = build_template_context(&JsonMap::new(), None, &JsonMap::new()).unwrap();
+        let err = render_pdf_template("{{ theme.fonts.sans }}", &context, "").unwrap_err();
+        let message = format!("{err:#}");
+        assert!(
+            message.contains("the theme has no parameters: theme.yaml is missing or empty"),
+            "{message}"
         );
     }
 

@@ -138,7 +138,9 @@ pub fn build_html_document(
     let mut page = context.clone();
     page.insert("body", &body);
     page.insert("toc", toc);
-    tera::Tera::one_off(template, &page, false).context("failed to render HTML template")
+    tera::Tera::one_off(template, &page, false)
+        .map_err(|err| crate::theme::note_empty_theme(err.into(), &page))
+        .context("failed to render HTML template")
 }
 
 pub fn build_toc(graph: &DocumentGraph, profile: &RenderProfile) -> Result<String> {

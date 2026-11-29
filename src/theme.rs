@@ -532,6 +532,7 @@ impl Theme {
         let mut context = tera::Context::new();
         context.insert("theme", &self.parameters()?);
         tera::Tera::one_off(text, &context, false)
+            .map_err(|err| note_empty_theme(err.into(), &context))
             .with_context(|| format!("failed to render {name} in theme '{}'", self.id()))
     }
 
@@ -602,6 +603,20 @@ impl Theme {
 // ============================================================================
 // Helpers
 // ============================================================================
+
+/// Add a note to the template render error `err` when the `theme`
+/// namespace in `context` is empty.
+pub(crate) fn note_empty_theme(err: anyhow::Error, context: &tera::Context) -> anyhow::Error {
+    let empty = context
+        .get("theme")
+        .and_then(|theme| theme.as_map())
+        .is_some_and(|theme| theme.is_empty());
+    if empty {
+        err.context("the theme has no parameters: theme.yaml is missing or empty")
+    } else {
+        err
+    }
+}
 
 fn top_level_name(path: &Path) -> Option<&str> {
     let mut components = path
@@ -1074,6 +1089,22 @@ mod tests {
         assert_eq!(
             Theme::custom(dir.path()).plantuml_theme().unwrap().unwrap(),
             "skinparam defaultFontName \"Arial\""
+        );
+    }
+
+    #[test]
+    fn diagram_theme_without_theme_yaml_notes_missing_parameters() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(THEME_PUML),
+            "skinparam defaultFontName \"{{ theme.fonts.sans }}\"\n",
+        )
+        .unwrap();
+        let err = Theme::custom(dir.path()).plantuml_theme().unwrap_err();
+        let message = format!("{err:#}");
+        assert!(
+            message.contains("the theme has no parameters: theme.yaml is missing or empty"),
+            "{message}"
         );
     }
 

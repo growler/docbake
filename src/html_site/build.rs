@@ -180,6 +180,7 @@ pub(crate) fn build_multi_page_html(
         }
 
         let html = tera::Tera::one_off(template, &page_ctx, false)
+            .map_err(|err| crate::theme::note_empty_theme(err.into(), &page_ctx))
             .context("failed to render multi-page HTML template")?;
 
         pages.push(RenderedPage {
