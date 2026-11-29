@@ -65,7 +65,8 @@ pub(crate) fn build_multi_page_plan(
     let graph = prepared.graph();
     let mut dfs_order: Vec<(usize, usize)> = Vec::new();
     for (doc_id, shift) in graph.page_order_with_shift() {
-        if document_has_visible_page_content(graph, doc_id, profile)? {
+        // The root document always gets a page, so the site has a start page.
+        if doc_id == graph.root_id || document_has_visible_page_content(graph, doc_id, profile)? {
             dfs_order.push((doc_id, shift));
         }
     }
@@ -99,12 +100,18 @@ pub(crate) fn build_multi_page_plan(
             } else {
                 compute_output_path(&doc.path, root_source_dir, base_dir)?
             };
-            let title = first_visible_heading_text(graph, doc_id, profile)?.unwrap_or_else(|| {
-                doc.path
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_default()
-            });
+            // A root page without a heading takes the front matter title.
+            let front_matter_title = (doc_id == graph.root_id)
+                .then(|| doc.metadata.get("title")?.as_str().map(str::to_string))
+                .flatten();
+            let title = first_visible_heading_text(graph, doc_id, profile)?
+                .or(front_matter_title)
+                .unwrap_or_else(|| {
+                    doc.path
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_default()
+                });
             let prev_index = if i > 0 { Some(i - 1) } else { None };
             let next_index = if i + 1 < dfs_order.len() {
                 Some(i + 1)

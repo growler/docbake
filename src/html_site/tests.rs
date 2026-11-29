@@ -455,3 +455,33 @@ fn root_page_keeps_its_name_when_index_md_is_included() {
         vec![PathBuf::from("guide.html"), PathBuf::from("index.html")]
     );
 }
+
+#[test]
+fn keeps_root_page_with_only_an_include_block() {
+    let temp = TempDir::new().unwrap();
+    let base_dir = temp.path().canonicalize().unwrap();
+    write(
+        &base_dir.join("b/index.md"),
+        "---\ntitle: Book\n---\n\n:::include\n# [Ch1](ch1.md)\n:::\n",
+    );
+    write(&base_dir.join("b/ch1.md"), "# Ch1\n");
+    let root_doc = base_dir.join("b/index.md");
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        &base_dir,
+        &root_doc,
+        Some("test"),
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+
+    let profile = html_profile();
+    let root_dir = base_dir.join("b");
+    let plan = build_multi_page_plan(&prepared, &profile, &root_dir, &base_dir).unwrap();
+    let paths: Vec<PathBuf> = plan.pages.iter().map(|p| p.output_path.clone()).collect();
+    assert_eq!(
+        paths,
+        vec![PathBuf::from("index.html"), PathBuf::from("ch1.html")]
+    );
+    assert_eq!(plan.pages[0].title, "Book");
+}

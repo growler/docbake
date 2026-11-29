@@ -89,8 +89,9 @@ out/site/
 
 Docbake makes the pages with these rules:
 
-- Each source file that has visible content becomes one page. A root file that
-  contains only an include block gives no page.
+- The root file and each other source file that has visible content become one
+  page each. The root file gets a page also when it contains only an include
+  block.
 - The page of the root file is `index.html`. If an included file also gives
   `index.html`, for example `index.md` next to the root file, the root file
   keeps its name and the included file gives `index.html`.
@@ -105,7 +106,8 @@ Docbake makes the pages with these rules:
 Each page has these navigation elements:
 
 - A sidebar with the tree of all pages. The title of a page is its first heading.
-  A page without headings shows its file name.
+  A root page without headings shows the `title` field of the front matter. A
+  different page without headings shows its file name.
 - Links to the previous page and to the next page.
 - For a page below another page, the path from the top of the tree.
 - A list of the headings of the page, with the title "On this page". The built-in
