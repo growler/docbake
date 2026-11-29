@@ -283,7 +283,7 @@ impl<'a> DocxRenderer<'a> {
         let arena = context.arena;
         let list = as_kind_data!(arena[list_ref], List);
         let bullet = &self.params.lists.bullet_list[level.min(LIST_LEVELS - 1)];
-        let mut number = list.start().max(1) as usize;
+        let mut number = list.start() as usize;
         for item_ref in arena[list_ref].children(arena) {
             let KindData::ListItem(item) = arena[item_ref].kind_data() else {
                 continue;

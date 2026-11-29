@@ -221,7 +221,7 @@ fn each_ordered_list_restarts() {
     for (i, id) in ids.iter().enumerate() {
         assert!(!ids[i + 1..].contains(id), "{items:?}");
     }
-    for (id, start) in [(a, 1), (c, 1), (d, 3), (f, 1)] {
+    for (id, start) in [(a, 1), (c, 1), (d, 3), (f, 0)] {
         assert_eq!(nums[&id].abstract_num_id, 3);
         assert_eq!(nums[&id].overrides, start_override(0, start));
     }

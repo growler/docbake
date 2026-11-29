@@ -211,11 +211,7 @@ impl TypstRenderer {
                     )
                 });
                 if list.is_ordered() {
-                    write!(
-                        out,
-                        "#enum(start: {}, tight: {tight}, ",
-                        list.start().max(1)
-                    )?;
+                    write!(out, "#enum(start: {}, tight: {tight}, ", list.start())?;
                 } else if is_task_list {
                     write!(out, "#list(marker: none, tight: {tight}, ")?;
                 } else {

@@ -596,3 +596,23 @@ Text[^a].
         ]
     );
 }
+
+#[test]
+fn ordered_list_in_footnote_keeps_start_number_zero() {
+    let xml = render_parts(
+        "\
+Text[^a].
+
+[^a]:
+    0. Zero
+    1. One
+",
+    )
+    .unwrap()("word/footnotes.xml");
+    let notes = footnotes(&xml);
+    assert_eq!(notes.len(), 1, "{xml}");
+    assert_eq!(
+        paragraphs(notes[0].1),
+        ["[FootnoteText]  0. Zero", "[FootnoteText] 1. One"]
+    );
+}

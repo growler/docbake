@@ -186,7 +186,7 @@ impl<'a> DocxRenderer<'a> {
             ListKind::Bullet
         };
         let ilvl = level.min(LIST_LEVELS - 1);
-        let start = list.is_ordered().then(|| list.start().max(1) as usize);
+        let start = list.is_ordered().then(|| list.start() as usize);
         let num_id;
         (docx, num_id) = self.add_list_num(docx, kind, ilvl, start);
         // The `w:num` of the next paragraphs of the items.
