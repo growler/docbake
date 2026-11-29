@@ -56,6 +56,23 @@ pub enum OutputFormat {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum ServeFormat {
+    #[value(name = "page", alias = "html")]
+    Html,
+    #[value(name = "site", alias = "html-multi")]
+    HtmlMulti,
+}
+
+impl From<ServeFormat> for OutputFormat {
+    fn from(format: ServeFormat) -> Self {
+        match format {
+            ServeFormat::Html => OutputFormat::Html,
+            ServeFormat::HtmlMulti => OutputFormat::HtmlMulti,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum CheckFormat {
     Html,
     Pdf,
@@ -146,9 +163,9 @@ pub enum Command {
 
     /// Serve a document with live-reload on file changes.
     Serve {
-        /// Output format (only page and site are supported).
+        /// Output format.
         #[arg(short = 'f', long)]
-        format: OutputFormat,
+        format: ServeFormat,
 
         /// Root markdown file.
         #[arg(short = 'i', long)]

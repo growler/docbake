@@ -127,7 +127,7 @@ Usage: docbake serve [OPTIONS] --format <FORMAT> --input <INPUT>
 The command accepts the flags of `build` without `-o`, with these differences:
 
 `-f <FORMAT>`, `--format <FORMAT>`
-:  Only `page` and `site`. The help text lists all six output formats.
+:  Only `page` and `site`.
 
 `-p <PORT>`, `--port <PORT>`
 :  The port of the server. The default is a free port that Docbake selects.

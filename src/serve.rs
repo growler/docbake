@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{anyhow, Context, Result};
 use notify::RecursiveMode;
 use notify_debouncer_mini::new_debouncer;
 use tiny_http::{Header, Response, Server, StatusCode};
@@ -48,11 +48,6 @@ pub(crate) fn serve_command(
     meta_overrides: &[(String, String)],
     meta_file: Option<&Path>,
 ) -> Result<()> {
-    match format {
-        OutputFormat::Html | OutputFormat::HtmlMulti => {}
-        _ => bail!("serve only supports page and site formats"),
-    }
-
     let (source, base_dir) = crate::resolve_input_and_base(input, base)?;
 
     let temp_dir = tempfile::Builder::new()

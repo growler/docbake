@@ -110,7 +110,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 &logger,
                 &cache,
                 &theme,
-                format,
+                format.into(),
                 input,
                 base.as_deref(),
                 port.unwrap_or(0),
@@ -1458,6 +1458,22 @@ mod tests {
                 .get_name(),
             "docx"
         );
+    }
+
+    #[test]
+    fn serve_format_accepts_only_page_and_site() {
+        use clap::Parser;
+
+        let parse = |value: &str| {
+            crate::cli::Cli::try_parse_from(["docbake", "serve", "-f", value, "-i", "a.md"])
+        };
+        for value in ["page", "html", "site", "html-multi"] {
+            assert!(parse(value).is_ok(), "{value} must parse");
+        }
+        for value in ["pdf", "typst", "markdown", "docx"] {
+            let err = parse(value).unwrap_err();
+            assert_eq!(err.kind(), clap::error::ErrorKind::InvalidValue, "{value}");
+        }
     }
 
     #[test]
