@@ -70,7 +70,9 @@ pub(crate) fn cached_render_bytes(
 pub(crate) fn drawio_cache_key(path: &Path, page: Option<u32>) -> Vec<u8> {
     let mut key = fs::read(path).unwrap_or_default();
     if let Some(p) = page {
-        key.extend_from_slice(b"\0page:");
+        // The tag marks renders made after the page range check. Entries
+        // with an out-of-range page from an earlier build do not match.
+        key.extend_from_slice(b"\0page-checked:");
         key.extend_from_slice(p.to_string().as_bytes());
     }
     key
@@ -272,6 +274,37 @@ pub(crate) enum DrawioFormat {
     Png,
 }
 
+/// Check that the 1-based `page` exists in the Draw.io file `input`.
+///
+/// The page count is the number of `<diagram>` elements in the file. A file
+/// with no `<diagram>` element has one page. The `drawio` CLI clamps a page
+/// number that is out of range, so this check is necessary.
+fn check_drawio_page(
+    input: &Path,
+    page: u32,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let text = fs::read_to_string(input)
+        .map_err(|e| format!("failed to read {}: {e}", input.display()))?;
+    let count = text
+        .match_indices("<diagram")
+        .filter(|(i, m)| {
+            matches!(
+                text[i + m.len()..].chars().next(),
+                Some('>' | '/' | ' ' | '\t' | '\n' | '\r')
+            )
+        })
+        .count()
+        .max(1);
+    if page == 0 || page as usize > count {
+        return Err(format!(
+            "{}: page {page} does not exist (the file has {count} page(s))",
+            input.display()
+        )
+        .into());
+    }
+    Ok(())
+}
+
 /// Render a Draw.io diagram by shelling out to the `drawio` binary.
 ///
 /// If `command` is `None`, the binary is located via `which::which("drawio")`.
@@ -287,6 +320,10 @@ pub(crate) fn render_drawio(
     page: Option<u32>,
     format: DrawioFormat,
 ) -> std::result::Result<Vec<u8>, Box<dyn std::error::Error>> {
+    if let Some(p) = page {
+        check_drawio_page(input, p)?;
+    }
+
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("drawio")?,

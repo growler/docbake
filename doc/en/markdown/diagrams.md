@@ -255,6 +255,9 @@ another page, write the page number after `#`. Page numbers start at 1:
 ![Second page](diagram.drawio#2)
 ~~~
 
+If the page number is 0 or more than the number of pages in the file, the
+diagram does not render and Docbake reports an error.
+
 The `drawio` command converts the file at build time: to SVG for HTML output, to
 PDF for PDF output, and to PNG for DOCX output. The rules of [Diagrams from
 files](#diagrams-from-files) apply.

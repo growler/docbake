@@ -201,6 +201,33 @@ fn drawio_page_extraction() {
 }
 
 #[test]
+fn drawio_page_out_of_range_is_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("two.drawio");
+    std::fs::write(
+        &file,
+        "<mxfile><diagram id=\"a\" name=\"A\">x</diagram>\
+         <diagram id=\"b\" name=\"B\">y</diagram></mxfile>",
+    )
+    .unwrap();
+    // The page check runs before the drawio binary starts.
+    let missing = Some("/nonexistent/drawio");
+    for page in [0, 3] {
+        let err = render_drawio(missing, &file, Some(page), DrawioFormat::Svg)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains(&format!("page {page} does not exist")),
+            "page {page}: {err}"
+        );
+    }
+    let err = render_drawio(missing, &file, Some(2), DrawioFormat::Svg)
+        .unwrap_err()
+        .to_string();
+    assert!(!err.contains("does not exist"), "page 2: {err}");
+}
+
+#[test]
 fn drawio_svg_rendering() {
     // Skip if drawio is not on PATH.
     if which::which("drawio").is_err() {
