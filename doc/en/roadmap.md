@@ -42,6 +42,4 @@ These chapters describe limits that are not planned features:
 - [Text](markdown/text.md#inline-html) -- HTML tags in the source files
 - [Diagrams](markdown/diagrams.md#mermaid-diagrams) -- Mermaid diagrams in HTML
   output
-- [Conditional content](markdown/conditional.md#conditional-elements) --
-  conditions on include blocks in the `site` output format
 - [GitHub Action](builder/github-action.md) -- the supported runners
