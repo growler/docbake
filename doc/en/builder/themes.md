@@ -63,9 +63,10 @@ Caused by:
 ~~~
 
 :::note
-The values `default`, `./default`, and `default/` select the built-in theme,
-even when a directory with this name exists. To select a local directory with
-the name `default`, give a longer path, for example `themes/default`.
+The bare value `default` selects the built-in theme, even when a directory with
+this name exists. In this case, Docbake shows a warning. To select a local
+directory with the name `default`, give a path, for example `./default` or
+`default/`.
 :::
 
 ## The built-in theme {#default-theme}

@@ -96,7 +96,15 @@ impl Theme {
         let source = match selected {
             None => embedded_by_name(EMBEDDED_DEFAULT_THEME)?,
             Some(raw) => match top_level_name(raw) {
-                Some(name) if EMBEDDED_THEME_NAMES.contains(&name) => embedded_by_name(name)?,
+                Some(name) if EMBEDDED_THEME_NAMES.contains(&name) => {
+                    if raw.is_dir() {
+                        eprintln!(
+                            "warning: theme `{name}` is the built-in theme; \
+                             use `./{name}` to select the local directory"
+                        );
+                    }
+                    embedded_by_name(name)?
+                }
                 _ => {
                     let dir = raw.canonicalize().with_context(|| {
                         format!("failed to resolve theme path {}", raw.display())
@@ -618,12 +626,12 @@ pub(crate) fn note_empty_theme(err: anyhow::Error, context: &tera::Context) -> a
     }
 }
 
+/// The bare name in `path`: one normal component with no `./` prefix and
+/// no trailing separator.
 fn top_level_name(path: &Path) -> Option<&str> {
-    let mut components = path
-        .components()
-        .skip_while(|component| matches!(component, Component::CurDir));
+    let mut components = path.components();
     match (components.next(), components.next()) {
-        (Some(Component::Normal(value)), None) => value.to_str(),
+        (Some(Component::Normal(value)), None) if value == path.as_os_str() => value.to_str(),
         _ => None,
     }
 }
@@ -868,6 +876,14 @@ mod tests {
     fn resolve_prefers_embedded_name() {
         let theme = Theme::resolve(Some(Path::new("default")), &[]).unwrap();
         assert!(matches!(theme.source, ThemeSource::Embedded("default")));
+    }
+
+    #[test]
+    fn top_level_name_accepts_only_a_bare_name() {
+        assert_eq!(super::top_level_name(Path::new("default")), Some("default"));
+        assert_eq!(super::top_level_name(Path::new("./default")), None);
+        assert_eq!(super::top_level_name(Path::new("default/")), None);
+        assert_eq!(super::top_level_name(Path::new("themes/default")), None);
     }
 
     #[test]

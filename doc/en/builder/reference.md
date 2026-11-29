@@ -42,7 +42,8 @@ Each command accepts the global flags, before or after the command name:
 
 `-t <THEME>`, `--theme <THEME>`
 :  The name of a built-in theme or the path of a theme directory. Docbake looks for
-   a built-in theme with this name first. The default is the built-in theme, which
+   a built-in theme with this name first. A value with `./` or a trailing `/`
+   is always a path. The default is the built-in theme, which
    has the name `default`. Refer to [Themes](themes.md#themes-select).
 
 `--theme-set <KEY=VALUE>`
