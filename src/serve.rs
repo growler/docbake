@@ -248,7 +248,7 @@ fn rebuild(
     crate::apply_meta_overrides(&mut metadata, meta_overrides)?;
     let render_profile =
         RenderProfile::from_metadata(EffectiveFormat::from_output_format(format), &metadata)?;
-    crate::enforce_visible_target_policy(build.graph(), &render_profile, broken_links)?;
+    crate::enforce_visible_target_policy(build.graph(), base_dir, &render_profile, broken_links)?;
 
     let source_dir = source
         .parent()

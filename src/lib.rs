@@ -638,7 +638,7 @@ pub(crate) fn build_output(
         apply_meta_drops(&mut metadata, meta_drops);
         apply_meta_overrides(&mut metadata, meta_overrides)?;
         let render_profile = RenderProfile::from_metadata(effective_format, &metadata)?;
-        enforce_visible_target_policy(build.graph(), &render_profile, broken_links)?;
+        enforce_visible_target_policy(build.graph(), &base_dir, &render_profile, broken_links)?;
 
         let renderer = render_markdown::MarkdownRenderer::new(render_profile.clone());
         let markdown = renderer.render_document(&mut build)?;
@@ -663,7 +663,7 @@ pub(crate) fn build_output(
     apply_meta_overrides(&mut metadata, meta_overrides)?;
     let render_profile = RenderProfile::from_metadata(effective_format, &metadata)?;
 
-    enforce_visible_target_policy(build.graph(), &render_profile, broken_links)?;
+    enforce_visible_target_policy(build.graph(), &base_dir, &render_profile, broken_links)?;
 
     let source_dir = source
         .parent()
@@ -866,9 +866,41 @@ fn is_resolved_internal_target(target: &str) -> bool {
 
 pub(crate) fn enforce_visible_target_policy(
     graph: &crate::graph::DocumentGraph,
+    base_dir: &Path,
     profile: &RenderProfile,
     mode: BrokenLinkMode,
 ) -> Result<()> {
+    let issues = visible_target_issues(graph, base_dir, profile)?;
+    if issues.is_empty() {
+        return Ok(());
+    }
+
+    for issue in &issues {
+        eprintln!("{issue}");
+    }
+
+    if mode == BrokenLinkMode::Error {
+        bail!(
+            "aborting due to {} visible broken target{}",
+            issues.len(),
+            if issues.len() == 1 { "" } else { "s" }
+        );
+    }
+
+    Ok(())
+}
+
+/// Collect the visible link and image targets that do not resolve. Each
+/// issue starts with the source path relative to `base_dir` and the source
+/// line of the target.
+fn visible_target_issues(
+    graph: &crate::graph::DocumentGraph,
+    base_dir: &Path,
+    profile: &RenderProfile,
+) -> Result<Vec<String>> {
+    let base_dir = base_dir
+        .canonicalize()
+        .unwrap_or_else(|_| base_dir.to_path_buf());
     let visible_nodes = graph.rendered_nodes_preorder_visible(profile)?;
     let visible_ids: std::collections::HashSet<String> = visible_nodes
         .iter()
@@ -884,9 +916,20 @@ pub(crate) fn enforce_visible_target_policy(
     let mut issues = Vec::new();
     for (doc_id, node_ref, _) in visible_nodes {
         let doc = graph.document(doc_id);
-        let location = format!("{}:{}", doc.path.display(), node_ref);
+        let rel = doc.path.strip_prefix(&base_dir).unwrap_or(&doc.path);
+        let location = |destination: &rushdown::text::Value| {
+            match crate::graph::resolve::destination_byte_offset(destination) {
+                Some(offset) => format!(
+                    "{}:{}",
+                    rel.display(),
+                    crate::graph::resolve::byte_offset_to_line(&doc.source, offset)
+                ),
+                None => rel.display().to_string(),
+            }
+        };
 
         if let rushdown::ast::KindData::Link(link) = doc.arena[node_ref].kind_data() {
+            let location = location(link.destination());
             let destination = link.destination().str(&doc.source);
             let target = graph.link_target(doc_id, node_ref).unwrap_or(&destination);
             let hidden_anchor = normalize_target(target)
@@ -907,6 +950,7 @@ pub(crate) fn enforce_visible_target_policy(
         }
 
         if let rushdown::ast::KindData::Image(image) = doc.arena[node_ref].kind_data() {
+            let location = location(image.destination());
             let destination = image.destination().str(&doc.source);
             let target = graph.image_target(doc_id, node_ref).unwrap_or(&destination);
             if graph.is_broken_target(doc_id, node_ref) || !is_resolved_internal_target(target) {
@@ -918,23 +962,7 @@ pub(crate) fn enforce_visible_target_policy(
         }
     }
 
-    if issues.is_empty() {
-        return Ok(());
-    }
-
-    for issue in &issues {
-        eprintln!("{issue}");
-    }
-
-    if mode == BrokenLinkMode::Error {
-        bail!(
-            "aborting due to {} visible broken target{}",
-            issues.len(),
-            if issues.len() == 1 { "" } else { "s" }
-        );
-    }
-
-    Ok(())
+    Ok(issues)
 }
 
 pub(crate) fn visible_asset_targets_for_profile(
@@ -1020,7 +1048,12 @@ fn check_command(
     let render_profile =
         RenderProfile::from_metadata(EffectiveFormat::from_check_format(format), &metadata)?;
 
-    enforce_visible_target_policy(build.graph(), &render_profile, BrokenLinkMode::Error)?;
+    enforce_visible_target_policy(
+        build.graph(),
+        &base_dir,
+        &render_profile,
+        BrokenLinkMode::Error,
+    )?;
 
     let graph = build.graph();
     let visible_nodes = graph.rendered_nodes_preorder_visible(&render_profile)?;
@@ -1661,6 +1694,46 @@ mod tests {
         )
         .expect_err("broken anchor");
         assert_eq!(err.to_string(), "aborting due to 1 visible broken target");
+    }
+
+    /// A visible-target issue shows the source path relative to the base
+    /// directory and the source line of the link or image.
+    #[test]
+    fn visible_target_issue_shows_relative_path_and_line() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("sub")).unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(
+            &input,
+            "# Heading\n\n:::include\n# [Doc](sub/doc.md)\n:::\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("sub/doc.md"),
+            "# Doc\n\nSee [other](nofile.md#x).\n\n![pic](nopic.png)\n",
+        )
+        .unwrap();
+        let build = super::prepare_document(
+            &super::DebugDumper::new(false),
+            dir.path(),
+            &input,
+            None,
+            super::BrokenLinkMode::Warn,
+        )
+        .unwrap();
+        let profile = super::RenderProfile::from_metadata(
+            super::EffectiveFormat::from_check_format(crate::cli::CheckFormat::Html),
+            &build.document_metadata(),
+        )
+        .unwrap();
+        let issues = super::visible_target_issues(build.graph(), dir.path(), &profile).unwrap();
+        assert_eq!(
+            issues,
+            vec![
+                "sub/doc.md:3: unresolved visible link target `nofile.md#x`".to_string(),
+                "sub/doc.md:5: unresolved visible image target `nopic.png`".to_string(),
+            ]
+        );
     }
 
     /// `check` fails on a visible link to an ID that only a hidden

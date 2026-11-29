@@ -66,7 +66,7 @@ impl fmt::Display for LinkDiagnostic {
 
 /// Compute a 1-based line number from a byte offset into `source`.
 /// Returns 0 if the offset is out of range.
-fn byte_offset_to_line(source: &str, offset: usize) -> usize {
+pub(crate) fn byte_offset_to_line(source: &str, offset: usize) -> usize {
     if offset > source.len() {
         return 0;
     }
@@ -76,7 +76,7 @@ fn byte_offset_to_line(source: &str, offset: usize) -> usize {
 /// Try to extract a byte offset from a `text::Value` for line-number
 /// computation.  Returns `Some(start)` for index-backed values, `None`
 /// for heap-allocated strings (synthesised by transforms).
-fn destination_byte_offset(dest: &text::Value) -> Option<usize> {
+pub(crate) fn destination_byte_offset(dest: &text::Value) -> Option<usize> {
     match dest {
         text::Value::Index(idx, _) => Some(idx.start()),
         _ => None,

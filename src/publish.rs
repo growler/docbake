@@ -55,7 +55,7 @@ pub(crate) fn publish_confluence_command(
     crate::apply_meta_drops(&mut metadata, meta_drops);
     crate::apply_meta_overrides(&mut metadata, meta_overrides)?;
     let render_profile = RenderProfile::from_metadata(EffectiveFormat::Confluence, &metadata)?;
-    crate::enforce_visible_target_policy(build.graph(), &render_profile, broken_links)?;
+    crate::enforce_visible_target_policy(build.graph(), &base_dir, &render_profile, broken_links)?;
 
     // ── resolve publish parameters ──────────────────────────────────────
     let (server, space, parents, name) = resolve_publish_params(&metadata)?;
@@ -431,7 +431,7 @@ pub(crate) fn publish_gdoc_command(
     crate::apply_meta_drops(&mut metadata, meta_drops);
     crate::apply_meta_overrides(&mut metadata, meta_overrides)?;
     let render_profile = RenderProfile::from_metadata(EffectiveFormat::Docx, &metadata)?;
-    crate::enforce_visible_target_policy(build.graph(), &render_profile, broken_links)?;
+    crate::enforce_visible_target_policy(build.graph(), &base_dir, &render_profile, broken_links)?;
 
     // ── resolve publish parameters ──────────────────────────────────────
     let (doc_id, folder_id, name) = resolve_gdoc_params(&metadata, &doc_name)?;
