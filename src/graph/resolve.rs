@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 use rushdown::as_kind_data;
-use rushdown::ast::{self, Arena, CodeBlock, CodeBlockKind, KindData, NodeRef, WalkStatus};
+use rushdown::ast::{
+    self, Arena, CodeBlock, CodeBlockKind, KindData, NodeRef, TextQualifier, WalkStatus,
+};
 use rushdown::matches_kind;
 use rushdown::text;
 
@@ -459,7 +461,14 @@ pub(crate) fn heading_text(arena: &Arena, node_ref: NodeRef, source: &str) -> St
             return Ok(WalkStatus::Continue);
         }
         match arena[child_ref].kind_data() {
-            KindData::Text(value) => text.push_str(&value.value().str(source)),
+            KindData::Text(value) => {
+                text.push_str(&value.value().str(source));
+                if value.has_qualifiers(TextQualifier::SOFT_LINE_BREAK)
+                    || value.has_qualifiers(TextQualifier::HARD_LINE_BREAK)
+                {
+                    text.push(' ');
+                }
+            }
             KindData::CodeSpan(cs) => {
                 text.push_str(&cs.value().value(source));
             }

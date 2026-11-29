@@ -2337,3 +2337,50 @@ fn front_matter_rejected_by_yaml_parser_is_an_error() {
         "{error:#}"
     );
 }
+
+#[test]
+fn broken_link_diagnostic_keeps_space_at_soft_break() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Root\n\n[very long wrapped\nlink text](#missing-anchor)\n",
+    );
+
+    let error = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("[very long wrapped link text](#missing-anchor)"),
+        "{error}"
+    );
+}
+
+#[test]
+fn heading_id_puts_dash_at_soft_break() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(&root.join("doc/index.md"), "# Doc\n\nFoo\nbar\n===\n");
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let graph = prepared.graph();
+
+    assert!(
+        graph.anchor_targets.values().any(|v| v == "foo-bar"),
+        "expected 'foo-bar' in anchor_targets, got: {:?}",
+        graph.anchor_targets
+    );
+}
