@@ -110,7 +110,11 @@ impl MarkdownFmtRenderer {
                 if rushdown::matches_extension_kind!(arena, node_ref, FootnoteReference) =>
             {
                 let footnote = as_extension_data!(arena, node_ref, FootnoteReference);
-                write!(out, "[^{}]", footnote.label().str(source))?;
+                write!(
+                    out,
+                    "[^{}]",
+                    self.output_footnote_label(&footnote.label().str(source))
+                )?;
             }
             KindData::Extension(_)
                 if rushdown::matches_extension_kind!(

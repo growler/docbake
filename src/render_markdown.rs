@@ -241,6 +241,40 @@ mod tests {
     }
 
     #[test]
+    fn gives_unique_footnote_labels_across_files() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("index.md"),
+            "# Root\n\n:::include\n## [A](a.md)\n## [B](b.md)\n:::\n",
+        );
+        write(&root.join("a.md"), "# A\n\nAlpha[^n].\n\n[^n]: Note A.\n");
+        write(&root.join("b.md"), "# B\n\nBeta[^n].\n\n[^n]: Note B.\n");
+
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        let renderer = super::MarkdownRenderer::new(profile);
+        let rendered = renderer.render_document(&mut prepared)?;
+
+        assert!(rendered.contains("Alpha[^n]."), "{rendered}");
+        assert!(rendered.contains("Beta[^n-2]."), "{rendered}");
+        assert!(rendered.contains("[^n]: Note A."), "{rendered}");
+        assert!(rendered.contains("[^n-2]: Note B."), "{rendered}");
+
+        Ok(())
+    }
+
+    #[test]
     fn normalizes_static_and_absolute_asset_targets_to_relative() {
         assert_eq!(
             super::rewrite_target_for_output("static/assets/cat.svg"),

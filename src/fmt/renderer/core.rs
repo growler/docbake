@@ -27,6 +27,9 @@ impl MarkdownFmtRenderer {
             suppress_link_reference_definitions: false,
             suppress_footnote_definitions: false,
             suppress_include_fenced_divs: false,
+            graph_doc_id: Default::default(),
+            graph_footnote_labels: Default::default(),
+            graph_used_footnote_labels: Default::default(),
         }
     }
 
@@ -38,6 +41,9 @@ impl MarkdownFmtRenderer {
             suppress_link_reference_definitions: true,
             suppress_footnote_definitions: true,
             suppress_include_fenced_divs: true,
+            graph_doc_id: Default::default(),
+            graph_footnote_labels: Default::default(),
+            graph_used_footnote_labels: Default::default(),
         }
     }
 
@@ -103,6 +109,7 @@ impl MarkdownFmtRenderer {
                 }
                 continue;
             }
+            self.graph_doc_id.set(Some(doc_id));
             self.render_block(
                 out,
                 &doc.arena,
@@ -222,6 +229,8 @@ impl MarkdownFmtRenderer {
             let batch = std::mem::take(&mut pending);
             for entry in &batch {
                 let doc = prepared.graph().document(entry.doc_id);
+                self.graph_doc_id.set(Some(entry.doc_id));
+                let label = self.output_footnote_label(&entry.label);
                 let mut body = String::new();
                 for child in doc.arena[entry.node_ref].children(&doc.arena) {
                     self.render_block(
@@ -238,7 +247,7 @@ impl MarkdownFmtRenderer {
                 let mut first_line = true;
                 for line in trimmed.lines() {
                     if first_line {
-                        writeln!(out, "[^{}]: {}", entry.label, line)?;
+                        writeln!(out, "[^{label}]: {line}")?;
                         first_line = false;
                     } else if line.is_empty() {
                         out.push('\n');
@@ -247,7 +256,7 @@ impl MarkdownFmtRenderer {
                     }
                 }
                 if first_line {
-                    writeln!(out, "[^{}]:", entry.label)?;
+                    writeln!(out, "[^{label}]:")?;
                 }
 
                 for child in doc.arena[entry.node_ref].children(&doc.arena) {
