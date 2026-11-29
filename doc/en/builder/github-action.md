@@ -195,9 +195,10 @@ The other inputs have defaults:
 :  The path of a `docbake` binary on the runner. When you set this input, the
    action does not download Docbake.
 
-`plantuml`, `d2`, `typst`, `drawio`
+`plantuml`, `d2`, `typst`, `drawio`, `mermaid`
 :  When the value is `true`, the action installs this tool. The default is `false`.
-   When `format` is `pdf`, the action always installs Typst.
+   When `format` is `pdf`, the action always installs Typst. When `format` is
+   `docx`, the action always installs the Mermaid CLI.
 
 ### The check step {#github-action-check}
 
@@ -248,18 +249,15 @@ Select the tools for the diagram types that the document contains:
 - Draw.io diagrams need `drawio: true`. The action installs Draw.io and Xvfb with
   `sudo apt-get`, and Draw.io runs in a virtual display.
 - Mermaid diagrams need no input for the output formats `page`, `site`, `pdf`, and
-  `typst`.
-
-:::warning
-The `docx` output format renders Mermaid diagrams only with the Mermaid CLI
-(`mmdc`), and the action does not install it. Without `mmdc`, the check step
-passes, and the DOCX file shows an error message for each Mermaid diagram.
-Install `mmdc` in a step before the action. Refer to [Mermaid
-CLI](../install.md#install-mermaid) in the chapter Installation.
-:::
+  `typst`. The `docx` output format renders Mermaid diagrams only with the
+  Mermaid CLI (`mmdc`). When `format` is `docx`, the action installs the Mermaid
+  CLI with `npm`. The runner must have Node.js 22.13 or later. GitHub-hosted
+  Ubuntu runners have Node.js. To install it for a `publish gdoc` step, set `mermaid: true`.
+  Refer to [Mermaid CLI](../install.md#install-mermaid) in the chapter
+  Installation.
 
 The action installs fixed versions of the tools: PlantUML 1.2026.10, D2 0.9.0,
-Typst 0.15.1, and Draw.io 32.7.4.
+Typst 0.15.1, Draw.io 32.7.4, and Mermaid CLI 12.2.0.
 
 The action installs no fonts. PlantUML and Mermaid measure the text with the
 fonts of the runner. Refer to [Fonts for diagrams](../install.md#diagram-fonts)
