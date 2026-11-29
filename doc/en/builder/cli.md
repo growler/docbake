@@ -201,9 +201,9 @@ Refer to [Document files and theme files](formats.md#formats-html-files) in the
 chapter Output formats.
 
 :::note
-Docbake does not compare the extension in `-o` with the output format. For
-example, `-f page -o out/handbook.pdf` writes HTML text into `out/handbook.pdf`.
-Only `-f pdf` changes the extension of the file name to `.pdf`.
+The extension in `-o` must match the output format. For example,
+`-f page -o out/handbook.pdf` stops with an error that names the extension
+`.html`.
 :::
 
 ## Set the base directory {#cli-base-dir}

@@ -535,10 +535,17 @@ fn resolve_output(output: &Path, input: &Path, format: OutputFormat) -> Result<(
                 OutputFormat::Docx => "docx",
                 OutputFormat::HtmlMulti | OutputFormat::Typst => unreachable!(),
             };
-            // If -o has a recognised extension, treat as a file path.
+            // If -o has a recognised extension, treat as a file path. The
+            // extension must match the format.
             if let Some(given_ext) = output.extension() {
                 let given = given_ext.to_string_lossy();
-                if given == "html" || given == "pdf" || given == "md" || given == "docx" {
+                if ["html", "pdf", "md", "docx", "typ"].contains(&given.as_ref()) {
+                    if given != ext {
+                        bail!(
+                            "output file {} has extension .{given}; this format writes .{ext}",
+                            output.display()
+                        );
+                    }
                     let dir = output
                         .parent()
                         .unwrap_or_else(|| Path::new("."))
@@ -1498,6 +1505,24 @@ mod tests {
         .unwrap();
         assert_eq!(file, std::path::Path::new("out/x.docx"));
         assert_eq!(dir, std::path::Path::new("out"));
+    }
+
+    #[test]
+    fn resolve_output_rejects_extension_of_other_format() {
+        let err = super::resolve_output(
+            std::path::Path::new("out/x.pdf"),
+            std::path::Path::new("doc/index.md"),
+            crate::cli::OutputFormat::Html,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains(".html"), "{err}");
+        let err = super::resolve_output(
+            std::path::Path::new("out/x.typ"),
+            std::path::Path::new("doc/index.md"),
+            crate::cli::OutputFormat::Pdf,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains(".pdf"), "{err}");
     }
 
     /// `build` writes the output and then fails when a diagram does not
