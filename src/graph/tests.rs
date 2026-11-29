@@ -2287,11 +2287,47 @@ fn typst_labels_admonition_title_and_plain_fenced_div() {
     .unwrap();
 
     assert!(
-        rendered.contains("#metadata(none) <tipid>\n#admonition(\"tip\", \"Tip\")["),
+        rendered.contains("#metadata(none) <tipid>\n#admonition(\"tip\", [Tip])["),
         "{rendered}"
     );
     assert!(
         rendered.contains("#metadata(none) <boxid>\nBox text."),
+        "{rendered}"
+    );
+}
+
+#[test]
+fn typst_admonition_title_keeps_inline_markup() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Doc\n\n:::tip\n## Title with **bold** and `code`\n\nText.\n:::\n",
+    );
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let rendered = crate::render_typst::TypstRenderer::new(
+        root.to_path_buf(),
+        Default::default(),
+        None,
+        None,
+        None,
+        RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
+    )
+    .render_document(&prepared, &DebugDumper::new(false))
+    .unwrap();
+
+    assert!(
+        rendered.contains(
+            "#admonition(\"tip\", [Title with #strong[bold] and #inline-code(\"code\")])["
+        ),
         "{rendered}"
     );
 }

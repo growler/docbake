@@ -545,6 +545,10 @@ Table: Typst functions that the template defines {#pdf-template-functions}
 | `thematic-break()`                         | Thematic break                                               |
 | `inline-image(..args)`                     | Image in a line of text. `args` are the arguments of `image` |
 
+The `kind` argument of `admonition` is a string. The `title` argument is
+content, and it can contain inline markup, links, and footnotes. Do not use
+string methods on `title`, for example `title.len()` or `title.split()`.
+
 A document parameter in a Typst string needs an escape for the characters `\`
 and `"`. The `typst_string` filter in the example below adds it. The filter also
 changes a number to text. In Typst markup, put the value in a string, for

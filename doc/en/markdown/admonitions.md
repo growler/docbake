@@ -115,14 +115,7 @@ Result:
 Check the links before you publish a document.
 :::
 
-Write the title as plain text, because two output formats change inline markup
-in a title:
-
-HTML
-:   The title shows without emphasis.
-
-PDF
-:   The title shows inline markup as Typst code.
+Write the title as plain text. In HTML output, the title shows without emphasis.
 
 ## Blocks in an admonition {#admonitions-content}
 

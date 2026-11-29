@@ -533,15 +533,21 @@ impl TypstRenderer {
         let children: Vec<_> = arena[node_ref].children(arena).collect();
         let (title, skip_first) = if let Some(&first) = children.first() {
             if matches!(arena[first].kind_data(), KindData::Heading(_)) {
-                // Render heading inline content as the title string.
+                // Render heading inline content as the title markup.
                 let mut title_buf = String::new();
                 self.render_inline_children(&mut title_buf, context, first)?;
                 (title_buf, true)
             } else {
-                (Self::admonition_default_title(adm_type).to_string(), false)
+                (
+                    escape_typst_markup(Self::admonition_default_title(adm_type)),
+                    false,
+                )
             }
         } else {
-            (Self::admonition_default_title(adm_type).to_string(), false)
+            (
+                escape_typst_markup(Self::admonition_default_title(adm_type)),
+                false,
+            )
         };
 
         // Label the title heading with its explicit id, if it has one.
@@ -556,9 +562,9 @@ impl TypstRenderer {
         }
         write!(
             out,
-            "#admonition(\"{}\", \"{}\")[",
+            "#admonition(\"{}\", [{}])[",
             escape_typst_string(adm_type),
-            escape_typst_string(&title),
+            title,
         )?;
 
         let body_children = if skip_first {
