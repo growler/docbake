@@ -45,11 +45,12 @@ Each command accepts the global flags, before or after the command name:
 :  The name of a built-in theme or the path of a theme directory. Docbake looks for
    a built-in theme with this name first. A value with `./` or a trailing `/`
    is always a path. The default is the built-in theme, which
-   has the name `default`. Refer to [Themes](themes.md#themes-select).
+   has the name `default` in Docbake 0.3.0 and later. Refer to
+   [Themes](themes.md#themes-select).
 
 `--theme-set <KEY=VALUE>`
 :  Sets one theme parameter. You can give this flag more than once. Refer to
-   [Themes](themes.md#theme-parameters).
+   [Themes](themes.md#theme-parameters). Docbake 0.3.0 and later have this flag.
 
 `--cache <CACHE>`
 :  The directory of the artifact cache. Refer to [Artifact cache](cli.md#cache) in

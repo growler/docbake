@@ -87,7 +87,7 @@ Each command accepts these flags:
 
 `--theme-set <KEY=VALUE>`
 :  Sets one theme parameter. You can give this flag more than once. Refer to
-   [Themes](themes.md#theme-parameters).
+   [Themes](themes.md#theme-parameters). Docbake 0.3.0 and later have this flag.
 
 `--cache <CACHE>`
 :  Sets the directory of the artifact cache. Refer to [Artifact cache](#cache).

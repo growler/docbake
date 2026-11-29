@@ -90,7 +90,8 @@ these targets:
 
 ## Themes
 
-Export a theme to customize it (the built-in theme is `default`):
+Export a theme to customize it (the built-in theme is `default` in Docbake 0.3.0
+and later):
 
 ```bash
 docbake init-theme my-theme
@@ -118,9 +119,9 @@ Select a theme:
 - `docbake -t default build ...` -- the built-in theme, by name
 - `docbake -t my-theme build ...` -- a local theme directory
 
-Select a theme parameter with `--theme-set KEY=VALUE`. The built-in theme has
-the font sets `academic` (the default), `corporate`, `versatile`,
-`contemporary`, and `neutral`:
+Select a theme parameter with `--theme-set KEY=VALUE`. Docbake 0.3.0 and later
+have this flag. The built-in theme has the font sets `academic` (the default),
+`corporate`, `versatile`, `contemporary`, and `neutral`:
 
 - `docbake --theme-set fonts=corporate build ...` -- the IBM Plex fonts
 - `docbake --theme-set web-fonts=bundled build -f site ...` -- HTML output

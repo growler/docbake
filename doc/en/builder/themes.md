@@ -108,7 +108,8 @@ PDF output and DOCX output have one set of colors.
 
 A theme parameter is a named option of a theme. Each theme parameter has a list
 of values and a default value. The global flag `--theme-set KEY=VALUE` selects a
-value, as the command at the start of this chapter shows.
+value, as the command at the start of this chapter shows. Docbake 0.3.0 and
+later have this flag.
 
 - To set two theme parameters, give the flag twice.
 - If you give the same key twice, the last value applies.

@@ -4,13 +4,15 @@
 
 `-t/--theme <name-or-dir>`
 :  Built-in theme name (`default`) or a theme directory. The default is `default`.
+   Docbake 0.3.0 and later use the name `default`.
 
 `--theme-set KEY=VALUE`
 :  Select a value of a theme parameter from the theme `theme.yaml`. Repeatable. The
    built-in theme has the parameters `fonts` (`academic` (default), `corporate`,
    `versatile`, `contemporary`, `neutral`), `web-fonts` (`cdn` (default),
    `bundled`) and `toc-depth` (`1` to `6`, default `3`: heading levels in the
-   PDF table of contents). An unknown key or value is an error.
+   PDF table of contents). An unknown key or value is an error. Docbake 0.3.0
+   and later have this flag.
 
 `--cache <dir>`
 :  Directory for rendered diagrams. The default is the user cache directory of the

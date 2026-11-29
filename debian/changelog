@@ -1,3 +1,15 @@
+docbake (0.3.0) unstable; urgency=medium
+
+  * feat(theme): redesign the default theme with light and dark modes
+  * feat(theme): add theme parameters and bundled font sets
+  * feat(pdf): add toc-depth theme parameter for the PDF outline
+  * feat(action): install the Mermaid CLI for the docx format
+  * docs: restructure the user guide into task-based chapters
+  * fix: many fixes in fmt, pdf, html, docx, site, check, graph, diagram,
+    theme, and confluence
+
+ -- Alexey Naidyonov <alexey.naidyonov@gmail.com>  Sun, 29 Nov 2026 02:23:03 +0100
+
 docbake (0.2.2) unstable; urgency=medium
 
   * feat(ci): publish a Homebrew formula on each release
