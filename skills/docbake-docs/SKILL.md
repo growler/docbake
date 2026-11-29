@@ -350,8 +350,11 @@ Attach an ID or class to arbitrary inline text with a bracketed span:
 [highlighted text]{.highlight}
 ```
 
-Raw HTML passes through to HTML output unchanged and is dropped from PDF. Avoid
-HTML in documents that target PDF.
+Do not use raw HTML. In HTML output, the builder replaces each inline tag and
+each HTML block with `<!-- raw HTML omitted -->`. In PDF and DOCX output, the
+builder removes them. The text between inline tags stays. The text in an HTML
+block is lost. HTML comments are raw HTML too. The one exception is `<br>` in a
+table cell, which makes a line break (`references/tables.md`).
 
 ## Code blocks
 
@@ -533,7 +536,7 @@ surrounded by blank lines.
 
 5. Collect reference link definitions at the end of the file.
 
-6. Keep raw HTML out of documents that target PDF.
+6. Do not use raw HTML. Only `<br>` in a table cell is allowed.
 
 7. Remember the level shift when you add a file to an `:::include` block. A file
    included with `##` must be written as if its own `#` heading were an `##`.

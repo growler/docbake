@@ -60,7 +60,7 @@ They can also be supplied on the command line with repeated
 
 | Feature          | HTML                              | PDF                            |
 | ---------------- | --------------------------------- | ------------------------------ |
-| Inline HTML      | Passed through unchanged          | Dropped                        |
+| Inline HTML      | `<!-- raw HTML omitted -->`       | Dropped                        |
 | Footnotes        | End of document, with back-links  | Bottom of the referencing page |
 | Mermaid          | Rendered in the browser           | SVG from `mmdc` or built-in    |
 | Link titles      | Tooltip                           | Not shown                      |
