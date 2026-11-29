@@ -417,8 +417,10 @@ sets the starting value. Later numbers are renumbered on output, so repeating
 
 Indent nested items to line up with the parent's text.
 
-Definition lists pair a term with one or more definitions. The `:` may be
-indented by up to three spaces and must be followed by a space or tab.
+Definition lists pair a term with one or more definitions. The `:` must be in
+column 1 and must be followed by a space or tab. Inside a list item or a
+blockquote, put the `:` at the start of the item or quote content, in line with
+the term.
 
 ```markdown
 Term
