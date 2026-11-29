@@ -68,8 +68,8 @@ fn build_page_toc_node(
     html.push_str("</li>\n");
 }
 
-/// Build the expanded TOC: same page-level tree, but the current page's
-/// node is expanded to show its internal headings.
+/// Build the expanded TOC: same page-level tree, with the internal headings
+/// of each page below that page.
 /// All hrefs are relative to `current_output_path`.
 pub(super) fn build_page_toc_expanded(
     plan: &MultiPagePlan,
