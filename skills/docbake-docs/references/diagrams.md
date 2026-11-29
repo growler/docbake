@@ -146,7 +146,3 @@ network: {
 }
 ```
 ````
-
-The D2 project is currently unmaintained upstream. Prefer PlantUML or Mermaid
-for new diagrams unless D2 gives a clear advantage, as it does for entity
-diagrams.
