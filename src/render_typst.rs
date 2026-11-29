@@ -909,23 +909,13 @@ impl TypstRenderer {
                     })?
                     .to_string();
                 match link.link_kind() {
-                    LinkKind::Inline | LinkKind::Reference(_) => {
-                        if dest.starts_with('#') {
-                            let label = dest.trim_start_matches('#');
-                            if !known_labels.contains(label) {
-                                self.render_inline_children(out, context, node_ref)?;
-                                return Ok(());
-                            }
-                            write!(out, "#link({})[", typst_label(label))?;
-                        } else {
-                            write!(out, "#link(\"{}\")[", escape_typst_string(&dest))?;
+                    LinkKind::Inline | LinkKind::Reference(_) if dest.starts_with('#') => {
+                        let label = dest.trim_start_matches('#');
+                        if !known_labels.contains(label) {
+                            self.render_inline_children(out, context, node_ref)?;
+                            return Ok(());
                         }
-                    }
-                    LinkKind::Auto(auto) => {
-                        write!(out, "#link(\"{}\")[", escape_typst_string(&dest))?;
-                        out.push_str(&escape_typst_markup(&auto.text().str(source)));
-                        out.push(']');
-                        return Ok(());
+                        write!(out, "#link({})[", typst_label(label))?;
                     }
                     _ => {
                         write!(out, "#link(\"{}\")[", escape_typst_string(&dest))?;

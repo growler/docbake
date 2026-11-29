@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use anyhow::{anyhow, Result};
 use rushdown::as_extension_data;
-use rushdown::ast::{Arena, KindData, LinkKind, NodeRef, TextQualifier};
+use rushdown::ast::{Arena, KindData, NodeRef, TextQualifier};
 use rushdown_footnote::FootnoteReference;
 
 use crate::html::is_inline_image;
@@ -82,36 +82,16 @@ impl<'a> ConfluenceRenderer<'a> {
                     })?
                     .to_string();
 
-                match link.link_kind() {
-                    LinkKind::Auto(auto) => {
-                        if dest.starts_with('#') {
-                            self.render_internal_link(
-                                out,
-                                &dest,
-                                &xml_escape(&auto.text().str(source)),
-                            )?;
-                        } else {
-                            write!(
-                                out,
-                                "<a href=\"{}\">{}</a>",
-                                xml_attr_escape(&dest),
-                                xml_escape(&auto.text().str(source))
-                            )?;
-                        }
-                    }
-                    _ => {
-                        if dest.starts_with('#') {
-                            // Internal anchor link -> ac:link with anchor.
-                            let mut link_text = String::new();
-                            self.render_inline_children(&mut link_text, context, node_ref)?;
-                            self.render_internal_link(out, &dest, &link_text)?;
-                        } else {
-                            // External link.
-                            write!(out, "<a href=\"{}\">", xml_attr_escape(&dest))?;
-                            self.render_inline_children(out, context, node_ref)?;
-                            out.push_str("</a>");
-                        }
-                    }
+                if dest.starts_with('#') {
+                    // Internal anchor link -> ac:link with anchor.
+                    let mut link_text = String::new();
+                    self.render_inline_children(&mut link_text, context, node_ref)?;
+                    self.render_internal_link(out, &dest, &link_text)?;
+                } else {
+                    // External link.
+                    write!(out, "<a href=\"{}\">", xml_attr_escape(&dest))?;
+                    self.render_inline_children(out, context, node_ref)?;
+                    out.push_str("</a>");
                 }
             }
             KindData::Image(image) => {

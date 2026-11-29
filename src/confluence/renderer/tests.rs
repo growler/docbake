@@ -359,3 +359,29 @@ fn text_resolves_backslash_escapes_and_entities() {
     assert!(rendered.body.contains("*x* © ©"), "{}", rendered.body);
     assert!(rendered.body.contains("*alt* ©"), "{}", rendered.body);
 }
+
+#[test]
+fn autolinks_render_without_angle_brackets() {
+    let tmp = TempDir::new().unwrap();
+    let base_dir = tmp.path().to_path_buf();
+    let source = base_dir.join("index.md");
+    write_text(&source, "<https://example.com/path> <user@example.com>\n");
+
+    let prepared = build_prepared(&base_dir, &source);
+    let rendered = render_document(&prepared, &base_dir);
+
+    assert!(
+        rendered
+            .body
+            .contains("<a href=\"https://example.com/path\">https://example.com/path</a>"),
+        "{}",
+        rendered.body
+    );
+    assert!(
+        rendered
+            .body
+            .contains("<a href=\"mailto:user@example.com\">user@example.com</a>"),
+        "{}",
+        rendered.body
+    );
+}
