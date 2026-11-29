@@ -404,7 +404,7 @@ The command has these properties:
   `Rebuild failed:` and continues. The browser shows the last successful build.
 
 For the `site` output format, the browser opens the address `/`, which is the
-page `index.html`. Use the name `index.md` for the root file. Refer to
+page `index.html`. This page is the page of the root file. Refer to
 [Site](formats.md#formats-site) in the chapter Output formats.
 
 ## Build again after each change (`watch`) {#watch}

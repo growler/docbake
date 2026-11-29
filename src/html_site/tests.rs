@@ -366,3 +366,92 @@ fn heading_tocs_handle_level_jumps() {
         format!("<ul>\n{}</ul>\n", headings.replace("index.html#", "#"))
     );
 }
+
+#[test]
+fn writes_root_page_as_index_html() {
+    let temp = TempDir::new().unwrap();
+    let base_dir = temp.path().canonicalize().unwrap();
+    write(
+        &base_dir.join("guide.md"),
+        "# Guide {#top}\n\n:::include\n# [Ch1](ch1.md)\n# [Sub](sub/index.md)\n:::\n",
+    );
+    write(
+        &base_dir.join("ch1.md"),
+        "# Ch1\n\n[Root](guide.md) [Top](guide.md#top) [Sub](sub/index.md)\n",
+    );
+    write(
+        &base_dir.join("sub/index.md"),
+        "# Sub\n\n[Root](../guide.md#top)\n",
+    );
+    let root_doc = base_dir.join("guide.md");
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        &base_dir,
+        &root_doc,
+        Some("test"),
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+
+    let profile = html_profile();
+    let plan = build_multi_page_plan(&prepared, &profile, &base_dir, &base_dir).unwrap();
+    let paths: Vec<PathBuf> = plan.pages.iter().map(|p| p.output_path.clone()).collect();
+    assert_eq!(
+        paths,
+        vec![
+            PathBuf::from("index.html"),
+            PathBuf::from("ch1.html"),
+            PathBuf::from("sub/index.html")
+        ]
+    );
+
+    let context = tera::Context::new();
+    let cache = Cache::new(None, true).unwrap();
+    let pages = build_multi_page_html(
+        "{{ body }}",
+        &context,
+        &prepared,
+        &profile,
+        &base_dir,
+        &cache,
+        &DiagramThemes::default(),
+    )
+    .unwrap();
+    let ch1_html = page_html(&pages, "ch1.html");
+    assert!(ch1_html.contains("href=\"index.html\""), "{ch1_html}");
+    assert!(ch1_html.contains("href=\"index.html#top\""), "{ch1_html}");
+    assert!(ch1_html.contains("href=\"sub/index.html\""), "{ch1_html}");
+    let sub_html = page_html(&pages, "sub/index.html");
+    assert!(
+        sub_html.contains("href=\"../index.html#top\""),
+        "{sub_html}"
+    );
+}
+
+#[test]
+fn root_page_keeps_its_name_when_index_md_is_included() {
+    let temp = TempDir::new().unwrap();
+    let base_dir = temp.path().canonicalize().unwrap();
+    write(
+        &base_dir.join("guide.md"),
+        "# Guide\n\n:::include\n# [Index](index.md)\n:::\n",
+    );
+    write(&base_dir.join("index.md"), "# Index\n");
+    let root_doc = base_dir.join("guide.md");
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        &base_dir,
+        &root_doc,
+        Some("test"),
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+
+    let profile = html_profile();
+    let plan = build_multi_page_plan(&prepared, &profile, &base_dir, &base_dir).unwrap();
+    let paths: Vec<PathBuf> = plan.pages.iter().map(|p| p.output_path.clone()).collect();
+    assert_eq!(
+        paths,
+        vec![PathBuf::from("guide.html"), PathBuf::from("index.html")]
+    );
+}

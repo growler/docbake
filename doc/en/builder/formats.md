@@ -91,9 +91,11 @@ Docbake makes the pages with these rules:
 
 - Each source file that has visible content becomes one page. A root file that
   contains only an include block gives no page.
-- The path of a page is the path of its source file from the directory of the root
-  file. The extension is `.html`. So a root file with a name other than `index.md`
-  gives no `index.html`.
+- The page of the root file is `index.html`. If an included file also gives
+  `index.html`, for example `index.md` next to the root file, the root file
+  keeps its name and the included file gives `index.html`.
+- The path of each other page is the path of its source file from the directory
+  of the root file. The extension is `.html`.
 - A source file that is not below the directory of the root file gets its path
   from the base directory.
 - The headings of a page keep the levels that they have in the source file.
@@ -114,8 +116,8 @@ position of a page in the tree. A file that you include with `##` goes below the
 last file that you included with `#`.
 
 :::tip
-Use the name `index.md` for the root file, and put some text into it. A web
-server then finds `index.html` as the start page.
+Put some text into the root file. A web server then finds `index.html` as the
+start page.
 :::
 
 Docbake does not delete files from the output directory. If you rename or remove

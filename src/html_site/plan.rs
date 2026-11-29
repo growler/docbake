@@ -77,15 +77,30 @@ pub(crate) fn build_multi_page_plan(
         });
     }
 
+    // The root page is the start page `index.html`, unless an included file
+    // already gives that path. Then the root page keeps the path of its file.
+    let mut index_taken = false;
+    for &(doc_id, _) in &dfs_order {
+        if doc_id != graph.root_id {
+            let path =
+                compute_output_path(&graph.document(doc_id).path, root_source_dir, base_dir)?;
+            index_taken |= path == Path::new("index.html");
+        }
+    }
+
     // Build flat page list (tree links filled in the second pass).
     let mut pages: Vec<PageInfo> = dfs_order
         .iter()
         .enumerate()
         .map(|(i, &(doc_id, _shift))| -> Result<PageInfo> {
             let doc = graph.document(doc_id);
-            let output_path = compute_output_path(&doc.path, root_source_dir, base_dir)?;
+            let output_path = if doc_id == graph.root_id && !index_taken {
+                PathBuf::from("index.html")
+            } else {
+                compute_output_path(&doc.path, root_source_dir, base_dir)?
+            };
             let title = first_visible_heading_text(graph, doc_id, profile)?.unwrap_or_else(|| {
-                output_path
+                doc.path
                     .file_stem()
                     .map(|s| s.to_string_lossy().to_string())
                     .unwrap_or_default()

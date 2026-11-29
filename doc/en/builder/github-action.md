@@ -114,9 +114,9 @@ Before the first run, do these steps in the settings of the repository:
 1. Open the "Pages" settings.
 2. Set the source to "GitHub Actions".
 
-GitHub Pages shows the file `index.html` as the start page, so the root file
-must have the name `index.md`. Refer to [Site](formats.md#formats-site) in the
-chapter Output formats.
+GitHub Pages shows the file `index.html` as the start page. The `site` format
+writes the root file to `index.html`. Refer to
+[Site](formats.md#formats-site) in the chapter Output formats.
 
 ## Publish to Confluence from a workflow {#github-action-publish}
 
