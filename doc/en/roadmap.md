@@ -1,6 +1,6 @@
 # Planned features {#roadmap}
 
-This chapter lists the features that Docbake 0.3.0 does not have. The project
+This chapter lists the features that Docbake 0.3.1 does not have. The project
 plans to add them. The last section lists the chapters that describe the limits
 of this version.
 

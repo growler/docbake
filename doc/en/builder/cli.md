@@ -118,7 +118,7 @@ $ docbake build -h
 $ docbake build --help
 $ docbake help build
 $ docbake -V
-docbake 0.3.0
+docbake 0.3.1
 ~~~
 
 ## Build a document {#build}

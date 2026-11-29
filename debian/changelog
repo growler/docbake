@@ -1,3 +1,9 @@
+docbake (0.3.1) unstable; urgency=medium
+
+  * ci(pages): publish the manual as site, page, pdf, and docx
+
+ -- Alexey Naidyonov <alexey.naidyonov@gmail.com>  Sun, 29 Nov 2026 12:19:11 +0100
+
 docbake (0.3.0) unstable; urgency=medium
 
   * feat(theme): redesign the default theme with light and dark modes
