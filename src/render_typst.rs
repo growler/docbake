@@ -908,11 +908,21 @@ impl TypstRenderer {
                         )
                     })?
                     .to_string();
+                // The outline repeats the heading text, so a link in a
+                // heading has no label.
+                let id = arena[node_ref]
+                    .attributes()
+                    .get("id")
+                    .filter(|_| !in_heading(arena, node_ref))
+                    .map(|id| id.str(source));
                 match link.link_kind() {
                     LinkKind::Inline | LinkKind::Reference(_) if dest.starts_with('#') => {
                         let label = dest.trim_start_matches('#');
                         if !known_labels.contains(label) {
                             self.render_inline_children(out, context, node_ref)?;
+                            if let Some(id) = id {
+                                write!(out, " {}", typst_label_markup(&id))?;
+                            }
                             return Ok(());
                         }
                         write!(out, "#link({})[", typst_label(label))?;
@@ -923,6 +933,9 @@ impl TypstRenderer {
                 }
                 self.render_inline_children(out, context, node_ref)?;
                 out.push(']');
+                if let Some(id) = id {
+                    write!(out, " {}", typst_label_markup(&id))?;
+                }
             }
             KindData::Image(image) => {
                 let dest = prepared
@@ -1183,11 +1196,28 @@ fn collect_labels(prepared: &PreparedDocument, profile: &RenderProfile) -> Resul
     let mut labels = HashSet::new();
     for (doc_id, node_ref, _) in prepared.graph().rendered_nodes_preorder_visible(profile)? {
         let doc = prepared.graph().document(doc_id);
+        if matches!(doc.arena[node_ref].kind_data(), KindData::Link(_))
+            && in_heading(&doc.arena, node_ref)
+        {
+            continue;
+        }
         if let Some(id) = doc.arena[node_ref].attributes().get("id") {
             labels.insert(id.str(&doc.source).to_string());
         }
     }
     Ok(labels)
+}
+
+/// Tells if `node_ref` is in a heading.
+fn in_heading(arena: &Arena, node_ref: NodeRef) -> bool {
+    let mut parent = arena[node_ref].parent();
+    while let Some(p) = parent {
+        if matches!(arena[p].kind_data(), KindData::Heading(_)) {
+            return true;
+        }
+        parent = arena[p].parent();
+    }
+    false
 }
 
 #[cfg(test)]

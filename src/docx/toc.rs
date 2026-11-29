@@ -98,9 +98,9 @@ impl<'a> DocxRenderer<'a> {
     }
 
     /// Gives the TOC entries, and collects the targets of the internal
-    /// links: the visible headings and the captions of visible blocks,
-    /// without admonition titles and without the content of footnote
-    /// definitions. Two IDs with the same bookmark name are an error.
+    /// links: the visible headings, the captions of visible blocks and the
+    /// visible links, without admonition titles and without the content of
+    /// footnote definitions. Two IDs with the same bookmark name are an error.
     fn collect_toc_entries(&self, graph: &DocumentGraph) -> Result<Vec<TocEntry>> {
         let mut entries = Vec::new();
         let mut targets = self.link_targets.borrow_mut();
@@ -127,7 +127,7 @@ impl<'a> DocxRenderer<'a> {
                     None => true,
                 }
             } else {
-                false
+                matches!(arena[node_ref].kind_data(), KindData::Link(_))
             };
             if !is_target || in_footnote_definition(arena, node_ref) {
                 continue;

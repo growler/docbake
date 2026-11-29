@@ -250,6 +250,8 @@ fn collect_and_assign_ids(graph: &mut DocumentGraph) -> Result<()> {
         if let Some(id) = explicit_id {
             let kind_label = if matches!(doc.arena[node_ref].kind_data(), KindData::Image(_)) {
                 Some("image")
+            } else if matches!(doc.arena[node_ref].kind_data(), KindData::Link(_)) {
+                Some("link")
             } else if rushdown::matches_extension_kind!(
                 &doc.arena,
                 node_ref,

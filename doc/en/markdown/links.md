@@ -241,9 +241,14 @@ links](../builder/cli.md#cli-broken-links) in the chapter Command line.
 
 ### Links in DOCX output {#links-docx}
 
-DOCX output has link targets only for headings and captions. A link to the ID of
-any other element, for example a code block or a bracketed span, becomes plain
-text.
+DOCX output has link targets only for headings, captions, and links. A link to
+the ID of any other element, for example a code block or a bracketed span,
+becomes plain text.
+
+### Links in PDF output {#links-pdf}
+
+In PDF output, a link in a heading is not a link target. A link to the ID of
+that link becomes plain text.
 
 ## Identifiers and attributes {#labels}
 
@@ -264,6 +269,7 @@ Table: Elements that can have an ID {#links-anchor-types}
 | Diagram        | ```` ```mermaid {#id} ````    | Explicit only                        |
 | Fenced div     | `:::{#id}`                    | Explicit only                        |
 | Bracketed span | `[text]{#id}`                 | Explicit only                        |
+| Link           | `[text](target){#id}`         | Explicit only                        |
 
 A table has no ID of its own. To make a link to a table, give the table a
 [caption](#captions). For the forms of a fenced div, refer to [Fenced

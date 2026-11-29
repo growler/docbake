@@ -7,10 +7,11 @@
 //!   order of first use. The links of the body go to
 //!   `word/_rels/document.xml.rels`, the links of the footnotes go to
 //!   `word/_rels/footnotes.xml.rels`.
-//! - Each visible heading and caption has a bookmark. Its name is `_Id`
-//!   and the first 16 hex digits of the BLAKE3 hash of the heading or
-//!   caption ID. An internal link to a heading or a caption is a
-//!   `w:hyperlink` with `w:anchor`. The TOC entries use the same bookmarks.
+//! - Each visible heading and caption, and each link with an ID, has a
+//!   bookmark. Its name is `_Id` and the first 16 hex digits of the BLAKE3
+//!   hash of the ID. An internal link to a heading, a caption or a link is
+//!   a `w:hyperlink` with `w:anchor`. The TOC entries use the same
+//!   bookmarks.
 //! - A link to a different ID, to an unknown anchor or to a local file,
 //!   and a link with no text give the link content with no link and no
 //!   `Hyperlink` style.
@@ -152,8 +153,32 @@ impl<'a> DocxRenderer<'a> {
 
     /// Render the link `node_ref` with the content `children`: `children`
     /// in a `w:hyperlink`, or `children` alone for a link that is not
-    /// clickable or that has only pictures.
+    /// clickable or that has only pictures. A link with an ID is in a
+    /// bookmark of that ID.
     pub(super) fn render_link_with(
+        &self,
+        context: &RenderContext<'_>,
+        node_ref: NodeRef,
+        children: Vec<ParagraphChild>,
+    ) -> Vec<ParagraphChild> {
+        let link = self.hyperlink(context, node_ref, children);
+        let Some(id) = context.arena[node_ref].attributes().get("id") else {
+            return link;
+        };
+        let bookmark = self.bookmark_counter.replace_with(|n| *n + 1);
+        let name = bookmark_name(&id.str(context.source));
+        let mut out = vec![ParagraphChild::BookmarkStart(BookmarkStart::new(
+            bookmark, name,
+        ))];
+        out.extend(link);
+        out.push(ParagraphChild::BookmarkEnd(BookmarkEnd::new(bookmark)));
+        out
+    }
+
+    /// Gives `children` in a `w:hyperlink` to the target of the link
+    /// `node_ref`, or `children` alone for a link that is not clickable or
+    /// that has only pictures.
+    fn hyperlink(
         &self,
         context: &RenderContext<'_>,
         node_ref: NodeRef,

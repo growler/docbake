@@ -1019,3 +1019,21 @@ fn text_resolves_backslash_escapes_and_entities() {
     assert!(document.contains(">*x* ©</w:t>"), "{document}");
     assert!(document.contains("> ©</w:t>"), "{document}");
 }
+
+#[test]
+fn link_with_explicit_id_has_bookmark() {
+    let document =
+        render_parts("# Doc\n\n[Example](https://example.com){#lnk}\n\nSee [the link](#lnk).\n")
+            .unwrap()("word/document.xml");
+    let name = bookmark_name("lnk");
+    assert!(
+        document.contains(&format!(r#"<w:hyperlink w:anchor="{name}""#)),
+        "{document}"
+    );
+    let start = Regex::new(&format!(r#"<w:bookmarkStart w:id="(\d+)" w:name="{name}""#)).unwrap();
+    let id = &start.captures(&document).expect(&document)[1];
+    assert!(
+        document.contains(&format!(r#"<w:bookmarkEnd w:id="{id}""#)),
+        "{document}"
+    );
+}

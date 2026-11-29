@@ -2480,3 +2480,42 @@ fn renders_typst_autolinks_without_angle_brackets() {
         "{rendered}"
     );
 }
+
+#[test]
+fn link_with_explicit_id_is_a_link_target() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Doc\n\n[Example](https://example.com){#lnk}\n\n\
+         ## Head [x](https://example.com){#head-link} text\n\n\
+         See [the link](#lnk) and [the head link](#head-link).\n",
+    );
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let rendered = crate::render_typst::TypstRenderer::new(
+        root.to_path_buf(),
+        Default::default(),
+        None,
+        None,
+        None,
+        RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
+    )
+    .render_document(&prepared, &DebugDumper::new(false))
+    .unwrap();
+
+    assert!(
+        rendered.contains("#link(\"https://example.com\")[Example] <lnk>"),
+        "{rendered}"
+    );
+    assert!(rendered.contains("#link(<lnk>)[the link]"), "{rendered}");
+    assert!(!rendered.contains("<head-link>"), "{rendered}");
+    assert!(rendered.contains(" and the head link."), "{rendered}");
+}
