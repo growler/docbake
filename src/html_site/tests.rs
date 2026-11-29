@@ -262,3 +262,107 @@ fn builds_expanded_and_intra_page_toc_for_current_page() {
     assert!(part_html.contains("Inside"));
     assert!(!part_html.contains("href=\"#part\""));
 }
+
+#[test]
+fn expanded_toc_does_not_double_open_heading_lists() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Root\n\n## Intro\n\n### Detail\n\n:::include\n# [A](a.md)\n# [B](b.md)\n:::\n",
+    );
+    write(&root.join("doc/a.md"), "# A\n\n## Inside A\n");
+    write(&root.join("doc/b.md"), "# B\n");
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        Some("test"),
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let pages = build_multi_page_html(
+        "{{ toc_expanded }}",
+        &tera::Context::new(),
+        &prepared,
+        &html_profile(),
+        root,
+        &Cache::new(None, true).unwrap(),
+        &DiagramThemes::default(),
+    )
+    .unwrap();
+
+    let toc = page_html(&pages, "index.html").trim();
+    let expected = "<ul>\n\
+<li class=\"current\"><a href=\"index.html\">Root</a>\n\
+<ul>\n\
+<li><a href=\"index.html#intro\">Intro</a>\n\
+<ul>\n\
+<li><a href=\"index.html#detail\">Detail</a>\n\
+</li>\n\
+</ul>\n\
+</li>\n\
+</ul>\n\
+</li>\n\
+<li><a href=\"a.html\">A</a>\n\
+<ul>\n\
+<li><a href=\"a.html#inside-a\">Inside A</a>\n\
+</li>\n\
+</ul>\n\
+</li>\n\
+<li><a href=\"b.html\">B</a>\n\
+</li>\n\
+</ul>";
+    assert_eq!(toc, expected);
+}
+
+#[test]
+fn heading_tocs_handle_level_jumps() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Root\n\n### Deep\n\n## Two\n\n#### Four\n\n:::include\n# [A](a.md)\n:::\n",
+    );
+    write(&root.join("doc/a.md"), "# A\n");
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        Some("test"),
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let pages = build_multi_page_html(
+        "{{ toc_expanded }}---\n{{ toc_page }}",
+        &tera::Context::new(),
+        &prepared,
+        &html_profile(),
+        root,
+        &Cache::new(None, true).unwrap(),
+        &DiagramThemes::default(),
+    )
+    .unwrap();
+
+    let html = page_html(&pages, "index.html");
+    let (expanded, page) = html.split_once("---\n").unwrap();
+    let headings = "<li><a href=\"index.html#deep\">Deep</a>\n\
+</li>\n\
+<li><a href=\"index.html#two\">Two</a>\n\
+<ul>\n\
+<li><a href=\"index.html#four\">Four</a>\n\
+</li>\n\
+</ul>\n\
+</li>\n";
+    let expected_expanded = format!(
+        "<ul>\n<li class=\"current\"><a href=\"index.html\">Root</a>\n<ul>\n{headings}\
+</ul>\n</li>\n<li><a href=\"a.html\">A</a>\n</li>\n</ul>\n"
+    );
+    assert_eq!(expanded, expected_expanded);
+    assert_eq!(
+        page,
+        format!("<ul>\n{}</ul>\n", headings.replace("index.html#", "#"))
+    );
+}

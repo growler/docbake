@@ -134,10 +134,13 @@ fn build_expanded_toc_node(
     }
 
     if has_headings {
+        // The <ul> above is depth 1. Normalise so the shallowest heading is
+        // depth 1, and go down at most one depth for each heading.
+        let base_level = headings.iter().map(|(l, _, _)| *l).min().unwrap_or(2);
         let mut current_level = 0usize;
         let mut li_open = false;
         for (level, id, text) in &headings {
-            let level = *level;
+            let level = (level.saturating_sub(base_level) + 1).min(current_level + 1);
             if level > current_level {
                 while current_level < level {
                     if current_level > 0 {
@@ -220,8 +223,9 @@ pub(super) fn build_intra_page_toc(
     let mut li_open = false;
 
     for (level, id, text) in &headings {
-        // Normalise levels so the shallowest heading is depth 1.
-        let level = level.saturating_sub(base_level) + 1;
+        // Normalise levels so the shallowest heading is depth 1, and go down
+        // at most one depth for each heading.
+        let level = (level.saturating_sub(base_level) + 1).min(current_level + 1);
 
         if level > current_level {
             while current_level < level {
