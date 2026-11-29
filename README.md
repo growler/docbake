@@ -187,51 +187,44 @@ service account key.
 
 ## CI/CD
 
-Examples of GitLab CI/CD jobs that build documentation.
+The docbake repository is also a GitHub Action. The action downloads the release
+binary, installs the diagram tools that you select, runs `docbake check`, and
+then runs `docbake build`. It runs only on Linux x64 runners.
+
+This workflow builds a PDF file on each push to `main` and on each pull request,
+and stores the file as a workflow artifact:
 
 ```yaml
-build:docs:html:
-  stage: build
-  script:
-    - docbake build -f page -b doc -i doc/en/index.md -o public/index.html
-  artifacts:
-    paths:
-      - public/
+name: Docs
 
-build:docs:html-multi:
-  stage: build
-  script:
-    - docbake build -f site -b doc -i doc/en/index.md -o public
-  artifacts:
-    paths:
-      - public/
+on:
+  push:
+    branches: [main]
+  pull_request:
 
-build:docs:pdf:
-  stage: build
-  script:
-    - docbake build -f pdf -b doc -i doc/en/index.md -o public/document.pdf
-  artifacts:
-    paths:
-      - public/
-
-build:docs:confluence:
-  stage: build
-  script:
-    - |
-      cat > confluence-path.yml <<'EOF'
-      confluence:
-        path: ["id:12345678", "Document Publisher"]
-      EOF
-    - |
-      docbake publish confluence \
-        --meta-file confluence-path.yml \
-        --meta confluence.server https://confluence.example.com \
-        --meta confluence.space PROJ \
-        -b doc -i doc/en/index.md
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: docbake
+        uses: growler/docbake@v0.3.1
+        with:
+          format: pdf
+          input: handbook/index.md
+          output: out/handbook.pdf
+          plantuml: true
+          d2: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: handbook-pdf
+          path: ${{ steps.docbake.outputs.output }}
 ```
 
-For the Confluence job, set the `CONFLUENCE_TOKEN` CI/CD variable to a Personal
-Access Token.
+The chapter [GitHub Action] of the user guide has more workflows (GitHub Pages,
+Confluence) and describes each input of the action.
+
+[GitHub Action]: https://growler.github.io/docbake/site/builder/github-action.html
 
 ## Agent skill
 

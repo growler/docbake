@@ -130,6 +130,44 @@ $ nix profile add github:growler/docbake
 
 Some versions of Nix use the name `nix profile install` for this command.
 
+To install Docbake on a NixOS system that you configure with a flake, add the
+Docbake flake as an input. Then add the overlay `overlays.default` to
+`nixpkgs.overlays` and the package `pkgs.docbake` to
+`environment.systemPackages`:
+
+~~~nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    docbake.url = "github:growler/docbake/v0.3.1";
+    docbake.inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  outputs =
+    { nixpkgs, docbake, ... }:
+    {
+      nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          ./configuration.nix
+          (
+            { pkgs, ... }:
+            {
+              nixpkgs.overlays = [ docbake.overlays.default ];
+              environment.systemPackages = [ pkgs.docbake ];
+            }
+          )
+        ];
+      };
+    };
+}
+~~~
+
+The overlay builds Docbake with the Rust toolchain of your nixpkgs. The line
+`docbake.inputs.nixpkgs.follows` makes the Docbake flake use the same nixpkgs as
+your system. Replace `myhost` with the host name of your system, and `v0.3.1`
+with the release tag that you use.
+
 ### Debian package {#install-debian}
 
 The source repository has the files for a Debian package for the `amd64`

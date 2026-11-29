@@ -35,8 +35,10 @@ point.
 You use Docbake for the first time
 :  [Installation](install.md) tells you how to install Docbake and the external
    tools. [Quick start](quick-start.md) is a 10-minute procedure that builds a
-   small document. [Document structure](document.md) tells you how to divide a
-   document into files and how to set its title, version, and language.
+   small document. [Agent skill](agent-skill.md) tells you how to install the skill
+   that helps a coding agent write documents. [Document structure](document.md)
+   tells you how to divide a document into files and how to set its title, version,
+   and language.
 
 You write documents
 :  [Markdown overview](markdown.md) lists the syntax extensions and the chapter for
@@ -203,6 +205,7 @@ steps --> pub
 :::include
 # [Installation](install.md)
 # [Quick start](quick-start.md)
+# [Agent skill](agent-skill.md)
 # [Document structure](document.md)
 # [Markdown overview](markdown.md)
 # [Text](markdown/text.md)
