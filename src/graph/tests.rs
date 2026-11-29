@@ -2384,3 +2384,61 @@ fn heading_id_puts_dash_at_soft_break() {
         graph.anchor_targets
     );
 }
+
+/// An invalid `if-format` attribute error starts with the source path
+/// relative to the base directory and the line of the fenced div. The line
+/// counts the front matter lines of the included file.
+#[test]
+fn if_format_error_shows_relative_path_and_line() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Root\n\n:::include\n# [Part](part.md)\n:::\n",
+    );
+    write(
+        &root.join("doc/part.md"),
+        "---\ntitle: Part\n---\n\n# Part\n\ntext\n\n:::{if-format=\"bogus\"}\nhidden\n:::\n",
+    );
+
+    let error = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap_err();
+    assert_eq!(
+        format!("{error:#}"),
+        "doc/part.md:9: unknown format `bogus` in if-format; \
+         expected one of: html pdf docx confluence markdown"
+    );
+}
+
+/// An include entry with a missing target gives an error that starts with
+/// the including file relative to the base directory and the entry line.
+#[test]
+fn missing_include_error_shows_relative_path_and_line() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Root\n\n:::include\n# [Part](part.md)\n# [Gone](missing.md)\n:::\n",
+    );
+    write(&root.join("doc/part.md"), "# Part\n");
+
+    let error = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap_err();
+    let message = format!("{error:#}");
+    assert!(
+        message.starts_with("doc/index.md:5: failed to resolve doc/missing.md: "),
+        "{message}"
+    );
+}

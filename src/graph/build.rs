@@ -105,11 +105,14 @@ impl GraphBuilder {
         self.logger.log(format!("parsing {}", canonical.display()));
         let source = fs::read_to_string(&canonical)
             .with_context(|| format!("failed to read {}", canonical.display()))?;
-        let (_front_matter, body) = split_front_matter(&source);
-        let parsed_source = if keep_front_matter {
-            source
-        } else {
-            body.to_string()
+        let (front_matter, body) = split_front_matter(&source);
+        // An empty line replaces each front matter line, so that source
+        // lines in diagnostics match the lines of the file.
+        let parsed_source = match front_matter {
+            Some(front_matter) if !keep_front_matter => {
+                "\n".repeat(front_matter.matches('\n').count()) + body
+            }
+            _ => source,
         };
 
         let parser = markdown_parser();
@@ -143,6 +146,14 @@ impl GraphBuilder {
             );
         }
 
+        let rel = canonical
+            .strip_prefix(&self.base_dir)
+            .unwrap_or(&canonical)
+            .to_path_buf();
+        validate_fence_conditions(&arena, doc_ref, &parsed_source).map_err(|(offset, e)| {
+            let line = super::resolve::byte_offset_to_line(&parsed_source, offset);
+            anyhow!("{}:{line}: {e:#}", rel.display())
+        })?;
         let raw_includes = collect_include_specs(&arena, doc_ref, &parsed_source, &canonical)?;
         let footnote_definitions =
             collect_footnote_definitions(&arena, doc_ref, &parsed_source, &canonical)?;
@@ -168,7 +179,12 @@ impl GraphBuilder {
                     &self.base_dir,
                     canonical.parent().unwrap_or(&self.base_dir),
                     &raw_entry.target,
-                )?;
+                )
+                .map_err(|e| {
+                    let base_prefix = format!("{}/", self.base_dir.display());
+                    let message = format!("{e:#}").replace(&base_prefix, "");
+                    anyhow!("{}:{}: {message}", rel.display(), raw_entry.line)
+                })?;
                 let child_id = self.build_document(&target, false)?;
                 entries.push(IncludeEntry {
                     doc_id: child_id,
@@ -193,6 +209,34 @@ struct RawIncludeSpec {
 struct RawIncludeEntry {
     heading_shift: usize,
     target: String,
+    /// 1-based source line of the entry heading.
+    line: usize,
+}
+
+/// Parse the `if-format` and `if-variant` attributes of every fenced div.
+/// On error, return the byte offset of the fenced div with the error.
+fn validate_fence_conditions(
+    arena: &Arena,
+    doc_ref: NodeRef,
+    source: &str,
+) -> std::result::Result<(), (usize, anyhow::Error)> {
+    let mut result = Ok(());
+    let _ = ast::walk(arena, doc_ref, &mut |arena: &Arena,
+                                            node_ref: NodeRef,
+                                            entering: bool|
+     -> std::result::Result<
+        WalkStatus,
+        std::io::Error,
+    > {
+        if entering {
+            if let Err(e) = crate::conditional::parse_fence_conditions(arena, node_ref, source) {
+                result = Err((arena[node_ref].pos().unwrap_or_default(), e));
+                return Ok(WalkStatus::Stop);
+            }
+        }
+        Ok(WalkStatus::Continue)
+    });
+    result
 }
 
 fn collect_include_specs(
@@ -307,6 +351,10 @@ fn extract_include_spec(
         entries.push(RawIncludeEntry {
             heading_shift: heading.level().saturating_sub(1) as usize,
             target: target.to_string(),
+            line: super::resolve::byte_offset_to_line(
+                source,
+                arena[child].pos().unwrap_or_default(),
+            ),
         });
     }
 
