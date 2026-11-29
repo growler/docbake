@@ -125,18 +125,12 @@ impl ConfluenceClient {
 
     /// Find a child page by title under a given parent.
     pub fn find_child_by_title(&self, parent_id: &str, title: &str) -> Result<Option<PageInfo>> {
-        let path = format!("/content/{}/child/page?expand=version&limit=250", parent_id);
-        let json = self.get_json(&path)?;
-        let results = json["results"]
-            .as_array()
-            .context("expected `results` array in child page response")?;
-        for page in results {
-            let page_title = page["title"].as_str().unwrap_or_default();
-            if page_title == title {
-                return Ok(Some(parse_page_info(page)?));
-            }
-        }
-        Ok(None)
+        find_title_in_pages(title, |start| {
+            self.get_json(&format!(
+                "/content/{}/child/page?expand=version&start={}&limit=250",
+                parent_id, start
+            ))
+        })
     }
 
     /// Get a page by its content ID.
@@ -440,6 +434,32 @@ fn parse_attachment_info(value: &Value) -> Result<AttachmentInfo> {
     Ok(AttachmentInfo { id, title, comment })
 }
 
+/// Search the result pages from `fetch` for a page with an exact title.
+///
+/// `fetch` gets the `start` offset and returns one result page.
+fn find_title_in_pages(
+    title: &str,
+    mut fetch: impl FnMut(usize) -> Result<Value>,
+) -> Result<Option<PageInfo>> {
+    let mut start = 0usize;
+    loop {
+        let json = fetch(start)?;
+        let results = json["results"]
+            .as_array()
+            .context("expected `results` array in child page response")?;
+        for page in results {
+            if page["title"].as_str().unwrap_or_default() == title {
+                return Ok(Some(parse_page_info(page)?));
+            }
+        }
+        let size = json["size"].as_u64().unwrap_or(0) as usize;
+        start += size;
+        if json["_links"]["next"].as_str().is_none() || size == 0 {
+            return Ok(None);
+        }
+    }
+}
+
 /// Minimal percent-encoding for query parameter values.
 fn percent_encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
@@ -478,5 +498,46 @@ mod tests {
             .expect_err("HTTP requests must be rejected in HTTPS-only mode");
         let msg = format!("{err:#}").to_ascii_lowercase();
         assert!(msg.contains("https") || msg.contains("tls"));
+    }
+
+    #[test]
+    fn find_title_in_pages_reads_next_result_page() {
+        let mut starts = Vec::new();
+        let found = find_title_in_pages("Target", |start| {
+            starts.push(start);
+            Ok(match start {
+                0 => json!({
+                    "results": [{ "id": "1", "title": "Other", "version": { "number": 1 } }],
+                    "size": 1,
+                    "_links": { "next": "/rest/api/content/9/child/page?start=1" }
+                }),
+                1 => json!({
+                    "results": [{ "id": "2", "title": "Target", "version": { "number": 3 } }],
+                    "size": 1,
+                    "_links": {}
+                }),
+                _ => panic!("unexpected start {start}"),
+            })
+        })
+        .unwrap()
+        .expect("page on the second result page must be found");
+        assert_eq!(found.id, "2");
+        assert_eq!(starts, vec![0, 1]);
+    }
+
+    #[test]
+    fn find_title_in_pages_stops_without_next_link() {
+        let mut calls = 0;
+        let found = find_title_in_pages("Missing", |_| {
+            calls += 1;
+            Ok(json!({
+                "results": [{ "id": "1", "title": "Other", "version": { "number": 1 } }],
+                "size": 1,
+                "_links": {}
+            }))
+        })
+        .unwrap();
+        assert!(found.is_none());
+        assert_eq!(calls, 1);
     }
 }
