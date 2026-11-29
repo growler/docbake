@@ -204,13 +204,12 @@ impl TypstRenderer {
             }
             KindData::List(list) => {
                 let tight = list.is_tight();
-                let is_task_list = !list.is_ordered()
-                    && arena[node_ref].children(arena).any(|item| {
-                        matches!(
-                            arena[item].kind_data(),
-                            KindData::ListItem(li) if li.is_task()
-                        )
-                    });
+                let is_task_list = arena[node_ref].children(arena).any(|item| {
+                    matches!(
+                        arena[item].kind_data(),
+                        KindData::ListItem(li) if li.is_task()
+                    )
+                });
                 if list.is_ordered() {
                     write!(
                         out,
@@ -236,7 +235,10 @@ impl TypstRenderer {
                                 Some(Task::Active) => out.push_str("#task-checkbox(false) "),
                                 // Non-task item in a mixed list — restore the
                                 // bullet that marker: none suppressed.
-                                Some(_) | None => out.push_str("#task-bullet() "),
+                                Some(_) | None if !list.is_ordered() => {
+                                    out.push_str("#task-bullet() ")
+                                }
+                                Some(_) | None => {}
                             }
                         }
                     }

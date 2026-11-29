@@ -339,8 +339,8 @@ HTML
 :   A checkbox that the reader cannot change.
 
 PDF
-:   A box, with a check mark for a selected item. A task item of an ordered list has
-    no box.
+:   A box, with a check mark for a selected item. A task item of an ordered list
+    keeps its number before the box.
 
 DOCX
 :   The `☐` or `☒` character before the text.
