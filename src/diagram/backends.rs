@@ -197,7 +197,6 @@ pub(crate) fn render_plantuml_svg(
 
     let mut child = Command::new(path)
         .args(["-tsvg", "-p"])
-        .env("JAVA_OPTS", "-Djava.awt.headless=true")
         .env(
             "JAVA_TOOL_OPTIONS",
             plantuml_java_tool_options(std::env::var_os("JAVA_TOOL_OPTIONS")),
@@ -416,7 +415,6 @@ pub(crate) fn render_plantuml_png(
 
     let mut child = Command::new(path)
         .args(["-tpng", "-p"])
-        .env("JAVA_OPTS", "-Djava.awt.headless=true")
         .env(
             "JAVA_TOOL_OPTIONS",
             plantuml_java_tool_options(std::env::var_os("JAVA_TOOL_OPTIONS")),

@@ -481,8 +481,7 @@ Docbake reads these environment variables:
    options.
 
 `JAVA_OPTS`
-:  Docbake sets this variable to `-Djava.awt.headless=true` for PlantUML. A value
-   from your environment has no effect on PlantUML.
+:  Docbake gives this variable to PlantUML without a change.
 
 `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`
 :  On Linux, these variables set the parent directory of the artifact cache and of

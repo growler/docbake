@@ -466,6 +466,29 @@ fn plantuml_png_sets_headless_via_java_tool_options() {
     assert_plantuml_headless(&output, "-tpng");
 }
 
+/// The PlantUML child process gets the `JAVA_OPTS` value of the parent
+/// process without a change.
+#[cfg(unix)]
+#[test]
+fn plantuml_keeps_inherited_java_opts() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("plantuml");
+    fs::write(
+        &script,
+        "#!/bin/sh\ncat >/dev/null\nprintf '%s' \"${JAVA_OPTS-<unset>}\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let expected = std::env::var("JAVA_OPTS").unwrap_or_else(|_| "<unset>".into());
+    let src = b"@startuml\nA -> B\n@enduml\n";
+    let cmd = Some(script.to_str().unwrap());
+    let svg = render_plantuml_svg(cmd, src).unwrap();
+    assert_eq!(String::from_utf8(svg).unwrap(), expected);
+    let png = render_plantuml_png(cmd, src).unwrap();
+    assert_eq!(String::from_utf8(png).unwrap(), expected);
+}
+
 #[test]
 fn mermaid_script_runs_mermaid_explicitly_with_pinned_version() {
     let options = DiagramHtmlRendererOptions::default();
