@@ -7,11 +7,11 @@
 //!   order of first use. The links of the body go to
 //!   `word/_rels/document.xml.rels`, the links of the footnotes go to
 //!   `word/_rels/footnotes.xml.rels`.
-//! - Each visible heading and caption, and each link with an ID, has a
-//!   bookmark. Its name is `_Id` and the first 16 hex digits of the BLAKE3
-//!   hash of the ID. An internal link to a heading, a caption or a link is
-//!   a `w:hyperlink` with `w:anchor`. The TOC entries use the same
-//!   bookmarks.
+//! - Each visible heading and caption, and each link and image with an ID,
+//!   has a bookmark. Its name is `_Id` and the first 16 hex digits of the
+//!   BLAKE3 hash of the ID. An internal link to a heading, a caption, a link
+//!   or an image is a `w:hyperlink` with `w:anchor`. The TOC entries use the
+//!   same bookmarks.
 //! - A link to a different ID, to an unknown anchor or to a local file,
 //!   and a link with no text give the link content with no link and no
 //!   `Hyperlink` style.
@@ -162,29 +162,40 @@ impl<'a> DocxRenderer<'a> {
         children: Vec<ParagraphChild>,
     ) -> Vec<ParagraphChild> {
         let link = self.hyperlink(context, node_ref, children);
+        self.in_id_bookmark(context, node_ref, link)
+    }
+
+    /// Gives `children` in a bookmark of the ID of the node `node_ref`, or
+    /// `children` alone for a node with no ID.
+    pub(super) fn in_id_bookmark(
+        &self,
+        context: &RenderContext<'_>,
+        node_ref: NodeRef,
+        children: Vec<ParagraphChild>,
+    ) -> Vec<ParagraphChild> {
         let Some(id) = context.arena[node_ref].attributes().get("id") else {
-            return link;
+            return children;
         };
         let bookmark = self.bookmark_counter.replace_with(|n| *n + 1);
         let name = bookmark_name(&id.str(context.source));
         let mut out = vec![ParagraphChild::BookmarkStart(BookmarkStart::new(
             bookmark, name,
         ))];
-        out.extend(link);
+        out.extend(children);
         out.push(ParagraphChild::BookmarkEnd(BookmarkEnd::new(bookmark)));
         out
     }
 
     /// Gives `children` in a `w:hyperlink` to the target of the link
     /// `node_ref`, or `children` alone for a link that is not clickable or
-    /// that has only pictures.
+    /// that has only pictures and bookmarks.
     fn hyperlink(
         &self,
         context: &RenderContext<'_>,
         node_ref: NodeRef,
         children: Vec<ParagraphChild>,
     ) -> Vec<ParagraphChild> {
-        if children.iter().all(has_picture) {
+        if children.iter().all(|c| has_picture(c) || is_bookmark(c)) {
             return children;
         }
         let target = context
@@ -259,6 +270,14 @@ fn has_picture(child: &ParagraphChild) -> bool {
         if run.children.iter().any(|c| matches!(c, RunChild::Drawing(_))))
 }
 
+/// Tells if `child` is the start or the end of a bookmark.
+fn is_bookmark(child: &ParagraphChild) -> bool {
+    matches!(
+        child,
+        ParagraphChild::BookmarkStart(_) | ParagraphChild::BookmarkEnd(_)
+    )
+}
+
 /// Puts `children` in `w:hyperlink` elements to `link`. A run with a
 /// picture stays between the elements. A run with no character style gets
 /// the `Hyperlink` style.
@@ -283,13 +302,16 @@ fn wrap_link(children: Vec<ParagraphChild>, link: &HyperlinkData) -> Vec<Paragra
 }
 
 /// Moves the children `open` to a `w:hyperlink` to `link` at the end of
-/// `result`. Does nothing if `open` is empty.
+/// `result`. Bookmarks with no other children go to `result` with no
+/// `w:hyperlink`.
 fn close_link(
     result: &mut Vec<ParagraphChild>,
     open: &mut Vec<ParagraphChild>,
     link: &HyperlinkData,
 ) {
-    if !open.is_empty() {
+    if open.iter().all(is_bookmark) {
+        result.append(open);
+    } else {
         // A struct literal: `Hyperlink::new` takes an ID from the
         // process-global counter of docx-rs.
         result.push(ParagraphChild::Hyperlink(Hyperlink {

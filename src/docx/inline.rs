@@ -61,7 +61,7 @@ impl<'a> DocxRenderer<'a> {
                 } else {
                     self.resolve_graph_image(context, node_ref)?
                 };
-                if let Some(pic) = pic {
+                let image = if let Some(pic) = pic {
                     vec![run_child(Run::new().add_image(pic))]
                 } else {
                     let alt = Self::collect_inline_text(arena, source, node_ref);
@@ -70,7 +70,8 @@ impl<'a> DocxRenderer<'a> {
                     } else {
                         vec![run_child(Run::new().add_text(&alt))]
                     }
-                }
+                };
+                self.in_id_bookmark(context, node_ref, image)
             }
             KindData::Extension(_)
                 if rushdown::matches_extension_kind!(arena, node_ref, FootnoteReference) =>

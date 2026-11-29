@@ -1037,3 +1037,54 @@ fn link_with_explicit_id_has_bookmark() {
         "{document}"
     );
 }
+
+#[test]
+fn image_with_explicit_id_has_bookmark() {
+    let package = render_with(
+        "# Doc\n\n![](pic.png){#img1}\n\nSee [the picture](#img1).\n",
+        &[("pic.png", png(4, 4))],
+        |_| {},
+    )
+    .unwrap();
+    let document = parts(package.into_bytes().unwrap())("word/document.xml");
+    let name = bookmark_name("img1");
+    assert!(
+        document.contains(&format!(r#"<w:hyperlink w:anchor="{name}""#)),
+        "{document}"
+    );
+    let start = Regex::new(&format!(r#"<w:bookmarkStart w:id="(\d+)" w:name="{name}""#)).unwrap();
+    let id = &start.captures(&document).expect(&document)[1];
+    assert_in_order(
+        &document,
+        &[
+            &format!(r#"w:name="{name}""#),
+            "<w:drawing>",
+            &format!(r#"<w:bookmarkEnd w:id="{id}""#),
+        ],
+    );
+}
+
+#[test]
+fn linked_image_with_explicit_id_has_bookmark_outside_hyperlink() {
+    let package = render_with(
+        "# Doc\n\n[![](pic.png){#img1}](https://example.com)\n\nSee [it](#img1).\n",
+        &[("pic.png", png(4, 4))],
+        |_| {},
+    )
+    .unwrap();
+    let document = parts(package.into_bytes().unwrap())("word/document.xml");
+    let name = bookmark_name("img1");
+    assert!(
+        document.contains(&format!(r#"<w:hyperlink w:anchor="{name}""#)),
+        "{document}"
+    );
+    assert!(!document.contains("w:hyperlink r:id"), "{document}");
+    assert_in_order(
+        &document,
+        &[
+            &format!(r#"<w:bookmarkStart w:id="1" w:name="{name}""#),
+            "<w:drawing>",
+            r#"<w:bookmarkEnd w:id="1""#,
+        ],
+    );
+}

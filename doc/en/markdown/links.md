@@ -241,9 +241,9 @@ links](../builder/cli.md#cli-broken-links) in the chapter Command line.
 
 ### Links in DOCX output {#links-docx}
 
-DOCX output has link targets only for headings, captions, and links. A link to
-the ID of any other element, for example a code block or a bracketed span,
-becomes plain text.
+DOCX output has link targets only for headings, captions, links, and images. A
+link to the ID of any other element, for example a code block or a bracketed
+span, becomes plain text.
 
 ### Links in PDF output {#links-pdf}
 

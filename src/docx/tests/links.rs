@@ -316,7 +316,7 @@ Back to [start](#start), [deep](#deep) and [the table](#values).
 fn links_to_other_ids_are_plain_text() {
     let package = render_with(
         "\
-Links: [code](#example-code), [div](#box), [image](#pic), [note](#note-heading),
+Links: [code](#example-code), [div](#box), [note](#note-heading),
 [hidden](#hidden), [missing](#missing), [file](data.txt) and [empty]().
 
 ```rust Example code
@@ -326,8 +326,6 @@ fn main() {}
 ::: {#box}
 Box text.
 :::
-
-![Picture](image.png){#pic}
 
 ::: {if-format=\"html\"}
 ## Hidden
@@ -340,7 +338,7 @@ Text[^n].
 
     Note text.
 ",
-        &[("image.png", png(4, 2)), ("data.txt", b"data".to_vec())],
+        &[("data.txt", b"data".to_vec())],
         |_| {},
     )
     .unwrap();
@@ -351,7 +349,7 @@ Text[^n].
     let links = paragraph_with(&document, ">Links: </w:t>");
     assert_eq!(
         text(links),
-        "Links: code, div, image, note, hidden, missing, file and empty."
+        "Links: code, div, note, hidden, missing, file and empty."
     );
     assert!(!part("word/footnotes.xml").contains("w:hyperlink"));
     assert!(
