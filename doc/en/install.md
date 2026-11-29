@@ -142,7 +142,7 @@ In a checkout of the source repository, run this command:
 $ make debian-package
 ~~~
 
-The command writes the file `docbake_0.2.2_amd64.deb` into the `target`
+The command writes the file `docbake_0.3.0_amd64.deb` into the `target`
 directory. The package installs `/usr/bin/docbake`. It does not install the
 external tools.
 
@@ -152,7 +152,7 @@ Run this command:
 
 ~~~
 $ docbake --version
-docbake 0.2.2
+docbake 0.3.0
 ~~~
 
 If the shell does not find the command, make sure that the directory of the

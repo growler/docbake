@@ -2,7 +2,7 @@
 title:    Docbake User Guide
 subtitle: Build HTML, PDF, and DOCX documents from Markdown
 lang:     en-US
-version:  0.2.2
+version:  0.3.0
 logo: ../assets/logo.svg
 confluence:
   server: https://confluence.example.com
