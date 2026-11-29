@@ -7,8 +7,12 @@ and Google Docs.
 You can run it in a CI pipeline to build and publish documentation.
 
 The [documentation](doc/en/index.md) describes the supported syntax. The
-documentation for the latest release is at
-<https://growler.github.io/docbake/>.
+documentation for the latest release is available in these formats:
+
+- HTML site: <https://growler.github.io/docbake/site/>
+- Single HTML page: <https://growler.github.io/docbake/page/>
+- PDF: <https://growler.github.io/docbake/pdf/>
+- DOCX: <https://growler.github.io/docbake/docx/> (the browser downloads the file)
 
 ## Features
 

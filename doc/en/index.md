@@ -66,6 +66,17 @@ A command stops with an error
    broken links. [Installation](install.md#external-tools) describes the messages
    for a tool that is not installed.
 
+## Formats of this guide {#introduction-guide-formats}
+
+The Docbake web site has this guide for the latest release in four output
+formats:
+
+- HTML site: <https://growler.github.io/docbake/site/>
+- Single HTML page: <https://growler.github.io/docbake/page/>
+- PDF file: <https://growler.github.io/docbake/pdf/>
+- DOCX file: <https://growler.github.io/docbake/docx/>. The browser downloads the
+  file.
+
 ## Features {#introduction-features}
 
 One source for all output formats

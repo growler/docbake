@@ -100,9 +100,15 @@ GitHub Actions workflows are in `.github/workflows/`:
   with write access on the tap repository.
 - `pages.yml` runs when a `vX.Y.Z` tag is pushed, or by hand. It runs the local
   action with a debug build and all diagram tools to build `doc/en/index.md`
-  with `-f site -b doc`, and deploys the result to GitHub Pages at
-  <https://growler.github.io/docbake/>. Pages source is "GitHub Actions", and
-  the `github-pages` environment allows deployment from `v*` tags.
+  with `-f site -b doc` into `site/`. Then it runs `docbake build` with the
+  installed tools for `page` (`page/index.html`), `pdf`, and `docx`. The PDF and
+  DOCX files are `pdf/docbake-user-guide-<ver>.pdf` and
+  `docx/docbake-user-guide-<ver>.docx`, with `<ver>` from `Cargo.toml`.
+  `pdf/index.html`, `docx/index.html`, and the root `index.html` are redirects
+  to the PDF file, the DOCX file, and `site/`. It deploys the result to GitHub
+  Pages at <https://growler.github.io/docbake/>. Pages source is "GitHub
+  Actions", and the `github-pages` environment allows deployment from `v*`
+  tags.
 
 `action.yml` in the repository root is a composite GitHub Action for other
 repositories (`uses: growler/docbake@vX.Y.Z`). It runs only on Linux x64. It
