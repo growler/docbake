@@ -22,7 +22,8 @@ pub(crate) fn markdown_parser() -> parser::Parser {
             auto_heading_ids: false,
             ..Default::default()
         },
-        parser::gfm(parser::GfmOptions::default())
+        parser::gfm(crate::email_autolink::gfm_options())
+            .and(crate::email_autolink::email_autolink_parser_extension())
             .and(meta_parser_extension())
             .and(definition_list_parser_extension())
             .and(footnote_parser_extension())

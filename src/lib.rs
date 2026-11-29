@@ -9,6 +9,7 @@ pub(crate) mod confluence;
 pub(crate) mod credentials;
 pub(crate) mod diagram;
 mod docx;
+mod email_autolink;
 mod fmt;
 pub(crate) mod gdoc;
 pub(crate) mod graph;
