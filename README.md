@@ -214,11 +214,15 @@ build:docs:confluence:
   stage: build
   script:
     - |
+      cat > confluence-path.yml <<'EOF'
+      confluence:
+        path: ["id:12345678", "Document Publisher"]
+      EOF
+    - |
       docbake publish confluence \
+        --meta-file confluence-path.yml \
         --meta confluence.server https://confluence.example.com \
         --meta confluence.space PROJ \
-        --meta confluence.path id:12345678 \
-        --meta confluence.path "Document Publisher" \
         -b doc -i doc/en/index.md
 ```
 
