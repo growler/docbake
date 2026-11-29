@@ -64,7 +64,7 @@ pub(crate) fn build_multi_page_plan(
 ) -> Result<MultiPagePlan> {
     let graph = prepared.graph();
     let mut dfs_order: Vec<(usize, usize)> = Vec::new();
-    for (doc_id, shift) in graph.page_order_with_shift() {
+    for (doc_id, shift) in graph.page_order_with_shift(profile)? {
         // The root document always gets a page, so the site has a start page.
         if doc_id == graph.root_id || document_has_visible_page_content(graph, doc_id, profile)? {
             dfs_order.push((doc_id, shift));

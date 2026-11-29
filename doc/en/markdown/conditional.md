@@ -217,12 +217,6 @@ one chapter only to the `enterprise` variant:
 The conditional attributes have no effect on headings, code blocks, images, and
 bracketed spans. On these elements, they are regular attributes.
 
-:::warning
-The `site` output format ignores a condition on an include block. It writes the
-page of the included file and adds the page to the navigation. The other output
-formats obey the condition.
-:::
-
 ## Error messages {#conditional-errors}
 
 An incorrect conditional attribute stops the build in each profile, even when

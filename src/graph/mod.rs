@@ -141,29 +141,39 @@ impl DocumentGraph {
     /// cumulative heading shift (the sum of `heading_shift` values along
     /// the include path from the root).  This mirrors the effective heading
     /// level each page would have in the single-page flattened document.
-    pub(crate) fn page_order_with_shift(&self) -> Vec<(usize, usize)> {
+    /// Include blocks that `profile` hides are skipped with their subtree.
+    pub(crate) fn page_order_with_shift(
+        &self,
+        profile: &RenderProfile,
+    ) -> Result<Vec<(usize, usize)>> {
         let mut order = Vec::new();
-        self.collect_page_order_with_shift(self.root_id, 0, &mut order);
-        order
+        self.collect_page_order_with_shift(self.root_id, 0, profile, &mut order)?;
+        Ok(order)
     }
 
     fn collect_page_order_with_shift(
         &self,
         doc_id: usize,
         cumulative_shift: usize,
+        profile: &RenderProfile,
         out: &mut Vec<(usize, usize)>,
-    ) {
+    ) -> Result<()> {
         out.push((doc_id, cumulative_shift));
         let doc = self.document(doc_id);
-        for (_node_ref, entries) in &doc.includes {
+        for (node_ref, entries) in &doc.includes {
+            if !crate::conditional::node_is_visible(&doc.arena, *node_ref, &doc.source, profile)? {
+                continue;
+            }
             for entry in entries {
                 self.collect_page_order_with_shift(
                     entry.doc_id,
                     cumulative_shift + entry.heading_shift,
+                    profile,
                     out,
-                );
+                )?;
             }
         }
+        Ok(())
     }
 
     pub(super) fn build_rendered_nodes(&mut self) {

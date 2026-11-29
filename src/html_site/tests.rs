@@ -525,3 +525,74 @@ fn keeps_heading_fragment_of_link_by_title() {
     );
     assert!(root_html.contains("href=\"b.html\""), "{root_html}");
 }
+
+#[test]
+fn plan_skips_include_blocks_hidden_by_conditions() {
+    let temp = TempDir::new().unwrap();
+    let base_dir = temp.path().canonicalize().unwrap();
+    let root_doc = base_dir.join("index.md");
+    write(
+        &root_doc,
+        "# Root\n\n:::{.include if-variant=\"enterprise\"}\n# [License](license.md)\n:::\n\n\
+         :::{.include if-format=\"pdf\"}\n# [Print](printonly.md)\n:::\n\n\
+         :::include\n# [Shown](shown.md)\n:::\n",
+    );
+    write(&base_dir.join("license.md"), "# License\n");
+    write(&base_dir.join("printonly.md"), "# Print\n");
+    write(&base_dir.join("shown.md"), "# Shown\n");
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        &base_dir,
+        &root_doc,
+        Some("test"),
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+
+    let profile = html_profile();
+    let plan = build_multi_page_plan(&prepared, &profile, &base_dir, &base_dir).unwrap();
+    let paths: Vec<PathBuf> = plan.pages.iter().map(|p| p.output_path.clone()).collect();
+    assert_eq!(
+        paths,
+        vec![PathBuf::from("index.html"), PathBuf::from("shown.html")]
+    );
+}
+
+#[test]
+fn keeps_graph_target_of_link_to_hidden_include_in_warn_mode() {
+    let temp = TempDir::new().unwrap();
+    let base_dir = temp.path().canonicalize().unwrap();
+    let root_doc = base_dir.join("index.md");
+    write(
+        &root_doc,
+        "# Root\n\nSee [license](license.md).\n\n\
+         :::{.include if-variant=\"enterprise\"}\n# [License](license.md)\n:::\n",
+    );
+    write(&base_dir.join("license.md"), "# License\n");
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        &base_dir,
+        &root_doc,
+        Some("test"),
+        BrokenLinkMode::Warn,
+    )
+    .unwrap();
+
+    let context = tera::Context::new();
+    let cache = Cache::new(None, true).unwrap();
+    let pages = build_multi_page_html(
+        "{{ body }}",
+        &context,
+        &prepared,
+        &html_profile(),
+        &base_dir,
+        &cache,
+        &DiagramThemes::default(),
+    )
+    .unwrap();
+
+    let paths: Vec<&Path> = pages.iter().map(|p| p.path.as_path()).collect();
+    assert_eq!(paths, vec![Path::new("index.html")]);
+    let root_html = page_html(&pages, "index.html");
+    assert!(!root_html.contains("license.html"), "{root_html}");
+}

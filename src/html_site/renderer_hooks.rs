@@ -164,12 +164,11 @@ impl<'a, W: TextWrite> MultiLinkHtmlRenderer<'a, W> {
             Ok(doc_id) => doc_id,
             Err(_) => return Ok(graph_target.to_string()),
         };
-        let target_page = self.plan.page_for_doc(target_doc_id).ok_or_else(|| {
-            anyhow::anyhow!(
-                "target document {} has no page entry in multipage plan",
-                resolved.display()
-            )
-        })?;
+        // A file with no visible content has no page. The broken link check
+        // reports the link, and `--broken-links warn` keeps the graph target.
+        let Some(target_page) = self.plan.page_for_doc(target_doc_id) else {
+            return Ok(graph_target.to_string());
+        };
         let current_page = &self.plan.pages[self.current_page];
         let relative = compute_relative_href(&current_page.output_path, &target_page.output_path);
         let result = if let Some(frag) = fragment {
