@@ -142,6 +142,23 @@ impl DocxParams {
         }
         Twips(0)
     }
+
+    /// Gives the first value that `get` gives for the style `id` or for its
+    /// base styles, nearest first.
+    pub(crate) fn style_property<T>(
+        &self,
+        id: &str,
+        get: impl Fn(&Style) -> Option<T>,
+    ) -> Option<T> {
+        let mut style = self.styles.get(id);
+        while let Some(s) = style {
+            if let Some(value) = get(s) {
+                return Some(value);
+            }
+            style = s.based_on.as_deref().and_then(|base| self.styles.get(base));
+        }
+        None
+    }
 }
 
 /// Page size and margins.

@@ -21,6 +21,7 @@ use std::sync::LazyLock;
 
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
+use regex::Regex;
 
 use super::{png, render_package, render_with};
 use crate::docx::params::REQUIRED_STYLES;
@@ -75,15 +76,51 @@ const STYLE_PROPERTIES: &[&str] = &[
 /// `w:strike`. The Blocks fixture has bold text in an admonition body. The
 /// Footnotes fixture has bold text in a footnote. A paragraph in a table
 /// cell can set the alignment `w:jc` of its column.
+///
+/// The Blocks and Captions fixtures have admonitions. The header paragraph
+/// of an admonition is a body child and sets no space after it. The frame
+/// is a body child with one cell. The cell sets the fill of the body style.
+/// The body paragraphs in the cell set no border. A data table in the
+/// Captions fixture can also match [`FRAME_FILL`]. The Tables fixture finds
+/// a fill in a data table cell.
 fn permitted(group: Group, hit: &Hit) -> bool {
+    let style = hit.style.as_deref().unwrap_or_default();
+    let admonition = |part: &str| style.starts_with("Admonition") && style.ends_with(part);
+    let admonition_frame = || match hit.name {
+        "w:spacing" => admonition("Header") && HEADER_SPACING.is_match(&hit.path),
+        "w:shd" => FRAME_FILL.is_match(&hit.path),
+        "w:pBdr" => admonition("Body") && FRAME_BORDER.is_match(&hit.path),
+        _ => false,
+    };
     match group {
-        Group::Code | Group::Blocks | Group::Footnotes => {
+        Group::Blocks => matches!(hit.name, "w:b" | "w:i" | "w:strike") || admonition_frame(),
+        Group::Captions => admonition_frame(),
+        Group::Code | Group::Footnotes => {
             matches!(hit.name, "w:b" | "w:i" | "w:strike")
         }
         Group::Tables => hit.name == "w:jc" && hit.path.contains("/w:tc["),
         _ => false,
     }
 }
+
+/// The paragraph spacing of a paragraph that is a body child.
+static HEADER_SPACING: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^w:document/w:body\[0\]/w:p\[\d+\]/w:pPr\[0\]/w:spacing$").unwrap()
+});
+
+/// The fill of a cell of a table that is a body child.
+static FRAME_FILL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^w:document/w:body\[0\]/w:tbl\[\d+\]/w:tr\[\d+\]/w:tc\[\d+\]/w:tcPr\[0\]/w:shd$")
+        .unwrap()
+});
+
+/// The border of a paragraph in a cell of a table that is a body child.
+static FRAME_BORDER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"^w:document/w:body\[0\]/w:tbl\[\d+\]/w:tr\[\d+\]/w:tc\[\d+\]/w:p\[\d+\]/w:pPr\[0\]/w:pBdr$",
+    )
+    .unwrap()
+});
 
 /// The elements that refer to a style with the attribute `w:val`.
 const STYLE_REFERENCES: &[&str] = &["w:pStyle", "w:rStyle", "w:tblStyle"];
@@ -339,6 +376,9 @@ struct Hit {
     /// position of the element among the element children of its parent,
     /// from 0.
     path: String,
+    /// The style of the paragraph that holds the element, if the element
+    /// is in a paragraph with a `w:pStyle` before the element.
+    style: Option<String>,
 }
 
 /// The result of a scan of one part.
@@ -364,6 +404,8 @@ fn scan(xml: &[u8]) -> Scan {
     let mut block_start = None;
     // The position of `w:body` in `stack` while `w:body` is open.
     let mut body = None;
+    // The style of the last paragraph that started.
+    let mut style = None;
     loop {
         let before = reader.buffer_position() as usize;
         let (start, open) = match reader.read_event().unwrap() {
@@ -397,6 +439,11 @@ fn scan(xml: &[u8]) -> Scan {
                     .push(before..reader.buffer_position() as usize);
             }
         }
+        match name {
+            "w:p" | "w:tc" => style = None,
+            "w:pStyle" => style = Some(val(&start)),
+            _ => {}
+        }
         let property = STYLE_PROPERTIES.iter().find(|&&n| n == name);
         let reference = STYLE_REFERENCES.iter().find(|&&n| n == name);
         if let Some(&matched) = property.or(reference) {
@@ -404,6 +451,7 @@ fn scan(xml: &[u8]) -> Scan {
                 path: path(&stack, name),
                 val: reference.is_some().then(|| val(&start)),
                 name: matched,
+                style: style.clone(),
             });
         }
         if open {
@@ -664,6 +712,7 @@ fn scan_matches_exact_names() {
             name: "w:b",
             val: None,
             path: "w:document/w:body[0]/w:p[0]/w:pPr[0]/w:rPr[0]/w:b".to_string(),
+            style: None,
         }]
     );
 }

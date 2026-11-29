@@ -7,6 +7,7 @@ use rushdown::as_kind_data;
 use rushdown::ast::{KindData, NodeRef, TableCellAlignment};
 
 use super::media::twips_to_emu;
+use super::params::Border;
 use super::stylesheet::TABLE_STYLE;
 use super::{DocxRenderer, RenderContext};
 use crate::render_typst::{cell_colspan, cell_rowspan};
@@ -14,11 +15,45 @@ use crate::table_source::column_weights;
 
 /// The table properties that docx-rs cannot write, for one table of the
 /// document part.
-pub(super) struct TableLayout {
-    /// The number of header rows. These rows repeat on each page.
-    header_rows: usize,
-    /// The column widths in twips.
-    grid: Vec<u32>,
+pub(super) enum TableLayout {
+    /// A data table with the `DataTable` style.
+    Data {
+        /// The number of header rows. These rows repeat on each page.
+        header_rows: usize,
+        /// The column widths in twips.
+        grid: Vec<u32>,
+    },
+    /// The one-cell frame of an admonition body.
+    Frame(Frame),
+}
+
+/// The table properties of the frame of an admonition body. The cell
+/// margins are the border distances of the body style. The frame starts
+/// at the left margin minus the left cell margin and is wider than the
+/// text by the left and right cell margins. Thus the text in the cell has
+/// the text width.
+pub(super) struct Frame {
+    /// The left, bottom and right borders. The frame has no top border:
+    /// the bottom border of the header paragraph is the top of the box.
+    pub left: Option<Border>,
+    pub bottom: Option<Border>,
+    pub right: Option<Border>,
+    /// The width of the text area in twips.
+    pub text_width: u32,
+}
+
+impl Frame {
+    /// Gives the cell margins top, left, bottom and right in twips.
+    fn margins(&self) -> [u32; 4] {
+        let space = |border: Option<Border>| border.map_or(0, |b| u32::from(b.space.0) * 20);
+        [0, space(self.left), space(self.bottom), space(self.right)]
+    }
+
+    /// Gives the width of the frame in twips.
+    pub(super) fn width(&self) -> u32 {
+        let [_, left, _, right] = self.margins();
+        self.text_width + left + right
+    }
 }
 
 /// A vertical merge that starts in a column.
@@ -118,7 +153,7 @@ impl<'a> DocxRenderer<'a> {
         docx = docx
             .add_table(Table::without_borders(rows))
             .add_paragraph(Paragraph::new());
-        self.tables.borrow_mut().push(TableLayout {
+        self.tables.borrow_mut().push(TableLayout::Data {
             header_rows: header_rows.len(),
             grid,
         });
@@ -253,12 +288,14 @@ const GRID_COLUMN_SIZE: usize = 32;
 
 /// Replaces the table properties and the empty grid that docx-rs writes for
 /// each table of the document part `document` with the properties from
-/// `tables`: the `DataTable` style, the fixed layout, the `w:tblLook` flags
-/// and the grid. Marks the header rows with `w:tblHeader`. `tables` has one
-/// item for each table, in document order.
+/// `tables`. A data table gets the `DataTable` style, the fixed layout, the
+/// `w:tblLook` flags and the grid, and `w:tblHeader` marks its header rows.
+/// A frame gets its width, indent, borders, cell margins and grid. `tables`
+/// has one item for each table, in the order of the table start tags.
 ///
 /// The text in the document part is escaped. Thus each `<w:tbl>` and each
-/// `<w:trPr />` is markup. Tables are not nested.
+/// `<w:trPr />` is markup. A frame can contain tables. A data table
+/// contains no table.
 pub(super) fn splice_tables(document: Vec<u8>, tables: &[TableLayout]) -> Result<Vec<u8>> {
     if tables.is_empty() {
         return Ok(document);
@@ -268,10 +305,13 @@ pub(super) fn splice_tables(document: Vec<u8>, tables: &[TableLayout]) -> Result
     let row_properties = Finder::new(ROW_PROPERTIES);
     let growth: usize = tables
         .iter()
-        .map(|table| {
-            TABLE_START_GROWTH
-                + table.grid.len() * GRID_COLUMN_SIZE
-                + table.header_rows * (HEADER_ROW_PROPERTIES.len() - ROW_PROPERTIES.len())
+        .map(|table| match table {
+            TableLayout::Data { header_rows, grid } => {
+                TABLE_START_GROWTH
+                    + grid.len() * GRID_COLUMN_SIZE
+                    + header_rows * (HEADER_ROW_PROPERTIES.len() - ROW_PROPERTIES.len())
+            }
+            TableLayout::Frame(_) => FRAME_START_GROWTH,
         })
         .sum();
     let mut out = Vec::with_capacity(document.len() + growth);
@@ -288,14 +328,21 @@ pub(super) fn splice_tables(document: Vec<u8>, tables: &[TableLayout]) -> Result
             bail!("table {index} does not start with the docx-rs table properties");
         }
         out.extend_from_slice(&rest[..start]);
-        write_table_start(&mut out, table)?;
         rest = &rest[start + DOCX_RS_TABLE_START.len()..];
+        let (header_rows, grid) = match table {
+            TableLayout::Data { header_rows, grid } => (*header_rows, grid),
+            TableLayout::Frame(frame) => {
+                write_frame_start(&mut out, frame)?;
+                continue;
+            }
+        };
+        write_table_start(&mut out, header_rows, grid)?;
 
         let end = table_end
             .find(rest)
             .with_context(|| format!("table {index} has no end tag"))?;
         let (mut body, tail) = rest.split_at(end);
-        for row in 0..table.header_rows {
+        for row in 0..header_rows {
             let at = row_properties
                 .find(body)
                 .with_context(|| format!("table {index} has no header row {row}"))?;
@@ -316,10 +363,10 @@ pub(super) fn splice_tables(document: Vec<u8>, tables: &[TableLayout]) -> Result
     Ok(out)
 }
 
-/// Writes the start of the table `table` to `out`: the table properties
-/// and the grid.
-fn write_table_start(out: &mut Vec<u8>, table: &TableLayout) -> std::io::Result<()> {
-    let first_row = table.header_rows > 0;
+/// Writes the start of a data table with `header_rows` header rows and the
+/// column widths `grid` to `out`: the table properties and the grid.
+fn write_table_start(out: &mut Vec<u8>, header_rows: usize, grid: &[u32]) -> std::io::Result<()> {
+    let first_row = header_rows > 0;
     let look = if first_row { LOOK_FIRST_ROW } else { 0 } | LOOK_NO_VERTICAL_BAND;
     write!(
         out,
@@ -334,10 +381,60 @@ fn write_table_start(out: &mut Vec<u8>, table: &TableLayout) -> std::io::Result<
         look = look,
         first_row = u8::from(first_row),
     )?;
-    for width in &table.grid {
+    for width in grid {
         write!(out, r#"<w:gridCol w:w="{width}" />"#)?;
     }
     out.extend_from_slice(b"</w:tblGrid>");
+    Ok(())
+}
+
+/// An upper limit of the bytes of the table start of one frame.
+const FRAME_START_GROWTH: usize = 1024;
+
+/// Writes the start of the frame `frame` to `out`: the table properties and
+/// the grid of one column.
+fn write_frame_start(out: &mut Vec<u8>, frame: &Frame) -> std::io::Result<()> {
+    let width = frame.width();
+    let [top, left, bottom, right] = frame.margins();
+    write!(
+        out,
+        concat!(
+            r#"<w:tbl><w:tblPr><w:tblW w:w="{width}" w:type="dxa" />"#,
+            r#"<w:tblInd w:w="-{left}" w:type="dxa" /><w:tblBorders>"#,
+            r#"<w:top w:val="nil" />"#,
+        ),
+        width = width,
+        left = left,
+    )?;
+    for (side, border) in [
+        ("left", frame.left),
+        ("bottom", frame.bottom),
+        ("right", frame.right),
+    ] {
+        match border {
+            Some(b) => write!(
+                out,
+                r#"<w:{side} w:val="single" w:sz="{}" w:space="0" w:color="{}" />"#,
+                b.width.0, b.color
+            )?,
+            None => write!(out, r#"<w:{side} w:val="nil" />"#)?,
+        }
+    }
+    write!(
+        out,
+        concat!(
+            r#"<w:insideH w:val="nil" /><w:insideV w:val="nil" /></w:tblBorders>"#,
+            r#"<w:tblLayout w:type="fixed" /><w:tblCellMar>"#,
+            r#"<w:top w:w="{top}" w:type="dxa" /><w:left w:w="{left}" w:type="dxa" />"#,
+            r#"<w:bottom w:w="{bottom}" w:type="dxa" /><w:right w:w="{right}" w:type="dxa" />"#,
+            r#"</w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="{width}" /></w:tblGrid>"#,
+        ),
+        top = top,
+        left = left,
+        bottom = bottom,
+        right = right,
+        width = width,
+    )?;
     Ok(())
 }
 
@@ -346,7 +443,7 @@ mod tests {
     use super::*;
 
     fn layout(header_rows: usize, grid: &[u32]) -> TableLayout {
-        TableLayout {
+        TableLayout::Data {
             header_rows,
             grid: grid.to_vec(),
         }

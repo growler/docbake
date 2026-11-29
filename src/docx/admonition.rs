@@ -1,8 +1,9 @@
-use anyhow::Result;
+use anyhow::{bail, Result};
 use docx_rs::*;
 use rushdown::ast::{Arena, KindData, NodeRef};
 
 use super::inline::run_child;
+use super::tables::{Frame, TableLayout};
 use super::{DocxRenderer, RenderContext};
 
 /// The styles and the default title of each admonition type: (type, header
@@ -74,15 +75,16 @@ pub(super) fn fenced_div_admonition(
 impl<'a> DocxRenderer<'a> {
     /// Render an admonition block with the styles of its type.
     ///
-    /// - Title paragraph: the header style of the type.
-    /// - Body paragraphs: the body style of the type.
-    /// - The styles carry the fill and the border. Adjacent paragraphs
-    ///   with identical borders merge into a continuous box in Word and
-    ///   Google Docs.
-    /// - A sole image and a diagram take the body style and are in the
-    ///   box.
+    /// - Title paragraph: the header style of the type, with no space
+    ///   after it.
+    /// - Body: a one-cell table (the frame) after the title paragraph, and
+    ///   an empty paragraph after the frame. The frame has the border and
+    ///   the fill of the body style. Its top border is the bottom border of
+    ///   the title paragraph.
+    /// - Body paragraphs, a sole image and a diagram take the body style
+    ///   with no paragraph border.
     /// - Other body blocks (lists, tables, code, captions, block quotes)
-    ///   keep their own styles and are out of the box.
+    ///   keep their own styles. A table is a nested table in the frame.
     pub(super) fn render_admonition(
         &self,
         mut docx: Docx,
@@ -112,8 +114,13 @@ impl<'a> DocxRenderer<'a> {
         let mut title_para = Paragraph::new().style(header_style);
         title_para.children.extend(title);
         docx = docx.add_paragraph(title_para);
+        let title_index = docx.document.children.len() - 1;
 
         // ── Body children ───────────────────────────────────────────
+        // The body renders into the document first. Thus the document
+        // keeps the numbering of the lists. Then the body blocks move into
+        // the frame. The frame layout comes before the layouts of the
+        // tables in the body.
         let body = if skip_first {
             &children[1..]
         } else {
@@ -123,11 +130,51 @@ impl<'a> DocxRenderer<'a> {
             paragraph_style: Some(body_style),
             ..*context
         };
+        let body_start = docx.document.children.len();
+        let layout_index = self.tables.borrow().len();
         for &child in body {
             docx = self.render_block(docx, &context, child)?;
         }
+        if docx.document.children.len() == body_start {
+            return Ok(docx);
+        }
 
-        Ok(docx)
+        // ── Frame ───────────────────────────────────────────────────
+        if let DocumentChild::Paragraph(title) = &mut docx.document.children[title_index] {
+            title.property = title
+                .property
+                .clone()
+                .line_spacing(LineSpacing::new().after(0));
+        }
+        let params = self.params;
+        let frame = Frame {
+            left: params.style_property(body_style, |s| s.borders.left),
+            bottom: params.style_property(body_style, |s| s.borders.bottom),
+            right: params.style_property(body_style, |s| s.borders.right),
+            text_width: params.page.text_width(),
+        };
+        let mut cell = TableCell::new().width(frame.width() as usize, WidthType::Dxa);
+        if let Some(fill) = params.style_property(body_style, |s| s.fill) {
+            cell = cell.shading(Shading::new().fill(fill.to_string()));
+        }
+        for child in docx.document.children.drain(body_start..) {
+            cell = match child {
+                DocumentChild::Paragraph(mut para) => {
+                    if para.property.style.as_ref().map(|s| s.val.as_str()) == Some(body_style) {
+                        para.property = para.property.clear_all_borders();
+                    }
+                    cell.add_paragraph(*para)
+                }
+                DocumentChild::Table(table) => cell.add_table(*table),
+                _ => bail!("unexpected block in the body of an admonition"),
+            };
+        }
+        self.tables
+            .borrow_mut()
+            .insert(layout_index, TableLayout::Frame(frame));
+        Ok(docx
+            .add_table(Table::without_borders(vec![TableRow::new(vec![cell])]))
+            .add_paragraph(Paragraph::new()))
     }
 }
 

@@ -818,15 +818,9 @@ Related text.
     // The bold run of the strong text is the only direct formatting.
     assert_runs_unformatted(&document, "Admonition", &[">strong</w:t>"]);
     assert_eq!(document.matches("<w:b />").count(), 1, "{document}");
-    for part in [
-        "<w:i />",
-        "<w:strike />",
-        "<w:shd",
-        "<w:pBdr",
-        "<w:spacing",
-        "<w:sz ",
-        "<w:color",
-    ] {
+    // The frame sets the fill, the border and the header spacing. The test
+    // admonition_frame_holds_full_body checks them.
+    for part in ["<w:i />", "<w:strike />", "<w:sz ", "<w:color"] {
         assert!(!document.contains(part), "{part} in {document}");
     }
 }
@@ -872,6 +866,69 @@ After.
             "[AdmonitionNoteBody] After.",
         ]
     );
+    // All body blocks are in one frame after the header.
+    let frame = between(&document, "<w:tbl>", ">After.</w:t>");
+    assert!(frame.contains(">Before.</w:t>"), "{frame}");
+    assert!(!frame.contains("</w:tbl>"), "{frame}");
+    assert!(!frame.contains("AdmonitionNoteHeader"), "{frame}");
+}
+
+#[test]
+fn admonition_frame_holds_full_body() {
+    let document = render_parts(
+        "\
+:::related
+# Result
+- Item
+
+| H |
+|---|
+| c |
+
+Text.
+:::
+",
+    )
+    .unwrap()("word/document.xml");
+    // The header is out of the frame, with no space after it.
+    let header = between(
+        &document,
+        r#"<w:pStyle w:val="AdmonitionRelatedHeader" />"#,
+        "</w:p>",
+    );
+    assert!(header.contains(r#"w:after="0""#), "{header}");
+    let frame = &document[document.find("<w:tbl>").unwrap()..document.rfind("</w:tbl>").unwrap()];
+    assert!(!frame.contains("AdmonitionRelatedHeader"), "{frame}");
+    // The frame has the body border on the left, bottom and right sides,
+    // and the body fill.
+    let borders = between(frame, "<w:tblBorders>", "</w:tblBorders>");
+    assert_in_order(
+        borders,
+        &[
+            r#"<w:top w:val="nil" />"#,
+            r#"<w:left w:val="single" w:sz="4" w:space="0" w:color="8CA1B8" />"#,
+            r#"<w:bottom w:val="single" w:sz="4" w:space="0" w:color="8CA1B8" />"#,
+            r#"<w:right w:val="single" w:sz="4" w:space="0" w:color="8CA1B8" />"#,
+        ],
+    );
+    assert!(frame.contains(r#"w:fill="DDE5ED""#), "{frame}");
+    // The list, the nested table and the body paragraph are in the frame.
+    assert_in_order(
+        frame,
+        &[
+            r#"<w:pStyle w:val="ListParagraph" />"#,
+            r#"<w:tblStyle w:val="DataTable" />"#,
+            r#"<w:pStyle w:val="AdmonitionRelatedBody" />"#,
+        ],
+    );
+    // The body paragraph has no border of its own.
+    let body = between(
+        frame,
+        r#"<w:pStyle w:val="AdmonitionRelatedBody" />"#,
+        "</w:p>",
+    );
+    assert!(body.contains(r#"<w:left w:val="nil""#), "{body}");
+    assert!(!body.contains(r#"w:val="single""#), "{body}");
 }
 
 #[test]

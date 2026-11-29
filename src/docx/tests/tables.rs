@@ -6,8 +6,11 @@ use regex::Regex;
 
 use super::{assert_runs_unformatted, render_parts, PARAGRAPH, PARAGRAPH_STYLE};
 
-/// A table. Tables are not nested.
-static TABLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<w:tbl>.*?</w:tbl>").unwrap());
+/// A data table. A data table contains no table. The frame of an
+/// admonition is a table without the `DataTable` style.
+static TABLE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?s)<w:tbl><w:tblPr><w:tblStyle w:val="DataTable" />.*?</w:tbl>"#).unwrap()
+});
 
 /// A table row.
 static ROW: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<w:tr>.*?</w:tr>").unwrap());

@@ -395,9 +395,14 @@ style). No semantic name refers to them.
 
 `admonition`
 
-:  No style. An admonition is one header paragraph and one or more body
-   paragraphs. A paragraph has only one paragraph style. Thus a list, a
-   code block or a table in an admonition uses its own style.
+:  No style. An admonition is one header paragraph and a frame below it.
+   The frame is a table with one cell. It holds the full body: paragraphs,
+   lists, code blocks and tables. The frame has the border and the fill of
+   the body style of the admonition type. The bottom border of the header
+   paragraph is the top of the frame, and the header paragraph has no space
+   after it. Body paragraphs in the frame use the body style with no
+   paragraph border. A list, a code block or a table in the frame uses its
+   own style. A table in the frame is a nested table.
 
 `admonition.header`
 
