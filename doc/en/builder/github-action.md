@@ -319,7 +319,8 @@ docs:site:
 
 For a PDF file, install Typst in the job and use `check -f pdf` and `build -f
 pdf`. To publish to Confluence, set the `CONFLUENCE_TOKEN` variable in the CI/CD
-settings and run `docbake publish confluence`.
+settings and run `docbake publish confluence`. For Confluence Cloud, also set
+the `CONFLUENCE_EMAIL` variable.
 
 ## Related topics {#github-action-related}
 

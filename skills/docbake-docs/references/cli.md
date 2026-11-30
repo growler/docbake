@@ -93,7 +93,10 @@ docbake publish gdoc -i doc/en/index.md -b doc --write-id
 ```
 
 `publish confluence` reads the target from the `confluence` front matter key.
-Without `confluence.path`, the page title is the document `title`.
+Without `confluence.path`, the page title is the document `title`. Title
+lookup ignores case, as Confluence does; an update sets the title, with its
+case, from the document. A Confluence Cloud live doc stops the publish with an
+error: convert it to a page or delete it in Confluence.
 
 `publish gdoc` renders the document as DOCX and uploads it to Google Drive,
 which converts it to a Google Doc. `google-docs.id` in the front matter selects
@@ -106,13 +109,16 @@ source file.
 ```bash
 docbake auth confluence https://confluence.example.com
 docbake auth confluence https://confluence.example.com <token>
+docbake auth confluence --email user@example.com https://example.atlassian.net/wiki
 docbake auth gdoc
 docbake auth gdoc --service-account key.json
 ```
 
-`auth confluence` stores a Personal Access Token. Without the token argument it
-reads the token from standard input. `CONFLUENCE_TOKEN` takes priority over the
-stored token.
+`auth confluence` stores a Personal Access Token (Server and Data Center, sent
+as Bearer). With `--email` it stores an API token and the account email for
+Confluence Cloud (sent as Basic authentication); the Cloud server URL ends in
+`/wiki`. Without the token argument it reads the token from standard input.
+`CONFLUENCE_TOKEN` and `CONFLUENCE_EMAIL` take priority over the stored values.
 
 For Google Docs, the order is `GOOGLE_APPLICATION_CREDENTIALS`, then a stored
 service account key, then a stored OAuth2 refresh token. `auth gdoc` without

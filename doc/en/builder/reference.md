@@ -260,14 +260,23 @@ Usage: docbake auth [OPTIONS] <COMMAND>
 
 ### docbake auth confluence {#ref-auth-confluence}
 
-Stores a Confluence personal access token (PAT) for one server.
+Stores a Confluence token for one server: a personal access token (PAT) for
+Confluence Server and Data Center, or an API token for Confluence Cloud.
 
 ~~~text
 Usage: docbake auth confluence [OPTIONS] <SERVER> [TOKEN]
 ~~~
 
+`--email <EMAIL>`
+:  The email of the Atlassian account for Confluence Cloud. With this flag,
+   Docbake uses Basic authentication with the email and the token. Without this
+   flag, Docbake sends the token as a Bearer token and removes the stored email
+   for the server.
+
 `<SERVER>`
 :  The URL of the Confluence server, for example `https://confluence.example.com`.
+   For Confluence Cloud, use the site URL with `/wiki`, for example
+   `https://example.atlassian.net/wiki`.
 
 `[TOKEN]`
 :  The token. Without this argument, the command reads the token from `stdin`. If
@@ -464,8 +473,13 @@ Docbake reads these environment variables:
    columns. If the variable is not set, the width is 100 columns.
 
 `CONFLUENCE_TOKEN`
-:  The Confluence personal access token for `publish confluence`. This variable has
-   priority over the token that `auth confluence` stores.
+:  The Confluence token for `publish confluence`. This variable has priority over
+   the token that `auth confluence` stores.
+
+`CONFLUENCE_EMAIL`
+:  The email of the Atlassian account for `publish confluence` to Confluence
+   Cloud. When Docbake has an email, it uses Basic authentication. This variable
+   has priority over the email that `auth confluence --email` stores.
 
 `DOCBAKE_GDOC_CLIENT_ID`, `DOCBAKE_GDOC_CLIENT_SECRET`
 :  The ID and the secret of the Google OAuth client for `auth gdoc` and `publish
@@ -487,7 +501,7 @@ Docbake reads these environment variables:
 :  On Linux, these variables set the parent directory of the artifact cache and of
    the credentials file.
 
-Docbake ignores a `CONFLUENCE_TOKEN`, `DOCBAKE_GDOC_CLIENT_ID`,
+Docbake ignores a `CONFLUENCE_TOKEN`, `CONFLUENCE_EMAIL`, `DOCBAKE_GDOC_CLIENT_ID`,
 `DOCBAKE_GDOC_CLIENT_SECRET`, or `GOOGLE_APPLICATION_CREDENTIALS` variable that
 is empty. For the use of these variables, refer to [Environment
 variables](publish.md#publishing-credentials-env) in the chapter Publishing.

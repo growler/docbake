@@ -1,4 +1,5 @@
 use anyhow::{bail, Context, Result};
+use base64::{prelude::BASE64_STANDARD, Engine};
 use rand::{rngs::SysRng, TryRng};
 use serde_json::{json, Value};
 
@@ -22,22 +23,54 @@ pub(crate) struct AttachmentInfo {
     pub comment: String,
 }
 
-/// Blocking HTTP client for the Confluence Server 7.x REST API.
+/// Credentials for the Confluence REST API.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ConfluenceAuth {
+    /// Personal Access Token (Confluence Server and Data Center).
+    Bearer(String),
+    /// Account email and API token (Confluence Cloud).
+    Basic { email: String, token: String },
+}
+
+impl ConfluenceAuth {
+    /// Value of the `Authorization` header.
+    fn header_value(&self) -> String {
+        match self {
+            Self::Bearer(token) => format!("Bearer {token}"),
+            Self::Basic { email, token } => {
+                format!(
+                    "Basic {}",
+                    BASE64_STANDARD.encode(format!("{email}:{token}"))
+                )
+            }
+        }
+    }
+}
+
+/// Blocking HTTP client for the Confluence REST API v1
+/// (Server and Data Center 7.x, and Cloud).
 pub(crate) struct ConfluenceClient {
-    /// Base URL without trailing slash (e.g. `https://confluence.example.com`).
+    /// Base URL without trailing slash (e.g. `https://confluence.example.com`
+    /// or `https://example.atlassian.net/wiki`).
     base_url: String,
-    /// Personal Access Token (Bearer).
-    token: String,
+    /// Value of the `Authorization` header.
+    authorization: String,
     agent: ureq::Agent,
 }
 
 impl ConfluenceClient {
-    pub fn new(base_url: &str, token: &str) -> Self {
-        let agent =
-            ureq::Agent::new_with_config(ureq::Agent::config_builder().https_only(true).build());
+    pub fn new(base_url: &str, auth: &ConfluenceAuth) -> Self {
+        // 4xx and 5xx responses come back as `Ok`, so `check_status` can
+        // read the error message from the response body.
+        let agent = ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .https_only(true)
+                .http_status_as_error(false)
+                .build(),
+        );
         Self {
             base_url: base_url.trim_end_matches('/').to_string(),
-            token: token.to_string(),
+            authorization: auth.header_value(),
             agent,
         }
     }
@@ -54,9 +87,11 @@ impl ConfluenceClient {
         let resp = self
             .agent
             .get(&url)
-            .header("Authorization", &format!("Bearer {}", self.token))
+            .header("Authorization", &self.authorization)
             .header("Accept", "application/json")
             .call()
+            .map_err(anyhow::Error::from)
+            .and_then(check_status)
             .with_context(|| format!("GET {url}"))?;
         let body: Value = resp
             .into_body()
@@ -71,10 +106,12 @@ impl ConfluenceClient {
         let resp = self
             .agent
             .post(&url)
-            .header("Authorization", &format!("Bearer {}", self.token))
+            .header("Authorization", &self.authorization)
             .header("Accept", "application/json")
             .content_type("application/json")
             .send_json(body)
+            .map_err(anyhow::Error::from)
+            .and_then(check_status)
             .with_context(|| format!("POST {url}"))?;
         let resp_body: Value = resp
             .into_body()
@@ -89,10 +126,12 @@ impl ConfluenceClient {
         let resp = self
             .agent
             .put(&url)
-            .header("Authorization", &format!("Bearer {}", self.token))
+            .header("Authorization", &self.authorization)
             .header("Accept", "application/json")
             .content_type("application/json")
             .send_json(body)
+            .map_err(anyhow::Error::from)
+            .and_then(check_status)
             .with_context(|| format!("PUT {url}"))?;
         let resp_body: Value = resp
             .into_body()
@@ -103,8 +142,9 @@ impl ConfluenceClient {
 
     // ── page operations ─────────────────────────────────────────────────
 
-    /// Find a page by exact title within a space.
+    /// Find a page by title within a space.
     ///
+    /// The server compares titles without case (Cloud and Server 7.x).
     /// Returns `None` when no page matches.
     pub fn find_page(&self, space: &str, title: &str) -> Result<Option<PageInfo>> {
         let encoded_title = percent_encode(title);
@@ -124,6 +164,8 @@ impl ConfluenceClient {
     }
 
     /// Find a child page by title under a given parent.
+    ///
+    /// Titles are compared without case, as Confluence does.
     pub fn find_child_by_title(&self, parent_id: &str, title: &str) -> Result<Option<PageInfo>> {
         find_title_in_pages(title, |start| {
             self.get_json(&format!(
@@ -211,25 +253,25 @@ impl ConfluenceClient {
     pub fn get_page_property(&self, page_id: &str, key: &str) -> Result<Option<String>> {
         let path = format!("/content/{}/property/{}", page_id, key);
         let url = self.api_url(&path);
-        let result = self
+        let context = || format!("getting property '{key}' on page {page_id}");
+        let resp = self
             .agent
             .get(&url)
-            .header("Authorization", &format!("Bearer {}", self.token))
+            .header("Authorization", &self.authorization)
             .header("Accept", "application/json")
-            .call();
-
-        match result {
-            Ok(resp) => {
-                let body: Value = resp.into_body().read_json()?;
-                let hash = body["value"]["hash"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_string();
-                Ok(Some(hash))
-            }
-            Err(ureq::Error::StatusCode(404)) => Ok(None),
-            Err(e) => Err(e).with_context(|| format!("getting property '{key}' on page {page_id}")),
+            .call()
+            .with_context(context)?;
+        if resp.status() == 404 {
+            return Ok(None);
         }
+        let body: Value = check_status(resp)
+            .and_then(|resp| Ok(resp.into_body().read_json()?))
+            .with_context(context)?;
+        let hash = body["value"]["hash"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        Ok(Some(hash))
     }
 
     /// Set a page property.  Creates it if absent, updates if present.
@@ -237,40 +279,64 @@ impl ConfluenceClient {
         // Try to get the existing property to determine create vs update.
         let path = format!("/content/{}/property/{}", page_id, key);
         let url = self.api_url(&path);
+        let context = || format!("checking property '{key}' on page {page_id}");
         let existing = self
             .agent
             .get(&url)
-            .header("Authorization", &format!("Bearer {}", self.token))
+            .header("Authorization", &self.authorization)
             .header("Accept", "application/json")
-            .call();
+            .call()
+            .with_context(context)?;
 
-        match existing {
-            Ok(resp) => {
-                // Property exists — update (PUT) with incremented version.
-                let body: Value = resp.into_body().read_json()?;
-                let version = body["version"]["number"].as_u64().unwrap_or(1) as u32;
-                let payload = json!({
-                    "key": key,
-                    "value": { "hash": hash },
-                    "version": { "number": version + 1 }
-                });
-                self.put_json(&path, &payload)?;
-            }
-            Err(ureq::Error::StatusCode(404)) => {
-                // Property doesn't exist — create (POST).
-                let create_path = format!("/content/{}/property", page_id);
-                let payload = json!({
-                    "key": key,
-                    "value": { "hash": hash }
-                });
-                self.post_json(&create_path, &payload)?;
-            }
-            Err(e) => {
-                return Err(e)
-                    .with_context(|| format!("checking property '{key}' on page {page_id}"));
-            }
+        if existing.status() == 404 {
+            // Property doesn't exist — create (POST).
+            let create_path = format!("/content/{}/property", page_id);
+            let payload = json!({
+                "key": key,
+                "value": { "hash": hash }
+            });
+            self.post_json(&create_path, &payload)?;
+        } else {
+            // Property exists — update (PUT) with incremented version.
+            let body: Value = check_status(existing)
+                .and_then(|resp| Ok(resp.into_body().read_json()?))
+                .with_context(context)?;
+            let version = body["version"]["number"].as_u64().unwrap_or(1) as u32;
+            let payload = json!({
+                "key": key,
+                "value": { "hash": hash },
+                "version": { "number": version + 1 }
+            });
+            self.put_json(&path, &payload)?;
         }
         Ok(())
+    }
+
+    /// Return `true` when the page is a Confluence Cloud live doc.
+    ///
+    /// REST API v1 does not show the page subtype, so this uses the
+    /// Cloud REST API v2. Server and Data Center 7.x have no API v2: they
+    /// send a redirect to the login page or 404. Both mean "not a live doc".
+    pub fn is_live_doc(&self, page_id: &str) -> Result<bool> {
+        let url = format!("{}/api/v2/pages/{}", self.base_url, page_id);
+        let resp = self
+            .agent
+            .get(&url)
+            .config()
+            .max_redirects(0)
+            .build()
+            .header("Authorization", &self.authorization)
+            .header("Accept", "application/json")
+            .call()
+            .with_context(|| format!("GET {url}"))?;
+        let status = resp.status().as_u16();
+        if status == 404 || (300..400).contains(&status) {
+            return Ok(false);
+        }
+        let json: Value = check_status(resp)
+            .and_then(|resp| Ok(resp.into_body().read_json()?))
+            .with_context(|| format!("GET {url}"))?;
+        Ok(is_live_subtype(&json))
     }
 
     // ── attachment operations ───────────────────────────────────────────
@@ -388,22 +454,49 @@ impl ConfluenceClient {
         };
 
         let resp = req
-            .header("Authorization", &format!("Bearer {}", self.token))
+            .header("Authorization", &self.authorization)
             .header("X-Atlassian-Token", "nocheck")
             .header("Accept", "application/json")
             .content_type(&content_type)
             .send(body.as_slice())?;
-
-        let status = resp.status().as_u16();
-        if status >= 400 {
-            let err_body: String = resp.into_body().read_to_string().unwrap_or_default();
-            bail!("attachment upload failed (HTTP {}): {}", status, err_body);
-        }
+        check_status(resp)?;
         Ok(())
     }
 }
 
 // ── private helpers ─────────────────────────────────────────────────────
+
+/// Return the response if its status is below 400. Otherwise return an
+/// error with the status and the message from the response body.
+fn check_status(
+    resp: ureq::http::Response<ureq::Body>,
+) -> Result<ureq::http::Response<ureq::Body>> {
+    let status = resp.status().as_u16();
+    if status < 400 {
+        return Ok(resp);
+    }
+    let body = resp.into_body().read_to_string().unwrap_or_default();
+    bail!("{}", http_error_message(status, &body))
+}
+
+/// Error text for an HTTP error status: the Confluence `message` field of
+/// a JSON body, or the trimmed body when it has no `message`.
+fn http_error_message(status: u16, body: &str) -> String {
+    let message = serde_json::from_str::<Value>(body)
+        .ok()
+        .and_then(|json| json["message"].as_str().map(str::to_string))
+        .unwrap_or_else(|| body.trim().to_string());
+    if message.is_empty() {
+        format!("HTTP {status}")
+    } else {
+        format!("HTTP {status}: {message}")
+    }
+}
+
+/// Return `true` when a REST API v2 page object has the subtype `live`.
+fn is_live_subtype(page: &Value) -> bool {
+    page["subtype"].as_str() == Some("live")
+}
 
 fn parse_page_info(value: &Value) -> Result<PageInfo> {
     let id = value["id"]
@@ -434,8 +527,10 @@ fn parse_attachment_info(value: &Value) -> Result<AttachmentInfo> {
     Ok(AttachmentInfo { id, title, comment })
 }
 
-/// Search the result pages from `fetch` for a page with an exact title.
+/// Search the result pages from `fetch` for a page with a title.
 ///
+/// Titles are compared without case: Confluence Cloud and Server 7.x
+/// match titles in a space without case.
 /// `fetch` gets the `start` offset and returns one result page.
 fn find_title_in_pages(
     title: &str,
@@ -448,7 +543,7 @@ fn find_title_in_pages(
             .as_array()
             .context("expected `results` array in child page response")?;
         for page in results {
-            if page["title"].as_str().unwrap_or_default() == title {
+            if titles_match(page["title"].as_str().unwrap_or_default(), title) {
                 return Ok(Some(parse_page_info(page)?));
             }
         }
@@ -458,6 +553,11 @@ fn find_title_in_pages(
             return Ok(None);
         }
     }
+}
+
+/// Compare two page titles without case.
+fn titles_match(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
 }
 
 /// Minimal percent-encoding for query parameter values.
@@ -492,12 +592,32 @@ mod tests {
 
     #[test]
     fn https_only_client_rejects_plain_http() {
-        let client = ConfluenceClient::new("http://127.0.0.1:1", "token");
+        let auth = ConfluenceAuth::Bearer("token".to_string());
+        let client = ConfluenceClient::new("http://127.0.0.1:1", &auth);
         let err = client
             .get_page_by_id("123")
             .expect_err("HTTP requests must be rejected in HTTPS-only mode");
         let msg = format!("{err:#}").to_ascii_lowercase();
         assert!(msg.contains("https") || msg.contains("tls"));
+    }
+
+    #[test]
+    fn bearer_auth_header() {
+        let auth = ConfluenceAuth::Bearer("pat-value".to_string());
+        assert_eq!(auth.header_value(), "Bearer pat-value");
+    }
+
+    #[test]
+    fn basic_auth_header_encodes_email_and_token() {
+        let auth = ConfluenceAuth::Basic {
+            email: "user@example.com".to_string(),
+            token: "api-token".to_string(),
+        };
+        // base64("user@example.com:api-token")
+        assert_eq!(
+            auth.header_value(),
+            "Basic dXNlckBleGFtcGxlLmNvbTphcGktdG9rZW4="
+        );
     }
 
     #[test]
@@ -523,6 +643,63 @@ mod tests {
         .expect("page on the second result page must be found");
         assert_eq!(found.id, "2");
         assert_eq!(starts, vec![0, 1]);
+    }
+
+    #[test]
+    fn find_title_in_pages_matches_without_case_on_next_result_page() {
+        let found = find_title_in_pages("Docbake User Guide", |start| {
+            Ok(match start {
+                0 => json!({
+                    "results": [{ "id": "1", "title": "Other", "version": { "number": 1 } }],
+                    "size": 1,
+                    "_links": { "next": "/rest/api/content/9/child/page?start=1" }
+                }),
+                1 => json!({
+                    "results": [{
+                        "id": "2",
+                        "title": "docbake user guide",
+                        "version": { "number": 4 }
+                    }],
+                    "size": 1,
+                    "_links": {}
+                }),
+                _ => panic!("unexpected start {start}"),
+            })
+        })
+        .unwrap()
+        .expect("title with different case must match");
+        assert_eq!(found.id, "2");
+        assert_eq!(found.title, "docbake user guide");
+    }
+
+    #[test]
+    fn http_error_message_uses_confluence_message() {
+        let body = r#"{"statusCode":400,"data":{"authorized":true},"message":"A page with this title already exists"}"#;
+        assert_eq!(
+            http_error_message(400, body),
+            "HTTP 400: A page with this title already exists"
+        );
+    }
+
+    #[test]
+    fn http_error_message_falls_back_to_trimmed_body() {
+        let body = "  {\"errors\":[{\"status\":404}]}\n";
+        assert_eq!(
+            http_error_message(404, body),
+            "HTTP 404: {\"errors\":[{\"status\":404}]}"
+        );
+        assert_eq!(http_error_message(502, " \n"), "HTTP 502");
+    }
+
+    #[test]
+    fn live_subtype_detection() {
+        assert!(is_live_subtype(
+            &json!({ "id": "458754", "subtype": "live" })
+        ));
+        assert!(!is_live_subtype(
+            &json!({ "id": "524307", "subtype": null })
+        ));
+        assert!(!is_live_subtype(&json!({ "id": "524307" })));
     }
 
     #[test]

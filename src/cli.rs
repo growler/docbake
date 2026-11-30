@@ -309,10 +309,19 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum AuthTarget {
-    /// Store a Confluence Personal Access Token (PAT).
+    /// Store a Confluence token: a Personal Access Token (PAT) for
+    /// Server and Data Center, or an API token with --email for Cloud.
     Confluence {
-        /// Confluence server URL (e.g. https://confluence.example.com).
+        /// Confluence server URL (e.g. https://confluence.example.com,
+        /// or https://example.atlassian.net/wiki for Cloud).
         server: String,
+
+        /// Account email for Confluence Cloud.  With this option,
+        /// docbake uses Basic authentication with the email and the
+        /// API token.  Without it, docbake sends the token as a Bearer
+        /// PAT.
+        #[arg(long)]
+        email: Option<String>,
 
         /// Token value.  If omitted, the token is read from standard
         /// input (with a prompt when stdin is a terminal).

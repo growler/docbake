@@ -15,13 +15,20 @@
 //! ```json
 //! {
 //!   "confluence": {
-//!     "https://confluence.example.com": "token-value"
+//!     "https://confluence.example.com": "token-value",
+//!     "https://example.atlassian.net/wiki": "api-token"
+//!   },
+//!   "confluence_email": {
+//!     "https://example.atlassian.net/wiki": "user@example.com"
 //!   }
 //! }
 //! ```
 //!
-//! The `CONFLUENCE_TOKEN` environment variable, when set, takes
-//! precedence over any stored credential.
+//! A server with an email uses Basic authentication (Confluence Cloud).
+//! A server without an email uses a Bearer Personal Access Token.
+//!
+//! The `CONFLUENCE_TOKEN` and `CONFLUENCE_EMAIL` environment variables,
+//! when set, take precedence over the stored values.
 //!
 //! The `gdoc` section can hold the Google OAuth2 client as the keys
 //! `client_id` and `client_secret`. The `DOCBAKE_GDOC_CLIENT_ID` and
@@ -33,6 +40,8 @@ use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
 
+use crate::confluence::api::ConfluenceAuth;
+
 /// Application-specific subdirectory name inside the platform config root.
 const APP_CONFIG_DIR: &str = "docbake";
 
@@ -41,6 +50,15 @@ const CREDENTIALS_FILE: &str = "credentials.json";
 
 /// Service namespace key inside the JSON file.
 const CONFLUENCE_KEY: &str = "confluence";
+
+/// Namespace key for Confluence account emails (Basic authentication).
+const CONFLUENCE_EMAIL_KEY: &str = "confluence_email";
+
+/// Environment variable with the Confluence token.
+const CONFLUENCE_TOKEN_ENV: &str = "CONFLUENCE_TOKEN";
+
+/// Environment variable with the Confluence account email.
+const CONFLUENCE_EMAIL_ENV: &str = "CONFLUENCE_EMAIL";
 
 /// Google Docs service namespace key.
 const GDOC_KEY: &str = "gdoc";
@@ -123,23 +141,71 @@ fn write_store(store: &CredentialStore) -> Result<()> {
 }
 
 /// Store a Confluence token for the given server URL.
-pub(crate) fn store_token(server: &str, token: &str) -> Result<()> {
+///
+/// With `email`, the server uses Basic authentication. Without `email`,
+/// any stored email for the server is removed and the server uses Bearer
+/// authentication.
+pub(crate) fn store_token(server: &str, token: &str, email: Option<&str>) -> Result<()> {
     let key = normalize_server(server);
     let mut store = read_store()?;
-    store
-        .entry(CONFLUENCE_KEY.to_string())
-        .or_default()
-        .insert(key, token.to_string());
+    set_confluence_credential(&mut store, &key, token, email);
     write_store(&store)
 }
 
-/// Look up a stored Confluence token for the given server URL.
+/// Write the token and the optional email for `key` into `store`.
+fn set_confluence_credential(
+    store: &mut CredentialStore,
+    key: &str,
+    token: &str,
+    email: Option<&str>,
+) {
+    store
+        .entry(CONFLUENCE_KEY.to_string())
+        .or_default()
+        .insert(key.to_string(), token.to_string());
+    match email {
+        Some(email) => {
+            store
+                .entry(CONFLUENCE_EMAIL_KEY.to_string())
+                .or_default()
+                .insert(key.to_string(), email.to_string());
+        }
+        None => {
+            if let Some(emails) = store.get_mut(CONFLUENCE_EMAIL_KEY) {
+                emails.remove(key);
+                if emails.is_empty() {
+                    store.remove(CONFLUENCE_EMAIL_KEY);
+                }
+            }
+        }
+    }
+}
+
+/// Select the Confluence credentials for `server` from `env` and `store`.
 ///
-/// Returns `None` if no token is stored for this server.
-pub(crate) fn load_token(server: &str) -> Result<Option<String>> {
+/// The token and the email are selected one by one; a non-empty
+/// environment value wins over the stored value. Returns `None` when no
+/// token is available.
+fn confluence_auth(
+    env: impl Fn(&str) -> Option<String>,
+    store: &CredentialStore,
+    server: &str,
+) -> Option<ConfluenceAuth> {
     let key = normalize_server(server);
-    let store = read_store()?;
-    Ok(store.get(CONFLUENCE_KEY).and_then(|m| m.get(&key)).cloned())
+    let lookup = |var: &str, namespace: &str| {
+        env(var).filter(|v| !v.is_empty()).or_else(|| {
+            store
+                .get(namespace)
+                .and_then(|m| m.get(&key))
+                .filter(|v| !v.is_empty())
+                .cloned()
+        })
+    };
+    let token = lookup(CONFLUENCE_TOKEN_ENV, CONFLUENCE_KEY)?;
+    Some(match lookup(CONFLUENCE_EMAIL_ENV, CONFLUENCE_EMAIL_KEY) {
+        Some(email) => ConfluenceAuth::Basic { email, token },
+        None => ConfluenceAuth::Bearer(token),
+    })
 }
 
 // ── Google Docs credential operations ────────────────────────────────────
@@ -321,25 +387,18 @@ pub(crate) fn resolve_gdoc_access_token() -> Result<String> {
     );
 }
 
-/// Resolve a Confluence token.
+/// Resolve the Confluence credentials for `server`.
 ///
-/// Priority:
-/// 1. `CONFLUENCE_TOKEN` environment variable (if set and non-empty)
-/// 2. Stored credential for the given server URL
+/// The token comes from `CONFLUENCE_TOKEN` or from the stored credential
+/// for the server. The email comes from `CONFLUENCE_EMAIL` or from the
+/// stored email for the server. With an email, the result is Basic
+/// authentication; without one, it is a Bearer token.
 ///
-/// Returns an error with a user-friendly message when neither source
-/// provides a token.
-pub(crate) fn resolve_token(server: &str) -> Result<String> {
-    // 1. Environment variable
-    if let Ok(val) = std::env::var("CONFLUENCE_TOKEN") {
-        if !val.is_empty() {
-            return Ok(val);
-        }
-    }
-
-    // 2. Stored credential
-    if let Some(token) = load_token(server)? {
-        return Ok(token);
+/// Returns an error with a user-friendly message when no token is found.
+pub(crate) fn resolve_auth(server: &str) -> Result<ConfluenceAuth> {
+    let store = read_store()?;
+    if let Some(auth) = confluence_auth(|var| std::env::var(var).ok(), &store, server) {
+        return Ok(auth);
     }
 
     let path = credentials_file_path().ok();
@@ -355,6 +414,9 @@ pub(crate) fn resolve_token(server: &str) -> Result<String> {
          \n\
          1. Set the CONFLUENCE_TOKEN environment variable, or\n\
          2. Run: docbake auth confluence {server}\n\
+         \n\
+         For Confluence Cloud, also set CONFLUENCE_EMAIL or use\n\
+         docbake auth confluence --email <email> {server}\n\
          \n\
          Stored credentials are read from {path_hint}",
     );
@@ -430,12 +492,98 @@ mod tests {
         assert_eq!(gdoc_oauth_client(|_| None, &CredentialStore::new()), None);
     }
 
+    const CLOUD: &str = "https://example.atlassian.net/wiki";
+    const SERVER: &str = "https://confluence.example.com";
+
+    #[test]
+    fn confluence_auth_reads_token_only_store_as_bearer() {
+        // Credential file written before email support.
+        let store: CredentialStore =
+            serde_json::from_str(r#"{"confluence": {"https://confluence.example.com": "pat"}}"#)
+                .unwrap();
+        assert_eq!(
+            confluence_auth(|_| None, &store, "https://Confluence.example.com/"),
+            Some(ConfluenceAuth::Bearer("pat".to_string()))
+        );
+    }
+
+    #[test]
+    fn confluence_auth_uses_basic_with_stored_email() {
+        let mut store = CredentialStore::new();
+        set_confluence_credential(&mut store, CLOUD, "api-token", Some("user@example.com"));
+        set_confluence_credential(&mut store, SERVER, "pat", None);
+        assert_eq!(
+            confluence_auth(|_| None, &store, CLOUD),
+            Some(ConfluenceAuth::Basic {
+                email: "user@example.com".to_string(),
+                token: "api-token".to_string(),
+            })
+        );
+        assert_eq!(
+            confluence_auth(|_| None, &store, SERVER),
+            Some(ConfluenceAuth::Bearer("pat".to_string()))
+        );
+    }
+
+    #[test]
+    fn confluence_auth_env_has_priority_over_store() {
+        let mut store = CredentialStore::new();
+        set_confluence_credential(
+            &mut store,
+            CLOUD,
+            "stored-token",
+            Some("stored@example.com"),
+        );
+        let env = |name: &str| match name {
+            CONFLUENCE_TOKEN_ENV => Some("env-token".to_string()),
+            CONFLUENCE_EMAIL_ENV => Some(String::new()),
+            _ => None,
+        };
+        assert_eq!(
+            confluence_auth(env, &store, CLOUD),
+            Some(ConfluenceAuth::Basic {
+                email: "stored@example.com".to_string(),
+                token: "env-token".to_string(),
+            })
+        );
+        let env = |name: &str| match name {
+            CONFLUENCE_TOKEN_ENV => Some("env-token".to_string()),
+            CONFLUENCE_EMAIL_ENV => Some("env@example.com".to_string()),
+            _ => None,
+        };
+        assert_eq!(
+            confluence_auth(env, &CredentialStore::new(), SERVER),
+            Some(ConfluenceAuth::Basic {
+                email: "env@example.com".to_string(),
+                token: "env-token".to_string(),
+            })
+        );
+    }
+
+    #[test]
+    fn confluence_auth_requires_token() {
+        let env = |name: &str| (name == CONFLUENCE_EMAIL_ENV).then(|| "e@example.com".to_string());
+        assert_eq!(confluence_auth(env, &CredentialStore::new(), CLOUD), None);
+    }
+
+    #[test]
+    fn storing_token_without_email_removes_stored_email() {
+        let mut store = CredentialStore::new();
+        set_confluence_credential(&mut store, CLOUD, "api-token", Some("user@example.com"));
+        set_confluence_credential(&mut store, CLOUD, "pat", None);
+        assert!(!store.contains_key(CONFLUENCE_EMAIL_KEY));
+        assert_eq!(
+            confluence_auth(|_| None, &store, CLOUD),
+            Some(ConfluenceAuth::Bearer("pat".to_string()))
+        );
+    }
+
     #[test]
     fn store_and_load_round_trip() {
         let tmp = tempfile::TempDir::new().unwrap();
         let path = tmp.path().join(CREDENTIALS_FILE);
 
-        // Simulate store_token / load_token using the raw store helpers
+        // Simulate store_token / resolve_auth using the raw store helpers
         // against a controlled path.
         let mut store = CredentialStore::new();
         store.entry(CONFLUENCE_KEY.to_string()).or_default().insert(

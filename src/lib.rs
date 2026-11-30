@@ -222,8 +222,9 @@ pub fn run(cli: Cli) -> Result<()> {
         cli::Command::Auth { ref target } => match target {
             cli::AuthTarget::Confluence {
                 ref server,
+                ref email,
                 ref token,
-            } => auth_confluence(server, token.as_deref()),
+            } => auth_confluence(server, email.as_deref(), token.as_deref()),
             cli::AuthTarget::Gdoc {
                 ref service_account,
             } => auth_gdoc(service_account.as_deref()),
@@ -231,11 +232,11 @@ pub fn run(cli: Cli) -> Result<()> {
     }
 }
 
-/// Handle `auth confluence <server> [<token>]`.
+/// Handle `auth confluence [--email <email>] <server> [<token>]`.
 ///
 /// If `token` is `None`, reads the token from standard input.  When stdin
 /// is a terminal, a prompt is printed to stderr first.
-fn auth_confluence(server: &str, token: Option<&str>) -> Result<()> {
+fn auth_confluence(server: &str, email: Option<&str>, token: Option<&str>) -> Result<()> {
     let token = match token {
         Some(t) => t.to_string(),
         None => {
@@ -257,7 +258,7 @@ fn auth_confluence(server: &str, token: Option<&str>) -> Result<()> {
         }
     };
 
-    credentials::store_token(server, &token)?;
+    credentials::store_token(server, &token, email)?;
     let normalized = credentials::normalize_server(server);
     eprintln!("Token stored for {normalized}");
     Ok(())

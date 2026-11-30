@@ -20,8 +20,18 @@ The `publish confluence` command makes one Confluence page from the document. It
 creates the page, or it updates the page if the page exists. Images and diagrams
 become attachments of the page.
 
-Docbake uses the HTTP interface (REST API) of Confluence Server 7.x at
-`<server>/rest/api`. It sends a personal access token (PAT) as a Bearer token.
+Docbake uses the HTTP interface (REST API) of Confluence at `<server>/rest/api`.
+It supports these two types of Confluence:
+
+Confluence Server and Data Center 7.x
+:  Docbake sends a personal access token (PAT) as a Bearer token. The server URL
+   is the root URL of Confluence, for example `https://confluence.example.com`.
+
+Confluence Cloud
+:  Docbake uses Basic authentication with the email of your Atlassian account and
+   an API token. The server URL is the URL of your site with `/wiki` at the end,
+   for example `https://example.atlassian.net/wiki`.
+
 The server URL must start with `https://`.
 
 ### Set the target page {#publishing-confluence-target}
@@ -39,10 +49,12 @@ confluence:
 ~~~
 
 `server`
-:  The URL of the Confluence server. This key is necessary.
+:  The URL of the Confluence server. This key is necessary. For Confluence Cloud,
+   add `/wiki` to the URL of the site.
 
 `space`
-:  The key of the Confluence space. This key is necessary.
+:  The key of the Confluence space. This key is necessary. The key of a personal
+   space starts with `~`. Put the value in quotes, for example `"~jdoe"`.
 
 `path`
 :  The position and the title of the page. The value is a string or a list of
@@ -60,6 +72,8 @@ The `path` key has these rules:
   item is always a title.
 - Docbake finds the first parent page by its title in the full space. It finds
   each next page of the path in the child pages of the page before it.
+- Docbake compares page titles without case, as Confluence does. For example,
+  the title `User Guide` finds the page `user guide`.
 - All parent pages must exist. Docbake does not create them.
 
 If the `confluence` parameter, `server`, `space`, the page title, a parent page,
@@ -74,12 +88,26 @@ Set the `confluence` object in front matter or use --meta.
 
 ### Authenticate {#publishing-confluence-auth}
 
-1. Get a personal access token for your Confluence account.
+1. Get a token:
+
+   - For Confluence Server or Data Center, get a personal access token for your
+     Confluence account.
+   - For Confluence Cloud, create an API token for your Atlassian account at
+     <https://id.atlassian.com/manage-profile/security/api-tokens>.
 
 2. Give the token to Docbake in one of these two ways:
 
    - Set the `CONFLUENCE_TOKEN` environment variable.
    - Store the token in the credentials file with the `auth confluence` command.
+
+3. For Confluence Cloud, also give the email of your Atlassian account in one of
+   these two ways:
+
+   - Set the `CONFLUENCE_EMAIL` environment variable.
+   - Give the `--email` flag to the `auth confluence` command.
+
+When Docbake has an email for the server, it uses Basic authentication. When it
+has no email, it sends the token as a Bearer token.
 
 The `auth confluence` command has two arguments: the server URL and the token.
 
@@ -88,9 +116,18 @@ $ docbake auth confluence https://Confluence.Example.com/ my-secret-token
 Token stored for https://confluence.example.com
 ~~~
 
-Docbake stores one token for each server URL. Before it stores or reads a token,
-it removes the final `/` of the URL. It also changes the scheme and the host
-name to lower case.
+For Confluence Cloud, add the `--email` flag:
+
+~~~
+$ docbake auth confluence --email jdoe@example.com https://example.atlassian.net/wiki
+Enter Confluence token for https://example.atlassian.net/wiki:
+Token stored for https://example.atlassian.net/wiki
+~~~
+
+Docbake stores one token and one email for each server URL. Before it stores or
+reads a credential, it removes the final `/` of the URL. It also changes the
+scheme and the host name to lower case. The `auth confluence` command without
+`--email` removes the stored email for the server.
 
 :::tip
 To keep the token out of the shell history, do not give the token argument. The
@@ -98,7 +135,7 @@ command then reads the token from standard input. In a terminal, it shows a
 prompt.
 :::
 
-The environment variable has priority over the stored token. Refer to
+Each environment variable has priority over its stored value. Refer to
 [Credentials](#credentials).
 
 ### Publish the document {#publishing-confluence-run}
@@ -120,7 +157,8 @@ The `publish confluence` command then does these steps:
    searches in the child pages of the last parent page. Without parent pages, it
    searches in the full space.
 4. If the page does not exist, it creates the page and uploads all attachments.
-5. If the page exists, it updates the page.
+5. If the page exists, it updates the page. The page gets the title from
+   `path`, with the case of the letters in `path`.
 
 You can change any key of the `confluence` parameter on the command line. For
 example, to publish to another space, remove the `path` list and set a new
@@ -145,6 +183,12 @@ Docbake sends only the parts that are different from the last publication:
 - Docbake keeps a hash of each attachment in the comment of the attachment. It
   uploads only the attachments that are new or different.
 - If nothing is different, the command prints `No changes detected` and stops.
+
+Docbake cannot update a Confluence Cloud live doc through the REST API.
+Confluence shows the draft of a live doc, and the REST API does not change this
+draft. If the page is a live doc, the command stops before it writes. The
+message names the page. In Confluence, convert the live doc to a page, or delete
+the live doc. Then publish again.
 
 Docbake does not delete attachments. An attachment that the document does not
 use stays on the page.
@@ -340,7 +384,11 @@ is a string:
 ~~~json
 {
   "confluence": {
-    "https://confluence.example.com": "<token>"
+    "https://confluence.example.com": "<token>",
+    "https://example.atlassian.net/wiki": "<api-token>"
+  },
+  "confluence_email": {
+    "https://example.atlassian.net/wiki": "<email>"
   },
   "gdoc": {
     "client_id": "<id>.apps.googleusercontent.com",
@@ -353,6 +401,10 @@ is a string:
 
 `confluence`
 :  One token for each server URL. The `auth confluence` command writes these keys.
+
+`confluence_email`
+:  One account email for each Confluence Cloud server URL. The `auth confluence
+   --email` command writes these keys.
 
 `gdoc.client_id`, `gdoc.client_secret`
 :  The OAuth client. You write these keys manually.
@@ -376,6 +428,11 @@ its key from the file.
 `CONFLUENCE_TOKEN`
 :  The Confluence token. Docbake uses it for any server and ignores the stored
    tokens.
+
+`CONFLUENCE_EMAIL`
+:  The email of the Atlassian account for Confluence Cloud. Docbake uses it for
+   any server and ignores the stored emails. When this variable is set, Docbake
+   uses Basic authentication.
 
 `GOOGLE_APPLICATION_CREDENTIALS`
 :  The path of the key file of a service account for Google Docs.

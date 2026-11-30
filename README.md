@@ -156,10 +156,17 @@ other items are the chain of parent pages.
 
 Use `id:` when the title of a parent page is long or can change.
 
-Docbake uses a Confluence Personal Access Token. It reads the token from the
-`CONFLUENCE_TOKEN` environment variable. If this variable is not set, docbake
-uses the token that you stored with `docbake auth confluence <server>`. The
-token owner must have write permission in the target Confluence space.
+Docbake supports Confluence Server and Data Center 7.x, and Confluence Cloud.
+For Server and Data Center, it uses a Personal Access Token as a Bearer token.
+For Cloud, it uses Basic authentication with the account email and an API
+token, and `confluence.server` is the site URL with `/wiki`, for example
+`https://example.atlassian.net/wiki`.
+
+Docbake reads the token from the `CONFLUENCE_TOKEN` environment variable and
+the email from `CONFLUENCE_EMAIL`. If a variable is not set, docbake uses the
+value that you stored with `docbake auth confluence [--email <email>]
+<server>`. The token owner must have write permission in the target Confluence
+space.
 
 ## Publication to Google Docs
 

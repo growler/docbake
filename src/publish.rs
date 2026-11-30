@@ -61,9 +61,10 @@ pub(crate) fn publish_confluence_command(
     let (server, space, parents, name) = resolve_publish_params(&metadata)?;
 
     // ── authentication ──────────────────────────────────────────────────
-    // CONFLUENCE_TOKEN env var takes precedence; otherwise look up a
-    // stored credential for this server (see `docbake auth confluence`).
-    let token = crate::credentials::resolve_token(&server)?;
+    // CONFLUENCE_TOKEN and CONFLUENCE_EMAIL env vars take precedence;
+    // otherwise look up the stored credential for this server (see
+    // `docbake auth confluence`).
+    let auth = crate::credentials::resolve_auth(&server)?;
 
     logger.log(format!(
         "target: server={}, space={}, parents={:?}, name={}",
@@ -89,7 +90,7 @@ pub(crate) fn publish_confluence_command(
     ));
 
     // ── connect to Confluence ───────────────────────────────────────────
-    let client = ConfluenceClient::new(&server, &token);
+    let client = ConfluenceClient::new(&server, &auth);
 
     // ── resolve parent chain ────────────────────────────────────────────
     let parent_id = resolve_parent_chain(&client, &space, &parents)?;
@@ -107,13 +108,27 @@ pub(crate) fn publish_confluence_command(
 
     if let Some(page) = existing {
         // ── update existing page ────────────────────────────────────────
+        // A Cloud live doc shows its draft, so a REST API update of the
+        // current version does not change what users see.
+        if client.is_live_doc(&page.id)? {
+            bail!(
+                "Page '{}' (ID {}) in space {} is a live doc. \
+                 docbake cannot update a live doc through the REST API. \
+                 In Confluence, convert the live doc to a page, or delete it.",
+                page.title,
+                page.id,
+                space
+            );
+        }
         let remote_hash = client.get_page_property(&page.id, BODY_HASH_KEY)?;
         let body_changed = remote_hash.as_deref() != Some(&body_hash);
+        // The title match ignores case, so the remote title can differ in case.
+        let title_changed = page.title != name;
 
         let remote_attachments = client.list_attachments(&page.id)?;
         let (to_upload, unchanged_count) = diff_attachments(&doc.attachments, &remote_attachments);
 
-        if !body_changed && to_upload.is_empty() {
+        if !body_changed && !title_changed && to_upload.is_empty() {
             eprintln!(
                 "No changes detected for '{}' in space {} — skipping publish",
                 name, space
@@ -121,7 +136,7 @@ pub(crate) fn publish_confluence_command(
             return Ok(());
         }
 
-        if body_changed {
+        if body_changed || title_changed {
             let (_, current_version) = client.get_page_body(&page.id)?;
             client.update_page(&page.id, &name, &doc.body, current_version)?;
             client.set_page_property(&page.id, BODY_HASH_KEY, &body_hash)?;
