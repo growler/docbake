@@ -32,6 +32,7 @@ mod serve;
 pub(crate) mod table_cell_breaks;
 mod table_source;
 pub(crate) mod theme;
+mod translate;
 mod watch;
 
 use std::fs;
@@ -169,6 +170,18 @@ pub fn run(cli: Cli) -> Result<()> {
             )
         }
         cli::Command::Fmt { check, ref path } => fmt::fmt_command(path, check),
+        cli::Command::Translate {
+            ref lang,
+            ref base,
+            ref source_index,
+            ref target_dir,
+            ..
+        } => translate::run(translate::Options {
+            source_index,
+            target_dir,
+            lang,
+            base: base.as_deref(),
+        }),
         cli::Command::InitTheme { ref target } => {
             theme.export_to(target)?;
             eprintln!("Theme '{}' exported to {}", theme.id(), target.display());

@@ -284,6 +284,53 @@ pub enum Command {
         path: PathBuf,
     },
 
+    /// Translate a document into another language.
+    Translate {
+        /// Target language as a BCP 47 tag, for example `ru-RU`.
+        #[arg(long, value_name = "TAG")]
+        lang: String,
+
+        /// Base directory for absolute path resolution.
+        /// Defaults to the parent directory of the source index.
+        #[arg(short = 'b', long, value_name = "DIR")]
+        base: Option<PathBuf>,
+
+        /// Name of a translator in the translator configuration file.
+        #[arg(long, value_name = "NAME")]
+        translator: Option<String>,
+
+        /// Translator configuration file.
+        #[arg(long, value_name = "FILE")]
+        translator_config: Option<PathBuf>,
+
+        /// Process only this source file.  Repeatable.
+        /// The path is relative to the current directory.
+        #[arg(long, value_name = "PATH")]
+        file: Vec<PathBuf>,
+
+        /// Translate the selected files also when they are up to date.
+        #[arg(long)]
+        force: bool,
+
+        /// Translate the full current source text, with no diff against
+        /// the previously translated version.
+        #[arg(long)]
+        full: bool,
+
+        /// List the files that need translation and do not translate.
+        #[arg(long)]
+        check: bool,
+
+        /// Root markdown file of the source document.
+        #[arg(value_name = "SOURCE-INDEX")]
+        source_index: PathBuf,
+
+        /// Directory for the translated files.
+        /// Created if it does not exist.
+        #[arg(value_name = "TARGET-DIR")]
+        target_dir: PathBuf,
+    },
+
     /// Export the selected theme to a directory for customisation.
     ///
     /// Without `-t/--theme`, exports the built-in `default` theme. With
@@ -422,8 +469,10 @@ pub enum PublishTarget {
 
 #[cfg(test)]
 mod tests {
-    use super::Cli;
-    use clap::CommandFactory;
+    use std::path::PathBuf;
+
+    use super::{Cli, Command};
+    use clap::{CommandFactory, Parser};
 
     #[test]
     fn help_wraps_to_term_width() {
@@ -442,5 +491,66 @@ mod tests {
                 assert!(line.chars().count() <= 40, "{sub}: {line:?}");
             }
         }
+    }
+
+    #[test]
+    fn translate_parses_all_options() {
+        let cli = Cli::try_parse_from([
+            "docbake",
+            "translate",
+            "-b",
+            "doc",
+            "--translator",
+            "main",
+            "--translator-config",
+            "translators.yaml",
+            "--file",
+            "doc/en/a.md",
+            "--file",
+            "doc/en/b.md",
+            "--force",
+            "--full",
+            "--check",
+            "--lang",
+            "ru-RU",
+            "doc/en/index.md",
+            "doc/ru",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Translate {
+                lang,
+                base,
+                translator,
+                translator_config,
+                file,
+                force,
+                full,
+                check,
+                source_index,
+                target_dir,
+            } => {
+                assert_eq!(lang, "ru-RU");
+                assert_eq!(base, Some(PathBuf::from("doc")));
+                assert_eq!(translator.as_deref(), Some("main"));
+                assert_eq!(translator_config, Some(PathBuf::from("translators.yaml")));
+                assert_eq!(
+                    file,
+                    [PathBuf::from("doc/en/a.md"), PathBuf::from("doc/en/b.md")]
+                );
+                assert!(force);
+                assert!(full);
+                assert!(check);
+                assert_eq!(source_index, PathBuf::from("doc/en/index.md"));
+                assert_eq!(target_dir, PathBuf::from("doc/ru"));
+            }
+            other => panic!("expected translate command, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn translate_requires_lang() {
+        let result = Cli::try_parse_from(["docbake", "translate", "doc/en/index.md", "doc/ru"]);
+        assert!(result.is_err());
     }
 }
