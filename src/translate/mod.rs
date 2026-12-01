@@ -1,5 +1,8 @@
 //! Document translation.
 
+#[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
+mod blob;
+
 use std::fs;
 use std::path::Path;
 
