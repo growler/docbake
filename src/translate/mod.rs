@@ -17,6 +17,8 @@ use crate::graph::build::{parse_document_graph_with_options, split_front_matter,
 use crate::graph::DocumentGraph;
 use crate::DebugDumper;
 
+use state::State;
+
 /// Arguments of the `translate` command.
 pub(crate) struct Options<'a> {
     pub source_index: &'a Path,
@@ -25,6 +27,7 @@ pub(crate) struct Options<'a> {
     pub base: Option<&'a Path>,
     pub file: &'a [PathBuf],
     pub force: bool,
+    pub check: bool,
 }
 
 /// Source files of the document and their target paths.
@@ -60,6 +63,12 @@ impl SourceFile {
 /// option. Computes the state of the target file of each selected file, and
 /// applies `--force` to find the files that need translation. Scans the
 /// target directory for orphans. Then returns the error `not implemented`.
+///
+/// With `--check`, the function does not create the target directory. After
+/// the file selection, it calls `check`, prints the check report to stdout,
+/// and returns. The result is an error when the count that `check` returns
+/// is more than zero. If the target directory does not exist, the function
+/// gives no target directory to `check`.
 pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
     let (source, base_dir) = crate::resolve_input_and_base(options.source_index, options.base)?;
     if !crate::lang::is_language_tag(options.lang) {
@@ -73,32 +82,105 @@ pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
             transform_diagram_images: false,
         },
     )?;
-    fs::create_dir_all(options.target_dir).with_context(|| {
-        format!(
-            "failed to create target dir {}",
-            options.target_dir.display()
-        )
-    })?;
-    let target_dir = options.target_dir.canonicalize().with_context(|| {
+    if !options.check {
+        fs::create_dir_all(options.target_dir).with_context(|| {
+            format!(
+                "failed to create target dir {}",
+                options.target_dir.display()
+            )
+        })?;
+    }
+    let mut exists = true;
+    let target_dir = match options.target_dir.canonicalize() {
+        Err(err) if options.check && err.kind() == io::ErrorKind::NotFound => {
+            exists = false;
+            std::path::absolute(options.target_dir)
+        }
+        result => result,
+    }
+    .with_context(|| {
         format!(
             "failed to resolve target dir {}",
             options.target_dir.display()
         )
     })?;
     let walk = walk(&graph, &source, &target_dir)?;
-    for file in state::select(&walk, options.file)? {
+    let selected = state::select(&walk, options.file)?;
+    if options.check {
+        let (report, count) = check(exists.then_some(target_dir.as_path()), &walk, &selected)?;
+        print!("{report}");
+        if count > 0 {
+            bail!("translate --check: {count} file(s) need translation");
+        }
+        return Ok(());
+    }
+    for file in selected {
         let _translate = state::state(file)?.needs_translation(options.force);
     }
     let _orphans = state::orphans(&target_dir, &walk)?;
     bail!("not implemented")
 }
 
+/// Returns the check report and the number of files of `selected` that have
+/// a missing or stale target file.
+///
+/// `target_dir` is the target directory, or `None` when the target directory
+/// does not exist. The function computes the state of the target file of
+/// each file of `selected`. Then it scans `target_dir` for orphans. With
+/// `None`, the function does no scan, and the report has no `orphan` line.
+/// The `no-target` lines of the report come from `walk`. If the state of a
+/// target file or the scan gives an error, the function returns that error
+/// and no report.
+fn check(
+    target_dir: Option<&Path>,
+    walk: &Walk,
+    selected: &[&SourceFile],
+) -> Result<(String, usize)> {
+    let mut files = Vec::new();
+    for &file in selected {
+        files.push((file, state::state(file)?));
+    }
+    let orphans = match target_dir {
+        Some(dir) => state::orphans(dir, walk)?,
+        None => Vec::new(),
+    };
+    let count = files
+        .iter()
+        .filter(|(_, state)| matches!(state, State::Missing | State::Stale))
+        .count();
+    Ok((check_report(&files, &orphans, &walk.no_target), count))
+}
+
+/// Returns the text of the check report.
+///
+/// The report has one line for each file of `files` with the state of its
+/// target file and its source path. Then it has one `orphan` line for each
+/// path of `orphans`, and one `no-target` line for each path of `no_target`.
+fn check_report(
+    files: &[(&SourceFile, State)],
+    orphans: &[PathBuf],
+    no_target: &[PathBuf],
+) -> String {
+    let mut report = String::new();
+    for (file, state) in files {
+        report.push_str(&format!("{state} {}\n", file.source.display()));
+    }
+    for path in orphans {
+        report.push_str(&format!("orphan {}\n", path.display()));
+    }
+    for path in no_target {
+        report.push_str(&format!("no-target {}\n", path.display()));
+    }
+    report
+}
+
 /// Maps each source file of `graph` to a target path under `target_dir`.
 ///
-/// `source` is the canonical path of the source index, and `target_dir` is a
-/// canonical directory. Each source path occurs one time, at the position of
-/// its first include. The target path is the path relative to the directory
-/// of `source`, joined to `target_dir`. A file outside that directory has no
+/// `source` is the canonical path of the source index. `target_dir` is a
+/// canonical directory, or the absolute path of a directory that does not
+/// exist. Each source path occurs one time, at the position of its first
+/// include. The target path is the path relative to the directory of
+/// `source`, joined to `target_dir`. A file outside that directory has no
 /// target path.
 ///
 /// The mapping uses the resolved (canonical) path of each source file. Thus a
@@ -193,6 +275,7 @@ mod tests {
                 base: None,
                 file: &[],
                 force: false,
+                check: false,
             },
         )
         .unwrap_err();
@@ -262,10 +345,16 @@ mod tests {
     }
 
     pub(super) fn walk_of(source: &Path, base: &Path, target: &Path) -> Result<Walk> {
+        fs::create_dir_all(target).unwrap();
+        walk_to(source, base, &target.canonicalize().unwrap())
+    }
+
+    /// Returns the walk of the source index `source` with the base directory
+    /// `base`. `target` is a canonical directory, or the absolute path of a
+    /// directory that does not exist. The function does not create `target`.
+    fn walk_to(source: &Path, base: &Path, target: &Path) -> Result<Walk> {
         let source = source.canonicalize().unwrap();
         let base = base.canonicalize().unwrap();
-        fs::create_dir_all(target).unwrap();
-        let target = target.canonicalize().unwrap();
         let graph = parse_document_graph_with_options(
             &base,
             &DebugDumper::new(false),
@@ -274,7 +363,7 @@ mod tests {
                 transform_diagram_images: false,
             },
         )?;
-        walk(&graph, &source, &target)
+        walk(&graph, &source, target)
     }
 
     fn sources(walk: &Walk) -> Vec<PathBuf> {
@@ -638,6 +727,7 @@ mod tests {
                 base: None,
                 file: &[],
                 force: false,
+                check: false,
             },
         );
 
@@ -663,5 +753,334 @@ mod tests {
             Some("---\ntitle: Part A\n---\n")
         );
         assert_eq!(walk.files[2].front_matter(), None);
+    }
+
+    const HASH: &str = "9d5a4e0f1c2b3a4d5e6f708192a3b4c5d6e7f809";
+
+    /// Returns the text of a target file with the hash `hash` in its
+    /// `source` key.
+    fn managed(hash: &str) -> String {
+        format!("---\nsource: ../en/index.md {hash}\n---\n\n# Text\n")
+    }
+
+    /// Returns the text of a target file that is current for the source
+    /// text `source`.
+    fn current(source: &str) -> String {
+        managed(&blob::blob_id(source.as_bytes()))
+    }
+
+    /// Makes the source index `en/index.md` in `root`, with an include of
+    /// `en/a.md`. Returns the path of the source index.
+    fn small_document(root: &Path) -> PathBuf {
+        let en = root.join("en");
+        write(
+            &en.join("index.md"),
+            "# Index\n\n:::include\n# [A](a.md)\n:::\n",
+        );
+        write(&en.join("a.md"), "# A\n");
+        en.join("index.md")
+    }
+
+    /// Makes a document in `root` and its target directory `ru`. Returns the
+    /// path of the source index.
+    ///
+    /// The source index `en/index.md` includes `en/a.md`, `en/b.md`,
+    /// `en/c.md`, and `shared/legal.md`. The file `shared/legal.md` has no
+    /// target path. The target of `index.md` is current, the target of
+    /// `a.md` is stale, `b.md` has no target file, and the target of `c.md`
+    /// is unmanaged. The file `ru/removed.md` is an orphan.
+    fn mixed_document(root: &Path) -> PathBuf {
+        let index = "# Index\n\n:::include\n# [A](a.md)\n# [B](b.md)\n# [C](c.md)\n\
+                     # [Legal](../shared/legal.md)\n:::\n";
+        let en = root.join("en");
+        write(&en.join("index.md"), index);
+        write(&en.join("a.md"), "# A\n");
+        write(&en.join("b.md"), "# B\n");
+        write(&en.join("c.md"), "# C\n");
+        write(&root.join("shared").join("legal.md"), "# Legal\n");
+        let ru = root.join("ru");
+        write(&ru.join("index.md"), &current(index));
+        write(&ru.join("a.md"), &managed(HASH));
+        write(&ru.join("c.md"), "# C (ru)\n");
+        write(&ru.join("removed.md"), &managed(HASH));
+        en.join("index.md")
+    }
+
+    /// Returns the result of `check` for the source index `source`, the base
+    /// directory `base`, the target directory `target`, and the file
+    /// selection `file`. The function creates `target` if it does not exist.
+    fn check_of(
+        source: &Path,
+        base: &Path,
+        target: &Path,
+        file: &[PathBuf],
+    ) -> Result<(String, usize)> {
+        let walk = walk_of(source, base, target)?;
+        let selected = state::select(&walk, file)?;
+        check(Some(&target.canonicalize().unwrap()), &walk, &selected)
+    }
+
+    /// Runs `docbake translate --check` with the options `options`.
+    fn run_check(options: &[&OsStr], source: &Path, target: &Path) -> Result<()> {
+        let mut args = vec![
+            OsStr::new("docbake"),
+            OsStr::new("--no-cache"),
+            OsStr::new("translate"),
+            OsStr::new("--lang"),
+            OsStr::new("ru-RU"),
+            OsStr::new("--check"),
+        ];
+        args.extend_from_slice(options);
+        args.push(source.as_os_str());
+        args.push(target.as_os_str());
+        crate::run(crate::cli::Cli::try_parse_from(args).unwrap())
+    }
+
+    #[test]
+    fn check_report_lists_states_then_orphans_then_files_with_no_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = mixed_document(dir.path());
+
+        let (report, count) = check_of(&source, dir.path(), &dir.path().join("ru"), &[]).unwrap();
+
+        let root = dir.path().canonicalize().unwrap();
+        let en = root.join("en");
+        assert_eq!(
+            report,
+            format!(
+                "current {}\nstale {}\nmissing {}\nunmanaged {}\norphan {}\nno-target {}\n",
+                en.join("index.md").display(),
+                en.join("a.md").display(),
+                en.join("b.md").display(),
+                en.join("c.md").display(),
+                root.join("ru").join("removed.md").display(),
+                root.join("shared").join("legal.md").display(),
+            )
+        );
+        assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn check_with_a_missing_file_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let target = dir.path().join("ru");
+        write(
+            &target.join("index.md"),
+            &current(&fs::read_to_string(&source).unwrap()),
+        );
+
+        let err = run_check(&[], &source, &target).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            "translate --check: 1 file(s) need translation"
+        );
+    }
+
+    #[test]
+    fn check_with_a_stale_file_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let target = dir.path().join("ru");
+        write(
+            &target.join("index.md"),
+            &current(&fs::read_to_string(&source).unwrap()),
+        );
+        write(&target.join("a.md"), &managed(HASH));
+
+        let err = run_check(&[], &source, &target).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            "translate --check: 1 file(s) need translation"
+        );
+    }
+
+    #[test]
+    fn check_with_current_and_unmanaged_files_is_ok() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let target = dir.path().join("ru");
+        write(
+            &target.join("index.md"),
+            &current(&fs::read_to_string(&source).unwrap()),
+        );
+        write(&target.join("a.md"), "# A (ru)\n");
+
+        run_check(&[], &source, &target).unwrap();
+    }
+
+    #[test]
+    fn check_does_not_create_the_target_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let target = dir.path().join("out").join("ru");
+
+        let err = run_check(&[], &source, &target).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            "translate --check: 2 file(s) need translation"
+        );
+        assert!(!dir.path().join("out").exists());
+    }
+
+    #[test]
+    fn check_with_no_target_dir_reports_each_file_as_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = mixed_document(dir.path());
+        let target = dir.path().join("out").join("ru");
+
+        let walk = walk_to(&source, dir.path(), &target).unwrap();
+        let selected = state::select(&walk, &[]).unwrap();
+        let (report, count) = check(None, &walk, &selected).unwrap();
+
+        let root = dir.path().canonicalize().unwrap();
+        let en = root.join("en");
+        assert_eq!(
+            report,
+            format!(
+                "missing {}\nmissing {}\nmissing {}\nmissing {}\nno-target {}\n",
+                en.join("index.md").display(),
+                en.join("a.md").display(),
+                en.join("b.md").display(),
+                en.join("c.md").display(),
+                root.join("shared").join("legal.md").display(),
+            )
+        );
+        assert_eq!(count, 4);
+    }
+
+    #[test]
+    fn check_stops_at_a_source_value_that_is_not_valid() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let target = dir.path().join("ru");
+        write(
+            &target.join("index.md"),
+            "---\nsource: ../en/index.md\n---\n\n# Index\n",
+        );
+
+        let err = check_of(&source, dir.path(), &target, &[]).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "failed to read the front matter of {}",
+                target.canonicalize().unwrap().join("index.md").display()
+            )
+        );
+    }
+
+    #[test]
+    fn check_with_a_selected_file_outside_the_document_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let extra = dir.path().join("en").join("extra.md");
+        write(&extra, "# Extra\n");
+        let target = dir.path().join("ru");
+
+        let err =
+            run_check(&[OsStr::new("--file"), extra.as_os_str()], &source, &target).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "--file: {} is not a source file of the document",
+                extra.display()
+            )
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn check_stops_at_a_directory_that_cannot_be_read() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let target = dir.path().join("ru");
+        fs::create_dir_all(&target).unwrap();
+        let target = target.canonicalize().unwrap();
+        let locked = target.join("locked");
+        fs::create_dir(&locked).unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        if fs::read_dir(&locked).is_ok() {
+            // The process has access to all directories.
+            fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+            return;
+        }
+
+        let result = check_of(&source, dir.path(), &target, &[]);
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            format!("failed to read directory {}", locked.display())
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn check_with_a_target_dir_below_a_file_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        write(&dir.path().join("afile"), "text\n");
+        let target = dir.path().join("afile").join("ru");
+
+        let err = run_check(&[], &source, &target).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            format!("failed to resolve target dir {}", target.display())
+        );
+    }
+
+    #[test]
+    fn check_ignores_force() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let target = dir.path().join("ru");
+        write(
+            &target.join("index.md"),
+            &current(&fs::read_to_string(&source).unwrap()),
+        );
+        write(&target.join("a.md"), &current("# A\n"));
+
+        run_check(&[OsStr::new("--force")], &source, &target).unwrap();
+    }
+
+    #[test]
+    fn check_with_a_file_selection_ignores_the_state_of_other_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = mixed_document(dir.path());
+        let target = dir.path().join("ru");
+
+        run_check(
+            &[
+                OsStr::new("-b"),
+                dir.path().as_os_str(),
+                OsStr::new("--file"),
+                source.as_os_str(),
+            ],
+            &source,
+            &target,
+        )
+        .unwrap();
+        let (report, count) =
+            check_of(&source, dir.path(), &target, std::slice::from_ref(&source)).unwrap();
+
+        let root = dir.path().canonicalize().unwrap();
+        assert_eq!(
+            report,
+            format!(
+                "current {}\norphan {}\nno-target {}\n",
+                root.join("en").join("index.md").display(),
+                root.join("ru").join("removed.md").display(),
+                root.join("shared").join("legal.md").display(),
+            )
+        );
+        assert_eq!(count, 0);
     }
 }

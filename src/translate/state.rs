@@ -1,6 +1,7 @@
 //! Translation state of target files, file selection, and the orphan scan.
 
 use std::collections::HashSet;
+use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -34,6 +35,17 @@ impl State {
             State::Missing | State::Stale => true,
             State::Current | State::Unmanaged => force,
         }
+    }
+}
+
+impl fmt::Display for State {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            State::Missing => "missing",
+            State::Stale => "stale",
+            State::Current => "current",
+            State::Unmanaged => "unmanaged",
+        })
     }
 }
 

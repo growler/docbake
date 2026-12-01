@@ -326,7 +326,7 @@ pub enum Command {
         source_index: PathBuf,
 
         /// Directory for the translated files.
-        /// Created if it does not exist.
+        /// Created if it does not exist, except with --check.
         #[arg(value_name = "TARGET-DIR")]
         target_dir: PathBuf,
     },

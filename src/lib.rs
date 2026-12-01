@@ -175,6 +175,7 @@ pub fn run(cli: Cli) -> Result<()> {
             ref base,
             ref file,
             force,
+            check,
             ref source_index,
             ref target_dir,
             ..
@@ -187,6 +188,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 base: base.as_deref(),
                 file,
                 force,
+                check,
             },
         ),
         cli::Command::InitTheme { ref target } => {
