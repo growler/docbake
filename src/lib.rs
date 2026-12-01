@@ -17,6 +17,7 @@ pub(crate) mod grid_table;
 mod html;
 mod html_page;
 mod html_site;
+pub(crate) mod lang;
 mod logo;
 pub(crate) mod multiline_table;
 mod publish;
