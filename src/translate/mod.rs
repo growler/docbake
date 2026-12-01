@@ -4,6 +4,7 @@
 mod blob;
 #[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
 mod front_matter;
+mod state;
 
 use std::collections::HashSet;
 use std::fs;
@@ -22,6 +23,8 @@ pub(crate) struct Options<'a> {
     pub target_dir: &'a Path,
     pub lang: &'a str,
     pub base: Option<&'a Path>,
+    pub file: &'a [PathBuf],
+    pub force: bool,
 }
 
 /// Source files of the document and their target paths.
@@ -33,7 +36,6 @@ pub(crate) struct Walk {
 }
 
 /// A source file and its target path.
-#[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
 pub(crate) struct SourceFile {
     pub(crate) source: PathBuf,
     pub(crate) target: PathBuf,
@@ -53,8 +55,11 @@ impl SourceFile {
 ///
 /// Checks the source index, the base directory, and the language tag. Reads
 /// the include graph of the source index, creates the target directory, and
-/// computes the target path of each source file. Then returns the error
-/// `not implemented`.
+/// computes the target path of each source file. Selects the source files
+/// that `--file` names, or all source files when there is no `--file`
+/// option. Computes the state of the target file of each selected file, and
+/// applies `--force` to find the files that need translation. Scans the
+/// target directory for orphans. Then returns the error `not implemented`.
 pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
     let (source, base_dir) = crate::resolve_input_and_base(options.source_index, options.base)?;
     if !crate::lang::is_language_tag(options.lang) {
@@ -80,7 +85,11 @@ pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
             options.target_dir.display()
         )
     })?;
-    let _walk = walk(&graph, &source, &target_dir)?;
+    let walk = walk(&graph, &source, &target_dir)?;
+    for file in state::select(&walk, options.file)? {
+        let _translate = state::state(file)?.needs_translation(options.force);
+    }
+    let _orphans = state::orphans(&target_dir, &walk)?;
     bail!("not implemented")
 }
 
@@ -182,6 +191,8 @@ mod tests {
                 target_dir: &target,
                 lang: "ru_RU",
                 base: None,
+                file: &[],
+                force: false,
             },
         )
         .unwrap_err();
@@ -245,12 +256,12 @@ mod tests {
         assert!(!target.exists());
     }
 
-    fn write(path: &Path, text: &str) {
+    pub(super) fn write(path: &Path, text: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
 
-    fn walk_of(source: &Path, base: &Path, target: &Path) -> Result<Walk> {
+    pub(super) fn walk_of(source: &Path, base: &Path, target: &Path) -> Result<Walk> {
         let source = source.canonicalize().unwrap();
         let base = base.canonicalize().unwrap();
         fs::create_dir_all(target).unwrap();
@@ -516,6 +527,75 @@ mod tests {
         assert_overlap(&err);
     }
 
+    #[test]
+    fn run_checks_the_file_selection() {
+        let dir = tempfile::tempdir().unwrap();
+        let en = dir.path().join("en");
+        let source = en.join("index.md");
+        write(&source, "# Index\n");
+        let extra = en.join("extra.md");
+        write(&extra, "# Extra\n");
+        let target = dir.path().join("ru");
+        write(
+            &target.join("index.md"),
+            "---\nsource: ../en/index.md\n---\n\n# Index\n",
+        );
+
+        let cli = crate::cli::Cli::try_parse_from([
+            OsStr::new("docbake"),
+            OsStr::new("--no-cache"),
+            OsStr::new("translate"),
+            OsStr::new("--lang"),
+            OsStr::new("ru-RU"),
+            OsStr::new("--file"),
+            extra.as_os_str(),
+            source.as_os_str(),
+            target.as_os_str(),
+        ])
+        .unwrap();
+        let err = crate::run(cli).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "--file: {} is not a source file of the document",
+                extra.display()
+            )
+        );
+    }
+
+    #[test]
+    fn run_checks_the_state_of_target_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("en").join("index.md");
+        write(&source, "# Index\n");
+        let target = dir.path().join("ru");
+        write(
+            &target.join("index.md"),
+            "---\nsource: ../en/index.md\n---\n\n# Index\n",
+        );
+
+        let cli = crate::cli::Cli::try_parse_from([
+            OsStr::new("docbake"),
+            OsStr::new("--no-cache"),
+            OsStr::new("translate"),
+            OsStr::new("--lang"),
+            OsStr::new("ru-RU"),
+            source.as_os_str(),
+            target.as_os_str(),
+        ])
+        .unwrap();
+        let err = crate::run(cli).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "failed to read the front matter of {}",
+                target.canonicalize().unwrap().join("index.md").display()
+            )
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn symlink_to_a_file_outside_the_source_dir_has_no_target() {
@@ -556,6 +636,8 @@ mod tests {
                 target_dir: &target,
                 lang: "ru-RU",
                 base: None,
+                file: &[],
+                force: false,
             },
         );
 

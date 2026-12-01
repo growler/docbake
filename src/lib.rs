@@ -173,6 +173,8 @@ pub fn run(cli: Cli) -> Result<()> {
         cli::Command::Translate {
             ref lang,
             ref base,
+            ref file,
+            force,
             ref source_index,
             ref target_dir,
             ..
@@ -183,6 +185,8 @@ pub fn run(cli: Cli) -> Result<()> {
                 target_dir,
                 lang,
                 base: base.as_deref(),
+                file,
+                force,
             },
         ),
         cli::Command::InitTheme { ref target } => {
