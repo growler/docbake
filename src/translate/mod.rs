@@ -2,6 +2,8 @@
 
 #[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
 mod blob;
+#[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
+mod front_matter;
 
 use std::collections::HashSet;
 use std::fs;
