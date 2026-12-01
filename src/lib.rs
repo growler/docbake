@@ -176,12 +176,15 @@ pub fn run(cli: Cli) -> Result<()> {
             ref source_index,
             ref target_dir,
             ..
-        } => translate::run(translate::Options {
-            source_index,
-            target_dir,
-            lang,
-            base: base.as_deref(),
-        }),
+        } => translate::run(
+            &logger,
+            translate::Options {
+                source_index,
+                target_dir,
+                lang,
+                base: base.as_deref(),
+            },
+        ),
         cli::Command::InitTheme { ref target } => {
             theme.export_to(target)?;
             eprintln!("Theme '{}' exported to {}", theme.id(), target.display());
