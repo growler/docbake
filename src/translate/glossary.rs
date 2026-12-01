@@ -1,0 +1,1042 @@
+//! Glossary file: the terms of a document and their translations.
+
+use std::fs;
+use std::path::Path;
+
+use anyhow::{anyhow, bail, Context, Result};
+use serde_json::{Map as JsonMap, Value as JsonValue};
+
+use crate::graph::resolve::resolve_base_path;
+use crate::lang::is_language_tag;
+
+/// The content of a glossary file.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Glossary {
+    /// Text before the first entry, without the language blocks. Empty when
+    /// the file has no such text.
+    pub(crate) preamble: String,
+    /// Language blocks of the preamble, in file order.
+    pub(crate) preamble_blocks: Vec<Instructions>,
+    /// Entries, in file order.
+    pub(crate) entries: Vec<Entry>,
+}
+
+/// A language block of the preamble: instructions for one language.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Instructions {
+    /// Language tag as written, or `*` for all languages.
+    pub(crate) tag: String,
+    /// Lines of the block without the indent, joined with `\n`.
+    pub(crate) text: String,
+}
+
+/// An entry of the glossary: a source term and its translations.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Entry {
+    /// Forms of the source term, in heading order.
+    pub(crate) source_forms: Vec<String>,
+    /// Text between the heading and the first language block. Empty when
+    /// the entry has no such text.
+    pub(crate) note: String,
+    /// Language blocks, in file order.
+    pub(crate) blocks: Vec<Translations>,
+    /// True when the `*` block has a preferred or allowed form that is equal
+    /// to a source form.
+    pub(crate) do_not_translate: bool,
+}
+
+/// A language block of an entry: the translations for one language.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Translations {
+    /// Language tag as written, or `*` for all languages.
+    pub(crate) tag: String,
+    /// Preferred translation: the first line of the block.
+    pub(crate) preferred: String,
+    /// Allowed forms: the further lines that do not start with `!`.
+    pub(crate) allowed: Vec<String>,
+    /// Forbidden forms: the further lines that start with `!`, without the
+    /// `!`.
+    pub(crate) forbidden: Vec<String>,
+}
+
+/// Reads the glossary that the `glossary` key of `metadata` names.
+///
+/// Without the key, the result is `None`. A relative path resolves from
+/// `source_dir`. A path that starts with `/` resolves from `base_dir`.
+///
+/// A value that is not a string, an empty string, a path that does not
+/// exist, a path outside `base_dir`, a file that cannot be read, and a file
+/// that `parse` rejects are errors.
+pub(crate) fn load(
+    metadata: &JsonMap<String, JsonValue>,
+    base_dir: &Path,
+    source_dir: &Path,
+) -> Result<Option<Glossary>> {
+    let Some(value) = metadata.get("glossary") else {
+        return Ok(None);
+    };
+    let Some(value) = value.as_str().filter(|value| !value.is_empty()) else {
+        bail!("glossary: the value must be a path to a glossary file");
+    };
+    let path = resolve_base_path(base_dir, source_dir, value)
+        .with_context(|| format!("glossary: cannot use {value}"))?;
+    let text =
+        fs::read_to_string(&path).with_context(|| format!("failed to read {}", path.display()))?;
+    parse(&path, &text).map(Some)
+}
+
+/// Reads the text of a glossary file.
+///
+/// `path` is the path of the file. The function uses it only in error
+/// messages. An error message has the form `<path>:<line>: <message>`. The
+/// first line has the number 1.
+///
+/// The file has an optional preamble, then the entries. The preamble is
+/// text, then language blocks. An entry is a level 1 heading, an optional
+/// note, then one or more language blocks. The function reads the text line
+/// by line. The same rules apply to the lines in a Markdown code fence and
+/// in a YAML front matter block. The function ignores one byte order mark
+/// at the start of the text.
+///
+/// When no language block is open:
+///
+/// - A heading is a line that starts with one or more `#` characters, with
+///   no text or with a space after them. A level 1 heading starts an entry.
+///   The text after the `#` is split at ` | ` into the source forms.
+/// - A block header is a line that starts with `:`. The text after the `:`
+///   is the language tag, or `*` for all languages. The header opens a
+///   language block.
+/// - Each other line is text of the preamble or of the note.
+///
+/// When a language block is open:
+///
+/// - A blank line closes the block.
+/// - A line with no indent closes the block. Then the rules for a line
+///   outside a block apply to it.
+/// - Each other line is a block line. It starts with two spaces.
+///
+/// The lines of a preamble block are instruction text. The first line of an
+/// entry block is the preferred translation. A further line that starts
+/// with `!` is a forbidden form. Each other further line is an allowed
+/// form.
+///
+/// Errors:
+///
+/// - A heading has a level other than 1.
+/// - A level 1 heading has no source term, or one of its forms is empty or
+///   starts or ends with `|`.
+/// - A tag is not `*` and is not a valid language tag.
+/// - The preamble or an entry has two blocks with the same tag. The compare
+///   ignores ASCII letter case.
+/// - A block has no lines.
+/// - A block line has an indent other than two spaces.
+/// - The first line of an entry block starts with `!`.
+/// - A forbidden form is empty.
+/// - A text line comes after a language block of the preamble or of the
+///   same entry.
+/// - An entry has no language block.
+pub(crate) fn parse(path: &Path, text: &str) -> Result<Glossary> {
+    parse_lines(text).map_err(|(line, message)| anyhow!("{}:{line}: {message}", path.display()))
+}
+
+/// A parse error: the line number and the message.
+type LineError = (usize, String);
+
+/// A language block before the parser examines its lines.
+struct Block<'a> {
+    /// Language tag as written, or `*`.
+    tag: &'a str,
+    /// Line number of the block header.
+    header: usize,
+    /// Line number and text of each block line. The text has no indent.
+    lines: Vec<(usize, &'a str)>,
+}
+
+/// The state of the parser. A section is the preamble or one entry.
+struct Parser<'a> {
+    /// The preamble blocks and the entries that are complete.
+    glossary: Glossary,
+    /// The line number of the heading of the current entry, and the entry.
+    /// `None` in the preamble.
+    entry: Option<(usize, Entry)>,
+    /// Text lines of the current section.
+    text: Vec<&'a str>,
+    /// Tags of the language blocks of the current section.
+    tags: Vec<&'a str>,
+    /// The open language block.
+    block: Option<Block<'a>>,
+}
+
+/// Reads the text of a glossary file. See `parse` for the rules.
+fn parse_lines(text: &str) -> Result<Glossary, LineError> {
+    let mut parser = Parser {
+        glossary: Glossary {
+            preamble: String::new(),
+            preamble_blocks: Vec::new(),
+            entries: Vec::new(),
+        },
+        entry: None,
+        text: Vec::new(),
+        tags: Vec::new(),
+        block: None,
+    };
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    for (index, line) in text.lines().enumerate() {
+        parser.line(index + 1, line)?;
+    }
+    parser.finish_section()?;
+    Ok(parser.glossary)
+}
+
+impl<'a> Parser<'a> {
+    /// Reads the line `line` with the line number `number`.
+    fn line(&mut self, number: usize, line: &'a str) -> Result<(), LineError> {
+        let blank = line.trim().is_empty();
+        if let Some(block) = &mut self.block {
+            if !blank && line.starts_with([' ', '\t']) {
+                let Some(text) = line
+                    .strip_prefix("  ")
+                    .filter(|text| !text.starts_with(char::is_whitespace))
+                else {
+                    return Err((
+                        number,
+                        "the indent of a language block line must be two spaces".to_string(),
+                    ));
+                };
+                block.lines.push((number, text.trim_end()));
+                return Ok(());
+            }
+            self.close_block()?;
+        }
+        let rest = line.trim_start_matches('#');
+        let level = line.len() - rest.len();
+        if level > 0 && (rest.is_empty() || rest.starts_with(' ')) {
+            if level > 1 {
+                return Err((
+                    number,
+                    format!("entry heading must have level 1, found level {level}"),
+                ));
+            }
+            self.finish_section()?;
+            let entry = Entry {
+                source_forms: source_forms(number, rest)?,
+                note: String::new(),
+                blocks: Vec::new(),
+                do_not_translate: false,
+            };
+            self.entry = Some((number, entry));
+        } else if let Some(tag) = line.strip_prefix(':') {
+            let tag = tag.trim_end();
+            if tag != "*" && !is_language_tag(tag) {
+                return Err((number, format!("invalid language tag '{tag}'")));
+            }
+            if self
+                .tags
+                .iter()
+                .any(|other| other.eq_ignore_ascii_case(tag))
+            {
+                return Err((number, format!("duplicate language block '{tag}'")));
+            }
+            self.tags.push(tag);
+            self.block = Some(Block {
+                tag,
+                header: number,
+                lines: Vec::new(),
+            });
+        } else if self.tags.is_empty() {
+            self.text.push(line);
+        } else if !blank {
+            return Err((number, "text after a language block".to_string()));
+        }
+        Ok(())
+    }
+
+    /// Closes the open language block and adds it to the current section.
+    /// Does nothing when no block is open.
+    fn close_block(&mut self) -> Result<(), LineError> {
+        let Some(block) = self.block.take() else {
+            return Ok(());
+        };
+        let Some(&(first_number, first)) = block.lines.first() else {
+            return Err((
+                block.header,
+                format!("language block '{}' has no lines", block.tag),
+            ));
+        };
+        let tag = block.tag.to_string();
+        let Some((_, entry)) = &mut self.entry else {
+            let lines: Vec<&str> = block.lines.iter().map(|&(_, line)| line).collect();
+            self.glossary.preamble_blocks.push(Instructions {
+                tag,
+                text: lines.join("\n"),
+            });
+            return Ok(());
+        };
+        if first.starts_with('!') {
+            return Err((
+                first_number,
+                format!("the first line of language block '{tag}' is a forbidden form"),
+            ));
+        }
+        let mut translations = Translations {
+            tag,
+            preferred: first.to_string(),
+            allowed: Vec::new(),
+            forbidden: Vec::new(),
+        };
+        for &(number, line) in &block.lines[1..] {
+            match line.strip_prefix('!').map(str::trim) {
+                Some("") => return Err((number, "empty form".to_string())),
+                Some(form) => translations.forbidden.push(form.to_string()),
+                None => translations.allowed.push(line.to_string()),
+            }
+        }
+        entry.blocks.push(translations);
+        Ok(())
+    }
+
+    /// Finishes the current section at a level 1 heading or at the end of
+    /// the text.
+    ///
+    /// Closes the open language block. Stores the text of the section as
+    /// the preamble or as the note of the current entry. Adds the current
+    /// entry to the glossary.
+    fn finish_section(&mut self) -> Result<(), LineError> {
+        self.close_block()?;
+        let text = self.text.join("\n").trim().to_string();
+        self.text.clear();
+        self.tags.clear();
+        let Some((heading, mut entry)) = self.entry.take() else {
+            self.glossary.preamble = text;
+            return Ok(());
+        };
+        if entry.blocks.is_empty() {
+            return Err((heading, "entry has no language block".to_string()));
+        }
+        entry.note = text;
+        entry.do_not_translate = entry.blocks.iter().any(|block| {
+            block.tag == "*"
+                && (entry.source_forms.contains(&block.preferred)
+                    || block
+                        .allowed
+                        .iter()
+                        .any(|form| entry.source_forms.contains(form)))
+        });
+        self.glossary.entries.push(entry);
+        Ok(())
+    }
+}
+
+/// Returns the source forms of the entry heading on line `number`.
+///
+/// `text` is the heading line after the leading `#`. The function splits it
+/// at ` | ` and removes the whitespace around each form. A heading with no
+/// text, an empty form, and a form that starts or ends with `|` are errors.
+fn source_forms(number: usize, text: &str) -> Result<Vec<String>, LineError> {
+    let forms: Vec<String> = text
+        .split(" | ")
+        .map(|form| form.trim().to_string())
+        .collect();
+    if forms == [""] {
+        return Err((number, "empty source term".to_string()));
+    }
+    if forms
+        .iter()
+        .any(|form| form.is_empty() || form.starts_with('|') || form.ends_with('|'))
+    {
+        return Err((number, "empty form".to_string()));
+    }
+    Ok(forms)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use serde_json::json;
+
+    use super::super::tests::write;
+    use super::*;
+
+    /// Returns the glossary of `text`.
+    fn read(text: &str) -> Glossary {
+        parse(Path::new("glossary.txt"), text).unwrap()
+    }
+
+    /// Returns the message of the error that `text` gives.
+    fn error(text: &str) -> String {
+        parse(Path::new("glossary.txt"), text)
+            .unwrap_err()
+            .to_string()
+    }
+
+    /// Returns an entry block with only a preferred translation.
+    fn block(tag: &str, preferred: &str) -> Translations {
+        Translations {
+            tag: tag.to_string(),
+            preferred: preferred.to_string(),
+            allowed: Vec::new(),
+            forbidden: Vec::new(),
+        }
+    }
+
+    /// Returns an entry with no note that is not a do-not-translate entry.
+    fn entry(source_forms: &[&str], blocks: Vec<Translations>) -> Entry {
+        Entry {
+            source_forms: source_forms.iter().map(|form| form.to_string()).collect(),
+            note: String::new(),
+            blocks,
+            do_not_translate: false,
+        }
+    }
+
+    /// Returns a glossary with no preamble.
+    fn entries(entries: Vec<Entry>) -> Glossary {
+        Glossary {
+            preamble: String::new(),
+            preamble_blocks: Vec::new(),
+            entries,
+        }
+    }
+
+    #[test]
+    fn valid_file_gives_the_preamble_and_the_entries() {
+        let text = "Use formal address (вы). Keep product names in English.\n\
+                    \n\
+                    :ru-RU\n\
+                    \x20 Use the quotation marks « ».\n\
+                    \n\
+                    # include directive | include directives\n\
+                    \n\
+                    The `:::include` block that inserts another file.\n\
+                    \n\
+                    :ru-RU\n\
+                    \x20 директива включения\n\
+                    \x20 директивы включения\n\
+                    \x20 директиву включения\n\
+                    \x20 !инклюд\n\
+                    \n\
+                    # Docbake\n\
+                    \n\
+                    The product name.\n\
+                    \n\
+                    :*\n\
+                    \x20 Docbake\n";
+
+        let got = read(text);
+
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "Use formal address (вы). Keep product names in English.".to_string(),
+                preamble_blocks: vec![Instructions {
+                    tag: "ru-RU".to_string(),
+                    text: "Use the quotation marks « ».".to_string(),
+                }],
+                entries: vec![
+                    Entry {
+                        source_forms: vec![
+                            "include directive".to_string(),
+                            "include directives".to_string(),
+                        ],
+                        note: "The `:::include` block that inserts another file.".to_string(),
+                        blocks: vec![Translations {
+                            tag: "ru-RU".to_string(),
+                            preferred: "директива включения".to_string(),
+                            allowed: vec![
+                                "директивы включения".to_string(),
+                                "директиву включения".to_string(),
+                            ],
+                            forbidden: vec!["инклюд".to_string()],
+                        }],
+                        do_not_translate: false,
+                    },
+                    Entry {
+                        source_forms: vec!["Docbake".to_string()],
+                        note: "The product name.".to_string(),
+                        blocks: vec![block("*", "Docbake")],
+                        do_not_translate: true,
+                    },
+                ],
+            }
+        );
+    }
+
+    #[test]
+    fn empty_text_gives_an_empty_glossary() {
+        assert_eq!(read(""), entries(Vec::new()));
+    }
+
+    #[test]
+    fn byte_order_mark_at_the_start_is_ignored() {
+        let got = read("\u{feff}# term\n\nNote.\n\n:ru\n  x\n");
+
+        let mut expected = entry(&["term"], vec![block("ru", "x")]);
+        expected.note = "Note.".to_string();
+        assert_eq!(got, entries(vec![expected]));
+    }
+
+    #[test]
+    fn preamble_and_note_are_optional() {
+        let got = read("# term\n:ru\n  термин\n");
+
+        assert_eq!(
+            got,
+            entries(vec![entry(&["term"], vec![block("ru", "термин")])])
+        );
+    }
+
+    #[test]
+    fn note_keeps_its_paragraphs() {
+        let got = read("# term\n\nFirst paragraph.\n\nSecond paragraph.\n\n:ru\n  термин\n");
+
+        assert_eq!(got.entries[0].note, "First paragraph.\n\nSecond paragraph.");
+    }
+
+    #[test]
+    fn preamble_keeps_its_paragraphs() {
+        let got = read("First paragraph.\n\nSecond paragraph.\n\n# term\n:ru\n  термин\n");
+
+        assert_eq!(got.preamble, "First paragraph.\n\nSecond paragraph.");
+    }
+
+    #[test]
+    fn hash_without_a_space_after_it_is_text() {
+        for line in ["#term", "#\tterm"] {
+            let got = read(&format!("{line}\n\n# t\n\n{line}\n\n:ru\n  a\n"));
+
+            let mut expected = entry(&["t"], vec![block("ru", "a")]);
+            expected.note = line.to_string();
+            assert_eq!(
+                got,
+                Glossary {
+                    preamble: line.to_string(),
+                    preamble_blocks: Vec::new(),
+                    entries: vec![expected],
+                },
+                "{line:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn heading_and_block_header_with_an_indent_are_text() {
+        for line in [" # t", " :ru"] {
+            let got = read(&format!("Text.\n{line}\n\n# u\n:ru\n  a\n"));
+
+            assert_eq!(
+                got,
+                Glossary {
+                    preamble: format!("Text.\n{line}"),
+                    preamble_blocks: Vec::new(),
+                    entries: vec![entry(&["u"], vec![block("ru", "a")])],
+                },
+                "{line:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn entries_with_the_same_source_term_are_kept() {
+        let got = read(
+            "# key\n\nA part of a keyboard.\n\n:ru\n  клавиша\n\n\
+             # key\n\nA name in a mapping.\n\n:ru\n  ключ\n",
+        );
+
+        let mut first = entry(&["key"], vec![block("ru", "клавиша")]);
+        first.note = "A part of a keyboard.".to_string();
+        let mut second = entry(&["key"], vec![block("ru", "ключ")]);
+        second.note = "A name in a mapping.".to_string();
+        assert_eq!(got, entries(vec![first, second]));
+    }
+
+    #[test]
+    fn same_tag_in_two_entries_is_valid() {
+        let got = read("# table\n:ru-RU\n  таблица\n\n# list\n:ru-ru\n  список\n");
+
+        assert_eq!(
+            got,
+            entries(vec![
+                entry(&["table"], vec![block("ru-RU", "таблица")]),
+                entry(&["list"], vec![block("ru-ru", "список")]),
+            ])
+        );
+    }
+
+    #[test]
+    fn block_ends_at_a_blank_line_and_at_a_line_with_no_indent() {
+        let blocks = read("# t\n:ru\n  a\n:de\n  b\n\n:*\n  c\n");
+        let heading = read("# t\n:ru\n  a\n# u\n:de\n  b\n");
+
+        assert_eq!(
+            blocks,
+            entries(vec![entry(
+                &["t"],
+                vec![block("ru", "a"), block("de", "b"), block("*", "c")]
+            )])
+        );
+        assert_eq!(
+            heading,
+            entries(vec![
+                entry(&["t"], vec![block("ru", "a")]),
+                entry(&["u"], vec![block("de", "b")]),
+            ])
+        );
+    }
+
+    #[test]
+    fn line_with_only_whitespace_closes_a_block() {
+        let got = read("# t\n:ru\n  a\n   \n:de\n  b\n");
+
+        assert_eq!(
+            got,
+            entries(vec![entry(
+                &["t"],
+                vec![block("ru", "a"), block("de", "b")]
+            )])
+        );
+    }
+
+    #[test]
+    fn last_block_without_a_final_newline_is_kept() {
+        let got = read("# t\n:ru\n  a");
+
+        assert_eq!(got, entries(vec![entry(&["t"], vec![block("ru", "a")])]));
+    }
+
+    #[test]
+    fn whitespace_at_the_end_of_a_line_and_around_a_forbidden_form_is_removed() {
+        let got = read("# t\n:ru \t\n  a \t\n  b \t\n  ! x  \n");
+
+        assert_eq!(
+            got,
+            entries(vec![entry(
+                &["t"],
+                vec![Translations {
+                    tag: "ru".to_string(),
+                    preferred: "a".to_string(),
+                    allowed: vec!["b".to_string()],
+                    forbidden: vec!["x".to_string()],
+                }]
+            )])
+        );
+    }
+
+    #[test]
+    fn second_exclamation_mark_stays_in_the_forbidden_form() {
+        let got = read("# t\n:ru\n  a\n  !!x\n");
+
+        assert_eq!(got.entries[0].blocks[0].forbidden, ["!x"]);
+    }
+
+    #[test]
+    fn crlf_line_endings_are_read() {
+        let text = "Text.\r\n\r\n:ru\r\n  One.\r\n  Two.\r\n\r\n\
+                    # a | b\r\n\r\nNote.\r\n\r\nMore.\r\n\r\n:ru\r\n  x\r\n  y\r\n  !z\r\n";
+
+        let got = read(text);
+
+        assert_eq!(got, read(&text.replace("\r\n", "\n")));
+    }
+
+    #[test]
+    fn closing_hash_stays_in_the_source_term() {
+        let got = read("# C#\n:ru\n  Си шарп\n");
+
+        assert_eq!(got.entries[0].source_forms, ["C#"]);
+    }
+
+    #[test]
+    fn forms_are_split_at_a_spaced_bar_and_trimmed() {
+        for (heading, expected) in [
+            ("# a|b", vec!["a|b"]),
+            ("# a| b", vec!["a| b"]),
+            ("# a | b | c", vec!["a", "b", "c"]),
+            ("#   a  |  b  ", vec!["a", "b"]),
+            ("# a\t|\tb", vec!["a\t|\tb"]),
+        ] {
+            let got = read(&format!("{heading}\n:ru\n  x\n"));
+
+            assert_eq!(got.entries[0].source_forms, expected, "{heading:?}");
+        }
+    }
+
+    #[test]
+    fn preamble_block_can_start_with_an_exclamation_mark() {
+        let got = read(":ru\n  !Важно: пишите «вы».\n  Second line.\n");
+
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: String::new(),
+                preamble_blocks: vec![Instructions {
+                    tag: "ru".to_string(),
+                    text: "!Важно: пишите «вы».\nSecond line.".to_string(),
+                }],
+                entries: Vec::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn preamble_blocks_keep_the_file_order() {
+        let got = read(":ru\n  Use formal address.\n\n:*\n  Keep product names.\n");
+
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: String::new(),
+                preamble_blocks: vec![
+                    Instructions {
+                        tag: "ru".to_string(),
+                        text: "Use formal address.".to_string(),
+                    },
+                    Instructions {
+                        tag: "*".to_string(),
+                        text: "Keep product names.".to_string(),
+                    },
+                ],
+                entries: Vec::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn entry_is_do_not_translate_only_when_the_all_languages_block_has_a_source_form() {
+        for (text, expected) in [
+            ("# Docbake | Docbakes\n:*\n  docbake\n  Docbakes\n", true),
+            ("# Docbake\n:*\n  The Docbake tool\n", false),
+            ("# Docbake\n:ru\n  Docbake\n", false),
+            ("# Docbake\n:*\n  The Docbake tool\n  !Docbake\n", false),
+            ("# X\n:*\n  x\n", false),
+        ] {
+            let got = read(text);
+
+            assert_eq!(got.entries[0].do_not_translate, expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn heading_of_another_level_is_an_error() {
+        for (text, expected) in [
+            (
+                "## term\n:ru\n  термин\n",
+                "glossary.txt:1: entry heading must have level 1, found level 2",
+            ),
+            (
+                "# term\n:ru\n  термин\n\n### term\n",
+                "glossary.txt:5: entry heading must have level 1, found level 3",
+            ),
+            (
+                "# t\n:ru\n  a\n## u\n",
+                "glossary.txt:4: entry heading must have level 1, found level 2",
+            ),
+        ] {
+            assert_eq!(error(text), expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn invalid_language_tag_is_an_error() {
+        for header in [":ru_RU", ":", ":ru-RU text", ":**", ": ru"] {
+            let message = error(&format!("# t\n{header}\n  a\n"));
+
+            assert_eq!(
+                message,
+                format!("glossary.txt:2: invalid language tag '{}'", &header[1..]),
+                "{header:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_language_tag_in_the_preamble_is_an_error() {
+        let message = error("Text.\n\n:ru_RU\n  a\n");
+
+        assert_eq!(message, "glossary.txt:3: invalid language tag 'ru_RU'");
+    }
+
+    #[test]
+    fn language_block_without_lines_is_an_error() {
+        for (text, line) in [
+            ("# t\n:ru", 2),
+            ("# t\n:ru\n\n:de\n  a\n", 2),
+            ("# t\n:ru\n  \n", 2),
+            ("# t\n:ru\n# next\n:ru\n  a\n", 2),
+            ("Text.\n\n:ru\n\n# t\n:ru\n  a\n", 3),
+        ] {
+            assert_eq!(
+                error(text),
+                format!("glossary.txt:{line}: language block 'ru' has no lines"),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn first_line_that_is_forbidden_is_an_error() {
+        let message = error("# t\n:ru\n  !плохо\n");
+
+        assert_eq!(
+            message,
+            "glossary.txt:3: the first line of language block 'ru' is a forbidden form"
+        );
+    }
+
+    #[test]
+    fn two_blocks_with_the_same_tag_are_an_error() {
+        for (text, expected) in [
+            (
+                "# t\n:ru\n  a\n:ru\n  b\n",
+                "glossary.txt:4: duplicate language block 'ru'",
+            ),
+            (
+                "# t\n:ru-RU\n  a\n\n:ru-ru\n  b\n",
+                "glossary.txt:5: duplicate language block 'ru-ru'",
+            ),
+            (
+                ":ru\n  a\n:ru\n  b\n",
+                "glossary.txt:3: duplicate language block 'ru'",
+            ),
+            (
+                "# t\n:*\n  a\n:*\n  b\n",
+                "glossary.txt:4: duplicate language block '*'",
+            ),
+        ] {
+            assert_eq!(error(text), expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn indent_other_than_two_spaces_is_an_error() {
+        for indent in [" ", "   ", "    ", "\t", "  \t"] {
+            let message = error(&format!("# t\n:ru\n  a\n{indent}b\n"));
+
+            assert_eq!(
+                message, "glossary.txt:4: the indent of a language block line must be two spaces",
+                "{indent:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn text_after_a_language_block_is_an_error() {
+        for (text, line) in [
+            ("# t\n:ru\n  a\ntext\n", 4),
+            ("# t\n:ru\n  a\n\n  b\n", 5),
+            ("# t\n:ru\n  a\n  \n  b\n", 5),
+            ("Text.\n\n:ru\n  a\n\nMore text.\n", 6),
+        ] {
+            assert_eq!(
+                error(text),
+                format!("glossary.txt:{line}: text after a language block"),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn empty_source_term_is_an_error() {
+        for heading in ["#", "# "] {
+            let message = error(&format!("{heading}\n:ru\n  a\n"));
+
+            assert_eq!(message, "glossary.txt:1: empty source term", "{heading:?}");
+        }
+    }
+
+    #[test]
+    fn empty_form_is_an_error() {
+        for (text, line) in [
+            ("# a |  | b\n:ru\n  a\n", 1),
+            ("# a | \n:ru\n  a\n", 1),
+            ("# | \n:ru\n  a\n", 1),
+            ("# a | | b\n:ru\n  a\n", 1),
+            ("# a |\n:ru\n  a\n", 1),
+            ("# t\n:ru\n  a\n  !\n", 4),
+        ] {
+            assert_eq!(
+                error(text),
+                format!("glossary.txt:{line}: empty form"),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn entry_without_a_language_block_is_an_error() {
+        for text in ["# term\n\nNote.\n", "# term\n\nNote.\n\n# next\n:ru\n  a\n"] {
+            assert_eq!(
+                error(text),
+                "glossary.txt:1: entry has no language block",
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn heading_line_in_a_code_fence_starts_an_entry() {
+        let text = "Text.\n\n# term\n\n```sh\n# comment\n```\n\n:ru\n  термин\n";
+
+        let message = error(text);
+
+        assert_eq!(message, "glossary.txt:3: entry has no language block");
+    }
+
+    /// Returns a temporary directory and its canonical path.
+    fn base_dir() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        (dir, base)
+    }
+
+    /// Returns metadata with the value `value` in the `glossary` key.
+    fn metadata(value: JsonValue) -> JsonMap<String, JsonValue> {
+        let mut metadata = JsonMap::new();
+        metadata.insert("glossary".to_string(), value);
+        metadata
+    }
+
+    #[test]
+    fn no_glossary_key_gives_none() {
+        let (_dir, base) = base_dir();
+
+        let got = load(&JsonMap::new(), &base, &base.join("en")).unwrap();
+
+        assert_eq!(got, None);
+    }
+
+    #[test]
+    fn relative_path_resolves_from_the_source_dir() {
+        let (_dir, base) = base_dir();
+        write(
+            &base.join("en").join("glossary.txt"),
+            "# term\n:ru\n  термин\n",
+        );
+
+        let got = load(&metadata(json!("glossary.txt")), &base, &base.join("en")).unwrap();
+
+        assert_eq!(
+            got,
+            Some(entries(vec![entry(&["term"], vec![block("ru", "термин")])]))
+        );
+    }
+
+    #[test]
+    fn path_with_a_leading_slash_resolves_from_the_base_dir() {
+        let (_dir, base) = base_dir();
+        write(
+            &base.join("shared").join("glossary.txt"),
+            "# term\n:ru\n  термин\n",
+        );
+
+        let got = load(
+            &metadata(json!("/shared/glossary.txt")),
+            &base,
+            &base.join("en"),
+        )
+        .unwrap();
+
+        assert_eq!(
+            got,
+            Some(entries(vec![entry(&["term"], vec![block("ru", "термин")])]))
+        );
+    }
+
+    #[test]
+    fn missing_file_is_an_error() {
+        let (_dir, base) = base_dir();
+        fs::create_dir_all(base.join("en")).unwrap();
+
+        let err = load(&metadata(json!("missing.txt")), &base, &base.join("en")).unwrap_err();
+
+        assert_eq!(err.to_string(), "glossary: cannot use missing.txt");
+    }
+
+    #[test]
+    fn value_that_is_not_a_path_is_an_error() {
+        let (_dir, base) = base_dir();
+
+        for value in [json!(""), json!(null), json!(1), json!(["a.md"])] {
+            let err = load(&metadata(value.clone()), &base, &base.join("en")).unwrap_err();
+
+            assert_eq!(
+                err.to_string(),
+                "glossary: the value must be a path to a glossary file",
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn path_outside_the_base_dir_is_an_error() {
+        let (_dir, parent) = base_dir();
+        let base = parent.join("root");
+        fs::create_dir_all(base.join("en")).unwrap();
+        write(&parent.join("glossary.txt"), "# term\n:ru\n  термин\n");
+
+        let err = load(
+            &metadata(json!("../../glossary.txt")),
+            &base,
+            &base.join("en"),
+        )
+        .unwrap_err();
+
+        assert_eq!(err.to_string(), "glossary: cannot use ../../glossary.txt");
+        assert!(
+            format!("{err:#}").contains("escapes the project root"),
+            "{err:#}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn link_to_a_file_outside_the_base_dir_is_an_error() {
+        let (_dir, parent) = base_dir();
+        let base = parent.join("root");
+        fs::create_dir_all(base.join("en")).unwrap();
+        write(&parent.join("glossary.txt"), "# term\n:ru\n  термин\n");
+        std::os::unix::fs::symlink(
+            parent.join("glossary.txt"),
+            base.join("en").join("glossary.txt"),
+        )
+        .unwrap();
+
+        let err = load(&metadata(json!("glossary.txt")), &base, &base.join("en")).unwrap_err();
+
+        assert!(
+            format!("{err:#}").contains("escapes the project root"),
+            "{err:#}"
+        );
+    }
+
+    #[test]
+    fn path_to_a_directory_is_an_error() {
+        let (_dir, base) = base_dir();
+        let path = base.join("en").join("sub");
+        fs::create_dir_all(&path).unwrap();
+
+        let err = load(&metadata(json!("sub")), &base, &base.join("en")).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            format!("failed to read {}", path.display())
+        );
+    }
+
+    #[test]
+    fn parse_error_names_the_file_and_the_line() {
+        let (_dir, base) = base_dir();
+        let path = base.join("en").join("glossary.txt");
+        write(&path, "Text.\n\n## term\n");
+
+        let err = load(&metadata(json!("glossary.txt")), &base, &base.join("en")).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "{}:3: entry heading must have level 1, found level 2",
+                path.display()
+            )
+        );
+    }
+}
