@@ -43,9 +43,9 @@ pub(crate) struct Api {
     /// The API key. `None` when the entry has no `api-key` key or the value
     /// is null.
     pub(crate) api_key: Option<String>,
-    /// The sampling temperature. The default is 0.
-    #[serde(default)]
-    pub(crate) temperature: f64,
+    /// The sampling temperature. `None` when the entry has no `temperature`
+    /// key or the value is null.
+    pub(crate) temperature: Option<f64>,
     /// The maximum number of model responses for one file. The default is
     /// 60.
     #[serde(default = "default_max_turns")]
@@ -548,7 +548,7 @@ translators:
             endpoint: endpoint.to_string(),
             model: model.to_string(),
             api_key: None,
-            temperature: 0.0,
+            temperature: None,
             max_turns: 60,
             timeout: 300,
             headers: BTreeMap::new(),
@@ -563,7 +563,7 @@ translators:
                 endpoint: "https://api.openai.com/v1".to_string(),
                 model: "gpt-5".to_string(),
                 api_key: Some("$(gpg --quiet --decrypt ~/.secrets/openai.gpg)".to_string()),
-                temperature: 0.2,
+                temperature: Some(0.2),
                 max_turns: 60,
                 timeout: 300,
                 headers: BTreeMap::from([(
@@ -578,7 +578,7 @@ translators:
                 endpoint: "http://localhost:11434/v1".to_string(),
                 model: "qwen3:32b".to_string(),
                 api_key: Some("$OLLAMA_KEY".to_string()),
-                temperature: 0.0,
+                temperature: None,
                 max_turns: 60,
                 timeout: 300,
                 headers: BTreeMap::new(),
@@ -656,7 +656,7 @@ translators:
                 endpoint: "e".to_string(),
                 model: "m".to_string(),
                 api_key: None,
-                temperature: 0.0,
+                temperature: None,
                 max_turns: 60,
                 timeout: 300,
                 headers: BTreeMap::new(),
@@ -704,7 +704,7 @@ translators:
                 endpoint: "e".to_string(),
                 model: "m".to_string(),
                 api_key: Some("k".to_string()),
-                temperature: 1.5,
+                temperature: Some(1.5),
                 max_turns: 7,
                 timeout: 20,
                 headers: BTreeMap::from([("X-A".to_string(), "b".to_string())]),
@@ -721,7 +721,7 @@ translators:
 
     #[test]
     fn integer_temperature_loads_as_a_float() {
-        for (value, want) in [("0", 0.0), ("1", 1.0)] {
+        for (value, want) in [("0", Some(0.0)), ("1", Some(1.0))] {
             let text = format!(
                 "translators:\n  a: {{type: api, endpoint: e, model: m, temperature: {value}}}\n"
             );
@@ -731,6 +731,29 @@ translators:
             };
 
             assert_eq!(api.temperature, want);
+        }
+    }
+
+    #[test]
+    fn temperature_is_none_with_no_key_or_null_and_some_with_a_value() {
+        for (entry, want) in [
+            ("{type: api, endpoint: e, model: m}", None),
+            (
+                "{type: api, endpoint: e, model: m, temperature: null}",
+                None,
+            ),
+            (
+                "{type: api, endpoint: e, model: m, temperature: 0.7}",
+                Some(0.7),
+            ),
+        ] {
+            let text = format!("translators:\n  a: {entry}\n");
+
+            let Translator::Api(api) = parse_text(&text, Some("a")).unwrap() else {
+                panic!("not an api translator");
+            };
+
+            assert_eq!(api.temperature, want, "{entry}");
         }
     }
 
@@ -1360,7 +1383,7 @@ translators:
             endpoint: "$E".to_string(),
             model: "$M".to_string(),
             api_key: Some("$K".to_string()),
-            temperature: 0.2,
+            temperature: Some(0.2),
             max_turns: 7,
             timeout: 20,
             headers: BTreeMap::from([("X-$K".to_string(), "$H".to_string())]),
@@ -1374,7 +1397,7 @@ translators:
                 endpoint: "https://api.example.com/v1".to_string(),
                 model: "model-1".to_string(),
                 api_key: Some("key-1".to_string()),
-                temperature: 0.2,
+                temperature: Some(0.2),
                 max_turns: 7,
                 timeout: 20,
                 headers: BTreeMap::from([("X-$K".to_string(), "project-1".to_string())]),
