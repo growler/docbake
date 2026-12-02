@@ -47,6 +47,12 @@ const DIAGRAM_CODE_BLOCK_LANGUAGES: &[(&str, DiagramType)] = &[
     ("d2", DiagramType::D2),
 ];
 
+/// Returns the fenced code block languages that docbake renders as
+/// diagrams, in table order.
+pub(crate) fn diagram_code_block_languages() -> impl Iterator<Item = &'static str> {
+    DIAGRAM_CODE_BLOCK_LANGUAGES.iter().map(|(name, _)| *name)
+}
+
 /// Returns the diagram type for the language of a fenced code block, or
 /// `None` if docbake does not render that language as a diagram. The match
 /// is exact and case-sensitive.

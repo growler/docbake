@@ -372,6 +372,15 @@ fn diagram_type_for_language_ignores_other_languages() {
 }
 
 #[test]
+fn diagram_code_block_languages_lists_the_table() {
+    let languages: Vec<&str> = diagram_code_block_languages().collect();
+    assert_eq!(languages, ["mermaid", "plantuml", "typst", "d2"]);
+    for language in languages {
+        assert!(diagram_type_for_language(language).is_some(), "{language}");
+    }
+}
+
+#[test]
 fn diagram_type_for_language_agrees_with_parser() {
     let languages = [
         "mermaid", "plantuml", "typst", "d2", "Mermaid", "PLANTUML", "Typst", "D2", "puml", "mmd",

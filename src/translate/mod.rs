@@ -9,6 +9,8 @@ mod front_matter;
 #[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
 mod glossary;
 mod state;
+#[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
+mod task;
 
 use std::collections::HashSet;
 use std::fs;
