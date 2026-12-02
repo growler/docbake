@@ -4,7 +4,9 @@
 //! the inline code, the link and image targets, the fenced divs, the tables,
 //! and the captions of the two files. Each difference gives a finding. The
 //! linked file check finds the relative links of the source file that do not
-//! resolve from the target file.
+//! resolve from the target file. The preservation check finds the target
+//! blocks that a translator run changed or removed when their source blocks
+//! did not change.
 
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -343,6 +345,152 @@ fn apply_path(dir: &Path, path: &str) -> Option<PathBuf> {
         }
     }
     Some(result)
+}
+
+/// Finds the target blocks that a translator run changed or removed when
+/// their source blocks did not change.
+///
+/// `baseline` is the source text at the last translation, `source` is the
+/// current source text, `before` is the target text before the first
+/// translator run, and `target` is the target after the run. The check runs
+/// only when `baseline` and `before` have the same number of top-level
+/// blocks. Else it gives no findings.
+///
+/// The function aligns the blocks of `baseline` with the blocks of `source`.
+/// For each pair of equal blocks, the block of `before` at the baseline
+/// position is an expected block. The function then aligns the expected
+/// blocks with the blocks of `target`. Each expected block that has no equal
+/// block in `target`, in the same order, gives one error with the text of
+/// the block before the run. The line of the finding is a line of `target`.
+/// When `target` and `source` have the same number of blocks, it is the
+/// line of the target block at the position of the source block. Else it is
+/// the line of the first target block after the expected blocks that were
+/// found before it, or the last line of `target`.
+pub(crate) fn preservation(
+    baseline: &str,
+    source: &str,
+    before: &str,
+    target: FileText<'_>,
+) -> Vec<Finding> {
+    let baseline = blocks(baseline);
+    let before = blocks(before);
+    if baseline.len() != before.len() {
+        return Vec::new();
+    }
+    let source = blocks(source);
+    // Each expected block of `before` with the index of its source block.
+    let expected: Vec<(&Block, usize)> =
+        capture_diff_slices(Algorithm::Myers, &keys(&baseline), &keys(&source))
+            .iter()
+            .map(|op| op.as_tag_tuple())
+            .filter(|(tag, _, _)| *tag == DiffTag::Equal)
+            .flat_map(|(_, old, new)| old.zip(new))
+            .map(|(old, new)| (&before[old], new))
+            .collect();
+    let expected_keys: Vec<&str> = expected.iter().map(|(block, _)| &*block.key).collect();
+    let after = blocks(target.text);
+    let same_count = after.len() == source.len();
+    let last_line = target.text.lines().count().max(1);
+    let mut findings = Vec::new();
+    for op in capture_diff_slices(Algorithm::Myers, &expected_keys, &keys(&after)) {
+        let (tag, old, new) = op.as_tag_tuple();
+        if tag == DiffTag::Equal {
+            continue;
+        }
+        for &(block, index) in &expected[old] {
+            let line = if same_count {
+                after[index].line
+            } else {
+                after.get(new.start).map_or(last_line, |block| block.line)
+            };
+            let message = format!(
+                "the target block of the source block at line {} is changed or missing, \
+                 but the source block did not change. Restore the block near this line \
+                 with its text before the run:",
+                source[index].line
+            );
+            findings.push(Finding {
+                text: block.text.clone(),
+                ..error(target.path, line, message)
+            });
+        }
+    }
+    findings
+}
+
+/// A top-level block of a file.
+struct Block {
+    /// The 1-based line where the block starts.
+    line: usize,
+    /// The lines of the block, without the trailing blank lines and the
+    /// final line break.
+    text: String,
+    /// `text` with each `\r\n` as `\n`.
+    key: String,
+}
+
+/// Returns the top-level blocks of the Markdown file `text`.
+///
+/// A top-level block is a child of the document node. Its first line is the
+/// line of the smallest position in the node and the nodes under it. Its
+/// text is the lines from its first line to the line before the next block,
+/// without the trailing blank lines and the final line break. The lines
+/// before the first block, the front matter included, belong to no block.
+///
+/// A caption with no text before its block has no position. Its line belongs
+/// to the block before it, or to no block when it is before the first block.
+/// When the source adds text to such a caption, the block before it and the
+/// captioned block both change, so the check expects fewer blocks.
+fn blocks(text: &str) -> Vec<Block> {
+    let (source, arena, doc_ref) = parse(text);
+    let starts: Vec<usize> = arena[doc_ref]
+        .children(&arena)
+        .filter_map(|child| min_position(&arena, child))
+        .map(|position| source[..position].rfind('\n').map_or(0, |index| index + 1))
+        .collect();
+    let ends = starts.iter().skip(1).copied().chain([source.len()]);
+    starts
+        .iter()
+        .zip(ends)
+        .map(|(&start, end)| {
+            let text = trim_blank_lines(&source[start..end]).to_string();
+            Block {
+                line: byte_offset_to_line(&source, start),
+                // An editor or an agent can write the file again with other
+                // line ends. The baseline is the exact bytes that were
+                // stored, so the line ends are the only normalization.
+                key: text.replace("\r\n", "\n"),
+                text,
+            }
+        })
+        .collect()
+}
+
+/// Returns the keys of `blocks`.
+fn keys(blocks: &[Block]) -> Vec<&str> {
+    blocks.iter().map(|block| &*block.key).collect()
+}
+
+/// Returns the smallest position of `node_ref` and of the nodes under it.
+fn min_position(arena: &Arena, node_ref: NodeRef) -> Option<usize> {
+    arena[node_ref]
+        .children(arena)
+        .filter_map(|child| min_position(arena, child))
+        .chain(arena[node_ref].pos())
+        .min()
+}
+
+/// Returns `text` without its trailing blank lines and its final line
+/// break.
+///
+/// A blank line has only spaces and tabs. The spaces and tabs at the end of
+/// the last line that is not blank stay in the text.
+fn trim_blank_lines(text: &str) -> &str {
+    let content = text.trim_end_matches([' ', '\t', '\r', '\n']).len();
+    let end = text[content..]
+        .find('\n')
+        .map_or(text.len(), |index| content + index);
+    text[..end].strip_suffix('\r').unwrap_or(&text[..end])
 }
 
 /// Returns an error finding.
@@ -2034,6 +2182,395 @@ Text.
             repair_message(&findings),
             "The checks found these problems:\n\n\
              1. doc/ru/a.md:3: level 2 heading is not in the source\n\n\
+             Fix only these problems. Do not change other text.\n"
+        );
+    }
+
+    fn preserve(baseline: &str, source: &str, before: &str, after: &str) -> Vec<String> {
+        preservation(
+            baseline,
+            source,
+            before,
+            FileText {
+                path: TARGET,
+                text: after,
+            },
+        )
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+    }
+
+    fn changed_block(line: usize, source_line: usize, text: &str) -> String {
+        format!(
+            "doc/ru/a.md:{line}: the target block of the source block at line {source_line} \
+             is changed or missing, but the source block did not change. Restore the block \
+             near this line with its text before the run:\n{text}"
+        )
+    }
+
+    const BLOCKS: &str = "\
+---
+title: Guide
+---
+
+Intro paragraph.
+
+```sh
+make
+```
+
+::: note
+Text in a div.
+:::
+
+> Quote line one.
+> Quote line two.
+
+| A | B |
+|---|---|
+| 1 | 2 |
+
++---+---+
+| A | B |
++===+===+
+| 1 | 2 |
++---+---+
+
+-----------
+A      B
+------ ----
+1      2
+-----------
+
+Setext heading
+==============
+
+<div>
+html
+</div>
+
+Text with a note.[^1]
+
+[^1]: The note.
+
+- item one
+- item two
+
+1. loose one
+
+2. loose two
+
+***
+
+See [the site][ref].
+
+[ref]: https://example.com
+
+[a]: https://example.com/a
+[b]: https://example.com/b
+
+Table: Caption before.
+
+| C | D |
+|---|---|
+| 3 | 4 |
+
+| E | F |
+|---|---|
+| 5 | 6 |
+
+Table: Caption after.
+
+Paragraph before a caption with no text.
+
+Table: {#tbl-a}
+
+| G |
+|---|
+| 7 |
+
+Last block.";
+
+    #[test]
+    fn blocks_start_at_their_first_lines() {
+        let blocks = blocks(BLOCKS);
+        let lines: Vec<(usize, &str)> = blocks
+            .iter()
+            .map(|block| (block.line, block.text.as_str()))
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                (5, "Intro paragraph."),
+                (7, "```sh\nmake\n```"),
+                (11, "::: note\nText in a div.\n:::"),
+                (15, "> Quote line one.\n> Quote line two."),
+                (18, "| A | B |\n|---|---|\n| 1 | 2 |"),
+                (22, "+---+---+\n| A | B |\n+===+===+\n| 1 | 2 |\n+---+---+"),
+                (
+                    28,
+                    "-----------\nA      B\n------ ----\n1      2\n-----------"
+                ),
+                (34, "Setext heading\n=============="),
+                (37, "<div>\nhtml\n</div>"),
+                (41, "Text with a note.[^1]"),
+                (43, "[^1]: The note."),
+                (45, "- item one\n- item two"),
+                (48, "1. loose one\n\n2. loose two"),
+                (52, "***"),
+                (54, "See [the site][ref]."),
+                (56, "[ref]: https://example.com"),
+                (58, "[a]: https://example.com/a"),
+                (59, "[b]: https://example.com/b"),
+                (
+                    61,
+                    "Table: Caption before.\n\n| C | D |\n|---|---|\n| 3 | 4 |"
+                ),
+                (
+                    67,
+                    "| E | F |\n|---|---|\n| 5 | 6 |\n\nTable: Caption after."
+                ),
+                (
+                    73,
+                    "Paragraph before a caption with no text.\n\nTable: {#tbl-a}"
+                ),
+                (77, "| G |\n|---|\n| 7 |"),
+                (81, "Last block."),
+            ]
+        );
+    }
+
+    #[test]
+    fn caption_with_no_text_before_the_first_block_is_in_no_block() {
+        let blocks = blocks("Table: {#tbl-a}\n\n| G |\n|---|\n| 7 |\n");
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].line, 3);
+        assert_eq!(blocks[0].text, "| G |\n|---|\n| 7 |");
+    }
+
+    #[test]
+    fn changed_source_block_gives_no_findings() {
+        assert_eq!(
+            preserve(
+                "A.\n\nB.\n\nC.\n",
+                "A.\n\nB2.\n\nC.\n",
+                "a.\n\nb.\n\nc.\n",
+                "a.\n\nb2.\n\nc.\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn unchanged_block_that_the_translator_changed_gives_a_finding() {
+        assert_eq!(
+            preserve(
+                "A.\n\nB.\n\nC.\n",
+                "A.\n\nB2.\n\nC.\n",
+                "a.\n\nb.\n\nc.\n",
+                "a2.\n\nb2.\n\nc.\n"
+            ),
+            [
+                "doc/ru/a.md:1: the target block of the source block at line 1 is changed or \
+                 missing, but the source block did not change. Restore the block near this \
+                 line with its text before the run:\na."
+            ]
+        );
+    }
+
+    #[test]
+    fn different_block_count_before_the_run_gives_no_findings() {
+        assert_eq!(
+            preserve(
+                "A.\n\nB.\n\nC.\n",
+                "A.\n\nB.\n\nC2.\n",
+                "a.\n\nb.\n",
+                "x.\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn removed_unchanged_block_at_the_end_is_at_the_last_target_line() {
+        assert_eq!(
+            preserve(
+                "A\nline.\n\nB.\n\nC.\n",
+                "A\nline.\n\nB.\n\nC2.\n",
+                "a\nline.\n\nb.\n\nc.\n",
+                "n.\n\na\nline.\n"
+            ),
+            [changed_block(4, 4, "b.")]
+        );
+    }
+
+    #[test]
+    fn removed_unchanged_block_in_an_empty_target_is_at_line_1() {
+        assert_eq!(
+            preserve("A.\n\nB.\n", "A.\n\nB2.\n", "a.\n\nb.\n", ""),
+            [changed_block(1, 1, "a.")]
+        );
+    }
+
+    #[test]
+    fn inserted_source_block_moves_the_source_line() {
+        let baseline = "A.\n\nB.\n";
+        let source = "N.\nN.\n\nA.\n\nB2.\n";
+        let before = "a.\n\nb.\n";
+        assert_eq!(
+            preserve(baseline, source, before, "n.\n\na.\n\nb2.\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            preserve(baseline, source, before, "n.\n\na2.\n\nb2.\n"),
+            [changed_block(3, 4, "a.")]
+        );
+    }
+
+    #[test]
+    fn split_changed_paragraph_gives_no_findings_for_later_blocks() {
+        let baseline = "A.\n\nB.\n\nC.\n";
+        let source = "A.\n\nB2.\n\nC.\n";
+        let before = "a.\n\nb.\n\nc.\n";
+        assert_eq!(
+            preserve(baseline, source, before, "a.\n\nb2.\n\nb3.\n\nc.\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            preserve(baseline, source, before, "a.\n\nb2.\n\nb3.\n\nc2.\n"),
+            [changed_block(3, 5, "c.")]
+        );
+    }
+
+    #[test]
+    fn moved_blocks_give_no_findings() {
+        let baseline = "P.\n\nQ.\n";
+        let before = "p.\n\nq.\n";
+        let after = "q.\n\np.\n";
+        assert_eq!(
+            preserve(baseline, "Q.\n\nP2.\n", before, after),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            preserve(baseline, "Q2.\n\nP.\n", before, after),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn equal_blocks_in_the_target_give_no_findings() {
+        assert_eq!(
+            preserve(
+                "A.\n\n***\n\nB.\n\n***\n\nC.\n",
+                "A.\n\n***\n\nB2.\n\n***\n\nC.\n",
+                "a.\n\n***\n\nb.\n\n***\n\nc.\n",
+                "a.\n\n***\n\nb2.\n\n***\n\n***\n\nc.\n"
+            ),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            preserve(
+                "A.\n\nX.\n\nB.\n\nX.\n",
+                "A.\n\nX.\n\nB2.\n\nX.\n",
+                "a.\n\nx.\n\nb.\n\nx.\n",
+                "a.\n\nx.\n\nx.\n\nb2.\n\nx.\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn line_with_the_same_block_count_is_the_line_of_the_unchanged_block() {
+        assert_eq!(
+            preserve(
+                "A.\n\nB.\n\nC.\n",
+                "A.\n\nB2.\n\nC.\n",
+                "a.\n\nb.\n\nc.\n",
+                "a.\n\nb2.\n\nc2.\n"
+            ),
+            [changed_block(5, 5, "c.")]
+        );
+    }
+
+    #[test]
+    fn line_after_front_matter_of_another_length_is_the_file_line() {
+        assert_eq!(
+            preserve(
+                "---\ntitle: Guide\n---\n\nA.\n\nB.\n",
+                "---\ntitle: Manual\n---\n\nA.\n\nB2.\n",
+                "---\ntitle: Руководство\n---\n\na.\n\nb.\n",
+                "---\ntitle: Пособие\nsource-hash: x\n---\n\na2.\n\nb2.\n"
+            ),
+            [changed_block(6, 5, "a.")]
+        );
+    }
+
+    #[test]
+    fn other_line_ends_give_no_findings() {
+        assert_eq!(
+            preserve(
+                "A\nline.\n\nB.\n",
+                "A\nline.\n\nB2.\n",
+                "a\r\nline.\r\n\r\nb.\r\n",
+                "a\nline.\n\nb2.\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn changed_trailing_space_gives_a_finding() {
+        assert_eq!(
+            preserve("A.\n\nB.\n", "A.\n\nB2.\n", "a.\n\nb.\n", "a. \n\nb2.\n"),
+            [changed_block(1, 1, "a.")]
+        );
+    }
+
+    #[test]
+    fn blank_lines_with_spaces_and_tabs_give_no_findings() {
+        assert_eq!(
+            preserve(
+                "A.\n\nB.\n",
+                "A.\n\nB2.\n",
+                "a.\n\nb.\n",
+                "a.\n  \t\nb2.\n\n\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn unchanged_caption_with_no_text_gives_no_findings() {
+        assert_eq!(
+            preserve(
+                "Intro.\n\nTable: {#tbl-a}\n\n| A |\n|---|\n| 1 |\n\nEnd.\n",
+                "Intro.\n\nTable: {#tbl-a}\n\n| A |\n|---|\n| 1 |\n\nEnd 2.\n",
+                "Введение.\n\nTable: {#tbl-a}\n\n| А |\n|---|\n| 1 |\n\nКонец.\n",
+                "Введение.\n\nTable: {#tbl-a}\n\n| А |\n|---|\n| 1 |\n\nКонец 2.\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn repair_message_fences_the_block_text_of_a_finding() {
+        let findings = preservation(
+            "```sh\nmake\n```\n\nB.\n",
+            "```sh\nmake\n```\n\nB2.\n",
+            "```sh\nmake\n```\n\nb.\n",
+            FileText {
+                path: TARGET,
+                text: "```sh\nmake all\n```\n\nb2.\n",
+            },
+        );
+        assert_eq!(
+            repair_message(&findings),
+            "The checks found these problems:\n\n\
+             1. doc/ru/a.md:1: the target block of the source block at line 1 is changed or \
+             missing, but the source block did not change. Restore the block near this line \
+             with its text before the run:\n\
+             ````\n```sh\nmake\n```\n````\n\n\
              Fix only these problems. Do not change other text.\n"
         );
     }
