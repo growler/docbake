@@ -174,7 +174,7 @@ const CAPTION_PREFIXES: &[(&str, CaptionKind)] = &[
 /// (`Table:`, `Figure:`, `Listing:`) is found. The offset points to the first
 /// non-whitespace character after the prefix marker (or to the end of the text
 /// if the prefix consumes it entirely).
-fn detect_caption_prefix(text_str: &str) -> Option<(CaptionKind, usize)> {
+pub(crate) fn detect_caption_prefix(text_str: &str) -> Option<(CaptionKind, usize)> {
     for &(prefix, kind) in CAPTION_PREFIXES {
         if let Some(rest) = text_str.strip_prefix(prefix) {
             let skip = prefix.len() + rest.len() - rest.trim_start().len();

@@ -5,8 +5,14 @@ use std::path::Path;
 
 use anyhow::{anyhow, bail, Context, Result};
 use regex::Regex;
+use rushdown::ast::{
+    walk, Arena, KindData, LinkKind, NodeRef, NodeType, TextQualifier, WalkStatus,
+};
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
+use super::front_matter;
+use crate::build::markdown_parser;
+use crate::caption::detect_caption_prefix;
 use crate::graph::resolve::resolve_base_path;
 use crate::lang::is_language_tag;
 
@@ -152,6 +158,166 @@ pub(crate) fn matcher<S: AsRef<str>>(forms: impl IntoIterator<Item = S>) -> Resu
         )
     };
     Regex::new(&pattern).context("glossary: cannot build the matcher of a term")
+}
+
+/// Returns the text segments of a Markdown file where the term search
+/// applies.
+///
+/// `text` is the full text of the file, with its front matter. A front
+/// matter block that `front_matter::split` rejects is an error.
+///
+/// - Front matter: the front matter is the block that `front_matter::split`
+///   finds. The values of the `title`, `subtitle`, and `abstract` keys come
+///   first, in this order. Each value that is a string is one segment. The
+///   function does not read the value as Markdown.
+/// - Body: the text after the front matter is Markdown. The Markdown parser
+///   reads it with one line break before it, and thus reads no metadata
+///   block at its start.
+/// - Block: the unit is the innermost block that holds the text, for
+///   example a paragraph, a heading, a table cell, or a definition term.
+///   Text does not join across two such blocks. Thus a list item with two
+///   paragraphs gives two segments. The segments are in file order.
+/// - Inline markup: text in emphasis or in another inline span, the text
+///   of a link, and the alternative text of an image join the segment.
+/// - Line break: a soft or hard line break in a block is one `\n` in the
+///   segment.
+/// - Divider: inline code, an inline HTML tag, and an autolink end the
+///   segment. Their text is not in a segment.
+/// - Excluded text: code blocks (diagram code blocks included), HTML
+///   blocks, link targets, and the titles of links and images are not in a
+///   segment.
+/// - Caption prefix: the prefix is one of `Table:`, `table:`, `Figure:`,
+///   `figure:`, `Listing:`, and `listing:`. The prefix at the start of a
+///   paragraph is not in the segment. This rule applies to each such
+///   paragraph, with or without a block that the caption can apply to.
+///   Whitespace after the prefix can stay at the start of the segment. A
+///   prefix at another position, in a heading, or in a table cell is text.
+/// - Caption attributes: this rule applies to the last segment of a
+///   paragraph that starts with a caption prefix. When this segment ends
+///   with `}`, the text from its last `{` to its end and the whitespace
+///   before this text are not in the segment. The function does not
+///   examine the text between the two characters. A `{...}` block at
+///   another position stays in the segment.
+///
+/// A segment of the body holds the text as written in the file: a
+/// backslash escape and a character reference stay as they are. The
+/// function does not trim a segment. A segment with no non-whitespace
+/// character is not in the result. This rule applies to a front matter
+/// value also.
+pub(crate) fn searchable_text(text: &str) -> Result<Vec<String>> {
+    let (front_matter, body) = front_matter::split(text)?;
+    let mut segments: Vec<String> = front_matter::TRANSLATABLE
+        .iter()
+        .filter_map(|&key| front_matter.get(key)?.as_str().map(str::to_string))
+        .collect();
+    // One line break comes before the body. The metadata parser of the
+    // Markdown parser opens only on the first line of its input, thus it
+    // does not read a line of `-` characters at the start of the body as
+    // metadata.
+    let source = format!("\n{body}");
+    let (arena, doc_ref) =
+        markdown_parser().parse(&source, rushdown::parser::ParseOptions::default());
+    let mut segment = String::new();
+    // True from the caption prefix of a paragraph to the end of this
+    // paragraph.
+    let mut caption = false;
+    walk(&arena, doc_ref, &mut |arena: &Arena,
+                                node_ref: NodeRef,
+                                entering: bool|
+     -> Result<
+        WalkStatus,
+        std::convert::Infallible,
+    > {
+        let node = &arena[node_ref];
+        let mut status = WalkStatus::Continue;
+        let divides = match node.kind_data() {
+            KindData::Text(value) => {
+                if entering {
+                    let content = value.value().str(&source);
+                    let starts_paragraph = node.previous_sibling().is_none()
+                        && node.parent().is_some_and(|parent| {
+                            matches!(arena[parent].kind_data(), KindData::Paragraph(_))
+                        });
+                    let skip = match detect_caption_prefix(&content) {
+                        Some((_, skip)) if starts_paragraph => {
+                            caption = true;
+                            skip
+                        }
+                        _ => 0,
+                    };
+                    segment.push_str(&content[skip..]);
+                    if value.has_qualifiers(TextQualifier::SOFT_LINE_BREAK)
+                        || value.has_qualifiers(TextQualifier::HARD_LINE_BREAK)
+                    {
+                        segment.push('\n');
+                    }
+                }
+                false
+            }
+            KindData::Link(link) if matches!(link.link_kind(), LinkKind::Auto(_)) => {
+                status = WalkStatus::SkipChildren;
+                true
+            }
+            KindData::CodeSpan(_) | KindData::RawHtml(_) => true,
+            KindData::Paragraph(_) => {
+                if !entering && std::mem::take(&mut caption) {
+                    segment.truncate(without_trailing_braces(&segment).len());
+                }
+                true
+            }
+            data => data.typ() != NodeType::Inline,
+        };
+        if divides {
+            segments.push(std::mem::take(&mut segment));
+        }
+        Ok(status)
+    })
+    // The callback gives no error, and each node is in the arena.
+    .expect("walk failed");
+    segments.retain(|segment| !segment.trim().is_empty());
+    Ok(segments)
+}
+
+/// Returns `segment` without a `{...}` block at its end.
+///
+/// When `segment` ends with `}`, the result ends before the last `{` and
+/// before the whitespace in front of it. A segment that does not end with
+/// `}`, and a segment with no `{`, stay as they are.
+fn without_trailing_braces(segment: &str) -> &str {
+    if !segment.ends_with('}') {
+        return segment;
+    }
+    match segment.rfind('{') {
+        Some(start) => segment[..start].trim_end(),
+        None => segment,
+    }
+}
+
+/// Returns the entries of `glossary` that apply to the Markdown file
+/// `source_text` and to the language `lang`, in glossary order.
+///
+/// An entry applies when it has a language block for `lang` and when one of
+/// its source forms occurs in a segment that `searchable_text` gives for
+/// `source_text`. Each item of the result is the entry and this language
+/// block. `translations` gives the rule that selects the block, and
+/// `matcher` gives the rules of the match.
+pub(crate) fn glossary_terms<'a>(
+    source_text: &str,
+    glossary: &'a Glossary,
+    lang: &str,
+) -> Result<Vec<(&'a Entry, &'a Translations)>> {
+    let segments = searchable_text(source_text)?;
+    let mut terms = Vec::new();
+    for entry in &glossary.entries {
+        let Some(translations) = entry.translations(lang) else {
+            continue;
+        };
+        let matcher = matcher(&entry.source_forms)?;
+        if segments.iter().any(|segment| matcher.is_match(segment)) {
+            terms.push((entry, translations));
+        }
+    }
+    Ok(terms)
 }
 
 /// Reads the glossary that the `glossary` key of `metadata` names.
@@ -1211,6 +1377,416 @@ mod tests {
         assert!(source.is_match("Each Include directive inserts a file."));
         assert!(translation.is_match("Эти директивы включения вставляют файлы."));
         assert!(forbidden.is_match("Этот инклюд вставляет файл."));
+    }
+
+    /// Returns the segments that `searchable_text` gives for `text`.
+    fn segments(text: &str) -> Vec<String> {
+        searchable_text(text).unwrap()
+    }
+
+    #[test]
+    fn paragraph_line_gives_one_segment() {
+        assert_eq!(
+            segments("The include directive inserts a file.\n"),
+            ["The include directive inserts a file."]
+        );
+    }
+
+    #[test]
+    fn each_block_gives_its_own_segment() {
+        for (text, expected) in [
+            (
+                "# The heading\nThe paragraph.\n",
+                vec!["The heading", "The paragraph."],
+            ),
+            ("- one item\n- two item\n", vec!["one item", "two item"]),
+            ("Term\n: The description\n", vec!["Term", "The description"]),
+            (
+                "| table | name |\n|---|---|\n| cell a | cell b |\n",
+                vec!["table", "name", "cell a", "cell b"],
+            ),
+        ] {
+            assert_eq!(segments(text), expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn text_joins_across_emphasis_and_strong() {
+        let strong = segments("**front** matter\n");
+
+        assert_eq!(strong, ["front matter"]);
+        assert!(found(&["front matter"], &strong[0]));
+        assert_eq!(
+            segments("the *include* **directive**\n"),
+            ["the include directive"]
+        );
+    }
+
+    #[test]
+    fn line_break_in_a_block_is_a_newline_in_the_segment() {
+        for text in [
+            "the include\ndirective\n",
+            "the include\\\ndirective\n",
+            "the include  \ndirective\n",
+        ] {
+            assert_eq!(segments(text), ["the include\ndirective"], "{text:?}");
+        }
+    }
+
+    #[test]
+    fn backslash_escape_and_character_reference_stay_as_written() {
+        assert_eq!(
+            segments("C\\# code and&nbsp;more\n"),
+            ["C\\# code and&nbsp;more"]
+        );
+    }
+
+    #[test]
+    fn code_block_gives_no_segment() {
+        for block in [
+            "```sh\ninclude directive\n```",
+            "    include directive",
+            "```mermaid\ngraph TD\n  A[include directive] --> B\n```",
+        ] {
+            let got = segments(&format!("Before.\n\n{block}\n\nAfter.\n"));
+
+            assert_eq!(got, ["Before.", "After."], "{block:?}");
+        }
+    }
+
+    #[test]
+    fn inline_code_divides_the_segment() {
+        assert_eq!(
+            segments("Use the `include` directive now.\n"),
+            ["Use the ", " directive now."]
+        );
+    }
+
+    #[test]
+    fn link_and_image_give_only_their_text() {
+        for (text, expected) in [
+            (
+                "See [the label](target.md \"the title\") here.\n",
+                "See the label here.",
+            ),
+            (
+                "See [the label][ref] here.\n\n[ref]: target.md \"the title\"\n",
+                "See the label here.",
+            ),
+            (
+                "An ![alternative text](image.png \"the title\") here.\n",
+                "An alternative text here.",
+            ),
+        ] {
+            assert_eq!(segments(text), [expected], "{text:?}");
+        }
+    }
+
+    #[test]
+    fn autolink_divides_the_segment() {
+        for (text, expected) in [
+            (
+                "Go to <https://example.com/include> now.\n",
+                ["Go to ", " now."],
+            ),
+            (
+                "Go to https://example.com/include now.\n",
+                ["Go to ", " now."],
+            ),
+            ("Mail user@example.com now.\n", ["Mail ", " now."]),
+        ] {
+            assert_eq!(segments(text), expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn html_block_gives_no_segment() {
+        assert_eq!(
+            segments("<div>\ninclude directive\n</div>\n"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn inline_html_tag_divides_the_segment() {
+        assert_eq!(
+            segments("an <abbr title=\"x\">HTML</abbr> tag\n"),
+            ["an ", "HTML", " tag"]
+        );
+    }
+
+    #[test]
+    fn front_matter_values_come_first_in_key_order() {
+        let text = "---\n\
+                    abstract: The abstract\n\
+                    author: The author\n\
+                    title: The title\n\
+                    lang: en-US\n\
+                    subtitle: The subtitle\n\
+                    ---\n\
+                    Body.\n";
+
+        assert_eq!(
+            segments(text),
+            ["The title", "The subtitle", "The abstract", "Body."]
+        );
+    }
+
+    #[test]
+    fn front_matter_value_that_is_not_a_string_gives_no_segment() {
+        assert_eq!(
+            segments("---\ntitle: 2024\nabstract: [a, b]\n---\nBody.\n"),
+            ["Body."]
+        );
+    }
+
+    #[test]
+    fn invalid_front_matter_is_an_error() {
+        let yaml = searchable_text("---\ntitle: [Tables\n---\nBody.\n").unwrap_err();
+        let sequence = searchable_text("---\n- title\n---\nBody.\n").unwrap_err();
+
+        assert!(
+            yaml.to_string().starts_with("invalid YAML front matter: "),
+            "{yaml}"
+        );
+        assert_eq!(
+            sequence.to_string(),
+            "invalid YAML front matter: YAML metadata must be a mapping"
+        );
+    }
+
+    #[test]
+    fn rule_line_at_the_start_of_the_body_is_not_front_matter() {
+        assert_eq!(
+            segments("---\ntitle: T\n---\n---\nBody text\n---\nMore\n"),
+            ["T", "Body text", "More"]
+        );
+    }
+
+    #[test]
+    fn line_of_four_dashes_at_the_start_is_not_front_matter() {
+        assert_eq!(
+            segments("----\ntitle: The four dash title\n----\nBody.\n"),
+            ["title: The four dash title", "Body."]
+        );
+    }
+
+    #[test]
+    fn caption_prefix_is_not_in_the_segment() {
+        let table = "| a | b |\n|---|---|\n| c | d |\n";
+
+        let caption = segments(&format!("Table: The CLI flags\n\n{table}"));
+        let with_id = segments(&format!(
+            "Table: The CLI options {{#table-flags}}\n\n{table}"
+        ));
+
+        assert_eq!(caption, ["The CLI flags", "a", "b", "c", "d"]);
+        assert!(!found(&["table"], &caption[0]));
+        assert!(found(&["flags"], &caption[0]));
+        assert_eq!(with_id, ["The CLI options", "a", "b", "c", "d"]);
+    }
+
+    #[test]
+    fn caption_prefix_with_no_block_next_to_it_is_not_in_the_segment() {
+        for (text, expected) in [
+            ("Table: The CLI flags\n", vec!["The CLI flags"]),
+            (
+                "Figure: The data flow\n\nListing:   The loop\n\nText.\n",
+                vec!["The data flow", "The loop", "Text."],
+            ),
+            ("The Table: text\n", vec!["The Table: text"]),
+        ] {
+            assert_eq!(segments(text), expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn caption_with_only_an_attribute_block_gives_no_segment() {
+        let got = segments("Table: {#cli-output-table}\n\n| a | b |\n|---|---|\n| c | d |\n");
+
+        assert_eq!(got, ["a", "b", "c", "d"]);
+    }
+
+    #[test]
+    fn attribute_block_in_the_middle_of_a_caption_stays_in_the_segment() {
+        assert_eq!(
+            segments("Table: The {#cli-options} table of options\n"),
+            ["The {#cli-options} table of options"]
+        );
+    }
+
+    #[test]
+    fn braces_at_the_end_of_a_paragraph_with_no_caption_prefix_stay_in_the_segment() {
+        assert_eq!(
+            segments("The set of the options {#cli-options}\n"),
+            ["The set of the options {#cli-options}"]
+        );
+    }
+
+    #[test]
+    fn lowercase_caption_prefix_is_not_in_the_segment() {
+        assert_eq!(
+            segments("figure: see the text below\n"),
+            ["see the text below"]
+        );
+    }
+
+    #[test]
+    fn caption_prefix_on_the_second_line_of_a_paragraph_stays_in_the_segment() {
+        assert_eq!(
+            segments("Intro line\nTable: on second line of paragraph\n"),
+            ["Intro line\nTable: on second line of paragraph"]
+        );
+    }
+
+    #[test]
+    fn caption_prefix_in_a_heading_stays_in_the_segment() {
+        assert_eq!(segments("# Table: heading text\n"), ["Table: heading text"]);
+    }
+
+    #[test]
+    fn caption_prefix_in_a_table_cell_stays_in_the_segment() {
+        assert_eq!(
+            segments("| Table: cell text | b |\n|---|---|\n| c | d |\n"),
+            ["Table: cell text", "b", "c", "d"]
+        );
+    }
+
+    /// Returns the preferred translation of each term that `glossary_terms`
+    /// gives for the Markdown text `source_text`, the glossary text
+    /// `glossary`, and the language `ru-RU`.
+    fn terms(source_text: &str, glossary: &str) -> Vec<String> {
+        glossary_terms(source_text, &read(glossary), "ru-RU")
+            .unwrap()
+            .into_iter()
+            .map(|(_, block)| block.preferred.clone())
+            .collect()
+    }
+
+    #[test]
+    fn terms_are_the_entries_with_a_source_form_in_the_text() {
+        let glossary = read(
+            "# table | tables\n:de\n  Tabelle\n:ru\n  таблица\n\n\
+             # list\n:ru\n  список\n\n\
+             # include directive\n:ru\n  директива включения\n",
+        );
+
+        let got = glossary_terms(
+            "The include directive inserts the tables.\n",
+            &glossary,
+            "ru-RU",
+        )
+        .unwrap();
+
+        assert_eq!(
+            got,
+            [
+                (&glossary.entries[0], &glossary.entries[0].blocks[1]),
+                (&glossary.entries[2], &glossary.entries[2].blocks[0]),
+            ]
+        );
+    }
+
+    #[test]
+    fn term_that_continues_on_the_next_line_is_found() {
+        let got = terms(
+            "the include\ndirective\n",
+            "# include directive\n:ru\n  директива включения\n",
+        );
+
+        assert_eq!(got, ["директива включения"]);
+    }
+
+    #[test]
+    fn term_outside_the_searched_text_is_not_found() {
+        for text in [
+            "Text.\n\n```sh\ninclude\n```\n",
+            "Use `include` here.\n",
+            "See [the page](include.md) here.\n",
+            "Go to <https://example.com/include> now.\n",
+        ] {
+            let got = terms(text, "# include\n:ru\n  включение\n");
+
+            assert_eq!(got, Vec::<String>::new(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn term_in_the_title_is_found_and_term_in_another_key_is_not() {
+        let glossary = "# include\n:ru\n  включение\n";
+
+        let title = terms("---\ntitle: The include block\n---\nText.\n", glossary);
+        let author = terms("---\nauthor: The include block\n---\nText.\n", glossary);
+
+        assert_eq!(title, ["включение"]);
+        assert_eq!(author, Vec::<String>::new());
+    }
+
+    #[test]
+    fn entry_with_no_block_for_the_language_is_not_a_term() {
+        let got = terms(
+            "A table, a list, and a name.\n",
+            "# table\n:de\n  Tabelle\n\n# list\n:ru\n  список\n\n# name\n:*\n  Name\n",
+        );
+
+        assert_eq!(got, ["список", "Name"]);
+    }
+
+    #[test]
+    fn term_does_not_match_across_inline_code_and_across_blocks() {
+        for text in ["include `x` directive\n", "include\n\ndirective\n"] {
+            let got = terms(text, "# include directive\n:ru\n  директива включения\n");
+
+            assert_eq!(got, Vec::<String>::new(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn entries_with_the_same_source_term_are_both_returned() {
+        let got = terms(
+            "Press the key.\n",
+            "# key\n:ru\n  клавиша\n\n# key\n:ru\n  ключ\n",
+        );
+
+        assert_eq!(got, ["клавиша", "ключ"]);
+    }
+
+    #[test]
+    fn term_in_a_segment_after_the_first_one_is_found() {
+        let glossary = "# include\n:ru\n  включение\n";
+
+        let paragraph = terms("The first paragraph.\n\nThe include block.\n", glossary);
+        let body = terms("---\ntitle: The title\n---\nThe include block.\n", glossary);
+
+        assert_eq!(paragraph, ["включение"]);
+        assert_eq!(body, ["включение"]);
+    }
+
+    #[test]
+    fn term_in_the_attribute_block_of_a_caption_is_not_found() {
+        let got = terms(
+            "Table: The CLI options {#table-flags}\n\n| a | b |\n|---|---|\n| c | d |\n",
+            "# flags\n:ru\n  флаги\n",
+        );
+
+        assert_eq!(got, Vec::<String>::new());
+    }
+
+    #[test]
+    fn invalid_front_matter_is_an_error_of_the_term_search() {
+        let glossary = read("# include\n:ru\n  включение\n");
+
+        let err = glossary_terms(
+            "---\ntitle: [The include block\n---\nText.\n",
+            &glossary,
+            "ru-RU",
+        )
+        .unwrap_err();
+
+        assert!(
+            err.to_string().starts_with("invalid YAML front matter: "),
+            "{err}"
+        );
     }
 
     /// Returns a temporary directory and its canonical path.

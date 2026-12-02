@@ -8,7 +8,7 @@ use serde_yaml::{Mapping, Value};
 use crate::graph::build::split_front_matter;
 
 /// Keys with a text value that the translator translates.
-const TRANSLATABLE: [&str; 3] = ["title", "subtitle", "abstract"];
+pub(crate) const TRANSLATABLE: [&str; 3] = ["title", "subtitle", "abstract"];
 
 /// Keys that select the publish destination of a document.
 const DESTINATION: [&str; 2] = ["confluence", "google-docs"];
