@@ -1,6 +1,8 @@
 //! Document translation.
 
 #[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
+mod agent;
+#[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
 mod api;
 #[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
 mod blob;
@@ -19,7 +21,7 @@ mod verify;
 use std::collections::HashSet;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
@@ -258,6 +260,30 @@ fn walk(graph: &DocumentGraph, source: &Path, target_dir: &Path) -> Result<Walk>
         });
     }
     Ok(walk)
+}
+
+/// Returns `path` as docbake shows it in a task, in `{target}` of an agent
+/// translator, and in a finding.
+///
+/// The result is the path of `path` relative to `base`, with `/` between the
+/// components. It starts with `..` when `path` is outside `base`. When no
+/// relative path exists (for example, the paths are on different drives),
+/// the result is `path` as it is. A component that is not valid UTF-8 is
+/// shown with the Unicode replacement character.
+pub(crate) fn task_path(base: &Path, path: &Path) -> String {
+    let relative = pathdiff::diff_paths(path, base).filter(|relative| {
+        !relative
+            .components()
+            .any(|part| matches!(part, Component::Prefix(_) | Component::RootDir))
+    });
+    match relative {
+        Some(relative) => relative
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/"),
+        None => path.to_string_lossy().into_owned(),
+    }
 }
 
 #[cfg(test)]
@@ -1135,5 +1161,31 @@ mod tests {
             )
         );
         assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn task_path_below_the_base_has_slashes_between_the_components() {
+        let base = std::env::temp_dir().join("docs");
+
+        let got = task_path(&base, &base.join("ru").join("sub").join("a.md"));
+
+        assert_eq!(got, "ru/sub/a.md");
+    }
+
+    #[test]
+    fn task_path_outside_the_base_starts_with_dot_dot() {
+        let root = std::env::temp_dir().join("docs");
+
+        let got = task_path(&root.join("en"), &root.join("ru").join("a.md"));
+
+        assert_eq!(got, "../ru/a.md");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn task_path_on_another_drive_is_the_path_as_it_is() {
+        let got = task_path(Path::new(r"C:\docs"), Path::new(r"D:\ru\a.md"));
+
+        assert_eq!(got, r"D:\ru\a.md");
     }
 }

@@ -286,16 +286,7 @@ pub(crate) fn linked_files(
         if target_path.exists() {
             continue;
         }
-        let shown = pathdiff::diff_paths(&target_path, base).map_or_else(
-            || target_path.display().to_string(),
-            |relative| {
-                relative
-                    .components()
-                    .map(|component| component.as_os_str().to_string_lossy())
-                    .collect::<Vec<_>>()
-                    .join("/")
-            },
-        );
+        let shown = super::task_path(base, &target_path);
         findings.push(error(
             source.path,
             line,
