@@ -160,7 +160,7 @@ pub(crate) fn orphans(target_dir: &Path, walk: &Walk) -> Result<Vec<PathBuf>> {
 }
 
 /// Returns true when `path` has the extension `md` in any letter case.
-fn is_markdown(path: &Path) -> bool {
+pub(super) fn is_markdown(path: &Path) -> bool {
     path.extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
 }

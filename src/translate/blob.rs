@@ -97,6 +97,18 @@ pub(crate) fn store_blob(dir: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Returns the path of the `git` program when git is on PATH and `dir` is
+/// in a git work tree. Each failure gives `None`.
+pub(crate) fn work_tree_git(dir: &Path) -> Option<PathBuf> {
+    let git = which::which("git").ok()?;
+    let out = run(&git, dir, |cmd| {
+        cmd.args(["rev-parse", "--is-inside-work-tree"]);
+    })
+    .ok()?;
+    let inside = out.status.success() && String::from_utf8_lossy(&out.stdout).trim() == "true";
+    inside.then_some(git)
+}
+
 /// Finds `program` on PATH and checks that `dir` is in a git repository
 /// with the SHA-1 object format.
 fn probe(program: &str, dir: &Path) -> Result<Result<PathBuf, NoBaseline>> {
@@ -141,7 +153,7 @@ fn object_format(stdout: &str) -> &str {
 
 /// Runs `git` in `dir` with the arguments and environment that `args` adds,
 /// and captures its output.
-fn run(git: &Path, dir: &Path, args: impl FnOnce(&mut Command)) -> Result<Output> {
+pub(super) fn run(git: &Path, dir: &Path, args: impl FnOnce(&mut Command)) -> Result<Output> {
     let mut cmd = Command::new(git);
     args(&mut cmd);
     cmd.current_dir(dir)
@@ -155,33 +167,8 @@ mod tests {
     use std::fs;
     use std::io::Write;
 
+    use super::super::tests::{git, init_repo, skip};
     use super::*;
-
-    /// Returns true when the test must not run: git is not on PATH, or one
-    /// of `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`,
-    /// `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES` and
-    /// `GIT_INDEX_FILE` is set and overrides the repository of the test
-    /// directory.
-    fn skip(test: &str) -> bool {
-        if which::which("git").is_err() {
-            eprintln!("skipping {test}: git not found on PATH");
-            return true;
-        }
-        for var in [
-            "GIT_DIR",
-            "GIT_WORK_TREE",
-            "GIT_COMMON_DIR",
-            "GIT_OBJECT_DIRECTORY",
-            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-            "GIT_INDEX_FILE",
-        ] {
-            if std::env::var_os(var).is_some() {
-                eprintln!("skipping {test}: {var} is set");
-                return true;
-            }
-        }
-        false
-    }
 
     /// Returns true when `dir` is in a git repository, and prints why `test`
     /// is skipped.
@@ -198,22 +185,6 @@ mod tests {
             eprintln!("skipping {test}: temp dir is in a git repository");
         }
         in_repo
-    }
-
-    fn git(dir: &Path, args: &[&str]) {
-        let status = Command::new("git")
-            .args(args)
-            .current_dir(dir)
-            .stdin(Stdio::null())
-            .status()
-            .unwrap();
-        assert!(status.success(), "git {args:?} failed");
-    }
-
-    fn init_repo() -> tempfile::TempDir {
-        let dir = tempfile::tempdir().unwrap();
-        git(dir.path(), &["init", "-q", "--object-format=sha1"]);
-        dir
     }
 
     fn git_hash_stdin(bytes: &[u8]) -> String {
@@ -432,6 +403,29 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let got = probe("docbake-test-no-such-program", dir.path()).unwrap();
         assert_eq!(got, Err(NoBaseline::GitNotFound));
+    }
+
+    #[test]
+    fn work_tree_git_gives_git_in_a_repository() {
+        if skip("work_tree_git_gives_git_in_a_repository") {
+            return;
+        }
+        let repo = init_repo();
+
+        assert_eq!(work_tree_git(repo.path()), which::which("git").ok());
+    }
+
+    #[test]
+    fn work_tree_git_outside_repository_is_none() {
+        if skip("work_tree_git_outside_repository_is_none") {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        if in_repository("work_tree_git_outside_repository_is_none", dir.path()) {
+            return;
+        }
+
+        assert_eq!(work_tree_git(dir.path()), None);
     }
 
     #[test]

@@ -263,6 +263,7 @@ fn walk(graph: &DocumentGraph, source: &Path, target_dir: &Path) -> Result<Walk>
 #[cfg(test)]
 mod tests {
     use std::ffi::OsStr;
+    use std::process::{Command, Stdio};
 
     use clap::Parser;
 
@@ -352,6 +353,48 @@ mod tests {
     pub(super) fn write(path: &Path, text: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
+    }
+
+    /// Returns true when the test must not run: git is not on PATH, or one
+    /// of `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`,
+    /// `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES` and
+    /// `GIT_INDEX_FILE` is set and overrides the repository of the test
+    /// directory.
+    pub(super) fn skip(test: &str) -> bool {
+        if which::which("git").is_err() {
+            eprintln!("skipping {test}: git not found on PATH");
+            return true;
+        }
+        for var in [
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_COMMON_DIR",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+            "GIT_INDEX_FILE",
+        ] {
+            if std::env::var_os(var).is_some() {
+                eprintln!("skipping {test}: {var} is set");
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(super) fn git(dir: &Path, args: &[&str]) {
+        let status = Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .stdin(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?} failed");
+    }
+
+    pub(super) fn init_repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "-q", "--object-format=sha1"]);
+        dir
     }
 
     pub(super) fn walk_of(source: &Path, base: &Path, target: &Path) -> Result<Walk> {
