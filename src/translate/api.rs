@@ -633,7 +633,7 @@ fn relative(base: &Path, path: &Path) -> String {
 /// Returns the Markdown files below `dir`, sorted. The walk does not follow
 /// symbolic links, skips each name that starts with `.` or is not UTF-8,
 /// and skips each directory and entry that it cannot read.
-fn markdown_files(dir: &Path) -> Vec<PathBuf> {
+pub(super) fn markdown_files(dir: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut dirs = vec![dir.to_path_buf()];
     while let Some(dir) = dirs.pop() {
@@ -839,7 +839,7 @@ mod tests {
     use std::thread;
 
     use super::super::glossary;
-    use super::super::tests::{git, init_repo, skip, write};
+    use super::super::tests::{commit, git, init_repo, skip, write};
     use super::*;
 
     /// A request that the test server received.
@@ -2216,26 +2216,6 @@ mod tests {
         assert_eq!(parameters(1)["properties"]["path"]["type"], "string");
         assert_eq!(parameters(3)["required"], json!(["path"]));
         assert_eq!(parameters(3)["properties"]["revision"]["type"], "string");
-    }
-
-    /// Commits all files of the repository `dir`.
-    fn commit(dir: &Path) {
-        git(dir, &["add", "-A"]);
-        git(
-            dir,
-            &[
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "commit.gpgsign=false",
-                "commit",
-                "-q",
-                "-m",
-                "commit",
-            ],
-        );
     }
 
     /// Returns the result of `git_diff` with `arguments` in the repository

@@ -597,6 +597,7 @@ dependencies = [
  "rushdown-footnote",
  "rushdown-link-attribute",
  "rushdown-meta",
+ "same-file",
  "serde",
  "serde_json",
  "serde_yaml",

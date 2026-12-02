@@ -423,6 +423,26 @@ mod tests {
         dir
     }
 
+    /// Commits all files of the repository `dir`.
+    pub(super) fn commit(dir: &Path) {
+        git(dir, &["add", "-A"]);
+        git(
+            dir,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-q",
+                "-m",
+                "commit",
+            ],
+        );
+    }
+
     pub(super) fn walk_of(source: &Path, base: &Path, target: &Path) -> Result<Walk> {
         fs::create_dir_all(target).unwrap();
         walk_to(source, base, &target.canonicalize().unwrap())
