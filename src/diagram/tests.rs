@@ -83,6 +83,28 @@ fn disabled_mermaid_leaves_code_block() {
 }
 
 #[test]
+fn disabled_plantuml_leaves_code_block() {
+    let opts = DiagramParserOptions {
+        mermaid_enabled: true,
+        plantuml_enabled: false,
+        typst_enabled: true,
+        d2_enabled: true,
+    };
+    let parser = parser::Parser::with_extensions(
+        parser::Options::default(),
+        parser::gfm(parser::GfmOptions::default()).and(diagram_parser_extension(opts)),
+    );
+    let source = "```plantuml\n@startuml\nAlice -> Bob\n@enduml\n```\n";
+    let (arena, doc_ref) = parser.parse(source, rushdown::parser::ParseOptions::default());
+
+    let children: Vec<_> = arena[doc_ref].children(&arena).collect();
+    assert!(
+        matches!(arena[children[0]].kind_data(), KindData::CodeBlock(_)),
+        "plantuml code block should remain when plantuml is disabled"
+    );
+}
+
+#[test]
 fn mermaid_builtin_rendering() {
     let svg = render_mermaid_svg("flowchart LR; A-->B-->C").unwrap();
     assert!(
@@ -298,6 +320,101 @@ fn d2_svg_rendering() {
 fn diagram_type_for_path_detects_d2() {
     assert_eq!(diagram_type_for_path("network.d2"), Some(DiagramType::D2));
     assert_eq!(diagram_type_for_path("network.D2"), Some(DiagramType::D2));
+}
+
+#[test]
+fn diagram_type_for_language_detects_plantuml() {
+    assert_eq!(
+        diagram_type_for_language("plantuml"),
+        Some(DiagramType::PlantUml)
+    );
+}
+
+#[test]
+fn diagram_type_for_language_detects_mermaid() {
+    assert_eq!(
+        diagram_type_for_language("mermaid"),
+        Some(DiagramType::Mermaid)
+    );
+}
+
+#[test]
+fn diagram_type_for_language_detects_typst() {
+    assert_eq!(diagram_type_for_language("typst"), Some(DiagramType::Typst));
+}
+
+#[test]
+fn diagram_type_for_language_detects_d2() {
+    assert_eq!(diagram_type_for_language("d2"), Some(DiagramType::D2));
+}
+
+#[test]
+fn diagram_type_for_language_is_case_sensitive() {
+    assert_eq!(diagram_type_for_language("Mermaid"), None);
+    assert_eq!(diagram_type_for_language("PLANTUML"), None);
+    assert_eq!(diagram_type_for_language("Typst"), None);
+    assert_eq!(diagram_type_for_language("D2"), None);
+}
+
+#[test]
+fn diagram_type_for_language_ignores_file_extensions() {
+    assert_eq!(diagram_type_for_language("puml"), None);
+    assert_eq!(diagram_type_for_language("mmd"), None);
+    assert_eq!(diagram_type_for_language("typ"), None);
+    assert_eq!(diagram_type_for_language("drawio"), None);
+}
+
+#[test]
+fn diagram_type_for_language_ignores_other_languages() {
+    assert_eq!(diagram_type_for_language("rust"), None);
+    assert_eq!(diagram_type_for_language(""), None);
+    assert_eq!(diagram_type_for_language("mermaid-js"), None);
+}
+
+#[test]
+fn diagram_type_for_language_agrees_with_parser() {
+    let languages = [
+        "mermaid", "plantuml", "typst", "d2", "Mermaid", "PLANTUML", "Typst", "D2", "puml", "mmd",
+        "typ", "drawio", "rust",
+    ];
+    for language in languages {
+        let source = format!("```{language}\nbody\n```\n");
+        let (arena, doc_ref) = parse(&source);
+
+        let children: Vec<_> = arena[doc_ref].children(&arena).collect();
+        assert_eq!(children.len(), 1, "language {language:?}");
+        match diagram_type_for_language(language) {
+            Some(expected) => {
+                assert!(
+                    matches_extension_kind!(&arena, children[0], Diagram),
+                    "language {language:?} should give a Diagram node"
+                );
+                let diagram = as_extension_data!(&arena, children[0], Diagram);
+                assert_eq!(diagram.diagram_type(), expected, "language {language:?}");
+            }
+            None => assert!(
+                matches!(arena[children[0]].kind_data(), KindData::CodeBlock(_)),
+                "language {language:?} should stay a CodeBlock"
+            ),
+        }
+    }
+}
+
+#[test]
+fn diagram_type_for_language_agrees_with_parser_for_as_code() {
+    assert_eq!(
+        diagram_type_for_language("mermaid"),
+        Some(DiagramType::Mermaid)
+    );
+    let source = "```mermaid {.as-code}\ngraph LR\n```\n";
+    let (arena, doc_ref) = parse_with_attrs(source);
+
+    let children: Vec<_> = arena[doc_ref].children(&arena).collect();
+    assert_eq!(children.len(), 1);
+    assert!(
+        matches!(arena[children[0]].kind_data(), KindData::CodeBlock(_)),
+        "mermaid block with .as-code should remain a CodeBlock"
+    );
 }
 
 /// Parser that includes both the code-block attribute extension (priority

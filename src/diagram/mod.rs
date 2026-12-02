@@ -77,6 +77,8 @@ pub(crate) use transform::{paragraph_has_sole_image, transform_diagram_images};
 #[cfg(test)]
 use backends::{plantuml_error, plantuml_java_tool_options, render_mermaid_svg};
 #[cfg(test)]
+use parser::diagram_type_for_language;
+#[cfg(test)]
 use transform::{diagram_type_for_path, drawio_page_from_dest};
 
 #[cfg(test)]

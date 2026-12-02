@@ -26,6 +26,37 @@ impl Default for DiagramParserOptions {
 
 impl ParserOptions for DiagramParserOptions {}
 
+impl DiagramParserOptions {
+    /// Returns `true` if the options enable code blocks of this diagram type.
+    fn is_enabled(&self, diagram_type: DiagramType) -> bool {
+        match diagram_type {
+            DiagramType::Mermaid => self.mermaid_enabled,
+            DiagramType::PlantUml => self.plantuml_enabled,
+            DiagramType::Typst => self.typst_enabled,
+            DiagramType::D2 => self.d2_enabled,
+            DiagramType::DrawIo => false,
+        }
+    }
+}
+
+/// Fenced code block languages that docbake renders as diagrams.
+const DIAGRAM_CODE_BLOCK_LANGUAGES: &[(&str, DiagramType)] = &[
+    ("mermaid", DiagramType::Mermaid),
+    ("plantuml", DiagramType::PlantUml),
+    ("typst", DiagramType::Typst),
+    ("d2", DiagramType::D2),
+];
+
+/// Returns the diagram type for the language of a fenced code block, or
+/// `None` if docbake does not render that language as a diagram. The match
+/// is exact and case-sensitive.
+pub(crate) fn diagram_type_for_language(language: &str) -> Option<DiagramType> {
+    DIAGRAM_CODE_BLOCK_LANGUAGES
+        .iter()
+        .find(|(name, _)| *name == language)
+        .map(|(_, diagram_type)| *diagram_type)
+}
+
 #[derive(Debug)]
 struct DiagramAstTransformer {
     options: DiagramParserOptions,
@@ -54,7 +85,7 @@ impl AstTransformer for DiagramAstTransformer {
         _ctx: &mut rd_parser::Context,
     ) {
         // Phase 1: collect code blocks that should become diagrams (read-only walk).
-        let mut target_codes: Vec<NodeRef> = Vec::new();
+        let mut target_codes: Vec<(NodeRef, DiagramType)> = Vec::new();
         walk(arena, doc_ref, &mut |arena: &Arena,
                                    node_ref: NodeRef,
                                    entering: bool|
@@ -68,15 +99,10 @@ impl AstTransformer for DiagramAstTransformer {
                 let code_block = as_kind_data!(arena[node_ref], CodeBlock);
                 let lang = code_block.language(reader.source());
                 if let Some(lang) = lang.as_option().map(|v| v.str(reader.source())) {
-                    let dominated = match lang.as_ref() {
-                        "mermaid" => self.options.mermaid_enabled,
-                        "plantuml" => self.options.plantuml_enabled,
-                        "typst" => self.options.typst_enabled,
-                        "d2" => self.options.d2_enabled,
-                        _ => false,
-                    };
-                    if dominated {
-                        target_codes.push(node_ref);
+                    if let Some(diagram_type) = diagram_type_for_language(&lang) {
+                        if self.options.is_enabled(diagram_type) {
+                            target_codes.push((node_ref, diagram_type));
+                        }
                     }
                 }
             }
@@ -85,17 +111,9 @@ impl AstTransformer for DiagramAstTransformer {
         .ok();
 
         // Phase 2: replace collected code blocks with Diagram nodes.
-        for code_ref in target_codes {
+        for (code_ref, diagram_type) in target_codes {
             let code_block = as_kind_data!(arena[code_ref], CodeBlock);
             let lines = code_block.value().clone();
-            let lang = code_block.language(reader.source());
-            let diagram_type = match lang.as_option().map(|v| v.str(reader.source())).as_deref() {
-                Some("mermaid") => DiagramType::Mermaid,
-                Some("plantuml") => DiagramType::PlantUml,
-                Some("typst") => DiagramType::Typst,
-                Some("d2") => DiagramType::D2,
-                _ => continue,
-            };
             let pos = arena[code_ref].pos();
             let diagram = arena.new_node(Diagram::new(diagram_type));
             if let Some(pos) = pos {
