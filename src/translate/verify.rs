@@ -1,23 +1,29 @@
 //! Checks of a target file against its source file.
 //!
 //! The structure check compares the headings, the anchors, the code blocks,
-//! and the inline code of the two files. Each difference gives a finding.
+//! the inline code, the link and image targets, the fenced divs, the tables,
+//! and the captions of the two files. Each difference gives a finding. The
+//! linked file check finds the relative links of the source file that do not
+//! resolve from the target file.
 
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::fmt;
 use std::hash::Hash;
+use std::path::{Component, Path, PathBuf};
 
 use rushdown::ast::{walk, Arena, KindData, NodeRef, WalkStatus};
 use rushdown::parser::AstTransformer as _;
 use rushdown::text::BasicReader;
+use rushdown_fenced_div::FencedDiv;
 use similar::{capture_diff_slices, Algorithm, DiffTag};
 
 use crate::build::markdown_parser;
-use crate::caption::CaptionAstTransformer;
+use crate::caption::{Caption, CaptionAstTransformer, CaptionKind};
 use crate::diagram::{diagram_code_block_language, Diagram, DiagramType};
 use crate::graph::build::split_front_matter;
-use crate::graph::resolve::byte_offset_to_line;
+use crate::graph::resolve::{byte_offset_to_line, resolve_base_path};
+use crate::render_typst::cell_colspan;
 
 /// The severity of a finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +75,34 @@ enum Code {
     Diagram(DiagramType),
 }
 
+/// The destination of a link or of an image, as the parser gives it.
+#[derive(Debug, PartialEq, Eq, Hash)]
+enum LinkTarget {
+    Link(String),
+    Image(String),
+}
+
+/// The key of a fenced div.
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct Div {
+    /// The classes, in written order.
+    classes: Vec<String>,
+    /// The attributes other than `id` and `class`, sorted by name.
+    attributes: Vec<(String, String)>,
+    /// For a div with the class `include`, the link destinations in it, in
+    /// document order. Else empty.
+    paths: Vec<String>,
+}
+
+/// The size of a table.
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct TableShape {
+    /// The rows of the header and of the body.
+    rows: usize,
+    /// The largest sum of the `colspan` values of the cells of a row.
+    columns: usize,
+}
+
 /// The items of a file that the structure check compares, in document
 /// order, each with its 1-based line.
 #[derive(Default)]
@@ -80,17 +114,26 @@ struct Items {
     code_blocks: Vec<(Code, usize)>,
     /// The normalized value of each inline code span, in line order.
     code_spans: Vec<(String, usize)>,
+    /// The destination of each link and image, in line order.
+    links: Vec<(LinkTarget, usize)>,
+    /// The key of each fenced div.
+    divs: Vec<(Div, usize)>,
+    /// The shape of each table.
+    tables: Vec<(TableShape, usize)>,
+    /// The kind of each caption.
+    captions: Vec<(CaptionKind, usize)>,
 }
 
 /// Compares the structure of `target` with the structure of `source`.
 ///
-/// The check compares the headings, the anchors, the code blocks, and the
-/// inline code, in this order, and gives all the findings. A finding for
+/// The check compares the headings, the anchors, the code blocks, the
+/// inline code, the link and image targets, the fenced divs, the tables, and
+/// the captions, in this order, and gives all the findings. A finding for
 /// an item that only the source has is at the source line. All other
 /// findings of the sequence checks are at the target line. The text of a
 /// diagram code block is not compared, because the labels of a diagram can
-/// be translated. Inline code is compared as a multiset: its order can
-/// change.
+/// be translated. Inline code and link and image targets are compared as
+/// multisets: their order can change. The function reads no files.
 pub(crate) fn structure(source: FileText<'_>, target: FileText<'_>) -> Vec<Finding> {
     let source_items = items(source.text);
     let target_items = items(target.text);
@@ -129,12 +172,177 @@ pub(crate) fn structure(source: FileText<'_>, target: FileText<'_>) -> Vec<Findi
         changed_code,
         &mut findings,
     );
-    compare_code_spans(
+    compare_counts(
         (source.path, &source_items.code_spans),
         (target.path, &target_items.code_spans),
+        |value| format!("inline code {}", quote(value)),
+        &mut findings,
+    );
+    compare_counts(
+        (source.path, &source_items.links),
+        (target.path, &target_items.links),
+        |link| match link {
+            LinkTarget::Link(destination) => format!("link target {}", quote(destination)),
+            LinkTarget::Image(destination) => format!("image target {}", quote(destination)),
+        },
+        &mut findings,
+    );
+    compare(
+        (source.path, &source_items.divs),
+        (target.path, &target_items.divs),
+        |div| format!("fenced div {} is missing in the target", div_name(div)),
+        |div| format!("fenced div {} is not in the source", div_name(div)),
+        |source_div, target_div, source_line| {
+            vec![format!(
+                "fenced div is {}, the source fenced div at line {source_line} is {}",
+                div_name(target_div),
+                div_name(source_div)
+            )]
+        },
+        &mut findings,
+    );
+    compare(
+        (source.path, &source_items.tables),
+        (target.path, &target_items.tables),
+        |_| "table is missing in the target".to_string(),
+        |_| "table is not in the source".to_string(),
+        changed_table,
+        &mut findings,
+    );
+    compare(
+        (source.path, &source_items.captions),
+        (target.path, &target_items.captions),
+        |kind| {
+            format!(
+                "{} caption is missing in the target. Keep the caption prefix {} \
+                 unchanged; do not translate it.",
+                caption_word(*kind),
+                quote(caption_prefix(*kind))
+            )
+        },
+        |kind| format!("{} caption is not in the source", caption_word(*kind)),
+        |source_kind, target_kind, source_line| {
+            vec![format!(
+                "caption is a {} caption, the source caption at line {source_line} is a {} \
+                 caption. Keep the caption prefix {} unchanged.",
+                caption_word(*target_kind),
+                caption_word(*source_kind),
+                quote(caption_prefix(*source_kind))
+            )]
+        },
         &mut findings,
     );
     findings
+}
+
+/// Finds the relative links and images of the source file that do not
+/// resolve from the target file.
+///
+/// `base` is the base directory. It must be a canonical path. The check
+/// compares the canonical path of each linked file with `base`. When `base`
+/// is not canonical, each link is outside `base`, thus broken in the source,
+/// and the function checks no links. `source_file` and `target_file` are the
+/// absolute paths of the two files. `target_file` must use the same canonical
+/// form as `base`. Else the message gives the missing path relative to
+/// `base` with many `..` components. The function reads only the source
+/// text. A link or an image is in the check when its destination is a
+/// relative path, resolves from the source file, and is not a Markdown file.
+/// An image to a Markdown file is in the check. The function applies the
+/// path to the directory of the target file, one component at a time,
+/// without the resolution of symbolic links. The result must exist. Each
+/// finding is an error at the source line.
+pub(crate) fn linked_files(
+    base: &Path,
+    source: FileText<'_>,
+    source_file: &Path,
+    target_file: &Path,
+) -> Vec<Finding> {
+    let source_dir = source_file.parent().unwrap_or(base);
+    let target_dir = target_file.parent().unwrap_or(base);
+    let mut findings = Vec::new();
+    for (link, line) in items(source.text).links {
+        let (destination, kind) = match &link {
+            LinkTarget::Link(destination) => (destination, "link"),
+            LinkTarget::Image(destination) => (destination, "image"),
+        };
+        let Some(path) = relative_path(destination) else {
+            continue;
+        };
+        let Ok(resolved) = resolve_base_path(base, source_dir, path) else {
+            continue;
+        };
+        let markdown = resolved.extension().and_then(|ext| ext.to_str()) == Some("md");
+        if markdown && matches!(link, LinkTarget::Link(_)) {
+            continue;
+        }
+        let Some(target_path) = apply_path(target_dir, path) else {
+            continue;
+        };
+        if target_path.exists() {
+            continue;
+        }
+        let shown = pathdiff::diff_paths(&target_path, base).map_or_else(
+            || target_path.display().to_string(),
+            |relative| {
+                relative
+                    .components()
+                    .map(|component| component.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            },
+        );
+        findings.push(error(
+            source.path,
+            line,
+            format!(
+                "{kind} target {} does not resolve from the target file: {} does not exist",
+                quote(destination),
+                quote(&shown)
+            ),
+        ));
+    }
+    findings
+}
+
+/// Returns the path part of a link destination, or `None` when the
+/// destination is not a relative path. The path part is the destination
+/// without the `<>` around it and without the `#` fragment.
+fn relative_path(destination: &str) -> Option<&str> {
+    let destination = destination.trim();
+    let destination = destination
+        .strip_prefix('<')
+        .and_then(|inner| inner.strip_suffix('>'))
+        .unwrap_or(destination);
+    if destination.is_empty()
+        || destination.contains("://")
+        || destination.starts_with("mailto:")
+        || destination.starts_with('#')
+        || destination.starts_with('/')
+    {
+        return None;
+    }
+    let path = destination
+        .split_once('#')
+        .map_or(destination, |(path, _)| path);
+    (!path.is_empty()).then_some(path)
+}
+
+/// Applies the relative `path` to `dir`, one component at a time, and
+/// returns the result. Returns `None` when `path` has a component other than
+/// `.`, `..`, or a name.
+fn apply_path(dir: &Path, path: &str) -> Option<PathBuf> {
+    let mut result = dir.to_path_buf();
+    for component in Path::new(path).components() {
+        match component {
+            Component::ParentDir => {
+                result.pop();
+            }
+            Component::CurDir => {}
+            Component::Normal(name) => result.push(name),
+            Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    Some(result)
 }
 
 /// Returns an error finding.
@@ -205,11 +413,31 @@ fn items(text: &str) -> Items {
                     let value = code_span.value().value(&source).replace('\r', "");
                     items.code_spans.push((value, line()));
                 }
+                KindData::Link(link) => {
+                    let destination = link.destination().str(&source).into_owned();
+                    items.links.push((LinkTarget::Link(destination), line()));
+                }
+                KindData::Image(image) => {
+                    let destination = image.destination().str(&source).into_owned();
+                    items.links.push((LinkTarget::Image(destination), line()));
+                }
+                KindData::Table(_) => {
+                    items
+                        .tables
+                        .push((table_shape(arena, node_ref, &source), line()));
+                }
                 _ if rushdown::matches_extension_kind!(arena, node_ref, Diagram) => {
                     let diagram = rushdown::as_extension_data!(arena, node_ref, Diagram);
                     items
                         .code_blocks
                         .push((Code::Diagram(diagram.diagram_type()), line()));
+                }
+                _ if rushdown::matches_extension_kind!(arena, node_ref, FencedDiv) => {
+                    items.divs.push((div_key(arena, node_ref, &source), line()));
+                }
+                _ if rushdown::matches_extension_kind!(arena, node_ref, Caption) => {
+                    let caption = rushdown::as_extension_data!(arena, node_ref, Caption);
+                    items.captions.push((caption.kind(), line()));
                 }
                 _ => {}
             }
@@ -220,7 +448,82 @@ fn items(text: &str) -> Items {
     .expect("walk failed");
     // The caption transform puts a caption before the block that it captions.
     items.code_spans.sort_by_key(|(_, line)| *line);
+    items.links.sort_by_key(|(_, line)| *line);
     items
+}
+
+/// Returns the key of the fenced div `node_ref`.
+fn div_key(arena: &Arena, node_ref: NodeRef, source: &str) -> Div {
+    let node = &arena[node_ref];
+    let classes: Vec<String> = node
+        .attributes()
+        .get("class")
+        .map(|value| {
+            value
+                .str(source)
+                .split_whitespace()
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut attributes: Vec<(String, String)> = node
+        .attributes()
+        .iter()
+        .filter(|(name, _)| *name != "id" && *name != "class")
+        .map(|(name, value)| (name.to_string(), value.str(source).into_owned()))
+        .collect();
+    attributes.sort();
+    let mut paths = Vec::new();
+    if classes.iter().any(|class| class == "include") {
+        push_link_destinations(arena, node_ref, source, &mut paths);
+    }
+    Div {
+        classes,
+        attributes,
+        paths,
+    }
+}
+
+/// Adds the destination of each link under `node_ref` to `destinations`,
+/// in document order.
+fn push_link_destinations(
+    arena: &Arena,
+    node_ref: NodeRef,
+    source: &str,
+    destinations: &mut Vec<String>,
+) {
+    for child in arena[node_ref].children(arena) {
+        if let KindData::Link(link) = arena[child].kind_data() {
+            destinations.push(link.destination().str(source).into_owned());
+        }
+        push_link_destinations(arena, child, source, destinations);
+    }
+}
+
+/// Returns the shape of the table `node_ref`.
+fn table_shape(arena: &Arena, node_ref: NodeRef, source: &str) -> TableShape {
+    let mut rows = 0;
+    let mut columns = 0;
+    for part in arena[node_ref].children(arena) {
+        if !matches!(
+            arena[part].kind_data(),
+            KindData::TableHeader(_) | KindData::TableBody(_)
+        ) {
+            continue;
+        }
+        for row in arena[part].children(arena) {
+            if !matches!(arena[row].kind_data(), KindData::TableRow(_)) {
+                continue;
+            }
+            rows += 1;
+            let width: usize = arena[row]
+                .children(arena)
+                .map(|cell| cell_colspan(arena, source, cell))
+                .sum();
+            columns = columns.max(width);
+        }
+    }
+    TableShape { rows, columns }
 }
 
 /// Returns the 1-based line of `node_ref`: the line of its position, else
@@ -372,49 +675,131 @@ fn first_different_line(a: &str, b: &str) -> usize {
         + 1
 }
 
-/// Compares the inline code values of `source` and `target` as multisets
-/// and adds a finding for each value with a different count.
+/// Compares the keys of `source` and `target` as multisets and adds a
+/// finding for each key with a different count.
 ///
-/// `source` and `target` are a path and the values of that file, each with
-/// its line, in line order. The finding is in the file that has the value
-/// more times, at the line of the first occurrence that the other file does
-/// not have. The findings in the source file come first, then the findings
-/// in the target file, each in line order.
-fn compare_code_spans(
-    source: (&str, &[(String, usize)]),
-    target: (&str, &[(String, usize)]),
+/// `source` and `target` are a path and the keys of that file, each with
+/// its line, in line order. `label` gives the name of a key for the
+/// message. The finding is in the file that has the key more times, at the
+/// line of the first occurrence that the other file does not have. The
+/// findings in the source file come first, then the findings in the target
+/// file, each in line order.
+fn compare_counts<K: Eq + Hash>(
+    source: (&str, &[(K, usize)]),
+    target: (&str, &[(K, usize)]),
+    label: impl Fn(&K) -> String,
     findings: &mut Vec<Finding>,
 ) {
-    let counts = |spans: &[(String, usize)]| {
-        let mut counts: HashMap<String, usize> = HashMap::new();
-        for (value, _) in spans {
-            *counts.entry(value.clone()).or_default() += 1;
+    fn counts<K: Eq + Hash>(keys: &[(K, usize)]) -> HashMap<&K, usize> {
+        let mut counts = HashMap::new();
+        for (key, _) in keys {
+            *counts.entry(key).or_default() += 1;
         }
         counts
-    };
+    }
     let source_counts = counts(source.1);
     let target_counts = counts(target.1);
-    let count = |counts: &HashMap<String, usize>, value: &str| -> usize {
-        counts.get(value).copied().unwrap_or_default()
+    let count = |counts: &HashMap<&K, usize>, key: &K| -> usize {
+        counts.get(key).copied().unwrap_or_default()
     };
-    for ((path, spans), other_counts) in [(source, &target_counts), (target, &source_counts)] {
-        let mut occurrences: HashMap<&str, usize> = HashMap::new();
-        for (value, line) in spans {
-            let occurrence = occurrences.entry(value).or_default();
+    for ((path, keys), other_counts) in [(source, &target_counts), (target, &source_counts)] {
+        let mut occurrences: HashMap<&K, usize> = HashMap::new();
+        for (key, line) in keys {
+            let occurrence = occurrences.entry(key).or_default();
             *occurrence += 1;
-            if *occurrence == count(other_counts, value) + 1 {
+            if *occurrence == count(other_counts, key) + 1 {
                 findings.push(error(
                     path,
                     *line,
                     format!(
-                        "inline code {}: {} in the source, {} in the target",
-                        quote(value),
-                        count(&source_counts, value),
-                        count(&target_counts, value)
+                        "{}: {} in the source, {} in the target",
+                        label(key),
+                        count(&source_counts, key),
+                        count(&target_counts, key)
                     ),
                 ));
             }
         }
+    }
+}
+
+/// Returns the name of a fenced div for a message: the opening fence with
+/// the classes and the attributes, and the paths of an include div.
+///
+/// An attribute value that contains `"` is in single quotes. All other
+/// values are in double quotes. The function does not escape quotes in a
+/// value.
+fn div_name(div: &Div) -> String {
+    let mut parts: Vec<String> = div
+        .classes
+        .iter()
+        .map(|class| format!(".{class}"))
+        .collect();
+    parts.extend(div.attributes.iter().map(|(name, value)| {
+        if value.contains('"') {
+            format!("{name}='{value}'")
+        } else {
+            format!("{name}=\"{value}\"")
+        }
+    }));
+    let fence = if parts.is_empty() {
+        ":::".to_string()
+    } else {
+        format!(":::{{{}}}", parts.join(" "))
+    };
+    let paths: Vec<String> = div.paths.iter().map(|path| quote(path)).collect();
+    match paths.len() {
+        0 => quote(&fence),
+        1 => format!("{} with the path {}", quote(&fence), paths[0]),
+        _ => format!("{} with the paths {}", quote(&fence), paths.join(", ")),
+    }
+}
+
+/// Returns the messages for a source table that the target changes.
+fn changed_table(source: &TableShape, target: &TableShape, source_line: usize) -> Vec<String> {
+    let mut messages = Vec::new();
+    if source.rows != target.rows {
+        messages.push(format!(
+            "table has {}, the source table at line {source_line} has {}",
+            count_of(target.rows, "row"),
+            count_of(source.rows, "row")
+        ));
+    }
+    if source.columns != target.columns {
+        messages.push(format!(
+            "table has {}, the source table at line {source_line} has {}",
+            count_of(target.columns, "column"),
+            count_of(source.columns, "column")
+        ));
+    }
+    messages
+}
+
+/// Returns `count` and `noun`, with the plural form of `noun` for a count
+/// other than 1.
+fn count_of(count: usize, noun: &str) -> String {
+    if count == 1 {
+        format!("1 {noun}")
+    } else {
+        format!("{count} {noun}s")
+    }
+}
+
+/// Returns the word for a caption kind in a message.
+fn caption_word(kind: CaptionKind) -> &'static str {
+    match kind {
+        CaptionKind::Table => "table",
+        CaptionKind::Figure => "figure",
+        CaptionKind::Listing => "listing",
+    }
+}
+
+/// Returns the prefix of a caption kind.
+fn caption_prefix(kind: CaptionKind) -> &'static str {
+    match kind {
+        CaptionKind::Table => "Table:",
+        CaptionKind::Figure => "Figure:",
+        CaptionKind::Listing => "Listing:",
     }
 }
 
@@ -486,9 +871,13 @@ Text in a div.
 
 Table: Results {#tbl}
 
+Listing: Main program
+
 ```rust {#lst-main}
 fn main() {}
 ```
+
+Figure: Flow
 
 ```mermaid
 graph TD
@@ -510,6 +899,37 @@ Use `cargo build` and then `cargo test --all-targets
   ```sh
   make
   ```
+
+![Screenshot](images/shot.png \"Main window\")
+
+Read the [manual][man] and visit www.example.com.
+
+[man]: https://example.com/manual
+
+::: {.warning if-format=\"confluence\"}
+Be careful.
+:::
+
++------+------+
+| Port | Use  |
++======+======+
+| 80          |
++------+------+
+| 443  | TLS  |
++------+------+
+
+Table: Ports
+
+Text before the table.
+
+-----------------
+Name       Value
+---------- ------
+one        two
+lines
+
+x          y
+-----------------
 ";
 
     const FULL_TARGET: &str = "\
@@ -537,9 +957,13 @@ title: Руководство
 
 Table: Результаты {#tbl}
 
+Listing: Главная программа
+
 ```rust {#lst-main}
 fn main() {}
 ```
+
+Figure: Поток
 
 ```mermaid
 graph TD
@@ -561,6 +985,37 @@ graph TD
     ```sh
     make
     ```
+
+![Снимок экрана](images/shot.png \"Главное окно\")
+
+Прочитайте [руководство][рук] и посетите www.example.com.
+
+[рук]: https://example.com/manual
+
+::: {.warning if-format=\"confluence\"}
+Будьте внимательны.
+:::
+
++------+-------+
+| Порт | Цель  |
++======+=======+
+| 80           |
++------+-------+
+| 443  | TLS   |
++------+-------+
+
+Table: Порты
+
+Текст перед таблицей.
+
+-----------------
+Имя        Знач.
+---------- ------
+один       два
+строки
+
+x          y
+-----------------
 ";
 
     #[test]
@@ -570,6 +1025,53 @@ graph TD
         assert!(!source_items.anchors.is_empty());
         assert!(!source_items.code_blocks.is_empty());
         assert!(!source_items.code_spans.is_empty());
+        assert_eq!(
+            source_items
+                .links
+                .iter()
+                .map(|(link, _)| link)
+                .collect::<Vec<_>>(),
+            [
+                &LinkTarget::Link("intro.md".to_string()),
+                &LinkTarget::Link("#setup".to_string()),
+                &LinkTarget::Image("images/shot.png".to_string()),
+                &LinkTarget::Link("https://example.com/manual".to_string()),
+                &LinkTarget::Link("http://www.example.com".to_string()),
+            ]
+        );
+        assert_eq!(
+            source_items
+                .divs
+                .iter()
+                .map(|(div, _)| div_name(div))
+                .collect::<Vec<_>>(),
+            [
+                "`:::{.include}` with the path `intro.md`",
+                "`:::`",
+                "`:::{.warning if-format=\"confluence\"}`",
+            ]
+        );
+        assert_eq!(
+            source_items
+                .tables
+                .iter()
+                .map(|(table, _)| (table.rows, table.columns))
+                .collect::<Vec<_>>(),
+            [(2, 2), (3, 2), (3, 2)]
+        );
+        assert_eq!(
+            source_items
+                .captions
+                .iter()
+                .map(|(kind, _)| *kind)
+                .collect::<Vec<_>>(),
+            [
+                CaptionKind::Table,
+                CaptionKind::Listing,
+                CaptionKind::Figure,
+                CaptionKind::Table,
+            ]
+        );
         assert_eq!(check(FULL_SOURCE, FULL_TARGET), Vec::<String>::new());
     }
 
@@ -656,7 +1158,7 @@ graph TD
 
 See [a](#a){#link} and [b]{#span}.
 
-::: {#div}
+::: {.box #div}
 Text.
 :::
 
@@ -673,7 +1175,7 @@ graph TD
 
 See [a](#a) and [b].
 
-:::
+::: {.box}
 Text.
 :::
 
@@ -919,6 +1421,580 @@ graph TD
                 "doc/en/a.md:1: inline code ``a`b``: 1 in the source, 0 in the target",
                 "doc/en/a.md:1: inline code `` `c ``: 1 in the source, 0 in the target",
             ]
+        );
+    }
+
+    #[test]
+    fn link_targets_in_another_order_give_no_findings() {
+        assert_eq!(
+            check(
+                "See [a](a.png) and ![b](b.png).\n",
+                "См. ![б](b.png) и [а](a.png).\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn changed_link_target_gives_a_source_and_a_target_finding() {
+        assert_eq!(
+            check(
+                "Text.\n\nSee [the guide](guide.html).\n",
+                "См. [руководство](guide-ru.html).\n"
+            ),
+            [
+                "doc/en/a.md:3: link target `guide.html`: 1 in the source, 0 in the target",
+                "doc/ru/a.md:1: link target `guide-ru.html`: 0 in the source, 1 in the target",
+            ]
+        );
+    }
+
+    #[test]
+    fn link_target_count_difference_is_at_the_first_extra_occurrence() {
+        assert_eq!(
+            check("[a](a.png)\n\n[b](a.png)\n\n[c](a.png)\n", "[а](a.png)\n"),
+            ["doc/en/a.md:3: link target `a.png`: 3 in the source, 1 in the target"]
+        );
+    }
+
+    #[test]
+    fn link_findings_are_in_line_order_with_a_caption_after_a_table() {
+        assert_eq!(
+            check(
+                "| [a](a.png) |\n|---|\n| 1 |\n\nTable: See [b](b.png)\n",
+                "| [в](c.png) |\n|---|\n| 1 |\n\nTable: См. [г](d.png)\n"
+            ),
+            [
+                "doc/en/a.md:1: link target `a.png`: 1 in the source, 0 in the target",
+                "doc/en/a.md:5: link target `b.png`: 1 in the source, 0 in the target",
+                "doc/ru/a.md:1: link target `c.png`: 0 in the source, 1 in the target",
+                "doc/ru/a.md:5: link target `d.png`: 0 in the source, 1 in the target",
+            ]
+        );
+    }
+
+    #[test]
+    fn link_changed_to_an_image_gives_two_findings() {
+        assert_eq!(
+            check("See [a](a.png).\n", "См. ![а](a.png).\n"),
+            [
+                "doc/en/a.md:1: link target `a.png`: 1 in the source, 0 in the target",
+                "doc/ru/a.md:1: image target `a.png`: 0 in the source, 1 in the target",
+            ]
+        );
+    }
+
+    #[test]
+    fn bare_url_changed_to_an_autolink_gives_no_findings() {
+        assert_eq!(
+            check(
+                "See https://example.com/a and www.example.com.\n",
+                "См. <https://example.com/a> и <http://www.example.com>.\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn bare_url_in_guillemets_is_missing_in_the_target() {
+        assert_eq!(
+            check(
+                "See https://example.com/a.\n",
+                "См. «https://example.com/a».\n"
+            ),
+            [
+                "doc/en/a.md:1: link target `https://example.com/a`: 1 in the source, 0 in \
+                 the target"
+            ]
+        );
+    }
+
+    #[test]
+    fn link_reference_definitions_and_titles_are_not_compared() {
+        assert_eq!(
+            check(
+                "See [the guide][g].\n\n[g]: guide.html \"Guide\"\n\n[unused]: x.html\n",
+                "См. [руководство][р].\n\n[р]: guide.html \"Руководство\"\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn translated_div_content_and_attributes_in_another_order_give_no_findings() {
+        assert_eq!(
+            check(
+                "::: {.note data-a=\"1\" data-b=\"2\"}\nText.\n:::\n",
+                "::: {.note data-b=\"2\" data-a=\"1\"}\nТекст.\n:::\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn changed_div_id_gives_only_the_anchor_finding() {
+        assert_eq!(
+            check(
+                "::: {.note #a}\nText.\n:::\n",
+                "::: {.note #b}\nТекст.\n:::\n"
+            ),
+            ["doc/ru/a.md:1: anchor is {#b}, the source anchor at line 1 is {#a}"]
+        );
+    }
+
+    #[test]
+    fn missing_div_is_at_the_source_line() {
+        assert_eq!(
+            check(
+                "Text.\n\n::: {.note data-team=\"ops\"}\nNote.\n:::\n",
+                "Текст.\n\nЗаметка.\n"
+            ),
+            ["doc/en/a.md:3: fenced div `:::{.note data-team=\"ops\"}` is missing in the target"]
+        );
+    }
+
+    #[test]
+    fn extra_div_is_at_the_target_line() {
+        assert_eq!(
+            check("Text.\n", "Текст.\n\n:::note\nЗаметка.\n:::\n"),
+            ["doc/ru/a.md:3: fenced div `:::{.note}` is not in the source"]
+        );
+    }
+
+    #[test]
+    fn changed_div_class_gives_a_finding() {
+        assert_eq!(
+            check(
+                "Text.\n\n:::warning\nText.\n:::\n",
+                "Текст.\n\n:::{.warning .wide}\nТекст.\n:::\n"
+            ),
+            [
+                "doc/ru/a.md:3: fenced div is `:::{.warning .wide}`, the source fenced div at \
+                 line 3 is `:::{.warning}`"
+            ]
+        );
+    }
+
+    #[test]
+    fn changed_if_format_value_gives_a_finding() {
+        assert_eq!(
+            check(
+                "::: {if-format=\"html pdf\"}\nText.\n:::\n",
+                "::: {if-format=\"html\"}\nТекст.\n:::\n"
+            ),
+            [
+                "doc/ru/a.md:1: fenced div is `:::{if-format=\"html\"}`, the source fenced div \
+                 at line 1 is `:::{if-format=\"html pdf\"}`"
+            ]
+        );
+    }
+
+    #[test]
+    fn attribute_value_with_a_double_quote_is_in_single_quotes() {
+        assert_eq!(
+            check(
+                "::: {data-x='a \"b\" c'}\nText.\n:::\n",
+                "::: {data-x='a \"b\"'}\nТекст.\n:::\n"
+            ),
+            [
+                "doc/ru/a.md:1: fenced div is `:::{data-x='a \"b\"'}`, the source fenced div \
+                 at line 1 is `:::{data-x='a \"b\" c'}`"
+            ]
+        );
+    }
+
+    #[test]
+    fn missing_div_among_equal_divs_is_at_the_line_of_the_last_div() {
+        // The checks compare only the keys. When adjacent items have equal
+        // keys, the line of a missing-item finding can be the line of another
+        // item of the same run. This test shows a change of the diff
+        // algorithm.
+        assert_eq!(
+            check(
+                ":::note\nA.\n:::\n\n:::note\nB.\n:::\n\n:::note\nC.\n:::\n",
+                ":::note\nА.\n:::\n\n:::note\nВ.\n:::\n"
+            ),
+            ["doc/en/a.md:9: fenced div `:::{.note}` is missing in the target"]
+        );
+    }
+
+    #[test]
+    fn include_paths_in_another_order_give_a_finding() {
+        assert_eq!(
+            check(
+                ":::include\n# [A](a.md)\n# [B](b.md)\n:::\n",
+                ":::include\n# [Б](b.md)\n# [А](a.md)\n:::\n"
+            ),
+            [
+                "doc/ru/a.md:1: fenced div is `:::{.include}` with the paths `b.md`, `a.md`, \
+                 the source fenced div at line 1 is `:::{.include}` with the paths `a.md`, \
+                 `b.md`"
+            ]
+        );
+    }
+
+    const GRID_TABLE: &str = "\
+Text.
+
++------+------+
+| A    | B    |
++======+======+
+| 1           |
++------+------+
+| 2    | 3    |
++------+------+
+";
+
+    #[test]
+    fn tables_of_all_types_with_the_same_shape_give_no_findings() {
+        let multiline =
+            "Text.\n\n-----------\nA      B\n------ ----\n1      2\n\n3      4\n-----------\n";
+        let multiline_target =
+            "Текст.\n\n-----------\nА      Б\n------ ----\nодин   2\nстрока\n\n3      4\n-----------\n";
+        assert_eq!(items(multiline).tables.len(), 1);
+        for (source, target) in [
+            (
+                "| A | B |\n|---|---|\n| 1 | 2 |\n",
+                "| А | Б |\n|---|---|\n| один | два |\n",
+            ),
+            (
+                GRID_TABLE,
+                "Текст.\n\n+------+------+\n| А    | Б    |\n+======+======+\n| один        |\n\
+                 +------+------+\n| два  | три  |\n+------+------+\n",
+            ),
+            (multiline, multiline_target),
+        ] {
+            assert_eq!(check(source, target), Vec::<String>::new(), "{source}");
+        }
+    }
+
+    #[test]
+    fn removed_grid_table_row_gives_a_finding() {
+        assert_eq!(
+            check(
+                GRID_TABLE,
+                "Текст.\n\n+------+------+\n| А    | Б    |\n+======+======+\n| 2    | 3    |\n\
+                 +------+------+\n"
+            ),
+            ["doc/ru/a.md:3: table has 2 rows, the source table at line 3 has 3 rows"]
+        );
+    }
+
+    #[test]
+    fn grid_table_with_a_rowspan_has_the_full_column_count() {
+        let source = "\
++------+------+------+
+| A    | B    | C    |
++      +------+------+
+|      | D    | E    |
++------+------+------+
+";
+        let items = items(source);
+        assert_eq!(
+            items
+                .tables
+                .iter()
+                .map(|(table, _)| (table.rows, table.columns))
+                .collect::<Vec<_>>(),
+            [(2, 3)]
+        );
+    }
+
+    #[test]
+    fn grid_table_with_a_colspan_in_each_row_has_the_full_column_count() {
+        let source = "\
++------+------+
+| A           |
++======+======+
+| 1           |
++------+------+
+";
+        let items = items(source);
+        assert_eq!(
+            items
+                .tables
+                .iter()
+                .map(|(table, _)| (table.rows, table.columns))
+                .collect::<Vec<_>>(),
+            [(2, 2)]
+        );
+    }
+
+    #[test]
+    fn added_pipe_table_column_gives_a_finding() {
+        assert_eq!(
+            check(
+                "| A | B |\n|---|---|\n| 1 | 2 |\n",
+                "| А | Б | В |\n|---|---|---|\n| 1 | 2 | 3 |\n"
+            ),
+            ["doc/ru/a.md:1: table has 3 columns, the source table at line 1 has 2 columns"]
+        );
+    }
+
+    #[test]
+    fn changed_multiline_table_row_count_gives_a_finding() {
+        assert_eq!(
+            check(
+                "Text.\n\n-----------\nA      B\n------ ----\n1      2\n\n3      4\n-----------\n",
+                "Текст.\n\n-----------\nА      Б\n------ ----\n1      2\n3      4\n-----------\n"
+            ),
+            ["doc/ru/a.md:3: table has 2 rows, the source table at line 3 has 3 rows"]
+        );
+    }
+
+    #[test]
+    fn table_with_one_row_and_one_column_uses_the_singular_form() {
+        assert_eq!(
+            check("| A | B |\n|---|---|\n| 1 | 2 |\n", "| А |\n|---|\n"),
+            [
+                "doc/ru/a.md:1: table has 1 row, the source table at line 1 has 2 rows",
+                "doc/ru/a.md:1: table has 1 column, the source table at line 1 has 2 columns",
+            ]
+        );
+    }
+
+    #[test]
+    fn missing_and_extra_tables_give_findings() {
+        assert_eq!(
+            check("Text.\n\n| A |\n|---|\n| 1 |\n", "Текст.\n"),
+            ["doc/en/a.md:3: table is missing in the target"]
+        );
+        assert_eq!(
+            check("Text.\n", "Текст.\n\n| А |\n|---|\n| 1 |\n"),
+            ["doc/ru/a.md:3: table is not in the source"]
+        );
+    }
+
+    #[test]
+    fn translated_caption_text_gives_no_findings() {
+        assert_eq!(
+            check(
+                "Figure: Flow\n\n```mermaid\ngraph TD\n```\n\nListing: Build\n\n```sh\nmake\n```\n",
+                "Figure: Поток\n\n```mermaid\ngraph TD\n```\n\nListing: Сборка\n\n```sh\nmake\n```\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn translated_caption_prefix_is_missing_at_the_source_line() {
+        assert_eq!(
+            check(
+                "| A |\n|---|\n| 1 |\n\nTable: Results\n",
+                "| А |\n|---|\n| 1 |\n\nТаблица: Результаты\n"
+            ),
+            [
+                "doc/en/a.md:5: table caption is missing in the target. Keep the caption \
+                 prefix `Table:` unchanged; do not translate it."
+            ]
+        );
+    }
+
+    #[test]
+    fn extra_caption_is_at_the_target_line() {
+        assert_eq!(
+            check(
+                "| A |\n|---|\n| 1 |\n",
+                "| А |\n|---|\n| 1 |\n\nTable: Результаты\n"
+            ),
+            ["doc/ru/a.md:5: table caption is not in the source"]
+        );
+    }
+
+    #[test]
+    fn changed_caption_kind_gives_a_finding() {
+        assert_eq!(
+            check(
+                "Text.\n\nTable: Results\n\n| A |\n|---|\n| 1 |\n",
+                "Текст.\n\nFigure: Результаты\n\n| А |\n|---|\n| 1 |\n"
+            ),
+            [
+                "doc/ru/a.md:3: caption is a figure caption, the source caption at line 3 is \
+                 a table caption. Keep the caption prefix `Table:` unchanged."
+            ]
+        );
+    }
+
+    #[test]
+    fn caption_with_no_text_is_at_the_line_of_its_block() {
+        assert_eq!(
+            check(
+                "Text.\n\n```sh\nmake\n```\n\nListing:\n",
+                "Текст.\n\n```sh\nmake\n```\n"
+            ),
+            [
+                "doc/en/a.md:3: listing caption is missing in the target. Keep the caption \
+                 prefix `Listing:` unchanged; do not translate it."
+            ]
+        );
+    }
+
+    /// The directories and files of a linked file check.
+    struct LinkedFiles {
+        _dir: tempfile::TempDir,
+        base: PathBuf,
+    }
+
+    impl LinkedFiles {
+        /// Makes a base directory with the files `paths` in it.
+        fn new(paths: &[&str]) -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let base = dir.path().canonicalize().unwrap();
+            for path in paths {
+                let path = base.join(path);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, "x").unwrap();
+            }
+            Self { _dir: dir, base }
+        }
+
+        /// Runs the check for `doc/en/a.md` with the text `source` and the
+        /// target file `target`.
+        fn check(&self, source: &str, target: &str) -> Vec<String> {
+            linked_files(
+                &self.base,
+                FileText {
+                    path: SOURCE,
+                    text: source,
+                },
+                &self.base.join(SOURCE),
+                &self.base.join(target),
+            )
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+        }
+    }
+
+    #[test]
+    fn shared_linked_file_gives_no_findings() {
+        let files = LinkedFiles::new(&["doc/assets/cat.svg", "doc/en/a.md"]);
+        assert_eq!(
+            files.check("![Cat](../assets/cat.svg)\n", "doc/ru/a.md"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn linked_file_only_below_the_source_directory_gives_a_finding() {
+        let files = LinkedFiles::new(&["doc/en/images/shot.png", "doc/en/data.csv"]);
+        assert_eq!(
+            files.check(
+                "Text.\n\n![Shot](images/shot.png)\n\nSee [the data](data.csv).\n",
+                "doc/ru/a.md"
+            ),
+            [
+                "doc/en/a.md:3: image target `images/shot.png` does not resolve from the \
+                 target file: `doc/ru/images/shot.png` does not exist",
+                "doc/en/a.md:5: link target `data.csv` does not resolve from the target file: \
+                 `doc/ru/data.csv` does not exist",
+            ]
+        );
+    }
+
+    #[test]
+    fn linked_file_copied_below_the_target_directory_gives_no_findings() {
+        let files = LinkedFiles::new(&["doc/en/images/shot.png", "doc/ru/images/shot.png"]);
+        assert_eq!(
+            files.check("![Shot](images/shot.png)\n", "doc/ru/a.md"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn missing_target_directory_does_not_stop_a_path_with_a_parent_component() {
+        let files = LinkedFiles::new(&["doc/en/sub/x", "doc/assets/cat.svg"]);
+        assert!(!files.base.join("doc/ru").exists());
+        assert_eq!(
+            files.check("![Cat](sub/../../assets/cat.svg)\n", "doc/ru/a.md"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn link_broken_in_the_source_gives_no_findings() {
+        let files = LinkedFiles::new(&["doc/en/a.md"]);
+        assert_eq!(
+            files.check("![Shot](images/missing.png)\n", "doc/ru/a.md"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn linked_file_from_a_target_at_another_depth_gives_a_finding() {
+        let files = LinkedFiles::new(&["doc/assets/img.png", "doc/en/a.md"]);
+        assert_eq!(
+            files.check("Text.\n\n![Image](../assets/img.png)\n", "doc/ru/x/a.md"),
+            [
+                "doc/en/a.md:3: image target `../assets/img.png` does not resolve from the \
+                 target file: `doc/ru/assets/img.png` does not exist"
+            ]
+        );
+    }
+
+    #[test]
+    fn markdown_link_gives_no_findings() {
+        let files = LinkedFiles::new(&["doc/en/b.md"]);
+        assert_eq!(
+            files.check("See [B](b.md).\n", "doc/ru/a.md"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn relative_path_skips_destinations_that_are_not_relative_paths() {
+        for destination in [
+            "",
+            "  ",
+            "<>",
+            "https://example.com/a.png",
+            "<https://example.com/a.png>",
+            "mailto:a@example.com",
+            "#top",
+            "/doc/assets/cat.svg",
+            "<#top>",
+        ] {
+            assert_eq!(relative_path(destination), None, "{destination:?}");
+        }
+        for (destination, path) in [
+            ("images/a.png", "images/a.png"),
+            (" images/a.png ", "images/a.png"),
+            ("<images/a b.png>", "images/a b.png"),
+            ("page.html#part", "page.html"),
+            ("<page.html#part>", "page.html"),
+            ("../assets/a.png", "../assets/a.png"),
+        ] {
+            assert_eq!(relative_path(destination), Some(path), "{destination:?}");
+        }
+    }
+
+    #[test]
+    fn image_of_a_markdown_file_is_checked() {
+        let files = LinkedFiles::new(&["doc/en/b.md"]);
+        assert_eq!(
+            files.check("![B](b.md)\n", "doc/ru/a.md"),
+            [
+                "doc/en/a.md:1: image target `b.md` does not resolve from the target file: \
+                 `doc/ru/b.md` does not exist"
+            ]
+        );
+    }
+
+    #[test]
+    fn fragment_of_a_linked_file_is_removed() {
+        let files = LinkedFiles::new(&["doc/en/page.html"]);
+        assert_eq!(
+            files.check("See [the page](page.html#part).\n", "doc/ru/a.md"),
+            [
+                "doc/en/a.md:1: link target `page.html#part` does not resolve from the target \
+                 file: `doc/ru/page.html` does not exist"
+            ]
+        );
+        std::fs::create_dir_all(files.base.join("doc/ru")).unwrap();
+        std::fs::write(files.base.join("doc/ru/page.html"), "x").unwrap();
+        assert_eq!(
+            files.check("See [the page](page.html#part).\n", "doc/ru/a.md"),
+            Vec::<String>::new()
         );
     }
 

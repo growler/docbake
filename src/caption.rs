@@ -53,7 +53,7 @@ use rushdown_fenced_div::FencedDiv;
 // ============================================================================
 
 /// The kind of captioned element.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CaptionKind {
     Table,
     Figure,
