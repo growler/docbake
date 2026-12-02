@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{anyhow, bail, Context, Result};
+use regex::Regex;
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
 use crate::graph::resolve::resolve_base_path;
@@ -19,6 +20,23 @@ pub(crate) struct Glossary {
     pub(crate) preamble_blocks: Vec<Instructions>,
     /// Entries, in file order.
     pub(crate) entries: Vec<Entry>,
+}
+
+impl Glossary {
+    /// Returns the preamble block for the language `lang`.
+    ///
+    /// The lookup uses `lang`, then `lang` without its last subtag at each
+    /// step, then `*`. The result is the block of the first of these tags
+    /// that a block has. The compare ignores ASCII letter case. The order of
+    /// the blocks in the file has no effect. `None` means that the preamble
+    /// has no block for the language.
+    pub(crate) fn instructions(&self, lang: &str) -> Option<&Instructions> {
+        lookup_tags(lang).find_map(|tag| {
+            self.preamble_blocks
+                .iter()
+                .find(|block| block.tag.eq_ignore_ascii_case(tag))
+        })
+    }
 }
 
 /// A language block of the preamble: instructions for one language.
@@ -45,6 +63,23 @@ pub(crate) struct Entry {
     pub(crate) do_not_translate: bool,
 }
 
+impl Entry {
+    /// Returns the language block for the language `lang`.
+    ///
+    /// The lookup uses `lang`, then `lang` without its last subtag at each
+    /// step, then `*`. The result is the block of the first of these tags
+    /// that a block has. The compare ignores ASCII letter case. The order of
+    /// the blocks in the file has no effect. `None` means that the entry
+    /// does not apply to the language.
+    pub(crate) fn translations(&self, lang: &str) -> Option<&Translations> {
+        lookup_tags(lang).find_map(|tag| {
+            self.blocks
+                .iter()
+                .find(|block| block.tag.eq_ignore_ascii_case(tag))
+        })
+    }
+}
+
 /// A language block of an entry: the translations for one language.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Translations {
@@ -57,6 +92,66 @@ pub(crate) struct Translations {
     /// Forbidden forms: the further lines that start with `!`, without the
     /// `!`.
     pub(crate) forbidden: Vec<String>,
+}
+
+/// Returns the tags that select a language block for the language `lang`,
+/// in lookup order: `lang`, then `lang` without its last subtag at each
+/// step, then `*`.
+fn lookup_tags(lang: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(lang), |tag| {
+        tag.rsplit_once('-').map(|(parent, _)| parent)
+    })
+    .chain(std::iter::once("*"))
+}
+
+/// Returns a matcher that tells whether one of `forms` occurs in a text.
+///
+/// - Boundary: a match has no word character directly before it and no
+///   word character directly after it. A word character is a Unicode
+///   letter, mark, or decimal digit, or connector punctuation such as `_`.
+/// - Letter case: a form with an uppercase letter matches only text with
+///   the same letter case. A form with no uppercase letter matches text in
+///   each letter case. This match uses simple Unicode case folding
+///   (one-to-one letter pairs), so `straße` does not match `STRASSE`. Each
+///   form of the list keeps its rule.
+/// - Whitespace: each whitespace run inside a form matches one or more
+///   whitespace characters, for example a line break or a no-break space.
+///   Whitespace at the start or the end of a form is ignored.
+///
+/// A form with no non-whitespace character is not used. The matcher of a
+/// list with no usable form matches nothing.
+///
+/// The matched text does not identify the form, because the first form in
+/// list order that matches at a position gives the match. The forms `C` and
+/// `C#` find `C` in `C# code`.
+pub(crate) fn matcher<S: AsRef<str>>(forms: impl IntoIterator<Item = S>) -> Result<Regex> {
+    let alternatives: Vec<String> = forms
+        .into_iter()
+        .filter_map(|form| {
+            let form = form.as_ref();
+            let parts: Vec<String> = form.split_whitespace().map(regex::escape).collect();
+            if parts.is_empty() {
+                return None;
+            }
+            let alternative = parts.join(r"\s+");
+            Some(if form.chars().any(char::is_uppercase) {
+                alternative
+            } else {
+                format!("(?i:{alternative})")
+            })
+        })
+        .collect();
+    let pattern = if alternatives.is_empty() {
+        // An empty character class: it matches nothing, not even the empty
+        // text.
+        "[a&&b]".to_string()
+    } else {
+        format!(
+            r"\b{{start-half}}(?:{})\b{{end-half}}",
+            alternatives.join("|")
+        )
+    };
+    Regex::new(&pattern).context("glossary: cannot build the matcher of a term")
 }
 
 /// Reads the glossary that the `glossary` key of `metadata` names.
@@ -880,6 +975,242 @@ mod tests {
         let message = error(text);
 
         assert_eq!(message, "glossary.txt:3: entry has no language block");
+    }
+
+    /// Returns an entry with one block for each of `tags`, in this order.
+    /// The preferred translation of a block is its tag.
+    fn tagged(tags: &[&str]) -> Entry {
+        entry(&["term"], tags.iter().map(|tag| block(tag, tag)).collect())
+    }
+
+    /// Returns the preferred translation of the block that an entry with
+    /// the blocks `tags` gives for the language `lang`. It is equal to the
+    /// tag of the block.
+    fn selected(tags: &[&str], lang: &str) -> Option<String> {
+        tagged(tags)
+            .translations(lang)
+            .map(|block| block.preferred.clone())
+    }
+
+    #[test]
+    fn translations_come_from_the_most_specific_block() {
+        for (tags, lang, expected) in [
+            (vec!["*", "ru", "ru-RU"], "ru-RU", "ru-RU"),
+            (vec!["ru-RU", "ru", "*"], "ru-RU", "ru-RU"),
+            (vec!["*", "ru"], "ru-RU", "ru"),
+            (vec!["ru", "*"], "ru-RU", "ru"),
+            (vec!["*"], "ru-RU", "*"),
+            (vec!["ru-RU", "*"], "ru", "*"),
+            (vec!["ru-RU", "*"], "ru-BY", "*"),
+            (vec!["zh", "zh-Hant"], "zh-Hant-TW", "zh-Hant"),
+            (vec!["zh", "*"], "zh-Hant-TW", "zh"),
+        ] {
+            assert_eq!(
+                selected(&tags, lang).as_deref(),
+                Some(expected),
+                "{tags:?} {lang}"
+            );
+        }
+    }
+
+    #[test]
+    fn language_selection_ignores_letter_case() {
+        for (tags, lang, expected) in [(["ru-RU"], "ru-ru", "ru-RU"), (["RU"], "ru-RU", "RU")] {
+            assert_eq!(
+                selected(&tags, lang).as_deref(),
+                Some(expected),
+                "{tags:?} {lang}"
+            );
+        }
+    }
+
+    #[test]
+    fn entry_with_no_block_for_the_language_gives_none() {
+        for (tags, lang) in [
+            (vec!["de"], "ru-RU"),
+            (vec!["de", "ru-RU"], "ru"),
+            (vec!["rup"], "ru"),
+        ] {
+            assert_eq!(selected(&tags, lang), None, "{tags:?} {lang}");
+        }
+    }
+
+    #[test]
+    fn instructions_come_from_the_most_specific_preamble_block() {
+        let both = read(":*\n  Keep product names.\n\n:ru\n  Use formal address.\n");
+        let one = read(":ru\n  Use formal address.\n");
+
+        let text = |glossary: &Glossary, lang: &str| {
+            glossary.instructions(lang).map(|block| block.text.clone())
+        };
+        assert_eq!(text(&both, "ru-RU").as_deref(), Some("Use formal address."));
+        assert_eq!(text(&both, "RU-ru").as_deref(), Some("Use formal address."));
+        assert_eq!(text(&both, "de").as_deref(), Some("Keep product names."));
+        assert_eq!(text(&one, "de"), None);
+    }
+
+    /// Tells whether the matcher of `forms` finds a form in `text`.
+    fn found(forms: &[&str], text: &str) -> bool {
+        matcher(forms).unwrap().is_match(text)
+    }
+
+    #[test]
+    fn match_starts_and_ends_at_a_word_boundary() {
+        for text in ["term", "a term here", "term.", "(term)", "long-term"] {
+            assert!(found(&["term"], text), "{text:?}");
+        }
+        for text in ["terms", "subterm", "my_term", "term2", "2term"] {
+            assert!(!found(&["term"], text), "{text:?}");
+        }
+        assert!(!found(&["cafe"], "cafe\u{301}"));
+        assert!(!found(&["include directive"], "include directives"));
+        assert!(found(
+            &["include directive", "include directives"],
+            "include directives"
+        ));
+    }
+
+    #[test]
+    fn form_without_an_uppercase_letter_ignores_case() {
+        for text in ["Include directive", "INCLUDE DIRECTIVE"] {
+            assert!(found(&["include directive"], text), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn form_with_an_uppercase_letter_is_case_sensitive() {
+        for (form, text, expected) in [
+            ("Docbake", "Docbake", true),
+            ("Docbake", "docbake", false),
+            ("Docbake", "DOCBAKE", false),
+            ("iOS", "iOS", true),
+            ("iOS", "ios", false),
+            ("iOS", "IOS", false),
+        ] {
+            assert_eq!(found(&[form], text), expected, "{form:?} {text:?}");
+        }
+    }
+
+    #[test]
+    fn each_form_of_a_list_keeps_its_case_rule() {
+        let forms = ["Docbake", "include directive"];
+
+        assert!(found(&forms, "Docbake"));
+        assert!(found(&forms, "An Include Directive"));
+        assert!(!found(&forms, "docbake"));
+
+        let reversed = ["include directive", "Docbake"];
+
+        assert!(found(&reversed, "Docbake"));
+        assert!(found(&reversed, "Include Directive"));
+        assert!(!found(&reversed, "docbake"));
+    }
+
+    #[test]
+    fn cyrillic_form_uses_the_same_rules() {
+        for (form, text, expected) in [
+            (
+                "директива включения",
+                "Директива включения вставляет файл.",
+                true,
+            ),
+            ("директива включения", "ДИРЕКТИВА ВКЛЮЧЕНИЯ", true),
+            ("директива включения", "поддиректива включения", false),
+            ("директива включения", "директива включениям", false),
+            ("Докбейк", "Докбейк", true),
+            ("Докбейк", "докбейк", false),
+        ] {
+            assert_eq!(found(&[form], text), expected, "{form:?} {text:?}");
+        }
+    }
+
+    #[test]
+    fn form_with_punctuation_matches_as_literal_text() {
+        for (form, text, expected) in [
+            ("C#", "Use C# here.", true),
+            ("C#", "C#", true),
+            ("C#", "(C#)", true),
+            ("C++", "C++ code", true),
+            ("C++", "C code", false),
+            ("C++", "CCC", false),
+            ("a.b", "a.b", true),
+            ("a.b", "axb", false),
+            ("a|b", "a|b", true),
+            ("a|b", "a", false),
+            ("what?", "what", false),
+            (".NET", "the .NET runtime", true),
+            ("--force", "use --force.", true),
+            (":::include", "a :::include block", true),
+        ] {
+            assert_eq!(found(&[form], text), expected, "{form:?} {text:?}");
+        }
+    }
+
+    #[test]
+    fn form_with_punctuation_at_its_edge_does_not_match_next_to_a_word_character() {
+        for (form, text) in [
+            ("C#", "C#x"),
+            ("C#", "xC#"),
+            (".NET", "ASP.NET"),
+            ("--force", "x--force"),
+            ("--force", "--forced"),
+        ] {
+            assert!(!found(&[form], text), "{form:?} {text:?}");
+        }
+    }
+
+    #[test]
+    fn whitespace_in_a_form_matches_a_whitespace_run() {
+        for text in ["front\nmatter", "front\u{a0}matter", "front  matter"] {
+            assert!(found(&["front matter"], text), "{text:?}");
+        }
+        assert!(!found(&["front matter"], "frontmatter"));
+        assert!(found(&["front  matter"], "front matter"));
+        assert!(found(&["front\u{a0}matter"], "front matter"));
+    }
+
+    #[test]
+    fn matcher_of_no_usable_form_matches_nothing() {
+        let lists: [&[&str]; 3] = [&[], &[""], &["  "]];
+        for forms in lists {
+            for text in ["", "text", ". "] {
+                assert!(!found(forms, text), "{forms:?} {text:?}");
+            }
+        }
+        assert!(found(&["", "term"], "term"));
+        assert!(!found(&["", "term"], ". "));
+    }
+
+    #[test]
+    fn first_form_in_list_order_gives_the_matched_text() {
+        let text = "C# code";
+
+        let first = matcher(["C", "C#"]).unwrap();
+        let second = matcher(["C#", "C"]).unwrap();
+
+        assert_eq!(first.find(text).map(|m| m.as_str()), Some("C"));
+        assert_eq!(second.find(text).map(|m| m.as_str()), Some("C#"));
+    }
+
+    #[test]
+    fn matcher_accepts_the_forms_of_a_selected_block() {
+        let glossary = read(
+            "# include directive | include directives\n\
+             :ru\n\
+             \x20 директива включения\n\
+             \x20 директивы включения\n\
+             \x20 !инклюд\n",
+        );
+        let entry = &glossary.entries[0];
+        let block = entry.translations("ru-RU").unwrap();
+
+        let source = matcher(&entry.source_forms).unwrap();
+        let translation = matcher(std::iter::once(&block.preferred).chain(&block.allowed)).unwrap();
+        let forbidden = matcher(&block.forbidden).unwrap();
+
+        assert!(source.is_match("Each Include directive inserts a file."));
+        assert!(translation.is_match("Эти директивы включения вставляют файлы."));
+        assert!(forbidden.is_match("Этот инклюд вставляет файл."));
     }
 
     /// Returns a temporary directory and its canonical path.
