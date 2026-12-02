@@ -247,11 +247,19 @@ struct CaptionCandidate {
 }
 
 #[derive(Debug)]
-pub(crate) struct CaptionAstTransformer;
+pub(crate) struct CaptionAstTransformer {
+    /// True when the transformer writes no warning to stderr.
+    quiet: bool,
+}
 
 impl CaptionAstTransformer {
     pub(crate) fn new() -> Self {
-        Self
+        Self { quiet: false }
+    }
+
+    /// Returns a transformer that writes no warning to stderr.
+    pub(crate) fn quiet() -> Self {
+        Self { quiet: true }
     }
 }
 
@@ -303,10 +311,12 @@ impl AstTransformer for CaptionAstTransformer {
                 let Some((target, position)) =
                     find_captionable_sibling(arena, node_ref, source, &used_targets)
                 else {
-                    eprintln!(
-                        "warning: caption paragraph has no adjacent captionable block, \
-                     rendering as normal paragraph"
-                    );
+                    if !self.quiet {
+                        eprintln!(
+                            "warning: caption paragraph has no adjacent captionable block, \
+                             rendering as normal paragraph"
+                        );
+                    }
                     return Ok(WalkStatus::Continue);
                 };
 

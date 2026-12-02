@@ -11,6 +11,8 @@ mod glossary;
 mod state;
 #[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
 mod task;
+#[cfg_attr(not(test), expect(dead_code, reason = "callers are not connected yet"))]
+mod verify;
 
 use std::collections::HashSet;
 use std::fs;

@@ -63,6 +63,15 @@ pub(crate) fn diagram_type_for_language(language: &str) -> Option<DiagramType> {
         .map(|(_, diagram_type)| *diagram_type)
 }
 
+/// Returns the fenced code block language for `diagram_type`, or `None`
+/// if no code block language gives that diagram type.
+pub(crate) fn diagram_code_block_language(diagram_type: DiagramType) -> Option<&'static str> {
+    DIAGRAM_CODE_BLOCK_LANGUAGES
+        .iter()
+        .find(|(_, table_type)| *table_type == diagram_type)
+        .map(|(name, _)| *name)
+}
+
 #[derive(Debug)]
 struct DiagramAstTransformer {
     options: DiagramParserOptions,

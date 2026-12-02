@@ -5,7 +5,7 @@ use super::*;
 // ============================================================================
 
 /// The type of diagram.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DiagramType {
     Mermaid,
     PlantUml,

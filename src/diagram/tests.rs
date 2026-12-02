@@ -381,6 +381,15 @@ fn diagram_code_block_languages_lists_the_table() {
 }
 
 #[test]
+fn diagram_code_block_language_reverses_the_table() {
+    for language in diagram_code_block_languages() {
+        let diagram_type = diagram_type_for_language(language).unwrap();
+        assert_eq!(diagram_code_block_language(diagram_type), Some(language));
+    }
+    assert_eq!(diagram_code_block_language(DiagramType::DrawIo), None);
+}
+
+#[test]
 fn diagram_type_for_language_agrees_with_parser() {
     let languages = [
         "mermaid", "plantuml", "typst", "d2", "Mermaid", "PLANTUML", "Typst", "D2", "puml", "mmd",

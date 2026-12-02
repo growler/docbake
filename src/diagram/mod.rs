@@ -62,7 +62,7 @@ pub(crate) use html::write_mermaid_script;
 pub use html::{
     diagram_html_renderer_extension, DiagramHtmlRendererOptions, DiagramThemes, MermaidHtmlMode,
 };
-pub(crate) use parser::diagram_code_block_languages;
+pub(crate) use parser::{diagram_code_block_language, diagram_code_block_languages};
 pub use parser::{diagram_parser_extension, DiagramParserOptions};
 pub use types::{Diagram, DiagramType};
 
