@@ -834,7 +834,7 @@ fn tool(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::collections::BTreeMap;
     use std::thread;
 
@@ -843,11 +843,11 @@ mod tests {
     use super::*;
 
     /// A request that the test server received.
-    struct Seen {
+    pub(crate) struct Seen {
         path: String,
         /// Header names in lower case, with their values, in order.
         headers: Vec<(String, String)>,
-        body: Value,
+        pub(crate) body: Value,
     }
 
     impl Seen {
@@ -892,7 +892,7 @@ mod tests {
     /// Starts a server that sends `replies` (status and body) in order, one
     /// for each request. Returns the endpoint and the thread that gives the
     /// received requests.
-    fn serve(replies: Vec<(u16, String)>) -> (String, thread::JoinHandle<Vec<Seen>>) {
+    pub(crate) fn serve(replies: Vec<(u16, String)>) -> (String, thread::JoinHandle<Vec<Seen>>) {
         let (server, endpoint) = server();
         (endpoint, serve_with(server, replies))
     }
@@ -1014,12 +1014,12 @@ mod tests {
     }
 
     /// Returns a 200 response with the tool calls `calls`.
-    fn calls(calls: Vec<Value>) -> (u16, String) {
+    pub(crate) fn calls(calls: Vec<Value>) -> (u16, String) {
         assistant(json!({"role": "assistant", "content": null, "tool_calls": calls}))
     }
 
     /// Returns a tool call with the arguments as a JSON string.
-    fn call(id: &str, name: &str, arguments: Value) -> Value {
+    pub(crate) fn call(id: &str, name: &str, arguments: Value) -> Value {
         raw_call(id, name, Value::String(arguments.to_string()))
     }
 

@@ -98,6 +98,7 @@ pub(crate) struct Run {
 
 impl Run {
     /// Returns true when the agent ended with a success status.
+    #[cfg(test)]
     pub(crate) fn success(&self) -> bool {
         matches!(&self.end, End::Exited(status) if status.success())
     }

@@ -173,12 +173,14 @@ pub fn run(cli: Cli) -> Result<()> {
         cli::Command::Translate {
             ref lang,
             ref base,
+            ref translator,
+            ref translator_config,
             ref file,
             force,
+            full,
             check,
             ref source_index,
             ref target_dir,
-            ..
         } => translate::run(
             &logger,
             translate::Options {
@@ -186,8 +188,11 @@ pub fn run(cli: Cli) -> Result<()> {
                 target_dir,
                 lang,
                 base: base.as_deref(),
+                translator: translator.as_deref(),
+                translator_config: translator_config.as_deref(),
                 file,
                 force,
+                full,
                 check,
             },
         ),
