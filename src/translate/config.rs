@@ -50,7 +50,8 @@ pub(crate) struct Api {
     /// 60.
     #[serde(default = "default_max_turns")]
     pub(crate) max_turns: u32,
-    /// The time limit for one HTTP request, in seconds. The default is 300.
+    /// The time limit for one HTTP request, in seconds. The value is 1 or
+    /// more. The default is 300.
     #[serde(default = "default_api_timeout")]
     pub(crate) timeout: u64,
     /// Additional HTTP headers. Empty when the entry has no `headers` key.
@@ -72,7 +73,8 @@ pub(crate) struct Api {
 pub(crate) struct Agent {
     /// The program and its arguments. The list has one or more items.
     pub(crate) command: Vec<String>,
-    /// The time limit for one run, in seconds. The default is 1800.
+    /// The time limit for one run, in seconds. The value is 1 or more. The
+    /// default is 1800.
     #[serde(default = "default_agent_timeout")]
     pub(crate) timeout: u64,
 }
@@ -183,6 +185,7 @@ fn read(path: &Path, hint: &str, name: Option<&str>) -> Result<Translator> {
 /// - The selected translator has no `type` key, an unknown `type`, an
 ///   unknown key, a missing required key, or a value of the wrong type.
 /// - The `command` list of the selected translator is empty.
+/// - The `timeout` of the selected translator is 0.
 pub(crate) fn parse(path: &Path, text: &str, name: Option<&str>) -> Result<(String, Translator)> {
     let path = path.display();
     let mut file = serde_yaml::from_str::<serde_yaml::Value>(text)
@@ -216,6 +219,13 @@ pub(crate) fn parse(path: &Path, text: &str, name: Option<&str>) -> Result<(Stri
         .map_err(|err| anyhow!("{path}: translator '{name}': {err}"))?;
     if matches!(&translator, Translator::Agent(agent) if agent.command.is_empty()) {
         bail!("{path}: translator '{name}': `command` is empty");
+    }
+    let timeout = match &translator {
+        Translator::Api(api) => api.timeout,
+        Translator::Agent(agent) => agent.timeout,
+    };
+    if timeout == 0 {
+        bail!("{path}: translator '{name}': `timeout` must be 1 or more");
     }
     Ok((name.to_string(), translator))
 }
@@ -968,6 +978,37 @@ translators:
             err.to_string(),
             "translate.yaml: translator 'a': `command` is empty"
         );
+    }
+
+    #[test]
+    fn timeout_of_zero_is_an_error_for_each_type() {
+        for entry in [
+            "{type: api, endpoint: e, model: m, timeout: 0}",
+            "{type: agent, command: [run], timeout: 0}",
+        ] {
+            let text = format!("translators:\n  a: {entry}\n");
+
+            let err = parse_text(&text, Some("a")).unwrap_err();
+
+            assert_eq!(
+                err.to_string(),
+                "translate.yaml: translator 'a': `timeout` must be 1 or more"
+            );
+        }
+    }
+
+    #[test]
+    fn timeout_of_one_is_not_an_error_for_each_type() {
+        for entry in [
+            "{type: api, endpoint: e, model: m, timeout: 1}",
+            "{type: agent, command: [run], timeout: 1}",
+        ] {
+            let text = format!("translators:\n  a: {entry}\n");
+
+            let got = parse_text(&text, Some("a"));
+
+            assert!(got.is_ok());
+        }
     }
 
     #[test]
