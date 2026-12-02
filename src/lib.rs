@@ -915,10 +915,20 @@ pub(crate) fn enforce_visible_target_policy(
     Ok(())
 }
 
-/// Collect the visible link and image targets that do not resolve. Each
-/// issue starts with the source path relative to `base_dir` and the source
-/// line of the target.
-fn visible_target_issues(
+/// Collect the visible link and image targets that do not resolve. The
+/// function prints nothing. The issues are in document order. Each issue
+/// has the form `<path>[:<line>]: <message>`. `<path>` is relative to
+/// `base_dir`, which must be the base directory given to
+/// `prepare_document`. For a file outside `base_dir`, `<path>` is absolute.
+/// `<line>` is absent when the target has no source offset.
+///
+/// The caller gets the graph from `prepare_document` (with
+/// `BrokenLinkMode::Warn`) and the profile from
+/// `RenderProfile::from_metadata`. The caller prints or counts the issues.
+/// `prepare_document` prints each link that does not resolve to standard
+/// error. When such a link is visible, it is also an issue of this
+/// function.
+pub(crate) fn visible_target_issues(
     graph: &crate::graph::DocumentGraph,
     base_dir: &Path,
     profile: &RenderProfile,
@@ -1802,6 +1812,55 @@ mod tests {
             vec![
                 "sub/doc.md:3: unresolved visible link target `nofile.md#x`".to_string(),
                 "sub/doc.md:5: unresolved visible image target `nopic.png`".to_string(),
+            ]
+        );
+    }
+
+    /// The visible-target issues of one graph depend on the format of the
+    /// profile. A link to an ID in a block that the format hides is an
+    /// issue only for that format.
+    #[test]
+    fn visible_target_issues_depend_on_the_format() {
+        use crate::cli::CheckFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(
+            &input,
+            "# Heading\n\nSee [x](#hid).\n\nSee [y](nofile.md).\n\n![pic](nopic.png)\n\n\
+             :::{if-format=\"html\"}\n## H {#hid}\n:::\n",
+        )
+        .unwrap();
+        let build = super::prepare_document(
+            &super::DebugDumper::new(false),
+            dir.path(),
+            &input,
+            None,
+            super::BrokenLinkMode::Warn,
+        )
+        .unwrap();
+        let issues = |format| {
+            let profile = super::RenderProfile::from_metadata(
+                super::EffectiveFormat::from_check_format(format),
+                &build.document_metadata(),
+            )
+            .unwrap();
+            super::visible_target_issues(build.graph(), dir.path(), &profile).unwrap()
+        };
+        assert_eq!(
+            issues(CheckFormat::Pdf),
+            vec![
+                "index.md:3: visible link target `#hid` is in a block hidden for this \
+                 format or variant"
+                    .to_string(),
+                "index.md:5: unresolved visible link target `nofile.md`".to_string(),
+                "index.md:7: unresolved visible image target `nopic.png`".to_string(),
+            ]
+        );
+        assert_eq!(
+            issues(CheckFormat::Html),
+            vec![
+                "index.md:5: unresolved visible link target `nofile.md`".to_string(),
+                "index.md:7: unresolved visible image target `nopic.png`".to_string(),
             ]
         );
     }
