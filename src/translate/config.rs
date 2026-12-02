@@ -56,6 +56,11 @@ pub(crate) struct Api {
     /// Additional HTTP headers. Empty when the entry has no `headers` key.
     #[serde(default)]
     pub(crate) headers: BTreeMap<String, String>,
+    /// The result of each `$NAME` and `$(COMMAND)` form of the string
+    /// values, in the order of substitution. Empty results are not in the
+    /// list. The configuration file cannot set this field.
+    #[serde(skip)]
+    pub(crate) substituted: Vec<String>,
 }
 
 /// The fields of an `agent` translator. A key that is not a field is an
@@ -224,7 +229,8 @@ pub(crate) fn parse(path: &Path, text: &str, name: Option<&str>) -> Result<(Stri
 ///
 /// The fields are `endpoint`, `model`, `api-key`, each value of `headers`,
 /// and each item of `command`, in this order. One item of `command` gives
-/// one item. The numbers and the keys of `headers` stay as they are.
+/// one item. The numbers and the keys of `headers` stay as they are. An
+/// `api` translator gets the results of its forms in `substituted`.
 ///
 /// The first error stops the function, so no later command starts. A
 /// message names the field and the cause. It does not contain a value or
@@ -239,8 +245,8 @@ fn substitute_with(
     shell: &impl Fn(&str) -> Result<String>,
 ) -> Result<Translator> {
     let path = path.display();
-    let field = |label: &str, text: &str| {
-        expand(text, env, shell)
+    let field = |label: &str, text: &str, parts: &mut Vec<String>| {
+        expand(text, env, shell, parts)
             .map_err(|cause| anyhow!("{path}: translator '{name}': `{label}`: {cause}"))
     };
     // Each pattern names all fields, so a new field does not compile until
@@ -254,14 +260,18 @@ fn substitute_with(
             max_turns,
             timeout,
             headers,
+            substituted: _,
         }) => {
-            let endpoint = field("endpoint", &endpoint)?;
-            let model = field("model", &model)?;
-            let api_key = api_key.map(|key| field("api-key", &key)).transpose()?;
+            let mut substituted = Vec::new();
+            let endpoint = field("endpoint", &endpoint, &mut substituted)?;
+            let model = field("model", &model, &mut substituted)?;
+            let api_key = api_key
+                .map(|key| field("api-key", &key, &mut substituted))
+                .transpose()?;
             let headers = headers
                 .into_iter()
                 .map(|(key, value)| {
-                    let value = field(&format!("headers.{key}"), &value)?;
+                    let value = field(&format!("headers.{key}"), &value, &mut substituted)?;
                     Ok((key, value))
                 })
                 .collect::<Result<_>>()?;
@@ -273,13 +283,14 @@ fn substitute_with(
                 max_turns,
                 timeout,
                 headers,
+                substituted,
             })
         }
         Translator::Agent(Agent { command, timeout }) => {
             let command = command
                 .iter()
                 .enumerate()
-                .map(|(index, item)| field(&format!("command[{index}]"), item))
+                .map(|(index, item)| field(&format!("command[{index}]"), item, &mut Vec::new()))
                 .collect::<Result<_>>()?;
             Translator::Agent(Agent { command, timeout })
         }
@@ -299,6 +310,9 @@ fn substitute_with(
 /// The function does not scan a value again: a `$` in the value of a
 /// variable or in the output of a command is literal text.
 ///
+/// The function adds the result of each `$NAME` and `$(COMMAND)` form to
+/// `parts`, in order. It does not add an empty result. `$$` adds nothing.
+///
 /// Errors:
 ///
 /// - A `$` starts none of the three forms.
@@ -312,6 +326,7 @@ fn expand(
     text: &str,
     env: &impl Fn(&str) -> Option<OsString>,
     shell: &impl Fn(&str) -> Result<String>,
+    parts: &mut Vec<String>,
 ) -> Result<String> {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -325,7 +340,11 @@ fn expand(
             let Some(end) = command_end(after) else {
                 bail!("`$(` has no closing `)`");
             };
-            out.push_str(&shell(&after[..end])?);
+            let output = shell(&after[..end])?;
+            out.push_str(&output);
+            if !output.is_empty() {
+                parts.push(output);
+            }
             rest = &after[end + 1..];
         } else {
             let len = name_len(form);
@@ -342,6 +361,9 @@ fn expand(
                 bail!("environment variable `{var}` is not valid Unicode");
             };
             out.push_str(&value);
+            if !value.is_empty() {
+                parts.push(value);
+            }
             rest = &form[len..];
         }
     }
@@ -523,7 +545,7 @@ translators:
     /// Returns the result of `expand` with the test environment and a shell
     /// that puts each command in `calls`.
     fn expand_text(text: &str, calls: &RefCell<Vec<String>>) -> Result<String> {
-        expand(text, &fake_env, &fake_shell(calls))
+        expand(text, &fake_env, &fake_shell(calls), &mut Vec::new())
     }
 
     /// Returns the result of `substitute_with` with the test environment
@@ -552,6 +574,7 @@ translators:
             max_turns: 60,
             timeout: 300,
             headers: BTreeMap::new(),
+            substituted: Vec::new(),
         }
     }
 
@@ -570,6 +593,7 @@ translators:
                     "X-Project".to_string(),
                     "$DOCBAKE_PROJECT".to_string()
                 )]),
+                substituted: Vec::new(),
             })
         );
         assert_eq!(
@@ -582,6 +606,7 @@ translators:
                 max_turns: 60,
                 timeout: 300,
                 headers: BTreeMap::new(),
+                substituted: Vec::new(),
             })
         );
         assert_eq!(
@@ -660,6 +685,7 @@ translators:
                 max_turns: 60,
                 timeout: 300,
                 headers: BTreeMap::new(),
+                substituted: Vec::new(),
             })
         );
     }
@@ -708,6 +734,7 @@ translators:
                 max_turns: 7,
                 timeout: 20,
                 headers: BTreeMap::from([("X-A".to_string(), "b".to_string())]),
+                substituted: Vec::new(),
             })
         );
         assert_eq!(
@@ -1036,7 +1063,14 @@ translators:
 
         // The assert does not print the two sides, because the value can be
         // a secret.
-        assert!(got == Translator::Api(api("e", &value)), "{var}");
+        let want = Api {
+            substituted: (!value.is_empty())
+                .then(|| value.clone())
+                .into_iter()
+                .collect(),
+            ..api("e", &value)
+        };
+        assert!(got == Translator::Api(want), "{var}");
     }
 
     #[test]
@@ -1157,7 +1191,7 @@ translators:
         let env = |var: &str| (var == "BAD").then(|| OsString::from_vec(vec![0xff]));
         let calls = RefCell::new(Vec::new());
 
-        let err = expand("$BAD", &env, &fake_shell(&calls)).unwrap_err();
+        let err = expand("$BAD", &env, &fake_shell(&calls), &mut Vec::new()).unwrap_err();
 
         assert_eq!(
             err.to_string(),
@@ -1179,9 +1213,48 @@ translators:
     fn dollar_sign_in_command_output_is_literal_text() {
         let shell = |_: &str| Ok("$KEY $(x) $$".to_string());
 
-        let got = expand("a$(run)b", &fake_env, &shell).unwrap();
+        let got = expand("a$(run)b", &fake_env, &shell, &mut Vec::new()).unwrap();
 
         assert_eq!(got, "a$KEY $(x) $$b");
+    }
+
+    #[test]
+    fn parts_are_the_results_of_the_forms_in_order() {
+        let calls = RefCell::new(Vec::new());
+        let mut parts = Vec::new();
+
+        let got = expand(
+            "a $(run) b $KEY c",
+            &fake_env,
+            &fake_shell(&calls),
+            &mut parts,
+        )
+        .unwrap();
+
+        assert_eq!(got, "a [run] b secret c");
+        assert_eq!(parts, ["[run]", "secret"]);
+    }
+
+    #[test]
+    fn two_dollar_signs_give_no_part() {
+        let calls = RefCell::new(Vec::new());
+        let mut parts = Vec::new();
+
+        let got = expand("$$ $$KEY $$(x)", &fake_env, &fake_shell(&calls), &mut parts).unwrap();
+
+        assert_eq!(got, "$ $KEY $(x)");
+        assert!(parts.is_empty(), "{parts:?}");
+    }
+
+    #[test]
+    fn empty_result_gives_no_part() {
+        let shell = |_: &str| Ok(String::new());
+        let mut parts = Vec::new();
+
+        let got = expand("a$EMPTY$(x)b", &fake_env, &shell, &mut parts).unwrap();
+
+        assert_eq!(got, "ab");
+        assert!(parts.is_empty(), "{parts:?}");
     }
 
     #[test]
@@ -1341,7 +1414,7 @@ translators:
     #[test]
     fn shell_gets_the_command_text_as_written() {
         let direct = run_shell("X=1; echo $X").unwrap();
-        let nested = expand("$(echo $(echo a))", &fake_env, &run_shell).unwrap();
+        let nested = expand("$(echo $(echo a))", &fake_env, &run_shell, &mut Vec::new()).unwrap();
 
         assert_eq!(direct, "1");
         assert_eq!(nested, "a");
@@ -1387,6 +1460,7 @@ translators:
             max_turns: 7,
             timeout: 20,
             headers: BTreeMap::from([("X-$K".to_string(), "$H".to_string())]),
+            substituted: Vec::new(),
         });
 
         let got = substitute(translator, &fake_shell(&calls)).unwrap();
@@ -1401,6 +1475,12 @@ translators:
                 max_turns: 7,
                 timeout: 20,
                 headers: BTreeMap::from([("X-$K".to_string(), "project-1".to_string())]),
+                substituted: vec![
+                    "https://api.example.com/v1".to_string(),
+                    "model-1".to_string(),
+                    "key-1".to_string(),
+                    "project-1".to_string(),
+                ],
             })
         );
     }
@@ -1413,7 +1493,13 @@ translators:
 
         assert_eq!(
             got,
-            Translator::Api(api("https://api.example.com/v1", "model-1"))
+            Translator::Api(Api {
+                substituted: vec![
+                    "https://api.example.com/v1".to_string(),
+                    "model-1".to_string()
+                ],
+                ..api("https://api.example.com/v1", "model-1")
+            })
         );
     }
 
