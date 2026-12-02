@@ -77,9 +77,9 @@ jobs:
         with:
           key: ${{ matrix.target }}
       - run: cargo build --locked --target ${{ matrix.target }}
-      - name: Run the translator configuration tests
+      - name: Run the translator tests for Windows
         if: runner.os == 'Windows'
-        run: cargo test --locked --target ${{ matrix.target }} --lib translate::config
+        run: cargo test --locked --target ${{ matrix.target }} --lib -- translate::config translate::api::tests::lexical_path_check
 
   action:
     name: action (pdf)
