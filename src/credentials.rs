@@ -43,7 +43,7 @@ use anyhow::{bail, Context, Result};
 use crate::confluence::api::ConfluenceAuth;
 
 /// Application-specific subdirectory name inside the platform config root.
-const APP_CONFIG_DIR: &str = "docbake";
+pub(crate) const APP_CONFIG_DIR: &str = "docbake";
 
 /// Credential store file name.
 const CREDENTIALS_FILE: &str = "credentials.json";
