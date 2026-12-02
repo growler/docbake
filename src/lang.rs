@@ -1,8 +1,27 @@
-//! Language tag check.
+//! Language tag check and document language.
 //!
 //! A language tag must match the grammar of RFC 5646 section 2.1. The check
 //! is ASCII and ignores case. It does not use the subtag registry, and it
 //! rejects the irregular grandfathered tags (for example `i-klingon`).
+//!
+//! The front matter key `lang` sets the language tag of the document.
+
+use anyhow::{bail, Result};
+use serde_json::{Map as JsonMap, Value as JsonValue};
+
+/// The language tag when the front matter has no `lang`.
+pub(crate) const DEFAULT_LANG: &str = "en";
+
+/// Gives the document language tag from the metadata. An absent or null
+/// `lang` gives `en`. A valid tag is given as written.
+pub(crate) fn document_lang(metadata: &JsonMap<String, JsonValue>) -> Result<&str> {
+    match metadata.get("lang") {
+        None | Some(JsonValue::Null) => Ok(DEFAULT_LANG),
+        Some(JsonValue::String(tag)) if is_language_tag(tag) => Ok(tag),
+        Some(JsonValue::String(tag)) => bail!("lang: invalid language tag '{tag}'"),
+        Some(_) => bail!("lang: the language tag must be a string"),
+    }
+}
 
 /// Checks a tag against the `langtag` and `privateuse` rules of RFC 5646.
 pub(crate) fn is_language_tag(tag: &str) -> bool {
@@ -91,6 +110,7 @@ fn is_alphanum(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn valid_tags() {
@@ -144,6 +164,43 @@ mod tests {
     fn underscore_separator_is_invalid() {
         for tag in ["ru_RU", "en_US"] {
             assert!(!is_language_tag(tag), "{tag}");
+        }
+    }
+
+    fn lang_of(value: Option<JsonValue>) -> Result<String> {
+        let mut metadata = JsonMap::new();
+        if let Some(value) = value {
+            metadata.insert("lang".to_string(), value);
+        }
+        document_lang(&metadata).map(str::to_string)
+    }
+
+    #[test]
+    fn document_lang_valid_tags() {
+        for tag in ["EN-us", "zh-Hant-TW"] {
+            assert_eq!(lang_of(Some(json!(tag))).unwrap(), tag);
+        }
+    }
+
+    #[test]
+    fn document_lang_invalid_tags() {
+        for tag in ["ru_RU", "i-klingon"] {
+            let err = lang_of(Some(json!(tag))).unwrap_err().to_string();
+            assert!(err.starts_with("lang: invalid language tag"), "{err}");
+        }
+    }
+
+    #[test]
+    fn document_lang_absent_or_null_gives_default() {
+        assert_eq!(lang_of(None).unwrap(), "en");
+        assert_eq!(lang_of(Some(JsonValue::Null)).unwrap(), "en");
+    }
+
+    #[test]
+    fn document_lang_non_string_is_an_error() {
+        for value in [json!(1), json!(true), json!(["en"])] {
+            let err = lang_of(Some(value)).unwrap_err().to_string();
+            assert_eq!(err, "lang: the language tag must be a string");
         }
     }
 }

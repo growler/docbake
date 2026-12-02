@@ -148,7 +148,7 @@ impl<'a> DocxRenderer<'a> {
             footnote_links: RefCell::new(ExternalLinks::default()),
             list_num_counter: RefCell::new(numbering::FIRST_LIST_NUM_ID),
             tables: RefCell::new(Vec::new()),
-            caption_labels: Cell::new(lang::caption_labels(lang::DEFAULT_LANG)),
+            caption_labels: Cell::new(lang::caption_labels(crate::lang::DEFAULT_LANG)),
             caption_counters: RefCell::new([0; 3]),
             footnotes: RefCell::new(FootnotesPart::default()),
             profile,
@@ -163,7 +163,7 @@ impl<'a> DocxRenderer<'a> {
         metadata: &JsonMap<String, JsonValue>,
     ) -> Result<Package> {
         let graph = prepared.graph();
-        let lang = lang::document_lang(metadata)?;
+        let lang = crate::lang::document_lang(metadata)?;
         self.caption_labels.set(lang::caption_labels(lang));
         *self.caption_counters.borrow_mut() = [0; 3];
         *self.footnotes.borrow_mut() = FootnotesPart::default();
