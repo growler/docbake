@@ -6,7 +6,9 @@
 //! linked file check finds the relative links of the source file that do not
 //! resolve from the target file. The preservation check finds the target
 //! blocks that a translator run changed or removed when their source blocks
-//! did not change.
+//! did not change. The glossary check finds the forbidden forms of the
+//! glossary terms in the target file and the terms that have no translation
+//! in the target file.
 
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -20,6 +22,7 @@ use rushdown::text::BasicReader;
 use rushdown_fenced_div::FencedDiv;
 use similar::{capture_diff_slices, Algorithm, DiffTag};
 
+use super::glossary::{matcher, searchable_text, Entry, Translations};
 use crate::build::markdown_parser;
 use crate::caption::{Caption, CaptionAstTransformer, CaptionKind};
 use crate::diagram::{diagram_code_block_language, Diagram, DiagramType};
@@ -493,6 +496,124 @@ fn trim_blank_lines(text: &str) -> &str {
     text[..end].strip_suffix('\r').unwrap_or(&text[..end])
 }
 
+/// Finds the forbidden forms and the missing translations of the glossary
+/// terms in the target file.
+///
+/// `terms` must come from `glossary_terms` for the text of `source`. The
+/// check reads the segments that `searchable_text` gives for the two files.
+/// It does not use the parse of the other checks.
+///
+/// - Forbidden form: each forbidden form of the language block of a term
+///   that occurs in a target segment gives an error at the line of the
+///   segment. A form and a line give one finding. A form that the block
+///   writes two times gives the findings of one form.
+/// - Missing translation: a term is satisfied when the preferred form or an
+///   allowed form of its language block occurs in a target segment. A term
+///   is also satisfied when another term with a source form equal to one of
+///   its source forms is satisfied in this way. Each term that is not
+///   satisfied gives one finding at the smallest line of the source
+///   segments with a source form, else at line 1. The finding is an error for a
+///   do-not-translate entry with the `*` block. Else it is a warning.
+///
+/// The line of a front matter value is 1. The findings are in the order of
+/// `terms`. The forbidden forms of a term come before its missing
+/// translation. The forbidden forms are in the order of the block, and the
+/// findings of one form are in line order. An invalid front matter in a
+/// file is an error. An error does not name the file; the caller adds the
+/// path.
+pub(crate) fn glossary(
+    terms: &[(&Entry, &Translations)],
+    source: FileText<'_>,
+    target: FileText<'_>,
+) -> anyhow::Result<Vec<Finding>> {
+    let source_segments = searchable_text(source.text)?;
+    let target_segments = searchable_text(target.text)?;
+    let present = terms
+        .iter()
+        .map(|(_, block)| {
+            let translation = matcher(std::iter::once(&block.preferred).chain(&block.allowed))?;
+            Ok(target_segments
+                .iter()
+                .any(|segment| translation.is_match(&segment.text)))
+        })
+        .collect::<anyhow::Result<Vec<bool>>>()?;
+    let mut findings = Vec::new();
+    for &(entry, block) in terms {
+        let term = quote(&entry.source_forms[0]);
+        let use_text = if block.allowed.is_empty() {
+            quote(&block.preferred)
+        } else {
+            format!("{} or an allowed form", quote(&block.preferred))
+        };
+        for (index, form) in block.forbidden.iter().enumerate() {
+            // A form that the block writes again gives no more findings.
+            if block.forbidden[..index].contains(form) {
+                continue;
+            }
+            let forbidden = matcher([form])?;
+            // In a grid table or a multiline table, the segment order is not
+            // the line order.
+            let mut lines: Vec<usize> = target_segments
+                .iter()
+                .filter(|segment| forbidden.is_match(&segment.text))
+                .map(|segment| segment.line)
+                .collect();
+            lines.sort_unstable();
+            lines.dedup();
+            for line in lines {
+                findings.push(error(
+                    target.path,
+                    line,
+                    format!(
+                        "the text that starts at this line has the forbidden form {} of \
+                         the glossary term {term}. Use {use_text}.",
+                        quote(form)
+                    ),
+                ));
+            }
+        }
+        // The term itself shares its source forms, so `present` of the term
+        // is in this test.
+        let satisfied = terms.iter().zip(&present).any(|(&(other, _), &present)| {
+            present
+                && other
+                    .source_forms
+                    .iter()
+                    .any(|form| entry.source_forms.contains(form))
+        });
+        if satisfied {
+            continue;
+        }
+        let source_form = matcher(&entry.source_forms)?;
+        let line = source_segments
+            .iter()
+            .filter(|segment| source_form.is_match(&segment.text))
+            .map(|segment| segment.line)
+            .min()
+            .unwrap_or(1);
+        findings.push(if entry.do_not_translate && block.tag == "*" {
+            error(
+                source.path,
+                line,
+                format!(
+                    "glossary term {term} is missing in the target. Do not translate the \
+                     term. Use {use_text}, as written."
+                ),
+            )
+        } else {
+            warning(
+                source.path,
+                line,
+                format!(
+                    "translation of the glossary term {term} is missing in the target. \
+                     Use {use_text}."
+                ),
+            )
+        });
+    }
+    Ok(findings)
+}
+
 /// Returns an error finding.
 fn error(file: &str, line: usize, message: String) -> Finding {
     Finding {
@@ -501,6 +622,14 @@ fn error(file: &str, line: usize, message: String) -> Finding {
         line,
         message,
         text: String::new(),
+    }
+}
+
+/// Returns a warning finding.
+fn warning(file: &str, line: usize, message: String) -> Finding {
+    Finding {
+        severity: Severity::Warning,
+        ..error(file, line, message)
     }
 }
 
@@ -2572,6 +2701,533 @@ Last block.";
              with its text before the run:\n\
              ````\n```sh\nmake\n```\n````\n\n\
              Fix only these problems. Do not change other text.\n"
+        );
+    }
+
+    /// A finding of the glossary check: the severity, the file, the line,
+    /// and the message.
+    type GlossaryFinding = (Severity, String, usize, String);
+
+    /// Runs the glossary check for the glossary text `glossary_text` and the
+    /// language `ru-RU`.
+    fn check_glossary(glossary_text: &str, source: &str, target: &str) -> Vec<GlossaryFinding> {
+        let glossary_file =
+            crate::translate::glossary::parse(Path::new("glossary.txt"), glossary_text).unwrap();
+        let terms =
+            crate::translate::glossary::glossary_terms(source, &glossary_file, "ru-RU").unwrap();
+        glossary(
+            &terms,
+            FileText {
+                path: SOURCE,
+                text: source,
+            },
+            FileText {
+                path: TARGET,
+                text: target,
+            },
+        )
+        .unwrap()
+        .into_iter()
+        .map(|finding| {
+            assert_eq!(finding.text, "");
+            (
+                finding.severity,
+                finding.file,
+                finding.line,
+                finding.message,
+            )
+        })
+        .collect()
+    }
+
+    /// Returns the finding for the forbidden form `form` of the term `term`.
+    /// `use_text` is the end of the message.
+    fn forbidden_form(line: usize, form: &str, term: &str, use_text: &str) -> GlossaryFinding {
+        (
+            Severity::Error,
+            TARGET.to_string(),
+            line,
+            format!(
+                "the text that starts at this line has the forbidden form `{form}` of the \
+                 glossary term `{term}`. Use {use_text}."
+            ),
+        )
+    }
+
+    /// Returns the finding for the missing translation of the term `term`.
+    fn missing_translation(line: usize, term: &str, use_text: &str) -> GlossaryFinding {
+        (
+            Severity::Warning,
+            SOURCE.to_string(),
+            line,
+            format!(
+                "translation of the glossary term `{term}` is missing in the target. \
+                 Use {use_text}."
+            ),
+        )
+    }
+
+    /// Returns the finding for the missing do-not-translate term `term`.
+    fn missing_term(line: usize, term: &str, use_text: &str) -> GlossaryFinding {
+        (
+            Severity::Error,
+            SOURCE.to_string(),
+            line,
+            format!(
+                "glossary term `{term}` is missing in the target. Do not translate the term. \
+                 Use {use_text}, as written."
+            ),
+        )
+    }
+
+    const INCLUDE: &str = "\
+# include directive | include directives
+:ru
+  директива включения
+  директивы включения
+  !инклюд
+  !инклюды
+";
+
+    const INCLUDE_USE: &str = "`директива включения` or an allowed form";
+
+    #[test]
+    fn preferred_and_allowed_forms_give_no_findings() {
+        for target in [
+            "Директива включения вставляет файл.\n",
+            "Эти директивы включения вставляют файлы.\n",
+            "ДИРЕКТИВА ВКЛЮЧЕНИЯ вставляет файл.\n",
+            "Директива\nвключения вставляет файл.\n",
+        ] {
+            assert_eq!(
+                check_glossary(INCLUDE, "The include directive inserts a file.\n", target),
+                Vec::<GlossaryFinding>::new(),
+                "{target:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn forbidden_form_is_an_error_at_the_target_line() {
+        let target = "---\ntitle: Руководство\n---\n\nТекст.\n\n\
+                      Этот инклюд вставляет файл, директива включения.\n";
+
+        assert_eq!(
+            check_glossary(INCLUDE, "The include directive inserts a file.\n", target),
+            [(
+                Severity::Error,
+                TARGET.to_string(),
+                7,
+                "the text that starts at this line has the forbidden form `инклюд` of the \
+                 glossary term `include directive`. Use `директива включения` or an allowed \
+                 form."
+                    .to_string()
+            )]
+        );
+    }
+
+    #[test]
+    fn forbidden_form_is_named_as_the_glossary_writes_it() {
+        assert_eq!(
+            check_glossary(
+                INCLUDE,
+                "The include directive.\n",
+                "Инклюд вставляет файл. Директива включения.\n"
+            ),
+            [forbidden_form(
+                1,
+                "инклюд",
+                "include directive",
+                INCLUDE_USE
+            )]
+        );
+    }
+
+    #[test]
+    fn forbidden_form_gives_one_finding_for_each_line() {
+        let source = "The include directive.\n";
+
+        let two_lines = check_glossary(
+            INCLUDE,
+            source,
+            "Инклюд.\n\nИнклюд.\n\nДиректива включения.\n",
+        );
+        let one_segment =
+            check_glossary(INCLUDE, source, "Инклюд и инклюд. Директива включения.\n");
+        let one_line = check_glossary(INCLUDE, source, "Инклюд `x` инклюд. Директива включения.\n");
+
+        assert_eq!(
+            two_lines,
+            [
+                forbidden_form(1, "инклюд", "include directive", INCLUDE_USE),
+                forbidden_form(3, "инклюд", "include directive", INCLUDE_USE),
+            ]
+        );
+        assert_eq!(
+            one_segment,
+            [forbidden_form(
+                1,
+                "инклюд",
+                "include directive",
+                INCLUDE_USE
+            )]
+        );
+        assert_eq!(
+            one_line,
+            [forbidden_form(
+                1,
+                "инклюд",
+                "include directive",
+                INCLUDE_USE
+            )]
+        );
+    }
+
+    #[test]
+    fn two_forbidden_forms_in_one_segment_give_two_findings() {
+        assert_eq!(
+            check_glossary(
+                INCLUDE,
+                "The include directive.\n",
+                "Инклюд и инклюды. Директива включения.\n"
+            ),
+            [
+                forbidden_form(1, "инклюд", "include directive", INCLUDE_USE),
+                forbidden_form(1, "инклюды", "include directive", INCLUDE_USE),
+            ]
+        );
+    }
+
+    #[test]
+    fn forbidden_form_in_inline_code_or_a_link_target_gives_no_findings() {
+        for target in [
+            "Директива включения `инклюд`.\n",
+            "Директива включения [здесь](инклюд.md).\n",
+        ] {
+            assert_eq!(
+                check_glossary(INCLUDE, "The include directive.\n", target),
+                Vec::<GlossaryFinding>::new(),
+                "{target:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn forbidden_form_in_the_title_is_at_line_1() {
+        assert_eq!(
+            check_glossary(
+                INCLUDE,
+                "The include directive.\n",
+                "---\ntitle: Инклюд\n---\n\nДиректива включения.\n"
+            ),
+            [forbidden_form(
+                1,
+                "инклюд",
+                "include directive",
+                INCLUDE_USE
+            )]
+        );
+    }
+
+    #[test]
+    fn forbidden_form_of_a_term_that_is_not_in_the_source_gives_no_findings() {
+        assert_eq!(
+            check_glossary(INCLUDE, "Other text.\n", "Инклюд.\n"),
+            Vec::<GlossaryFinding>::new()
+        );
+    }
+
+    #[test]
+    fn forbidden_form_that_is_also_in_the_source_gives_a_finding() {
+        assert_eq!(
+            check_glossary(
+                INCLUDE,
+                "The include directive is not an инклюд.\n",
+                "Директива включения -- не инклюд.\n"
+            ),
+            [forbidden_form(
+                1,
+                "инклюд",
+                "include directive",
+                INCLUDE_USE
+            )]
+        );
+    }
+
+    #[test]
+    fn missing_translation_is_a_warning_at_the_first_source_line() {
+        assert_eq!(
+            check_glossary(
+                INCLUDE,
+                "Intro.\n\nThe include directives insert files.\n\nThe include directive.\n",
+                "Введение.\n\nВставка файлов.\n\nВставка.\n"
+            ),
+            [missing_translation(3, "include directive", INCLUDE_USE)]
+        );
+    }
+
+    #[test]
+    fn missing_term_that_is_only_in_the_source_title_is_at_line_1() {
+        assert_eq!(
+            check_glossary(
+                INCLUDE,
+                "---\ntitle: The include directive\n---\n\nText.\n",
+                "---\ntitle: Заголовок\n---\n\nТекст.\n"
+            ),
+            [missing_translation(1, "include directive", INCLUDE_USE)]
+        );
+    }
+
+    #[test]
+    fn missing_do_not_translate_term_is_one_error() {
+        assert_eq!(
+            check_glossary(
+                "# Docbake\n:*\n  Docbake\n",
+                "Intro.\n\nDocbake builds documents.\n",
+                "Введение.\n\nДокбейк собирает документы.\n"
+            ),
+            [missing_term(3, "Docbake", "`Docbake`")]
+        );
+    }
+
+    #[test]
+    fn do_not_translate_term_with_another_form_of_its_block_gives_no_findings() {
+        assert_eq!(
+            check_glossary(
+                "# Docbake | Docbakes\n:*\n  Docbake\n  Docbakes\n",
+                "Docbake builds documents.\n",
+                "Два Docbakes собирают документы.\n"
+            ),
+            Vec::<GlossaryFinding>::new()
+        );
+    }
+
+    #[test]
+    fn do_not_translate_entry_with_a_language_block_gives_a_warning() {
+        assert_eq!(
+            check_glossary(
+                "# Docbake\n:*\n  Docbake\n:ru\n  Докбейк\n",
+                "Docbake builds documents.\n",
+                "Программа собирает документы.\n"
+            ),
+            [missing_translation(1, "Docbake", "`Докбейк`")]
+        );
+    }
+
+    #[test]
+    fn entry_with_no_block_for_the_language_gives_no_findings() {
+        assert_eq!(
+            check_glossary(
+                "# include directive\n:de\n  Einbindung\n  !инклюд\n",
+                "The include directive.\n",
+                "Инклюд.\n"
+            ),
+            Vec::<GlossaryFinding>::new()
+        );
+    }
+
+    #[test]
+    fn term_only_in_code_gives_no_findings() {
+        assert_eq!(
+            check_glossary(
+                INCLUDE,
+                "Use `include directive` here.\n",
+                "Используйте `include directive` здесь.\n"
+            ),
+            Vec::<GlossaryFinding>::new()
+        );
+    }
+
+    #[test]
+    fn entries_with_a_shared_source_form_are_satisfied_by_one_translation() {
+        let key = "# key\n:ru\n  клавиша\n\n# key\n:ru\n  ключ\n";
+        let source = "Press the key.\n";
+
+        let one = check_glossary(key, source, "Ключ в словаре.\n");
+        let neither = check_glossary(key, source, "Нажмите Enter.\n");
+        let second_form = check_glossary(
+            "# keyboard key | key\n:ru\n  клавиша\n\n# key\n:ru\n  ключ\n",
+            source,
+            "Ключ в словаре.\n",
+        );
+        let do_not_translate = check_glossary(
+            "# Docbake\n:*\n  Docbake\n\n# Docbake\n:ru\n  Докбейк\n",
+            "Docbake builds documents.\n",
+            "Докбейк собирает документы.\n",
+        );
+
+        assert_eq!(one, Vec::<GlossaryFinding>::new());
+        assert_eq!(
+            neither,
+            [
+                missing_translation(1, "key", "`клавиша`"),
+                missing_translation(1, "key", "`ключ`"),
+            ]
+        );
+        assert_eq!(second_form, Vec::<GlossaryFinding>::new());
+        assert_eq!(do_not_translate, Vec::<GlossaryFinding>::new());
+    }
+
+    #[test]
+    fn message_names_the_allowed_forms_only_when_the_block_has_them() {
+        let source = "The table.\n";
+        let target = "Текст.\n";
+
+        let preferred = check_glossary("# table\n:ru\n  таблица\n", source, target);
+        let allowed = check_glossary("# table\n:ru\n  таблица\n  таблицы\n", source, target);
+        let only_forbidden =
+            check_glossary("# table\n:ru\n  таблица\n  !табличка\n", source, target);
+
+        assert_eq!(preferred, [missing_translation(1, "table", "`таблица`")]);
+        assert_eq!(
+            allowed,
+            [missing_translation(
+                1,
+                "table",
+                "`таблица` or an allowed form"
+            )]
+        );
+        assert_eq!(
+            only_forbidden,
+            [missing_translation(1, "table", "`таблица`")]
+        );
+    }
+
+    #[test]
+    fn findings_are_in_glossary_order_with_forbidden_forms_first() {
+        let got = check_glossary(
+            "# table\n:ru\n  таблица\n  !табличка\n\n# list\n:ru\n  список\n  !листинг\n",
+            "The list and the table.\n",
+            "Листинг и табличка.\n",
+        );
+
+        assert_eq!(
+            got,
+            [
+                forbidden_form(1, "табличка", "table", "`таблица`"),
+                missing_translation(1, "table", "`таблица`"),
+                forbidden_form(1, "листинг", "list", "`список`"),
+                missing_translation(1, "list", "`список`"),
+            ]
+        );
+    }
+
+    #[test]
+    fn forbidden_form_findings_are_in_line_order_in_a_grid_table() {
+        let target = "\
++-------+-------+
+|       | плохо |
+| плохо |       |
++-------+-------+
+";
+
+        assert_eq!(
+            check_glossary("# term\n:ru\n  перевод\n  !плохо\n", "The term.\n", target),
+            [
+                forbidden_form(2, "плохо", "term", "`перевод`"),
+                forbidden_form(3, "плохо", "term", "`перевод`"),
+                missing_translation(1, "term", "`перевод`"),
+            ]
+        );
+    }
+
+    #[test]
+    fn forbidden_form_written_twice_gives_one_finding() {
+        assert_eq!(
+            check_glossary(
+                "# term\n:ru\n  перевод\n  !плохо\n  !плохо\n",
+                "The term.\n",
+                "Плохо. Перевод.\n"
+            ),
+            [forbidden_form(1, "плохо", "term", "`перевод`")]
+        );
+    }
+
+    #[test]
+    fn forbidden_findings_are_in_form_order_then_line_order() {
+        assert_eq!(
+            check_glossary(
+                "# term\n:ru\n  перевод\n  !bbb\n  !aaa\n",
+                "The term.\n",
+                "Перевод aaa.\n\nbbb.\n"
+            ),
+            [
+                forbidden_form(3, "bbb", "term", "`перевод`"),
+                forbidden_form(1, "aaa", "term", "`перевод`"),
+            ]
+        );
+    }
+
+    #[test]
+    fn shared_source_forms_satisfy_only_directly_and_only_terms_of_the_source() {
+        let chain = "# alpha | beta\n:ru\n  альфа\n\n# beta | gamma\n:ru\n  бета\n\n\
+                     # gamma\n:ru\n  гамма\n";
+
+        let only_gamma = check_glossary(chain, "Text gamma.\n", "Альфа.\n");
+        let all = check_glossary(chain, "Alpha, beta, gamma.\n", "Альфа.\n");
+
+        assert_eq!(
+            only_gamma,
+            [
+                missing_translation(1, "beta", "`бета`"),
+                missing_translation(1, "gamma", "`гамма`"),
+            ]
+        );
+        assert_eq!(all, [missing_translation(1, "gamma", "`гамма`")]);
+    }
+
+    #[test]
+    fn forbidden_form_in_the_preferred_form_gives_a_finding() {
+        assert_eq!(
+            check_glossary(
+                "# include directive\n:ru\n  директива включения\n  !директива\n",
+                "The include directive.\n",
+                "Директива включения.\n"
+            ),
+            [forbidden_form(
+                1,
+                "директива",
+                "include directive",
+                "`директива включения`"
+            )]
+        );
+    }
+
+    #[test]
+    fn invalid_target_front_matter_is_an_error() {
+        let glossary_file =
+            crate::translate::glossary::parse(Path::new("glossary.txt"), INCLUDE).unwrap();
+        let source = "The include directive.\n";
+        let terms =
+            crate::translate::glossary::glossary_terms(source, &glossary_file, "ru-RU").unwrap();
+
+        let result = glossary(
+            &terms,
+            FileText {
+                path: SOURCE,
+                text: source,
+            },
+            FileText {
+                path: TARGET,
+                text: "---\ntitle: [Инклюд\n---\nДиректива включения.\n",
+            },
+        );
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn missing_translation_is_at_the_smallest_source_line_in_a_grid_table() {
+        let source = "\
++-------+-------+
+|       | term  |
+| term  |       |
++-------+-------+
+";
+
+        assert_eq!(
+            check_glossary("# term\n:ru\n  перевод\n", source, "Текст.\n"),
+            [missing_translation(2, "term", "`перевод`")]
         );
     }
 }

@@ -13,7 +13,7 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 use super::front_matter;
 use crate::build::markdown_parser;
 use crate::caption::detect_caption_prefix;
-use crate::graph::resolve::resolve_base_path;
+use crate::graph::resolve::{byte_offset_to_line, destination_byte_offset, resolve_base_path};
 use crate::lang::is_language_tag;
 
 /// The content of a glossary file.
@@ -160,6 +160,15 @@ pub(crate) fn matcher<S: AsRef<str>>(forms: impl IntoIterator<Item = S>) -> Resu
     Regex::new(&pattern).context("glossary: cannot build the matcher of a term")
 }
 
+/// A text segment of a Markdown file where the term search applies.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Segment {
+    /// The text of the segment.
+    pub(crate) text: String,
+    /// The 1-based line in the file.
+    pub(crate) line: usize,
+}
+
 /// Returns the text segments of a Markdown file where the term search
 /// applies.
 ///
@@ -176,7 +185,9 @@ pub(crate) fn matcher<S: AsRef<str>>(forms: impl IntoIterator<Item = S>) -> Resu
 /// - Block: the unit is the innermost block that holds the text, for
 ///   example a paragraph, a heading, a table cell, or a definition term.
 ///   Text does not join across two such blocks. Thus a list item with two
-///   paragraphs gives two segments. The segments are in file order.
+///   paragraphs gives two segments. The segments are in document order.
+///   In a table, this order is cell by cell, thus a later segment can have
+///   a smaller line.
 /// - Inline markup: text in emphasis or in another inline span, the text
 ///   of a link, and the alternative text of an image join the segment.
 /// - Line break: a soft or hard line break in a block is one `\n` in the
@@ -204,20 +215,37 @@ pub(crate) fn matcher<S: AsRef<str>>(forms: impl IntoIterator<Item = S>) -> Resu
 /// function does not trim a segment. A segment with no non-whitespace
 /// character is not in the result. This rule applies to a front matter
 /// value also.
-pub(crate) fn searchable_text(text: &str) -> Result<Vec<String>> {
+///
+/// Line: the line of a front matter value is 1. The line of a body segment
+/// is the file line of the first text of the segment with a non-whitespace
+/// character.
+pub(crate) fn searchable_text(text: &str) -> Result<Vec<Segment>> {
     let (front_matter, body) = front_matter::split(text)?;
-    let mut segments: Vec<String> = front_matter::TRANSLATABLE
+    let mut segments: Vec<Segment> = front_matter::TRANSLATABLE
         .iter()
-        .filter_map(|&key| front_matter.get(key)?.as_str().map(str::to_string))
+        .filter_map(|&key| front_matter.get(key)?.as_str())
+        .map(|value| Segment {
+            text: value.to_string(),
+            line: 1,
+        })
         .collect();
     // One line break comes before the body. The metadata parser of the
     // Markdown parser opens only on the first line of its input, thus it
     // does not read a line of `-` characters at the start of the body as
     // metadata.
     let source = format!("\n{body}");
+    // The body is the end of `text`. A position in `source` is one byte
+    // after the same character in the body. Position 0 is the added line
+    // break.
+    let front_len = text.len() - body.len();
+    let file_line =
+        |position: usize| byte_offset_to_line(text, (front_len + position).saturating_sub(1));
     let (arena, doc_ref) =
         markdown_parser().parse(&source, rushdown::parser::ParseOptions::default());
     let mut segment = String::new();
+    // The line of the first text of `segment` with a non-whitespace
+    // character.
+    let mut line = None;
     // True from the caption prefix of a paragraph to the end of this
     // paragraph.
     let mut caption = false;
@@ -245,6 +273,12 @@ pub(crate) fn searchable_text(text: &str) -> Result<Vec<String>> {
                         }
                         _ => 0,
                     };
+                    // A text with no non-whitespace character, for example
+                    // the text between inline code and a line break, gives
+                    // no line.
+                    if line.is_none() && !content[skip..].trim().is_empty() {
+                        line = destination_byte_offset(value.value()).map(file_line);
+                    }
                     segment.push_str(&content[skip..]);
                     if value.has_qualifiers(TextQualifier::SOFT_LINE_BREAK)
                         || value.has_qualifiers(TextQualifier::HARD_LINE_BREAK)
@@ -268,13 +302,19 @@ pub(crate) fn searchable_text(text: &str) -> Result<Vec<String>> {
             data => data.typ() != NodeType::Inline,
         };
         if divides {
-            segments.push(std::mem::take(&mut segment));
+            segments.push(Segment {
+                text: std::mem::take(&mut segment),
+                // A text with no position comes only from a transform, and
+                // this function runs no transform. The text of an extended
+                // autolink is not in a segment.
+                line: line.take().unwrap_or(1),
+            });
         }
         Ok(status)
     })
     // The callback gives no error, and each node is in the arena.
     .expect("walk failed");
-    segments.retain(|segment| !segment.trim().is_empty());
+    segments.retain(|segment| !segment.text.trim().is_empty());
     Ok(segments)
 }
 
@@ -313,7 +353,10 @@ pub(crate) fn glossary_terms<'a>(
             continue;
         };
         let matcher = matcher(&entry.source_forms)?;
-        if segments.iter().any(|segment| matcher.is_match(segment)) {
+        if segments
+            .iter()
+            .any(|segment| matcher.is_match(&segment.text))
+        {
             terms.push((entry, translations));
         }
     }
@@ -1381,7 +1424,11 @@ mod tests {
 
     /// Returns the segments that `searchable_text` gives for `text`.
     fn segments(text: &str) -> Vec<String> {
-        searchable_text(text).unwrap()
+        searchable_text(text)
+            .unwrap()
+            .into_iter()
+            .map(|segment| segment.text)
+            .collect()
     }
 
     #[test]
@@ -1537,6 +1584,138 @@ mod tests {
         assert_eq!(
             segments("---\ntitle: 2024\nabstract: [a, b]\n---\nBody.\n"),
             ["Body."]
+        );
+    }
+
+    /// Returns the text and the line of each segment that `searchable_text`
+    /// gives for `text`.
+    fn lines(text: &str) -> Vec<(String, usize)> {
+        searchable_text(text)
+            .unwrap()
+            .into_iter()
+            .map(|segment| (segment.text, segment.line))
+            .collect()
+    }
+
+    /// Returns the text and the line of a segment.
+    fn at(text: &str, line: usize) -> (String, usize) {
+        (text.to_string(), line)
+    }
+
+    #[test]
+    fn segment_line_after_the_front_matter_is_the_file_line() {
+        for text in [
+            "---\ntitle: The title\n---\n\nPara one.\n\nPara two\nline two.\n",
+            "---\r\ntitle: The title\r\n---\r\n\r\nPara one.\r\n\r\nPara two\r\nline two.\r\n",
+        ] {
+            let got = lines(text);
+
+            assert_eq!(got.len(), 3, "{text:?}");
+            assert_eq!(got[0], at("The title", 1), "{text:?}");
+            assert_eq!(got[1], at("Para one.", 5), "{text:?}");
+            assert_eq!(got[2].1, 7, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn front_matter_values_are_at_line_1() {
+        assert_eq!(
+            lines("---\nlang: en\n\ntitle: The title\nabstract: |\n  The abstract\n---\nBody.\n"),
+            [at("The title", 1), at("The abstract\n", 1), at("Body.", 8)]
+        );
+    }
+
+    #[test]
+    fn file_with_no_front_matter_starts_at_line_1() {
+        assert_eq!(
+            lines("First.\n\nSecond.\n"),
+            [at("First.", 1), at("Second.", 3)]
+        );
+    }
+
+    #[test]
+    fn segment_after_inline_code_at_the_end_of_a_line_is_at_the_next_line() {
+        assert_eq!(
+            lines("Use `x`\nthe directive.\n"),
+            [at("Use ", 1), at("\nthe directive.", 2)]
+        );
+        assert_eq!(
+            lines("Use `x` the\ndirective.\n"),
+            [at("Use ", 1), at(" the\ndirective.", 1)]
+        );
+        assert_eq!(
+            lines("Use `x`\u{a0}\nthe directive.\n"),
+            [at("Use ", 1), at("\u{a0}\nthe directive.", 2)]
+        );
+    }
+
+    #[test]
+    fn table_cell_and_list_item_segments_have_their_lines() {
+        assert_eq!(
+            lines("Intro.\n\n| a | b |\n|---|---|\n| c | d |\n"),
+            [
+                at("Intro.", 1),
+                at("a", 3),
+                at("b", 3),
+                at("c", 5),
+                at("d", 5)
+            ]
+        );
+        assert_eq!(
+            lines("Intro.\n\n- one\n- two\n\n  more\n"),
+            [at("Intro.", 1), at("one", 3), at("two", 4), at("more", 6)]
+        );
+    }
+
+    #[test]
+    fn grid_table_cell_segments_have_their_lines() {
+        let text = "Intro.\n\n\
+                    +-------+-------+\n\
+                    | A     | B     |\n\
+                    +=======+=======+\n\
+                    | one   | two   |\n\
+                    | three | four  |\n\
+                    +-------+-------+\n\
+                    | five  | six   |\n\
+                    +-------+-------+\n";
+
+        assert_eq!(
+            lines(text),
+            [
+                at("Intro.", 1),
+                at("A", 4),
+                at("B", 4),
+                at("one\nthree", 6),
+                at("two\nfour", 6),
+                at("five", 9),
+                at("six", 9),
+            ]
+        );
+    }
+
+    #[test]
+    fn multiline_table_cell_segments_have_their_lines() {
+        let text = "Intro.\n\n\
+                    -------------------\n\
+                    Alpha    Beta\n\
+                    -------- ----------\n\
+                    one      two\n\
+                    three    four\n\
+                    \n\
+                    five     six\n\
+                    -------------------\n";
+
+        assert_eq!(
+            lines(text),
+            [
+                at("Intro.", 1),
+                at("Alpha", 4),
+                at("Beta", 4),
+                at("one\nthree", 6),
+                at("two\nfour", 6),
+                at("five", 9),
+                at("six", 9),
+            ]
         );
     }
 
