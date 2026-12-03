@@ -803,13 +803,18 @@ fn translate_file(
         };
         let mut findings: Vec<Finding> = yaml_error.into_iter().collect();
         findings.extend(verify::structure(source_text, target_text));
-        if let (Mode::Update { baseline, .. }, Some(before)) = (&input.mode, &before) {
-            findings.extend(verify::preservation(
-                baseline,
-                &file.text,
-                before,
-                target_text,
-            ));
+        if let (Mode::Update { baseline, .. }, Some(before_text)) = (&input.mode, &before) {
+            match verify::preservation(baseline, source_text, before_text, target_text, &terms) {
+                Ok(preservation_findings) => findings.extend(preservation_findings),
+                Err(err) => {
+                    writeln!(out, "error: {target_path}: {err:#}")?;
+                    if let Some(run) = &run {
+                        write_agent_output(out, run)?;
+                        restore(&file.target, before.as_deref())?;
+                    }
+                    return Ok(Outcome::Failed { warnings: 0 });
+                }
+            }
         }
         if cx.glossary.is_some() {
             match verify::glossary(&terms, source_text, target_text) {
@@ -3956,6 +3961,61 @@ mod tests {
                 "{out}"
             );
             assert!(!fx.path("ru/a.md").exists());
+            assert!(!fx.path("ru/a.md.rejected").exists());
+        }
+
+        #[test]
+        fn update_can_change_an_unchanged_block_to_fix_a_glossary_error() {
+            if skip("update_can_change_an_unchanged_block_to_fix_a_glossary_error") {
+                return;
+            }
+            // The target before the run translates the do-not-translate term
+            // `Mermaid CLI` in a paragraph that the update does not change.
+            let fixed = "# Привет\n\nИспользуйте Mermaid CLI.\n\nНовый текст.\n";
+            let fx = Fixture::new(&format!("printf '%s' '{fixed}' > \"$target\""));
+            write(
+                &fx.path("en/index.md"),
+                "---\nglossary: glossary.md\n---\n\n# Index\n\n:::include\n# [A](a.md)\n:::\n",
+            );
+            write(
+                &fx.path("en/glossary.md"),
+                "# Mermaid CLI\n\n:*\n  Mermaid CLI\n",
+            );
+            write(
+                &fx.path("en/a.md"),
+                "# Hello\n\nUse the Mermaid CLI.\n\nOld text.\n",
+            );
+            write(
+                &fx.path("ru/a.md"),
+                &format!(
+                    "---\nlang: ru-RU\nsource: ../en/a.md {}\n---\n\
+                     # Привет\n\nИспользуйте CLI от Mermaid.\n\nСтарый текст.\n",
+                    fx.hash()
+                ),
+            );
+            commit(fx.repo.path());
+            write(
+                &fx.path("en/a.md"),
+                "# Hello\n\nUse the Mermaid CLI.\n\nNew text.\n",
+            );
+
+            let (result, out) = fx.run_result();
+
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (update)\n{}",
+                    unchecked(TRANSLATED)
+                )
+            );
+            result.unwrap();
+            assert_eq!(
+                fx.read("ru/a.md"),
+                format!(
+                    "---\nlang: ru-RU\nsource: ../en/a.md {}\n---\n{fixed}",
+                    fx.hash()
+                )
+            );
             assert!(!fx.path("ru/a.md.rejected").exists());
         }
 

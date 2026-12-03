@@ -8,11 +8,12 @@
 //! linked file check finds the relative links of the source file that do not
 //! resolve from the target file. The preservation check finds the target
 //! blocks that a translator run changed or removed when their source blocks
-//! did not change. The glossary check finds the forbidden forms of the
+//! did not change and the other checks of the target text before the run
+//! need no change in them. The glossary check finds the forbidden forms of the
 //! glossary terms in the target file and the terms that have no translation
 //! in the target file.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 use std::fmt;
 use std::hash::Hash;
@@ -362,18 +363,37 @@ fn apply_path(dir: &Path, path: &str) -> Option<PathBuf> {
 /// line of the target block at the position of the source block. Else it is
 /// the line of the first target block after the expected blocks that were
 /// found before it, or the last line of `target`.
+///
+/// A block that the checks of `before` need to change is released: it is
+/// not an expected block (see `needed_changes`). `terms` are the glossary
+/// terms of `source`, as for `glossary`. An invalid front matter in a file
+/// is an error.
 pub(crate) fn preservation(
     baseline: &str,
-    source: &str,
+    source: FileText<'_>,
     before: &str,
     target: FileText<'_>,
-) -> Vec<Finding> {
+    terms: &[(&Entry, &Translations)],
+) -> anyhow::Result<Vec<Finding>> {
     let baseline = blocks(baseline);
+    let before_text = FileText {
+        path: target.path,
+        text: before,
+    };
     let before = blocks(before);
     if baseline.len() != before.len() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let source = blocks(source);
+    let (source_lines, before_lines) = needed_changes(source, before_text, terms)?;
+    let source = blocks(source.text);
+    let released_source: HashSet<usize> = source_lines
+        .into_iter()
+        .filter_map(|line| block_at(&source, line))
+        .collect();
+    let released_before: HashSet<usize> = before_lines
+        .into_iter()
+        .filter_map(|line| block_at(&before, line))
+        .collect();
     // Each expected block of `before` with the index of its source block.
     let expected: Vec<(&Block, usize)> =
         capture_diff_slices(Algorithm::Myers, &keys(&baseline), &keys(&source))
@@ -381,6 +401,7 @@ pub(crate) fn preservation(
             .map(|op| op.as_tag_tuple())
             .filter(|(tag, _, _)| *tag == DiffTag::Equal)
             .flat_map(|(_, old, new)| old.zip(new))
+            .filter(|(old, new)| !released_before.contains(old) && !released_source.contains(new))
             .map(|(old, new)| (&before[old], new))
             .collect();
     let expected_keys: Vec<&str> = expected.iter().map(|(block, _)| &*block.key).collect();
@@ -411,7 +432,71 @@ pub(crate) fn preservation(
             });
         }
     }
-    findings
+    Ok(findings)
+}
+
+/// Returns the lines of `source` and the lines of `before` where the checks
+/// of `before`, the target text before the run, need a change.
+///
+/// - Structure: the line of each finding of `structure` for `source` and
+///   `before`, in the file of the finding. A finding can be at the line of
+///   an adjacent item or of another occurrence of the same item.
+/// - Forbidden form: each line of `before` where a text part with a
+///   forbidden form of a term starts.
+/// - Missing translation: for a term with no preferred or allowed form in
+///   `before`, each line of `source` where a text part with a source form of
+///   the term starts. The translator can add the term at each of them.
+fn needed_changes(
+    source: FileText<'_>,
+    before: FileText<'_>,
+    terms: &[(&Entry, &Translations)],
+) -> anyhow::Result<(Vec<usize>, Vec<usize>)> {
+    let mut source_lines = Vec::new();
+    let mut before_lines = Vec::new();
+    for finding in structure(source, before) {
+        if finding.file == source.path {
+            source_lines.push(finding.line);
+        } else {
+            before_lines.push(finding.line);
+        }
+    }
+    if terms.is_empty() {
+        return Ok((source_lines, before_lines));
+    }
+    let source_segments = searchable_text(source.text)?;
+    let before_segments = searchable_text(before.text)?;
+    for (entry, block) in terms {
+        let forbidden = matcher(&block.forbidden)?;
+        before_lines.extend(
+            before_segments
+                .iter()
+                .filter(|segment| forbidden.is_match(&segment.text))
+                .map(|segment| segment.line),
+        );
+        let translation = matcher(std::iter::once(&block.preferred).chain(&block.allowed))?;
+        if before_segments
+            .iter()
+            .any(|segment| translation.is_match(&segment.text))
+        {
+            continue;
+        }
+        let source_form = matcher(&entry.source_forms)?;
+        source_lines.extend(
+            source_segments
+                .iter()
+                .filter(|segment| source_form.is_match(&segment.text))
+                .map(|segment| segment.line),
+        );
+    }
+    Ok((source_lines, before_lines))
+}
+
+/// Returns the index of the block of `blocks` that holds `line`, or `None`
+/// for a line before the first block.
+fn block_at(blocks: &[Block], line: usize) -> Option<usize> {
+    blocks
+        .partition_point(|block| block.line <= line)
+        .checked_sub(1)
 }
 
 /// A top-level block of a file.
@@ -2337,15 +2422,42 @@ Text.
     }
 
     fn preserve(baseline: &str, source: &str, before: &str, after: &str) -> Vec<String> {
+        preserve_with_glossary("", baseline, source, before, after)
+    }
+
+    /// Runs the preservation check with the terms of the glossary text
+    /// `glossary_text` for the language `ru-RU`. An empty text is no
+    /// glossary.
+    fn preserve_with_glossary(
+        glossary_text: &str,
+        baseline: &str,
+        source: &str,
+        before: &str,
+        after: &str,
+    ) -> Vec<String> {
+        let glossary_file = (!glossary_text.is_empty()).then(|| {
+            crate::translate::glossary::parse(Path::new("glossary.txt"), glossary_text).unwrap()
+        });
+        let terms = match &glossary_file {
+            Some(glossary_file) => {
+                crate::translate::glossary::glossary_terms(source, glossary_file, "ru-RU").unwrap()
+            }
+            None => Vec::new(),
+        };
         preservation(
             baseline,
-            source,
+            FileText {
+                path: SOURCE,
+                text: source,
+            },
             before,
             FileText {
                 path: TARGET,
                 text: after,
             },
+            &terms,
         )
+        .unwrap()
         .iter()
         .map(ToString::to_string)
         .collect()
@@ -2703,17 +2815,106 @@ Last block.";
         );
     }
 
+    /// A glossary with a do-not-translate term and a term with a forbidden
+    /// form.
+    const RELEASE_GLOSSARY: &str = "\
+# Mermaid CLI
+
+:*
+  Mermaid CLI
+
+# installer
+
+:ru-RU
+  установщик
+  !инсталлятор
+";
+
+    #[test]
+    fn block_with_a_forbidden_form_before_the_run_is_released() {
+        let baseline = "Run the installer.\n\nA.\n\nB.\n";
+        let source = "Run the installer.\n\nA.\n\nB2.\n";
+        let before = "Запустите инсталлятор.\n\na.\n\nb.\n";
+        assert_eq!(
+            preserve_with_glossary(
+                RELEASE_GLOSSARY,
+                baseline,
+                source,
+                before,
+                "Запустите установщик.\n\na.\n\nb2.\n"
+            ),
+            Vec::<String>::new()
+        );
+        // The other unchanged blocks stay protected.
+        assert_eq!(
+            preserve_with_glossary(
+                RELEASE_GLOSSARY,
+                baseline,
+                source,
+                before,
+                "Запустите установщик.\n\na2.\n\nb2.\n"
+            ),
+            [changed_block(3, 3, "a.")]
+        );
+    }
+
+    #[test]
+    fn missing_term_before_the_run_releases_each_block_with_the_term() {
+        let baseline = "Use the Mermaid CLI.\n\nA.\n\nThe Mermaid CLI is mmdc.\n\nB.\n";
+        let source = "Use the Mermaid CLI.\n\nA.\n\nThe Mermaid CLI is mmdc.\n\nB2.\n";
+        let before = "Используйте CLI от Mermaid.\n\na.\n\nCLI от Mermaid -- это mmdc.\n\nb.\n";
+        assert_eq!(
+            preserve_with_glossary(
+                RELEASE_GLOSSARY,
+                baseline,
+                source,
+                before,
+                "Используйте Mermaid CLI.\n\na.\n\nMermaid CLI -- это mmdc.\n\nb2.\n"
+            ),
+            Vec::<String>::new()
+        );
+        // A term that the target before the run has releases no blocks.
+        assert_eq!(
+            preserve_with_glossary(
+                RELEASE_GLOSSARY,
+                baseline,
+                source,
+                "Используйте Mermaid CLI.\n\na.\n\nCLI от Mermaid -- это mmdc.\n\nb.\n",
+                "Используйте Mermaid CLI.\n\na.\n\nMermaid CLI -- это mmdc.\n\nb2.\n"
+            ),
+            [changed_block(5, 5, "CLI от Mermaid -- это mmdc.")]
+        );
+    }
+
+    #[test]
+    fn block_with_a_structure_finding_before_the_run_is_released() {
+        assert_eq!(
+            preserve(
+                "Run `make`.\n\nA.\n\nB.\n",
+                "Run `make`.\n\nA.\n\nB2.\n",
+                "Запустите `сделать`.\n\na.\n\nb.\n",
+                "Запустите `make`.\n\na.\n\nb2.\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
     #[test]
     fn repair_message_fences_the_block_text_of_a_finding() {
         let findings = preservation(
             "```sh\nmake\n```\n\nB.\n",
-            "```sh\nmake\n```\n\nB2.\n",
+            FileText {
+                path: SOURCE,
+                text: "```sh\nmake\n```\n\nB2.\n",
+            },
             "```sh\nmake\n```\n\nb.\n",
             FileText {
                 path: TARGET,
                 text: "```sh\nmake all\n```\n\nb2.\n",
             },
-        );
+            &[],
+        )
+        .unwrap();
         assert_eq!(
             repair_message(&findings),
             "The checks found these problems:\n\n\
