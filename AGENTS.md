@@ -224,20 +224,21 @@ definition lists, captions, and diagram transforms.
 ## Cross-Compilation
 
 The project uses `cargo-zigbuild` to cross-compile for
-distribution. After every major change, **all three targets must compile
+distribution. After every major change, **all four targets must compile
 successfully**:
 
 ```bash
 cargo build --release                                              # macOS aarch64 (native)
 cargo zigbuild --release --target x86_64-unknown-linux-musl        # Linux x86_64 (static)
 cargo zigbuild --release --target x86_64-pc-windows-gnu            # Windows x86_64
-cargo zigbuild --release --target x86_64-apple-darwin              # Windows x86_64
+cargo zigbuild --release --target x86_64-apple-darwin              # macOS x86_64
 ```
 
 The host system provides Rust with cross-compilation targets, `zig`, and
-`cargo-zigbuild`. `make mac-cross` sets `CARGO_ZIGBUILD_CACHE_DIR` to
-`target/.zigbuild-cache` and puts an `x86_64-w64-mingw32-dlltool` symlink to
-`cargo-zigbuild` on PATH. The `x86_64-pc-windows-gnu` build needs this symlink.
+`cargo-zigbuild`. `make mac-cross` sets `SDKROOT` to the macOS SDK path from
+`xcrun`, sets `CARGO_ZIGBUILD_CACHE_DIR` to `target/.zigbuild-cache`, and puts
+an `x86_64-w64-mingw32-dlltool` symlink to `cargo-zigbuild` on PATH. The
+`x86_64-pc-windows-gnu` build needs this symlink.
 
 ## Nix Package
 
