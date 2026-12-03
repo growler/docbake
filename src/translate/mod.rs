@@ -989,15 +989,56 @@ fn write_rejected(target: &Path, text: &[u8]) -> Result<()> {
     write_file(&path, text).with_context(|| format!("failed to write {}", path.display()))
 }
 
-/// Deletes the entry at `path`, if it exists, and then writes `bytes` to a
-/// new file at `path`. Thus the write does not go through a symbolic link
-/// or a hard link at `path`.
+/// Writes `bytes` to the file at `path`. Writes a new file
+/// `.<name>.docbake-tmp` in the directory of `path`, where `<name>` is the
+/// file name of `path`, then renames the new file to `path`. Thus the write
+/// does not go through a symbolic link or a hard link at `path`, and a
+/// failed write keeps the old file. Deletes a file at the temporary path
+/// before the write, and deletes the new file after a failed write. On
+/// Unix, the new file has the mode of a file that `fs::write` makes. A
+/// directory at `path` is an error. The error of a step on the temporary
+/// path names the temporary path.
 fn write_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    match fs::remove_file(path) {
-        Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+    write_file_with(path, bytes, &|file, bytes| {
+        file.write_all(bytes)?;
+        file.sync_all()
+    })
+}
+
+/// Writes the file at `path` as `write_file` does, with `write` as the step
+/// that writes `bytes` to the new file.
+fn write_file_with(
+    path: &Path,
+    bytes: &[u8],
+    write: &impl Fn(&mut fs::File, &[u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    let Some(name) = path.file_name() else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{} has no file name", path.display()),
+        ));
+    };
+    let mut temp_name = OsString::from(".");
+    temp_name.push(name);
+    temp_name.push(".docbake-tmp");
+    let temp = path.with_file_name(temp_name);
+    let in_temp = |err: io::Error| io::Error::new(err.kind(), format!("{}: {err}", temp.display()));
+    match fs::remove_file(&temp) {
+        Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(in_temp(err)),
         _ => {}
     }
-    fs::write(path, bytes)
+    // The file closes before the rename.
+    let result = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)
+        .and_then(|mut file| write(&mut file, bytes))
+        .map_err(in_temp)
+        .and_then(|()| fs::rename(&temp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 /// Returns the check report and the number of files of `selected` that have
@@ -2068,6 +2109,159 @@ mod tests {
         let got = task_path(Path::new(r"C:\docs"), Path::new(r"D:\ru\a.md"));
 
         assert_eq!(got, r"D:\ru\a.md");
+    }
+
+    /// Returns the sorted names of the entries in `dir`.
+    fn names(dir: &Path) -> Vec<OsString> {
+        let mut names = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn write_file_with_a_failed_write_step_keeps_the_old_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.md");
+        fs::write(&path, "old").unwrap();
+
+        let err = write_file_with(&path, b"new text", &|file, bytes| {
+            file.write_all(&bytes[..3])?;
+            Err(io::Error::other("disk full"))
+        })
+        .unwrap_err();
+
+        let temp = dir.path().join(".a.md.docbake-tmp");
+        assert_eq!(err.to_string(), format!("{}: disk full", temp.display()));
+        assert_eq!(fs::read_to_string(&path).unwrap(), "old");
+        assert_eq!(names(dir.path()), ["a.md"]);
+    }
+
+    #[test]
+    fn write_file_names_the_temporary_path_in_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.md");
+        fs::write(&path, "old").unwrap();
+        fs::create_dir(dir.path().join(".a.md.docbake-tmp")).unwrap();
+
+        let err = write_file(&path, b"new").unwrap_err();
+
+        assert!(err.to_string().contains(".a.md.docbake-tmp"), "{err}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "old");
+    }
+
+    #[test]
+    fn write_file_replaces_an_existing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.md");
+        fs::write(&path, "old").unwrap();
+
+        write_file(&path, b"new").unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+        assert_eq!(names(dir.path()), ["a.md"]);
+    }
+
+    #[test]
+    fn write_file_makes_a_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.md");
+
+        write_file(&path, b"new").unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+        assert_eq!(names(dir.path()), ["a.md"]);
+    }
+
+    #[test]
+    fn write_file_does_not_write_through_a_hard_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let other = dir.path().join("other.md");
+        fs::write(&other, "old").unwrap();
+        let path = dir.path().join("a.md");
+        fs::hard_link(&other, &path).unwrap();
+
+        write_file(&path, b"new").unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+        assert_eq!(fs::read_to_string(&other).unwrap(), "old");
+        assert_eq!(names(dir.path()), ["a.md", "other.md"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_file_does_not_write_through_a_symbolic_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = dir.path().join("outside.md");
+        fs::write(&outside, "old").unwrap();
+        let path = dir.path().join("a.md");
+        std::os::unix::fs::symlink(&outside, &path).unwrap();
+
+        write_file(&path, b"new").unwrap();
+
+        assert!(fs::symlink_metadata(&path).unwrap().file_type().is_file());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "old");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_file_gives_the_mode_of_fs_write() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.md");
+        fs::write(&path, "old").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        let reference = dir.path().join("ref.md");
+        fs::write(&reference, "ref").unwrap();
+
+        write_file(&path, b"new").unwrap();
+
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o7777;
+        assert_eq!(mode(&path), mode(&reference));
+    }
+
+    #[test]
+    fn write_file_to_a_directory_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.md");
+        fs::create_dir(&path).unwrap();
+
+        write_file(&path, b"new").unwrap_err();
+
+        assert!(path.is_dir());
+        assert_eq!(names(dir.path()), ["a.md"]);
+    }
+
+    #[test]
+    fn write_file_deletes_a_leftover_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.md");
+        fs::write(dir.path().join(".a.md.docbake-tmp"), "partial").unwrap();
+
+        write_file(&path, b"new").unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+        assert_eq!(names(dir.path()), ["a.md"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_file_deletes_a_leftover_symbolic_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = dir.path().join("outside.md");
+        fs::write(&outside, "old").unwrap();
+        std::os::unix::fs::symlink(&outside, dir.path().join(".a.md.docbake-tmp")).unwrap();
+        let path = dir.path().join("a.md");
+
+        write_file(&path, b"new").unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "old");
+        assert_eq!(names(dir.path()), ["a.md", "outside.md"]);
     }
 
     /// Returns the `source` value with the path `../en/a.md` and the hash

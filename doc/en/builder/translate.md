@@ -1153,18 +1153,33 @@ Docbake deletes `<target>.rejected` after a success. A failure that writes no
 `<target>.rejected` file keeps an old one.
 
 A symbolic link at the target path of a file that needs translation fails the
-file. Docbake replaces the target file at each write: it deletes the directory
-entry, then writes a new file. Thus a write of Docbake does not go through a
-symbolic link or a hard link. A hard link to the target file keeps the content
-that it had before the write. The new file has the default permissions.
+file. Docbake replaces the target file at each write. It writes the text to a
+new file `.<name>.docbake-tmp` in the directory of the target file, where
+`<name>` is the name of the target file. Then it renames the new file to the
+target path. Thus a write of Docbake does not go through a symbolic link or a
+hard link. A hard link to the target file keeps the content that it had before
+the write. The new file has the default permissions. Docbake writes
+`<target>.rejected` in the same way.
 
 An agent that edits the target file in place also changes each hard link to the
 target file. Docbake does not find this change and does not restore the hard
 link.
 
 An I/O error when Docbake writes or deletes a file stops the run. If a write
-fails, for example on a full disk, the target file or `<target>.rejected` can be
-missing or incomplete. Then restore the target file from git.
+fails, for example on a full disk, the target file and `<target>.rejected` stay
+as they were before the write. Docbake deletes the new file. If the write was
+after an agent run, the target file can contain the text that the agent wrote.
+Docbake did not complete its work on this text. Examine the file with
+`git diff`. Then restore the committed version of the target file, or run
+`docbake translate --force --full --file <source>` for this file.
+
+If Docbake stops during a write, a file `.<name>.docbake-tmp` can stay in the
+directory of the target file. The next write of Docbake to the same path deletes
+this file. You can also delete it.
+
+Do not run two `docbake translate` commands for the same target directory at the
+same time. Two writes to the same file at the same time can give an incomplete
+file.
 
 Before a repair run of an agent, Docbake writes a temporary `source` value to
 the target file. This value has the hash that the `source` field had before the
