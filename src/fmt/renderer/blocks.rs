@@ -172,6 +172,16 @@ impl MarkdownFmtRenderer {
                         }
                         let rendered = rendered.trim_end_matches('\n');
 
+                        // Without a blank line, the term of a later definition
+                        // list joins the block before it. The blank line does
+                        // not make the list loose.
+                        if tight
+                            && child_index > 0
+                            && rushdown::matches_extension_kind!(arena, *child, DefinitionList)
+                        {
+                            out.push('\n');
+                        }
+
                         for line in rendered.lines() {
                             if first_output_line {
                                 out.push_str(&marker);

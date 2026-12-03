@@ -535,6 +535,23 @@ mod tests {
     }
 
     #[test]
+    fn keeps_blank_line_before_definition_list_in_list_item() -> Result<()> {
+        for src in [
+            "- Item\n\n  Term\n  :   Text\n",
+            "- Item\n\n  Term\n  :   Text\n- Next\n",
+            "1. Item\n\n   Term\n   :   Text\n",
+            "- Item\n  - sub\n\n  Term\n  :   Text\n",
+            "- > q\n\n  Term\n  :   Text\n",
+        ] {
+            assert_eq!(super::format_markdown(src)?, src);
+        }
+        let once = super::format_markdown("- # H\n  Term\n  :   Text\n")?;
+        assert_eq!(once, "- # H\n\n  Term\n  :   Text\n");
+        assert_eq!(super::format_markdown(&once)?, once);
+        Ok(())
+    }
+
+    #[test]
     fn keeps_definition_that_starts_with_indented_code_block() -> Result<()> {
         for src in [
             "Term\n:         code\n",
