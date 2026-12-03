@@ -30,6 +30,7 @@ Commands:
   watch       Watch source files and rebuild on changes
   check       Validate the document: check all links and render all diagrams
   fmt         Format markdown files in place
+  translate   Translate a document into another language
   init-theme  Export the selected theme to a directory for customisation
   publish     Publish a document to an external platform
   auth        Manage authentication credentials for external platforms
@@ -179,6 +180,49 @@ Usage: docbake fmt [OPTIONS] <PATH>
 
 `--check`
 :  Prints diffs and writes no files.
+
+## docbake translate {#ref-translate}
+
+Translates the document into another language. Refer to
+[Translation](translate.md).
+
+~~~text
+Usage: docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
+~~~
+
+`<SOURCE-INDEX>`
+:  The root file of the source document.
+
+`<TARGET-DIR>`
+:  The directory for the translated files.
+
+`--lang <TAG>`
+:  Necessary. The target language tag, for example `ru-RU`.
+
+`-b <DIR>`, `--base <DIR>`
+:  The base directory. The default is the directory of `<SOURCE-INDEX>`.
+
+`--translator <NAME>`
+:  The translator in the configuration file. The default is the value of the
+   `default` key.
+
+`--translator-config <FILE>`
+:  The translator configuration file. Refer to [Translator
+   configuration](translate.md#translate-config) in the chapter Translation.
+
+`--file <PATH>`
+:  Process only this source file. You can give this flag more than once. The
+   path is relative to the current directory.
+
+`--force`
+:  Translate also the current files and the unmanaged files.
+
+`--full`
+:  Translate the full source text with no diff.
+
+`--check`
+:  Lists the state of each file and translates nothing. Refer to [Check
+   mode](translate.md#translate-check-mode) in the chapter Translation.
 
 ## docbake meta {#ref-meta}
 
@@ -424,7 +468,8 @@ Syntax Error? (Assumed diagram type: sequence)
 :  The command found an error. Docbake prints a line that starts with `Error:` to
    `stderr`. Examples are a broken link, a diagram error in `check` or `build`, a
    file that `fmt --check` must change, and a root file without front matter in
-   `meta`.
+   `meta`. More examples are a file that `translate` failed to translate, and a
+   file that `translate --check` shows as missing or stale.
 
 `2`
 :  The command line is incorrect. Examples are a flag that does not exist, a
@@ -439,6 +484,9 @@ These cases have the exit status 0:
   file. Refer to [Handle broken links](cli.md#cli-broken-links) in the chapter
   Command line.
 - `meta` when the key does not exist.
+- `translate` when the link check of the target document finds errors or does
+  not run. Refer to [Link check of the target
+  document](translate.md#translate-link-check) in the chapter Translation.
 
 The commands `serve` and `watch` run until you stop them with `Ctrl+C`.
 
@@ -447,14 +495,14 @@ The commands `serve` and `watch` run until you stop them with `Ctrl+C`.
 Docbake writes data to `stdout` and messages to `stderr`.
 
 `stdout`
-:  The value that `meta` prints, the output of `dump` and `parse`, and the diff of
-   `fmt --check`.
+:  The value that `meta` prints, the output of `dump` and `parse`, the diff of
+   `fmt --check`, and the list of `translate --check`.
 
 `stderr`
 :  All other text: the `check passed` line, the `broken link` lines, the `warning:`
    lines, the `Error:` lines, and the `--debug-dump` messages. This stream also
-   gets the messages of `fmt`, `init-theme`, `auth`, `serve`, `watch`, and
-   `publish`, and the URL that `publish gdoc` prints.
+   gets the messages of `fmt`, `init-theme`, `auth`, `serve`, `watch`,
+   `publish`, and `translate`, and the URL that `publish gdoc` prints.
 
 So a script can read the value of `meta` from `stdout`, but it must read the URL
 of `publish gdoc` from `stderr`.
@@ -466,7 +514,10 @@ Docbake reads these environment variables:
 `PATH`
 :  Docbake looks in `PATH` for the external tools: `typst`, `plantuml`, `mmdc`,
    `d2`, and `drawio`. Refer to [External tools](../install.md#external-tools) in
-   the chapter Installation.
+   the chapter Installation. The `translate` command also looks in `PATH` for
+   `git`, for `sh` for a `$(COMMAND)` form, and for the program of an agent
+   translator. Refer to [Agent translator](translate.md#translate-agent) in the
+   chapter Translation.
 
 `COLUMNS`
 :  The width of the help text when the output is not a terminal. The maximum is 100
@@ -498,8 +549,24 @@ Docbake reads these environment variables:
 :  Docbake gives this variable to PlantUML without a change.
 
 `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`
-:  On Linux, these variables set the parent directory of the artifact cache and of
-   the credentials file.
+:  On Linux, these variables set the parent directory of the artifact cache, of
+   the credentials file, and of the translator configuration file. Docbake
+   ignores a variable that is not an absolute path.
+
+`ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`
+:  The `translate` command sends the requests of an API translator through the
+   proxy of the first variable with a valid URL, in this order: `ALL_PROXY`,
+   `all_proxy`, `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`.
+   Docbake supports only HTTP proxies. If the selected variable has a SOCKS
+   proxy URL, Docbake connects directly to the endpoint. `NO_PROXY` lists the
+   hosts that do not use the proxy. Refer to [API
+   translator](translate.md#translate-api) in the chapter Translation.
+
+Variables of the translator configuration
+:  The translator configuration file can name environment variables in `$NAME`
+   forms. Docbake reads these variables for the selected translator. Refer to
+   [Value substitution](translate.md#translate-substitution) in the chapter
+   Translation.
 
 Docbake ignores a `CONFLUENCE_TOKEN`, `CONFLUENCE_EMAIL`, `DOCBAKE_GDOC_CLIENT_ID`,
 `DOCBAKE_GDOC_CLIENT_SECRET`, or `GOOGLE_APPLICATION_CREDENTIALS` variable that

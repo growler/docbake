@@ -68,6 +68,10 @@ The commands are:
 :  Publish the document to Confluence or Google Docs, and store the credentials.
    Refer to [Publishing](publish.md).
 
+`translate`
+:  Translates the document into another language and keeps the translation in
+   sync with the source. Refer to [Translation](translate.md).
+
 `init-theme`
 :  Copies a theme to a directory. Refer to [Custom
    themes](theme-dev.md#custom-themes-start).

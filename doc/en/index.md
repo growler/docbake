@@ -49,9 +49,10 @@ You build and publish documents
 :  [Command line](builder/cli.md) describes the commands for the daily work:
    `build`, `serve`, `watch`, `check`, and `fmt`. [Output
    formats](builder/formats.md) describes the result of each output format.
-   [Publishing](builder/publish.md) describes Confluence and Google Docs. [GitHub
-   Action](builder/github-action.md) describes builds in a continuous integration
-   (CI) pipeline.
+   [Publishing](builder/publish.md) describes Confluence and Google Docs.
+   [Translation](builder/translate.md) describes the `translate` command, which
+   keeps a translated copy of a document. [GitHub Action](builder/github-action.md)
+   describes builds in a continuous integration (CI) pipeline.
 
 You change the look of documents
 :  [Themes](builder/themes.md) tells you how to select a theme and a font set.
@@ -97,6 +98,12 @@ Publishing
 
 :  The `publish` command sends the document to a Confluence page or to a Google
    Docs document.
+
+Translation
+
+:  The `translate` command translates the source files with an AI model or a coding
+   agent. It checks the structure of each result and translates again only the
+   files that changed.
 
 Markdown with extensions
 
@@ -220,6 +227,7 @@ steps --> pub
 # [Command line](builder/cli.md)
 # [Output formats](builder/formats.md)
 # [Publishing](builder/publish.md)
+# [Translation](builder/translate.md)
 # [GitHub Action](builder/github-action.md)
 # [Themes](builder/themes.md)
 # [Custom themes](builder/theme-dev.md)

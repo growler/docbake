@@ -65,6 +65,10 @@ cargo run -- init-theme my-theme
 # Debug/development
 cargo run -- dump doc/en/index.md        # dump the include-graph
 cargo run -- parse doc/en/index.md       # dump parsed AST
+
+# Translate a document (translator from the configuration file)
+cargo run -- translate -b doc --lang ru-RU doc/en/index.md doc/ru
+cargo run -- translate -b doc --lang ru-RU --check doc/en/index.md doc/ru
 ```
 
 ### CLI Flags
@@ -74,6 +78,13 @@ Global: `--debug-dump`, `-t/--theme <dir>`, `--theme-set KEY=VALUE`
 
 Build: `-f/--format <page|site|pdf|typst|markdown|docx>`,
 `-i/--input <file.md>`, `-o/--output <target>`, `-b/--base <dir>`
+
+Translate: `--lang <TAG>` (required; the clap parser rejects a tag that is
+not valid, status 2), `-b/--base <dir>`, `--translator <name>`,
+`--translator-config <file>`, `--file <path>` (repeatable), `--force`,
+`--full`, `--check`; arguments `<SOURCE-INDEX> <TARGET-DIR>`. Without
+`--translator-config`, the file is `docbake/translate.yaml` in
+`dirs::config_dir()`. User documentation is in `doc/en/builder/translate.md`.
 
 Lint and test with Rust defaults: `cargo fmt --check`,
 `cargo clippy --all-targets -- -D warnings`, `cargo test`.

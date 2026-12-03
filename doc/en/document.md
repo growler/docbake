@@ -363,6 +363,10 @@ Two parameters tell the `publish` command where to put the document.
 `abstract_title`
 :  The heading of the abstract. The default is "Abstract".
 
+`glossary`
+:  The path of the glossary file for the `translate` command. The build does not
+   use this key. Refer to [Translation](builder/translate.md#translate-glossary).
+
 You can add your own keys to the front matter. Docbake gives each key of the
 front matter to the templates of the theme as a variable. The built-in theme
 uses only the document parameters of this chapter. For example, it does not use
