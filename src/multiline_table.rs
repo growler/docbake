@@ -150,6 +150,11 @@ fn parse_column_rule(line: &[u8], offset: usize) -> Option<Vec<(usize, usize)>> 
     // Exclusive end of meaningful content (trim trailing spaces).
     let content_end = line.len() - trim_right_space_length(line);
 
+    // A line with no content has no group.
+    if pos >= content_end {
+        return None;
+    }
+
     // Ensure every content byte is either a dash or a space.
     for &b in &line[pos..content_end] {
         if b != b'-' && !is_space(b) {
@@ -1369,6 +1374,20 @@ mod tests {
 
         // Indent > 3 → None
         assert!(parse_column_rule(b"    --- ---", 0).is_none());
+    }
+
+    #[test]
+    fn line_of_spaces_below_a_dash_rule_is_not_a_column_rule() {
+        for (input, expected) in [
+            (
+                "Text.\n\n---\nMore.\n   \n",
+                "<p>Text.</p>\n<hr>\n<p>More.</p>\n",
+            ),
+            ("- - -\n   \n", "<hr>\n"),
+            ("--- ---\n \n", "<hr>\n"),
+        ] {
+            assert_eq!(render(input), expected, "{input:?}");
+        }
     }
 
     #[test]
