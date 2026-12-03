@@ -11,8 +11,9 @@ Typst), or publish the compiled document to Confluence or Google Docs.
 ## Key Architecture
 
 - **Entrypoint**: `src/main.rs` → `docbake::run()` (in `src/lib.rs`)
-- **CLI** (`src/cli.rs`): subcommands `build`, `dump`, `parse`, `init-theme`. Uses
-  clap derive.
+- **CLI** (`src/cli.rs`): subcommands `build`, `dump`, `meta`, `parse`, `serve`,
+  `watch`, `check`, `fmt`, `translate`, `init-theme`, `publish`, `auth`. Uses clap
+  derive.
 - **Core** (`src/lib.rs`): orchestration — `run()`, `build_command()`, output path
   resolution.
 - **Graph** (`src/graph/`): document graph construction from `:::include`
@@ -32,6 +33,12 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   Convention-based file names.
 - **Build helpers** (`src/build.rs`): markdown parser construction, template
   context building, asset copying, Typst compilation.
+- **Translation** (`src/translate/`): the `translate` command. `mod.rs` holds
+  `run` and the pipeline of one file; `state.rs` (file states, selection,
+  orphans), `front_matter.rs`, `blob.rs` (git blobs, baseline), `glossary.rs`,
+  `config.rs` (translator configuration), `task.rs` (task text), `api.rs` (tool
+  loop of an OpenAI-compatible API), `agent.rs` (agent process, directory state),
+  `verify.rs` (checks of a target file).
 
 ## Markdown Engine
 
@@ -51,9 +58,9 @@ cargo build                          # build the tool
 cargo test                           # run tests
 
 # Build a document
-cargo run -- build -f page -i doc/en/index.md -o target/doc-out/builder.html
-cargo run -- build -f pdf -i doc/en/index.md -o target/doc-out/builder.pdf
-cargo run -- build -f site -i doc/en/index.md -o target/doc-out/builder
+cargo run -- build -f page -b doc -i doc/en/index.md -o target/doc-out/builder.html
+cargo run -- build -f pdf -b doc -i doc/en/index.md -o target/doc-out/builder.pdf
+cargo run -- build -f site -b doc -i doc/en/index.md -o target/doc-out/builder
 cargo run -- build -f docx -b doc -i doc/en/index.md -o target/doc-out/builder.docx
 
 # With a custom theme
