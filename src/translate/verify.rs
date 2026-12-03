@@ -3,6 +3,8 @@
 //! The structure check compares the headings, the anchors, the code blocks,
 //! the inline code, the link and image targets, the fenced divs, the tables,
 //! and the captions of the two files. Each difference gives a finding. The
+//! content of a code block with the language `markdown` is an example that the
+//! translator translates, so the check compares only its language. The
 //! linked file check finds the relative links of the source file that do not
 //! resolve from the target file. The preservation check finds the target
 //! blocks that a translator run changed or removed when their source blocks
@@ -876,6 +878,10 @@ fn diagram_language(diagram_type: DiagramType) -> &'static str {
         .expect("the parser makes a diagram only from a code block language")
 }
 
+/// The code block language of a Markdown example. The translator translates
+/// the content of such a code block.
+const MARKDOWN_LANGUAGE: &str = "markdown";
+
 /// Returns the messages for a source code block that the target changes.
 fn changed_code(source: &Code, target: &Code, source_line: usize) -> Vec<String> {
     match (source, target) {
@@ -912,7 +918,9 @@ fn changed_code(source: &Code, target: &Code, source_line: usize) -> Vec<String>
                     has_language(source_language.as_deref())
                 ));
             }
-            if source_content != target_content {
+            if source_language.as_deref() != Some(MARKDOWN_LANGUAGE)
+                && source_content != target_content
+            {
                 messages.push(format!(
                     "code block is different from the source code block at line \
                      {source_line}; the first different line is line {} of the block",
@@ -1539,6 +1547,28 @@ graph TD
                 "```mermaid\ngraph TD\n  A[Начало] --> B[Конец]\n```\n"
             ),
             Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn translated_markdown_code_block_gives_no_findings() {
+        assert_eq!(
+            check(
+                "~~~markdown\n# Welcome\n\nRead the `guide`.\n~~~\n",
+                "~~~markdown\n# Добро пожаловать\n\nПрочитайте `guide`.\n~~~\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn changed_markdown_code_block_language_gives_a_finding() {
+        assert_eq!(
+            check("~~~markdown\nText.\n~~~\n", "~~~text\nТекст.\n~~~\n"),
+            [
+                "doc/ru/a.md:1: code block has the language `text`, the source code block at \
+                 line 1 has the language `markdown`"
+            ]
         );
     }
 

@@ -298,6 +298,10 @@ fn rules(source_lang: &str, target_lang: &str) -> String {
          - A diagram code block is a fenced code block with the language {} \
          and without the class `.as-code`. In a diagram code block, you can \
          translate the text labels. Keep the language and the syntax.\n\
+         - A code block with the language `markdown` is an example. In such a \
+         code block, translate the text. Keep the language, the Markdown \
+         syntax, the `{{#id}}` anchors, inline code, link targets, image \
+         targets, and the caption prefixes.\n\
          - Keep all other code blocks unchanged. A code block with the class \
          `.as-code` is not a diagram code block.\n\
          - In the front matter, translate only the values of the keys {}. \
@@ -497,6 +501,7 @@ Translate one file of a Markdown document. Obey these rules.
 - A link with a title and the target `#`, or a file path with no `#` part, links by heading text, for example `[Text](# \"Heading\")` or `[Text](file.md \"Heading\")`. Write the title of such a link as the translated text of that heading.
 - Keep the caption prefixes `Table:`, `Figure:`, and `Listing:` unchanged.
 - A diagram code block is a fenced code block with the language `mermaid`, `plantuml`, `typst`, or `d2` and without the class `.as-code`. In a diagram code block, you can translate the text labels. Keep the language and the syntax.
+- A code block with the language `markdown` is an example. In such a code block, translate the text. Keep the language, the Markdown syntax, the `{#id}` anchors, inline code, link targets, image targets, and the caption prefixes.
 - Keep all other code blocks unchanged. A code block with the class `.as-code` is not a diagram code block.
 - In the front matter, translate only the values of the keys `title`, `subtitle`, and `abstract`. Docbake writes `lang`, `source`, and all other keys.
 - Edit only the target file.
