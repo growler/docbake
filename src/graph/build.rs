@@ -51,6 +51,8 @@ pub(crate) fn parse_document_graph_with_options(
         occurrences_by_path: HashMap::new(),
         first_heading_by_doc: HashMap::new(),
         anchor_targets: HashMap::new(),
+        automatic_anchors: HashMap::new(),
+        fragment_anchors: HashSet::new(),
         link_targets: HashMap::new(),
         image_targets: HashMap::new(),
         broken_targets: HashSet::new(),

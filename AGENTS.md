@@ -38,7 +38,8 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   orphans), `front_matter.rs`, `blob.rs` (git blobs, baseline), `glossary.rs`,
   `config.rs` (translator configuration), `task.rs` (task text), `api.rs` (tool
   loop of an OpenAI-compatible API), `agent.rs` (agent process, directory state),
-  `verify.rs` (checks of a target file).
+  `verify.rs` (checks of a target file), `pin.rs` (explicit IDs that keep
+  the linked automatic IDs of headings and captions).
 
 ## Markdown Engine
 

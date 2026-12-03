@@ -6,6 +6,7 @@ mod blob;
 mod config;
 mod front_matter;
 mod glossary;
+mod pin;
 mod state;
 mod task;
 mod verify;
@@ -79,6 +80,8 @@ struct RunContext<'a> {
     glossary: Option<&'a glossary::Glossary>,
     /// The `git` program when the base directory is in a git work tree.
     git: Option<&'a Path>,
+    /// The linked automatic IDs of each source file (see `linked_ids`).
+    linked_ids: &'a HashMap<PathBuf, Vec<(usize, String)>>,
 }
 
 /// Source files of the document and their target paths.
@@ -226,6 +229,7 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
         let glossary = glossary::load(metadata, &base_dir, source_dir)?;
         let translator = config::load(options.translator_config, options.translator)?;
         let git = blob::work_tree_git(&base_dir);
+        let linked_ids = linked_ids(logger, &base_dir, &source)?;
         let cx = RunContext {
             base_dir: &base_dir,
             source_lang,
@@ -234,6 +238,7 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
             translator: &translator,
             glossary: glossary.as_ref(),
             git: git.as_deref(),
+            linked_ids: &linked_ids,
         };
         let mut translated = Vec::new();
         for file in todo {
@@ -512,6 +517,40 @@ fn link_problems(
     Ok(problems)
 }
 
+/// Reads the source document of the index `index` with the canonical base
+/// directory `base_dir` and returns, for each canonical source file path,
+/// the line and the automatic ID of each heading and caption that a link
+/// with a `#id` fragment targets. The lines of a file are in order. Prints
+/// nothing.
+fn linked_ids(
+    logger: &DebugDumper,
+    base_dir: &Path,
+    index: &Path,
+) -> Result<HashMap<PathBuf, Vec<(usize, String)>>> {
+    let (prepared, _) = crate::graph::prepare_quietly(
+        logger,
+        base_dir,
+        index,
+        PrepareOptions {
+            transform_diagram_images: false,
+        },
+    )?;
+    let graph = prepared.graph();
+    let mut ids: HashMap<PathBuf, Vec<(usize, String)>> = HashMap::new();
+    for (doc_id, node_ref, id) in graph.linked_automatic_anchors() {
+        let doc = graph.document(doc_id);
+        let line = verify::node_line(&doc.arena, node_ref, &doc.source);
+        ids.entry(doc.path.clone())
+            .or_default()
+            .push((line, id.to_string()));
+    }
+    for list in ids.values_mut() {
+        list.sort_unstable();
+        list.dedup();
+    }
+    Ok(ids)
+}
+
 /// Returns an error when the front matter that `front_matter::split` reads
 /// from the root file `root` is different from the root metadata
 /// `metadata` of the graph.
@@ -598,9 +637,10 @@ enum Outcome {
 ///    on this text.
 /// 4. When the checks give findings, run one repair round with this text
 ///    and the findings, and run the checks again.
-/// 5. When the checks give no errors, write the warnings, store the blob
-///    of the source file, write the target file with the new `source`
-///    value, and delete `<target>.rejected`.
+/// 5. When the checks give no errors, write the warnings, add the explicit
+///    IDs that keep the linked automatic IDs of the source file (see
+///    `pin::pin`), store the blob of the source file, write the target
+///    file with the new `source` value, and delete `<target>.rejected`.
 /// 6. Else write the findings, and for an agent translator the output of
 ///    the last run, restore the target file (agent translator only), and
 ///    write the text with the new `source` value to `<target>.rejected`.
@@ -834,6 +874,11 @@ fn translate_file(
             .any(|finding| finding.severity == Severity::Error);
         if findings.is_empty() || (repair.is_some() && !errors) {
             let mut warnings = write_findings(out, &findings)?;
+            let ids = cx
+                .linked_ids
+                .get(&file.source)
+                .map_or(&[][..], Vec::as_slice);
+            let output = pin::pin(&file.text, &output, ids);
             let (result, _) = rebuild_with(&output, &new_ref)?;
             if let Err(err) = blob::store_blob(source_dir, &file.source) {
                 writeln!(out, "warning: {source_path}: {err:#}")?;
@@ -3502,28 +3547,143 @@ mod tests {
             );
         }
 
+        /// Runs the API translator on the source text `source` of `en/a.md`
+        /// with the translation `translation`. Returns the output of the
+        /// run, the number of requests, and the target file after the run.
+        fn translate_linked(source: &str, translation: &str) -> (String, usize, String) {
+            let dir = tempfile::tempdir().unwrap();
+            let (endpoint, server) = serve(vec![write_and_finish(translation)]);
+            let config = linked_document(dir.path(), &endpoint, source);
+            let out = run_a(dir.path(), &config, false);
+            let seen = server.join().unwrap();
+            (out, seen.len(), read(dir.path(), "ru/a.md").unwrap())
+        }
+
+        /// Returns the target file with the body `body` for the source text
+        /// `source`.
+        fn target_file(source: &str, body: &str) -> String {
+            format!(
+                "---\nlang: ru-RU\nsource: ../en/a.md {}\n---\n{body}",
+                blob::blob_id(source.as_bytes())
+            )
+        }
+
         #[test]
-        fn link_problem_that_a_title_cannot_fix_gets_no_link_repair() {
-            if proxy_is_set("link_problem_that_a_title_cannot_fix_gets_no_link_repair") {
+        fn translated_heading_with_a_linked_automatic_id_keeps_the_id() {
+            if proxy_is_set("translated_heading_with_a_linked_automatic_id_keeps_the_id") {
                 return;
             }
-            let dir = tempfile::tempdir().unwrap();
-            let (endpoint, server) =
-                serve(vec![write_and_finish("# Привет\n\nСм. [x](#hello).\n")]);
-            let config = linked_document(dir.path(), &endpoint, "# Hello\n\nSee [x](#hello).\n");
+            let source = "# Hello\n\nSee [x](#hello).\n";
 
-            let out = run_a(dir.path(), &config, false);
+            let (out, requests, target) =
+                translate_linked(source, "# Привет\n\nСм. [x](#hello).\n");
 
-            let seen = server.join().unwrap();
             assert_eq!(
                 out,
                 format!(
                     "translate: en/a.md -> ru/a.md (create)\n\
-                     error: ru/a.md:7: unresolved visible link target `#hello`\n\
-                     summary: {TRANSLATED}, link errors 1\n"
+                     summary: {TRANSLATED}, link errors 0\n"
                 )
             );
-            assert_eq!(seen.len(), 1);
+            assert_eq!(requests, 1);
+            assert_eq!(
+                target,
+                target_file(source, "# Привет {#hello}\n\nСм. [x](#hello).\n")
+            );
+        }
+
+        /// A source text with a caption that a link uses by its automatic
+        /// ID.
+        const CAPTIONED: &str = "# Hello {#hello}\n\n\
+                                 Table: Ports of the gateway\n\n\
+                                 | Port | Use  |\n\
+                                 | ---- | ---- |\n\
+                                 | 8080 | HTTP |\n\n\
+                                 See [x](#ports-of-the-gateway).\n";
+
+        /// Returns a translation of `CAPTIONED` with the caption line
+        /// `caption`.
+        fn captioned_translation(caption: &str) -> String {
+            format!(
+                "# Привет {{#hello}}\n\n\
+                 {caption}\n\n\
+                 | Порт | Назначение |\n\
+                 | ---- | ---------- |\n\
+                 | 8080 | HTTP       |\n\n\
+                 См. [x](#ports-of-the-gateway).\n"
+            )
+        }
+
+        #[test]
+        fn translated_caption_with_a_linked_automatic_id_keeps_the_id() {
+            if proxy_is_set("translated_caption_with_a_linked_automatic_id_keeps_the_id") {
+                return;
+            }
+            let (out, requests, target) =
+                translate_linked(CAPTIONED, &captioned_translation("Table: Порты шлюза"));
+
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     summary: {TRANSLATED}, link errors 0\n"
+                )
+            );
+            assert_eq!(requests, 1);
+            assert_eq!(
+                target,
+                target_file(
+                    CAPTIONED,
+                    &captioned_translation("Table: Порты шлюза {#ports-of-the-gateway}")
+                )
+            );
+        }
+
+        #[test]
+        fn heading_without_a_fragment_link_gets_no_anchor() {
+            if proxy_is_set("heading_without_a_fragment_link_gets_no_anchor") {
+                return;
+            }
+            let source = "# Hello\n\n## Setup\n\nSee [x](#hello).\n";
+
+            let (out, requests, target) =
+                translate_linked(source, "# Привет\n\n## Настройка\n\nСм. [x](#hello).\n");
+
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     summary: {TRANSLATED}, link errors 0\n"
+                )
+            );
+            assert_eq!(requests, 1);
+            assert_eq!(
+                target,
+                target_file(
+                    source,
+                    "# Привет {#hello}\n\n## Настройка\n\nСм. [x](#hello).\n"
+                )
+            );
+        }
+
+        #[test]
+        fn untranslated_caption_text_gets_no_anchor() {
+            if proxy_is_set("untranslated_caption_text_gets_no_anchor") {
+                return;
+            }
+            let translation = captioned_translation("Table: Ports of the gateway");
+
+            let (out, requests, target) = translate_linked(CAPTIONED, &translation);
+
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     summary: {TRANSLATED}, link errors 0\n"
+                )
+            );
+            assert_eq!(requests, 1);
+            assert_eq!(target, target_file(CAPTIONED, &translation));
         }
     }
 

@@ -35,6 +35,13 @@ pub(crate) struct DocumentGraph {
     pub(super) occurrences_by_path: HashMap<PathBuf, Vec<usize>>,
     pub(super) first_heading_by_doc: HashMap<usize, String>,
     pub(super) anchor_targets: HashMap<(usize, String), String>,
+    /// The headings and the captions with an automatic ID that is also the
+    /// fragment of a link to them, by document and ID. A heading whose ID
+    /// has a suffix for a repeated ID is not in the map.
+    pub(super) automatic_anchors: HashMap<(usize, String), NodeRef>,
+    /// The document and the fragment of each link with a `#id` fragment
+    /// that resolves. A link by heading text is not in the set.
+    pub(super) fragment_anchors: HashSet<(usize, String)>,
     pub(super) link_targets: HashMap<NodeLocation, String>,
     pub(super) image_targets: HashMap<NodeLocation, String>,
     pub(super) broken_targets: HashSet<NodeLocation>,
@@ -92,6 +99,16 @@ impl DocumentGraph {
         self.anchor_targets
             .get(&(doc_id, fragment.to_string()))
             .map(String::as_str)
+    }
+
+    /// Returns the headings and the captions with an automatic ID that a
+    /// link with a `#id` fragment targets: the document, the node, and the
+    /// ID. The order is not defined.
+    pub(crate) fn linked_automatic_anchors(&self) -> impl Iterator<Item = (usize, NodeRef, &str)> {
+        self.automatic_anchors
+            .iter()
+            .filter(|(key, _)| self.fragment_anchors.contains(*key))
+            .map(|((doc_id, id), node_ref)| (*doc_id, *node_ref, id.as_str()))
     }
 
     pub(crate) fn resolve_markdown_target(

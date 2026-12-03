@@ -148,6 +148,11 @@ fn collect_and_assign_ids(graph: &mut DocumentGraph) -> Result<()> {
                 };
                 (source_anchor, final_id)
             };
+            if !doc.arena[node_ref].attributes().contains_key("id") && source_anchor == final_id {
+                graph
+                    .automatic_anchors
+                    .insert((doc_id, final_id.clone()), node_ref);
+            }
             final_seen.insert(final_id.clone());
             graph
                 .anchor_targets
@@ -176,7 +181,11 @@ fn collect_and_assign_ids(graph: &mut DocumentGraph) -> Result<()> {
                 // that is unique across both headings and captions.
                 let caption_text = caption_text_content(&doc.arena, node_ref, &doc.source);
                 let base = generate_heading_id(&caption_text, &HashSet::new());
-                generate_heading_id(&base, &final_seen)
+                let final_id = generate_heading_id(&base, &final_seen);
+                graph
+                    .automatic_anchors
+                    .insert((doc_id, final_id.clone()), node_ref);
+                final_id
             };
             final_seen.insert(final_id.clone());
             // Use final_id as source_anchor — this is the fragment the user
@@ -292,6 +301,20 @@ fn collect_and_assign_ids(graph: &mut DocumentGraph) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Returns the automatic ID that the text of the heading or the caption
+/// `node_ref` gives, with no suffix for a repeated ID. Returns `None` for a
+/// node of another kind.
+pub(crate) fn automatic_id(arena: &Arena, node_ref: NodeRef, source: &str) -> Option<String> {
+    let text = if matches!(arena[node_ref].kind_data(), KindData::Heading(_)) {
+        heading_text(arena, node_ref, source)
+    } else if rushdown::matches_extension_kind!(arena, node_ref, crate::caption::Caption) {
+        caption_text_content(arena, node_ref, source)
+    } else {
+        return None;
+    };
+    Some(generate_heading_id(&text, &HashSet::new()))
 }
 
 /// Extract plain text from a [`Caption`] node's [`CaptionText`] child.
@@ -598,6 +621,9 @@ fn rewrite_target(
         return match graph.anchor_target(source_doc_id, fragment) {
             Some(final_id) => {
                 let rewritten = format!("#{final_id}");
+                graph
+                    .fragment_anchors
+                    .insert((source_doc_id, fragment.to_string()));
                 Ok(if wrapped {
                     format!("<{rewritten}>")
                 } else {
@@ -624,9 +650,11 @@ fn rewrite_target(
         let rewritten = if let Some(fragment) = fragment.filter(|fragment| !fragment.is_empty()) {
             let target_id = graph
                 .anchor_target(target_doc_id, fragment)
-                .ok_or_else(|| {
-                    format!("anchor '#{fragment}' not found in {}", resolved.display())
-                })?;
+                .ok_or_else(|| format!("anchor '#{fragment}' not found in {}", resolved.display()))?
+                .to_string();
+            graph
+                .fragment_anchors
+                .insert((target_doc_id, fragment.to_string()));
             format!("#{target_id}")
         } else if let Some(source_anchor) = title_fragment.as_deref() {
             let target_id = graph

@@ -2624,3 +2624,43 @@ fn link_with_explicit_id_is_a_link_target() {
     assert!(!rendered.contains("<head-link>"), "{rendered}");
     assert!(rendered.contains(" and the head link."), "{rendered}");
 }
+
+#[test]
+fn linked_automatic_anchors_are_the_targets_of_fragment_links() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(
+        &root.join("doc/index.md"),
+        "# Root\n\n## Explicit {#explicit}\n\n## Title\n\n## Unlinked\n\n\
+         Table: Ports\n\n| a |\n| - |\n| 1 |\n\n\
+         See [a](#ports), [b](#explicit), [c](# \"Title\"), [d](part.md#part-heading).\n\n\
+         :::include\n# [Part](part.md)\n:::\n",
+    );
+    write(&root.join("doc/part.md"), "# Part heading\n");
+
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let graph = prepared.graph();
+    let mut linked: Vec<(String, &str)> = graph
+        .linked_automatic_anchors()
+        .map(|(doc_id, _, id)| {
+            let name = graph.document(doc_id).path.file_name().unwrap();
+            (name.to_string_lossy().into_owned(), id)
+        })
+        .collect();
+    linked.sort();
+
+    assert_eq!(
+        linked,
+        [
+            ("index.md".to_string(), "ports"),
+            ("part.md".to_string(), "part-heading")
+        ]
+    );
+}

@@ -30,7 +30,7 @@ use crate::build::markdown_parser;
 use crate::caption::{Caption, CaptionAstTransformer, CaptionKind};
 use crate::diagram::{diagram_code_block_language, Diagram, DiagramType};
 use crate::graph::build::split_front_matter;
-use crate::graph::resolve::{byte_offset_to_line, resolve_base_path};
+use crate::graph::resolve::{automatic_id, byte_offset_to_line, resolve_base_path};
 use crate::render_typst::cell_colspan;
 
 /// The severity of a finding.
@@ -119,6 +119,9 @@ struct Items {
     headings: Vec<(u8, usize)>,
     /// The `id` attribute of each node that has one.
     anchors: Vec<(String, usize)>,
+    /// The automatic ID of each heading and caption with no `id`
+    /// attribute.
+    automatic_ids: HashSet<String>,
     code_blocks: Vec<(Code, usize)>,
     /// The normalized value of each inline code span, in line order.
     code_spans: Vec<(String, usize)>,
@@ -141,7 +144,9 @@ struct Items {
 /// findings of the sequence checks are at the target line. The text of a
 /// diagram code block is not compared, because the labels of a diagram can
 /// be translated. Inline code and link and image targets are compared as
-/// multisets: their order can change. The function reads no files.
+/// multisets: their order can change. A target anchor that is the
+/// automatic ID of a source heading or caption is not compared. The
+/// function reads no files.
 pub(crate) fn structure(source: FileText<'_>, target: FileText<'_>) -> Vec<Finding> {
     let source_items = items(source.text);
     let target_items = items(target.text);
@@ -159,9 +164,16 @@ pub(crate) fn structure(source: FileText<'_>, target: FileText<'_>) -> Vec<Findi
         },
         &mut findings,
     );
+    // An anchor that keeps the automatic ID of a source heading or caption
+    // is not a change (see `pin`).
+    let target_anchors: Vec<(String, usize)> = target_items
+        .anchors
+        .into_iter()
+        .filter(|(id, _)| !source_items.automatic_ids.contains(id))
+        .collect();
     compare(
         (source.path, &source_items.anchors),
-        (target.path, &target_items.anchors),
+        (target.path, &target_anchors),
         |id| format!("anchor {{#{id}}} is missing in the target"),
         |id| format!("anchor {{#{id}}} is not in the source"),
         |source_id, target_id, source_line| {
@@ -718,7 +730,7 @@ fn warning(file: &str, line: usize, message: String) -> Finding {
 /// parsed text are the lines of the file. The function does not expand
 /// includes and does not read files. Returns the parsed text, the arena,
 /// and the document node.
-fn parse(text: &str) -> (String, Arena, NodeRef) {
+pub(super) fn parse(text: &str) -> (String, Arena, NodeRef) {
     let (front_matter, body) = split_front_matter(text);
     let source = match front_matter {
         Some(front_matter) => "\n".repeat(front_matter.matches('\n').count()) + body,
@@ -747,6 +759,8 @@ fn items(text: &str) -> Items {
             let node = &arena[node_ref];
             if let Some(id) = node.attributes().get("id") {
                 items.anchors.push((id.str(&source).into_owned(), line()));
+            } else if let Some(id) = automatic_id(arena, node_ref, &source) {
+                items.automatic_ids.insert(id);
             }
             match node.kind_data() {
                 KindData::Heading(heading) => items.headings.push((heading.level(), line())),
@@ -887,7 +901,7 @@ fn table_shape(arena: &Arena, node_ref: NodeRef, source: &str) -> TableShape {
 /// A caption node has no position. For a caption with no text, the first
 /// node with a position is in the captioned block, so the line is the line
 /// of that block.
-fn node_line(arena: &Arena, node_ref: NodeRef, source: &str) -> usize {
+pub(super) fn node_line(arena: &Arena, node_ref: NodeRef, source: &str) -> usize {
     first_position(arena, node_ref).map_or(1, |position| byte_offset_to_line(source, position))
 }
 
@@ -1476,6 +1490,23 @@ x          y
         assert_eq!(
             check("# Setup {#setup}\n", "# Настройка {#nastroika}\n"),
             ["doc/ru/a.md:1: anchor is {#nastroika}, the source anchor at line 1 is {#setup}"]
+        );
+    }
+
+    #[test]
+    fn anchor_with_the_automatic_id_of_the_source_heading_or_caption_is_not_a_change() {
+        let source = "# Setup\n\nTable: Ports\n\n| a |\n| - |\n| 1 |\n";
+        assert!(check(
+            source,
+            "# Настройка {#setup}\n\nTable: Порты {#ports}\n\n| a |\n| - |\n| 1 |\n"
+        )
+        .is_empty());
+        assert_eq!(
+            check(
+                source,
+                "# Настройка {#other}\n\nTable: Порты\n\n| a |\n| - |\n| 1 |\n"
+            ),
+            ["doc/ru/a.md:1: anchor {#other} is not in the source"]
         );
     }
 
