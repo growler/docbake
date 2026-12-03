@@ -571,6 +571,14 @@ only the top level of the file and the fields of the selected translator:
    its default. Some models accept only their default temperature. For such a
    model, remove the `temperature` field.
 
+`reasoning-effort`
+:  Optional. A string that Docbake sends as `reasoning_effort` with no change, for
+   example `none`, `low`, or `high`. The server examines the value. Absent or
+   `null`: Docbake sends no reasoning effort, and the server uses its default.
+   Some models do not accept function tools on `/chat/completions` with their
+   default reasoning effort. The server then sends HTTP 400. For such a model, set
+   `reasoning-effort: none`.
+
 `max-turns`
 :  The maximum number of model responses for one file, the repair round included.
    The default is 60.
@@ -658,8 +666,8 @@ Docbake does the substitution only for the selected translator, one time for
 each run, before the first file. The substitution applies to these fields, in
 this order: `endpoint`, `model`, `api-key`, the values of `headers` in the byte
 order of the header names, and the items of `command`. It does not apply to
-`type`, `temperature`, `max-turns`, `timeout`, and the keys of `headers`.
-Docbake runs each `$(COMMAND)` one time for each occurrence. The first error
+`type`, `temperature`, `reasoning-effort`, `max-turns`, `timeout`, and the keys
+of `headers`. Docbake runs each `$(COMMAND)` one time for each occurrence. The first error
 stops the substitution, so no later command starts. Docbake does not examine a
 substituted value again for `$` forms. Docbake replaces the placeholders of
 `command` after the substitution, so it also replaces a placeholder in a
@@ -726,8 +734,8 @@ when the output format supports it. Refer to
 Docbake sends a system message and a user message. The system message contains
 the rules and the instruction to change the target text only with the tools. The
 user message contains the other parts of the task. Docbake sends the tool
-definitions with `tool_choice: auto`. It sends `temperature` only when the
-configuration has it.
+definitions with `tool_choice: auto`. It sends `temperature` and
+`reasoning_effort` only when the configuration has them.
 
 Docbake runs all tool calls of a response in order. A tool call that fails gives
 an error result to the model, and the loop continues. The loop ends when a

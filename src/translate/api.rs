@@ -203,6 +203,9 @@ impl<'a> Conversation<'a> {
         if let Some(temperature) = self.api.temperature {
             body["temperature"] = json!(temperature);
         }
+        if let Some(effort) = &self.api.reasoning_effort {
+            body["reasoning_effort"] = json!(effort);
+        }
         let mut request = self.agent.post(&url);
         if let Some(key) = self.api.api_key.as_deref().filter(|key| !key.is_empty()) {
             request = request.header("Authorization", format!("Bearer {key}"));
@@ -958,6 +961,7 @@ pub(super) mod tests {
             model: "m-1".to_string(),
             api_key: None,
             temperature: None,
+            reasoning_effort: None,
             max_turns: 10,
             timeout: 10,
             headers: BTreeMap::new(),
@@ -1109,6 +1113,31 @@ pub(super) mod tests {
 
         let seen = server.join().unwrap();
         assert!(seen[0].body.get("temperature").is_none());
+    }
+
+    #[test]
+    fn request_has_the_reasoning_effort_of_the_configuration() {
+        let (endpoint, server) = serve(vec![text_reply()]);
+        let api = Api {
+            reasoning_effort: Some("none".to_string()),
+            ..api(&endpoint)
+        };
+
+        conversation(&api, "").run().unwrap();
+
+        let seen = server.join().unwrap();
+        assert_eq!(seen[0].body["reasoning_effort"], "none");
+    }
+
+    #[test]
+    fn request_has_no_reasoning_effort_when_the_configuration_has_none() {
+        let (endpoint, server) = serve(vec![text_reply()]);
+        let api = api(&endpoint);
+
+        conversation(&api, "").run().unwrap();
+
+        let seen = server.join().unwrap();
+        assert!(seen[0].body.get("reasoning_effort").is_none());
     }
 
     #[test]

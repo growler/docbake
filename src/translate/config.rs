@@ -46,6 +46,9 @@ pub(crate) struct Api {
     /// The sampling temperature. `None` when the entry has no `temperature`
     /// key or the value is null.
     pub(crate) temperature: Option<f64>,
+    /// The reasoning effort, sent as written. `None` when the entry has no
+    /// `reasoning-effort` key or the value is null.
+    pub(crate) reasoning_effort: Option<String>,
     /// The maximum number of model responses for one file. The default is
     /// 60.
     #[serde(default = "default_max_turns")]
@@ -239,7 +242,8 @@ pub(crate) fn parse(path: &Path, text: &str, name: Option<&str>) -> Result<(Stri
 ///
 /// The fields are `endpoint`, `model`, `api-key`, each value of `headers`,
 /// and each item of `command`, in this order. One item of `command` gives
-/// one item. The numbers and the keys of `headers` stay as they are. An
+/// one item. The numbers, `reasoning-effort`, and the keys of `headers`
+/// stay as they are. An
 /// `api` translator gets the results of its forms in `substituted`.
 ///
 /// The first error stops the function, so no later command starts. A
@@ -267,6 +271,7 @@ fn substitute_with(
             model,
             api_key,
             temperature,
+            reasoning_effort,
             max_turns,
             timeout,
             headers,
@@ -290,6 +295,7 @@ fn substitute_with(
                 model,
                 api_key,
                 temperature,
+                reasoning_effort,
                 max_turns,
                 timeout,
                 headers,
@@ -581,6 +587,7 @@ translators:
             model: model.to_string(),
             api_key: None,
             temperature: None,
+            reasoning_effort: None,
             max_turns: 60,
             timeout: 300,
             headers: BTreeMap::new(),
@@ -597,6 +604,7 @@ translators:
                 model: "gpt-5".to_string(),
                 api_key: Some("$(gpg --quiet --decrypt ~/.secrets/openai.gpg)".to_string()),
                 temperature: Some(0.2),
+                reasoning_effort: None,
                 max_turns: 60,
                 timeout: 300,
                 headers: BTreeMap::from([(
@@ -613,6 +621,7 @@ translators:
                 model: "qwen3:32b".to_string(),
                 api_key: Some("$OLLAMA_KEY".to_string()),
                 temperature: None,
+                reasoning_effort: None,
                 max_turns: 60,
                 timeout: 300,
                 headers: BTreeMap::new(),
@@ -692,6 +701,7 @@ translators:
                 model: "m".to_string(),
                 api_key: None,
                 temperature: None,
+                reasoning_effort: None,
                 max_turns: 60,
                 timeout: 300,
                 headers: BTreeMap::new(),
@@ -741,6 +751,7 @@ translators:
                 model: "m".to_string(),
                 api_key: Some("k".to_string()),
                 temperature: Some(1.5),
+                reasoning_effort: None,
                 max_turns: 7,
                 timeout: 20,
                 headers: BTreeMap::from([("X-A".to_string(), "b".to_string())]),
@@ -791,6 +802,29 @@ translators:
             };
 
             assert_eq!(api.temperature, want, "{entry}");
+        }
+    }
+
+    #[test]
+    fn reasoning_effort_is_none_with_no_key_or_null_and_some_with_a_value() {
+        for (entry, want) in [
+            ("{type: api, endpoint: e, model: m}", None),
+            (
+                "{type: api, endpoint: e, model: m, reasoning-effort: null}",
+                None,
+            ),
+            (
+                "{type: api, endpoint: e, model: m, reasoning-effort: none}",
+                Some("none"),
+            ),
+        ] {
+            let text = format!("translators:\n  a: {entry}\n");
+
+            let Translator::Api(api) = parse_text(&text, Some("a")).unwrap() else {
+                panic!("not an api translator");
+            };
+
+            assert_eq!(api.reasoning_effort.as_deref(), want, "{entry}");
         }
     }
 
@@ -917,6 +951,10 @@ translators:
             (
                 "{type: api, endpoint: e, model: m, temperature: \"0.2\"}",
                 "invalid type: string \"0.2\", expected f64",
+            ),
+            (
+                "{type: api, endpoint: e, model: m, reasoning-effort: 1}",
+                "invalid type: integer `1`, expected a string",
             ),
             (
                 "{type: api, endpoint: e, model: m, timeout: -1}",
@@ -1498,6 +1536,7 @@ translators:
             model: "$M".to_string(),
             api_key: Some("$K".to_string()),
             temperature: Some(0.2),
+            reasoning_effort: Some("$K".to_string()),
             max_turns: 7,
             timeout: 20,
             headers: BTreeMap::from([("X-$K".to_string(), "$H".to_string())]),
@@ -1513,6 +1552,7 @@ translators:
                 model: "model-1".to_string(),
                 api_key: Some("key-1".to_string()),
                 temperature: Some(0.2),
+                reasoning_effort: Some("$K".to_string()),
                 max_turns: 7,
                 timeout: 20,
                 headers: BTreeMap::from([("X-$K".to_string(), "project-1".to_string())]),
