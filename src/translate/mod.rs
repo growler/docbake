@@ -12,6 +12,7 @@ mod verify;
 
 use std::collections::HashSet;
 use std::ffi::OsString;
+use std::fmt;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
@@ -21,6 +22,8 @@ use rushdown_meta::MetaBlock;
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use serde_yaml::Mapping;
 
+use crate::cli::BrokenLinkMode;
+use crate::conditional::{EffectiveFormat, RenderProfile};
 use crate::graph::build::{parse_document_graph_with_options, split_front_matter, ParseOptions};
 use crate::graph::DocumentGraph;
 use crate::DebugDumper;
@@ -110,8 +113,14 @@ pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
 /// warning for each unmanaged file that it skips. It scans the target
 /// directory for orphans. When a file needs translation, it reads the
 /// source language, the glossary, and the translator configuration, and
-/// calls `translate_file` for each such file in include order. Then it
-/// returns the error `not implemented`.
+/// calls `translate_file` for each such file in include order.
+///
+/// Then the function writes one `orphan:` line for each orphan, does the
+/// link check of `link_check` on the target index, and writes the summary
+/// line (see `Summary`) as the last line. The result is an error when one
+/// or more files failed. Link errors and a link check that did not run do
+/// not make the result an error. A run that stops with an error writes no
+/// orphan lines, does no link check, and writes no summary line.
 ///
 /// With `--check`, the function does not create the target directory. After
 /// the file selection, it calls `check`, prints the check report to stdout,
@@ -163,6 +172,7 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
         }
         return Ok(());
     }
+    let mut summary = Summary::default();
     for path in &walk.no_target {
         writeln!(
             out,
@@ -170,6 +180,7 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
              docbake does not translate it",
             task_path(&base_dir, path)
         )?;
+        summary.warnings += 1;
     }
     let metadata = &graph.root_document().metadata;
     let root = walk
@@ -188,12 +199,15 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
                  translate it (use --force)",
                 task_path(&base_dir, &file.target)
             )?;
+            summary.warnings += 1;
         }
         if state.needs_translation(options.force) {
             todo.push(file);
+        } else {
+            summary.skipped += 1;
         }
     }
-    let _orphans = state::orphans(&target_dir, &walk)?;
+    let orphans = state::orphans(&target_dir, &walk)?;
     if !todo.is_empty() {
         let source_lang = crate::lang::document_lang(metadata)?;
         let source_dir = source.parent().unwrap_or(&base_dir);
@@ -210,10 +224,125 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
             git: git.as_deref(),
         };
         for file in todo {
-            translate_file(&cx, file, out)?;
+            match translate_file(&cx, file, out)? {
+                Outcome::Translated { warnings } => {
+                    summary.translated += 1;
+                    summary.warnings += warnings;
+                }
+                Outcome::Failed { warnings } => {
+                    summary.failed += 1;
+                    summary.warnings += warnings;
+                }
+            }
         }
     }
-    bail!("not implemented")
+    for path in &orphans {
+        writeln!(out, "orphan: {}", task_path(&base_dir, path))?;
+    }
+    summary.orphans = orphans.len();
+    summary.link_errors = link_check(logger, &base_dir, &root.target, out)?;
+    writeln!(out, "{summary}")?;
+    if summary.failed > 0 {
+        bail!("translate: {} file(s) failed", summary.failed);
+    }
+    Ok(())
+}
+
+/// The counts of a `translate` run.
+#[derive(Default)]
+struct Summary {
+    /// Files with a new target file.
+    translated: usize,
+    /// Selected files that docbake did not translate: files with a current
+    /// target file, and unmanaged files without `--force`.
+    skipped: usize,
+    /// Files that `translate_file` failed.
+    failed: usize,
+    /// The `warning:` lines that docbake wrote. Lines of the agent output
+    /// are not in the count.
+    warnings: usize,
+    /// Orphans in the target directory.
+    orphans: usize,
+    /// The number of different link errors, or `None` when the link check
+    /// did not run.
+    link_errors: Option<usize>,
+}
+
+impl fmt::Display for Summary {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "summary: translated {}, skipped {}, failed {}, warnings {}, orphans {}, ",
+            self.translated, self.skipped, self.failed, self.warnings, self.orphans
+        )?;
+        match self.link_errors {
+            Some(count) => write!(f, "link errors {count}"),
+            None => f.write_str("link errors not checked"),
+        }
+    }
+}
+
+/// Does the link check of `docbake check` on the target index `index` and
+/// writes one `error:` line to `out` for each different issue. Returns the
+/// number of these issues.
+///
+/// The check reads the include graph of `index` with the base directory
+/// `base_dir`. When `index` does not exist, is not below `base_dir`, or the
+/// check gives an error, the function writes one `note:` line with the
+/// cause and returns `None`.
+fn link_check(
+    logger: &DebugDumper,
+    base_dir: &Path,
+    index: &Path,
+    out: &mut dyn Write,
+) -> Result<Option<usize>> {
+    let shown = task_path(base_dir, index);
+    let cause = match index.canonicalize() {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => format!("{shown} does not exist"),
+        Err(err) => format!("failed to resolve {shown}: {err}"),
+        Ok(index) if !index.starts_with(base_dir) => format!(
+            "{shown} is not below the base directory {} (use -b)",
+            base_dir.display()
+        ),
+        Ok(index) => match link_issues(logger, base_dir, &index) {
+            Ok(issues) => {
+                for issue in &issues {
+                    writeln!(out, "error: {issue}")?;
+                }
+                return Ok(Some(issues.len()));
+            }
+            Err(err) => format!("{err:#}"),
+        },
+    };
+    writeln!(out, "note: the link check did not run: {cause}")?;
+    Ok(None)
+}
+
+/// Returns the issues of `visible_target_issues` for the canonical target
+/// index `index` in each format, in the order Html, Pdf, Docx, Confluence,
+/// Markdown. Each different issue is in the result one time, at its first
+/// position.
+fn link_issues(logger: &DebugDumper, base_dir: &Path, index: &Path) -> Result<Vec<String>> {
+    let prepared =
+        crate::graph::prepare_document(logger, base_dir, index, None, BrokenLinkMode::Warn)?;
+    let metadata = prepared.document_metadata();
+    let mut seen = HashSet::new();
+    let mut issues = Vec::new();
+    for format in [
+        EffectiveFormat::Html,
+        EffectiveFormat::Pdf,
+        EffectiveFormat::Docx,
+        EffectiveFormat::Confluence,
+        EffectiveFormat::Markdown,
+    ] {
+        let profile = RenderProfile::from_metadata(format, &metadata)?;
+        for issue in crate::visible_target_issues(prepared.graph(), base_dir, &profile)? {
+            if seen.insert(issue.clone()) {
+                issues.push(issue);
+            }
+        }
+    }
+    Ok(issues)
 }
 
 /// Returns an error when the front matter that `front_matter::split` reads
@@ -258,12 +387,29 @@ enum Translation<'a> {
     Agent(&'a config::Agent),
 }
 
+/// The result of `translate_file` for a file that did not stop the run.
+enum Outcome {
+    /// docbake wrote the target file.
+    Translated {
+        /// The number of `warning:` lines that docbake wrote for the file.
+        warnings: usize,
+    },
+    /// The file failed.
+    Failed {
+        /// The number of `warning:` lines that docbake wrote for the file.
+        warnings: usize,
+    },
+}
+
 /// Translates the source file `file`, checks the result, and writes the
 /// target file or rejects the result. Writes the diagnostics to `out`.
 ///
-/// A failure of the file is written to `out` as an `error:` line, and the
-/// function returns `Ok`. The run then continues with the next file. An
-/// error of a write by docbake (the target file, the restore,
+/// Returns `Outcome::Translated` when docbake wrote the target file. A
+/// failure of the file is written to `out` as an `error:` line, and the
+/// function returns `Outcome::Failed`. The run then continues with the
+/// next file. Both outcomes have the number of `warning:` lines that
+/// docbake wrote for the file; lines of the agent output are not in this
+/// number. An error of a write by docbake (the target file, the restore,
 /// `<target>.rejected`, the parent directory) is an error of the function
 /// and stops the run. Each write replaces the entry at the path (see
 /// `write_file`).
@@ -293,7 +439,7 @@ enum Translation<'a> {
 ///
 /// A failed translator run is a failure of the file with no checks and no
 /// repair round (see `translate_once`).
-fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -> Result<()> {
+fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -> Result<Outcome> {
     let source_path = task_path(cx.base_dir, &file.source);
     let target_path = task_path(cx.base_dir, &file.target);
     let source_dir = file.source.parent().unwrap_or(cx.base_dir);
@@ -301,12 +447,12 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
         Ok((mapping, _)) => mapping,
         Err(err) => {
             writeln!(out, "error: {source_path}: {err:#}")?;
-            return Ok(());
+            return Ok(Outcome::Failed { warnings: 0 });
         }
     };
     if file.front_matter().is_none() && has_meta_block(&file.text) {
         writeln!(out, "error: {source_path}: {DELIMITERS}")?;
-        return Ok(());
+        return Ok(Outcome::Failed { warnings: 0 });
     }
     let source_text = FileText {
         path: &source_path,
@@ -314,14 +460,15 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
     };
     let linked = verify::linked_files(cx.base_dir, source_text, &file.source, &file.target);
     if !linked.is_empty() {
-        return write_findings(out, &linked);
+        let warnings = write_findings(out, &linked)?;
+        return Ok(Outcome::Failed { warnings });
     }
     let terms = match cx.glossary {
         Some(glossary) => match glossary::glossary_terms(&file.text, glossary, cx.target_lang) {
             Ok(terms) => terms,
             Err(err) => {
                 writeln!(out, "error: {source_path}: {err:#}")?;
-                return Ok(());
+                return Ok(Outcome::Failed { warnings: 0 });
             }
         },
         None => Vec::new(),
@@ -331,7 +478,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
         Ok(new_ref) => new_ref,
         Err(err) => {
             writeln!(out, "error: {target_path}: {err:#}")?;
-            return Ok(());
+            return Ok(Outcome::Failed { warnings: 0 });
         }
     };
     let read = fs::symlink_metadata(&file.target).and_then(|metadata| {
@@ -350,7 +497,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
                 "error: {target_path}: the target path is {}; docbake writes only regular files",
                 path_kind(file_type)
             )?;
-            return Ok(());
+            return Ok(Outcome::Failed { warnings: 0 });
         }
         Err(err) if err.kind() == io::ErrorKind::NotFound => None,
         Err(err) => {
@@ -358,7 +505,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
                 out,
                 "error: {target_path}: failed to read the target file: {err}"
             )?;
-            return Ok(());
+            return Ok(Outcome::Failed { warnings: 0 });
         }
     };
     let mut target_fm = None;
@@ -376,7 +523,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
                     out,
                     "error: {target_path}: failed to read the front matter: {err:#}"
                 )?;
-                return Ok(());
+                return Ok(Outcome::Failed { warnings: 0 });
             }
         }
     }
@@ -385,7 +532,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
             Ok(baseline) => Some(baseline),
             Err(err) => {
                 writeln!(out, "error: {source_path}: {err:#}")?;
-                return Ok(());
+                return Ok(Outcome::Failed { warnings: 0 });
             }
         },
         _ => None,
@@ -462,7 +609,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
             out,
         )?
         else {
-            return Ok(());
+            return Ok(Outcome::Failed { warnings: 0 });
         };
         let (checked, yaml_error) = rebuild_with(&output, &pending_ref)?;
         let target_text = FileText {
@@ -488,7 +635,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
                         write_agent_output(out, run)?;
                         restore(&file.target, before.as_deref())?;
                     }
-                    return Ok(());
+                    return Ok(Outcome::Failed { warnings: 0 });
                 }
             }
         }
@@ -496,10 +643,11 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
             .iter()
             .any(|finding| finding.severity == Severity::Error);
         if findings.is_empty() || (repair.is_some() && !errors) {
-            write_findings(out, &findings)?;
+            let mut warnings = write_findings(out, &findings)?;
             let (result, _) = rebuild_with(&output, &new_ref)?;
             if let Err(err) = blob::store_blob(source_dir, &file.source) {
                 writeln!(out, "warning: {source_path}: {err:#}")?;
+                warnings += 1;
             }
             write_file(&file.target, result.as_bytes())
                 .with_context(|| format!("failed to write {}", file.target.display()))?;
@@ -511,16 +659,17 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
                 }
                 _ => {}
             }
-            return Ok(());
+            return Ok(Outcome::Translated { warnings });
         }
         if repair.is_some() {
-            write_findings(out, &findings)?;
+            let warnings = write_findings(out, &findings)?;
             if let Some(run) = &run {
                 write_agent_output(out, run)?;
                 restore(&file.target, before.as_deref())?;
             }
             let (result, _) = rebuild_with(&output, &new_ref)?;
-            return write_rejected(&file.target, result.as_bytes());
+            write_rejected(&file.target, result.as_bytes())?;
+            return Ok(Outcome::Failed { warnings });
         }
         repair = Some((checked, findings));
     }
@@ -731,16 +880,20 @@ fn rebuild(
 }
 
 /// Writes each finding of `findings` to `out` with the label `error:` or
-/// `warning:`.
-fn write_findings(out: &mut dyn Write, findings: &[Finding]) -> Result<()> {
+/// `warning:`. Returns the number of `warning:` lines.
+fn write_findings(out: &mut dyn Write, findings: &[Finding]) -> Result<usize> {
+    let mut warnings = 0;
     for finding in findings {
         let label = match finding.severity {
             Severity::Error => "error",
-            Severity::Warning => "warning",
+            Severity::Warning => {
+                warnings += 1;
+                "warning"
+            }
         };
         writeln!(out, "{label}: {finding}")?;
     }
-    Ok(())
+    Ok(warnings)
 }
 
 /// Writes the output of the agent run `run` to `out` as written (see
@@ -2098,13 +2251,19 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(err.to_string(), "not implemented");
+        assert_eq!(err.to_string(), "translate: 2 file(s) failed");
         let out = String::from_utf8(out).unwrap();
         assert!(
             out.starts_with(
                 "error: en/a.md: the front matter must start and end with a line that is \
                  exactly `---`\ntranslate: en/b.md -> ru/b.md (create)\n"
             ),
+            "{out}"
+        );
+        assert!(
+            out.ends_with(&unchecked(
+                "translated 0, skipped 0, failed 2, warnings 0, orphans 0"
+            )),
             "{out}"
         );
     }
@@ -2114,18 +2273,34 @@ mod tests {
     const NO_AGENT: &str = "default: a\ntranslators:\n  a:\n    type: agent\n    \
                             command: [docbake-test-agent-that-does-not-exist]\n";
 
+    /// Returns the last two lines of the diagnostics of a run with no
+    /// target index `ru/index.md`: the note of the link check, and the
+    /// summary line with the counts `counts` and `link errors not checked`.
+    fn unchecked(counts: &str) -> String {
+        format!(
+            "note: the link check did not run: ru/index.md does not exist\n\
+             summary: {counts}, link errors not checked\n"
+        )
+    }
+
+    /// The counts of a run that translated one file.
+    const TRANSLATED: &str = "translated 1, skipped 0, failed 0, warnings 0, orphans 0";
+
+    /// The counts of a run with one failed file.
+    const FAILED: &str = "translated 0, skipped 0, failed 1, warnings 0, orphans 0";
+
     /// Runs the translation of `files` of the source index `en/index.md`
     /// in `root` to the target directory `ru`, with the base directory
-    /// `root` and the translator configuration `config`. Returns the error
+    /// `root` and the translator configuration `config`. Returns the result
     /// of the run and the diagnostics.
     fn translate_in(
         root: &Path,
         config: &Path,
         files: &[PathBuf],
         full: bool,
-    ) -> (anyhow::Error, String) {
+    ) -> (Result<()>, String) {
         let mut out = Vec::new();
-        let err = run_to(
+        let result = run_to(
             &DebugDumper::new(false),
             Options {
                 source_index: &root.join("en").join("index.md"),
@@ -2140,9 +2315,8 @@ mod tests {
                 check: false,
             },
             &mut out,
-        )
-        .unwrap_err();
-        (err, String::from_utf8(out).unwrap())
+        );
+        (result, String::from_utf8(out).unwrap())
     }
 
     #[test]
@@ -2158,14 +2332,17 @@ mod tests {
         let config = dir.path().join("translate.yaml");
         write(&config, NO_AGENT);
 
-        let (err, out) = translate_in(
+        let (result, out) = translate_in(
             dir.path(),
             &config,
             &[en.join("a.md"), en.join("b.md")],
             false,
         );
 
-        assert_eq!(err.to_string(), "not implemented");
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "translate: 2 file(s) failed"
+        );
         let (first, rest) = out.split_once('\n').unwrap();
         assert!(
             first.starts_with("error: en/a.md: invalid YAML front matter: "),
@@ -2189,9 +2366,12 @@ mod tests {
         let config = dir.path().join("translate.yaml");
         write(&config, NO_AGENT);
 
-        let (err, out) = translate_in(dir.path(), &config, &[en.join("a.md")], false);
+        let (result, out) = translate_in(dir.path(), &config, &[en.join("a.md")], false);
 
-        assert_eq!(err.to_string(), "lang: invalid language tag 'en_US'");
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "lang: invalid language tag 'en_US'"
+        );
         assert_eq!(out, "");
         assert!(!dir.path().join("ru").join("a.md").exists());
     }
@@ -2207,13 +2387,206 @@ mod tests {
         let config = dir.path().join("translate.yaml");
         write(&config, NO_AGENT);
 
-        let (err, out) = translate_in(dir.path(), &config, &[], false);
+        let (result, out) = translate_in(dir.path(), &config, &[], false);
 
-        assert_eq!(err.to_string(), "not implemented");
+        result.unwrap();
         assert_eq!(
             out,
             "warning: shared/legal.md: the file has no target path (it is outside the source \
-             directory); docbake does not translate it\n"
+             directory); docbake does not translate it\n\
+             summary: translated 0, skipped 1, failed 0, warnings 1, orphans 0, link errors 0\n"
+        );
+    }
+
+    #[test]
+    fn unmanaged_file_without_force_is_skipped_with_a_warning() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let a = source.with_file_name("a.md");
+        write(&dir.path().join("ru").join("a.md"), "# A (ru)\n");
+        let config = dir.path().join("translate.yaml");
+        write(&config, NO_AGENT);
+
+        let (result, out) = translate_in(dir.path(), &config, &[a], false);
+
+        result.unwrap();
+        assert_eq!(
+            out,
+            format!(
+                "warning: ru/a.md: the target file has no `source` field; docbake did not \
+                 translate it (use --force)\n{}",
+                unchecked("translated 0, skipped 1, failed 0, warnings 1, orphans 0")
+            )
+        );
+    }
+
+    #[test]
+    fn orphan_gives_an_orphan_line_and_the_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = mixed_document(dir.path());
+        let config = dir.path().join("translate.yaml");
+        write(&config, NO_AGENT);
+
+        let (result, out) = translate_in(dir.path(), &config, &[source], false);
+
+        result.unwrap();
+        assert_eq!(
+            out,
+            "warning: shared/legal.md: the file has no target path (it is outside the source \
+             directory); docbake does not translate it\n\
+             orphan: ru/removed.md\n\
+             summary: translated 0, skipped 1, failed 0, warnings 1, orphans 1, link errors 0\n"
+        );
+    }
+
+    #[test]
+    fn summary_counts_each_selected_file_one_time() {
+        let dir = tempfile::tempdir().unwrap();
+        mixed_document(dir.path());
+        let config = dir.path().join("translate.yaml");
+        write(&config, NO_AGENT);
+
+        let (result, out) = translate_in(dir.path(), &config, &[], false);
+
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "translate: 2 file(s) failed"
+        );
+        assert!(
+            out.ends_with(
+                "\norphan: ru/removed.md\n\
+                 summary: translated 0, skipped 2, failed 2, warnings 2, orphans 1, \
+                 link errors 0\n"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn run_with_no_file_to_translate_does_not_read_the_configuration() {
+        let dir = tempfile::tempdir().unwrap();
+        target_index(dir.path(), "# Index\n");
+        let config = dir.path().join("missing.yaml");
+
+        let (result, out) = translate_in(dir.path(), &config, &[], false);
+
+        result.unwrap();
+        assert_eq!(
+            out,
+            "summary: translated 0, skipped 1, failed 0, warnings 0, orphans 0, link errors 0\n"
+        );
+    }
+
+    /// Makes the source index `en/index.md` in `root` and its current
+    /// target file `ru/index.md` with the body `body`.
+    fn target_index(root: &Path, body: &str) {
+        let index = "# Index\n";
+        write(&root.join("en").join("index.md"), index);
+        write(
+            &root.join("ru").join("index.md"),
+            &format!(
+                "---\nsource: ../en/index.md {}\n---\n\n{body}",
+                blob::blob_id(index.as_bytes())
+            ),
+        );
+    }
+
+    /// The issues of the HTML format come first, then the issues that only
+    /// PDF gives, then the issues that only Markdown gives, also when the
+    /// line of a Markdown issue is before the line of a PDF issue.
+    #[test]
+    fn link_check_writes_each_different_issue_one_time() {
+        let dir = tempfile::tempdir().unwrap();
+        target_index(
+            dir.path(),
+            "# Text\n\nSee [x](#missing) and [y](#pdf-only).\n\n\
+             :::{if-format=\"markdown\"}\nSee [m](#markdown-only).\n:::\n\n\
+             :::{if-format=\"pdf\"}\n## PDF {#pdf-only}\n\nSee [p](#pdf-link).\n:::\n\n\
+             :::{if-format=\"html\"}\nSee [z](#html-only).\n:::\n",
+        );
+        let config = dir.path().join("translate.yaml");
+        write(&config, NO_AGENT);
+
+        let (result, out) = translate_in(dir.path(), &config, &[], false);
+
+        result.unwrap();
+        assert_eq!(
+            out,
+            "error: ru/index.md:7: unresolved visible link target `#missing`\n\
+             error: ru/index.md:7: visible link target `#pdf-only` is in a block hidden for \
+             this format or variant\n\
+             error: ru/index.md:20: unresolved visible link target `#html-only`\n\
+             error: ru/index.md:16: unresolved visible link target `#pdf-link`\n\
+             error: ru/index.md:10: unresolved visible link target `#markdown-only`\n\
+             summary: translated 0, skipped 1, failed 0, warnings 0, orphans 0, link errors 5\n"
+        );
+    }
+
+    #[test]
+    fn include_error_in_the_target_index_gives_a_note() {
+        let dir = tempfile::tempdir().unwrap();
+        target_index(
+            dir.path(),
+            "# Text\n\n:::include\n# [Missing](missing.md)\n:::\n",
+        );
+        let config = dir.path().join("translate.yaml");
+        write(&config, NO_AGENT);
+
+        let (result, out) = translate_in(dir.path(), &config, &[], false);
+
+        result.unwrap();
+        let (note, summary) = out.split_once('\n').unwrap();
+        assert!(
+            note.starts_with("note: the link check did not run: ru/index.md:8: ")
+                && note.contains("missing.md"),
+            "{out}"
+        );
+        assert_eq!(
+            summary,
+            "summary: translated 0, skipped 1, failed 0, warnings 0, orphans 0, \
+             link errors not checked\n"
+        );
+    }
+
+    #[test]
+    fn target_index_outside_the_base_gives_a_note() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        write(
+            &dir.path().join("ru").join("index.md"),
+            &current(&fs::read_to_string(&source).unwrap()),
+        );
+        let config = dir.path().join("translate.yaml");
+        write(&config, NO_AGENT);
+        let mut out = Vec::new();
+
+        run_to(
+            &DebugDumper::new(false),
+            Options {
+                source_index: &source,
+                target_dir: &dir.path().join("ru"),
+                lang: "ru-RU",
+                base: None,
+                translator: None,
+                translator_config: Some(&config),
+                file: std::slice::from_ref(&source),
+                force: false,
+                full: false,
+                check: false,
+            },
+            &mut out,
+        )
+        .unwrap();
+
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            format!(
+                "note: the link check did not run: ../ru/index.md is not below the base \
+                 directory {} (use -b)\n\
+                 summary: translated 0, skipped 1, failed 0, warnings 0, orphans 0, \
+                 link errors not checked\n",
+                dir.path().canonicalize().unwrap().join("en").display()
+            )
         );
     }
 
@@ -2290,10 +2663,22 @@ mod tests {
         }
 
         /// Runs the translation of `en/a.md` in `root` and returns the
-        /// diagnostics. Checks that the run ends with `not implemented`.
+        /// diagnostics. Checks that the run succeeds.
         fn run_a(root: &Path, config: &Path, full: bool) -> String {
-            let (err, out) = translate_in(root, config, &[root.join("en").join("a.md")], full);
-            assert_eq!(err.to_string(), "not implemented");
+            let (result, out) = translate_in(root, config, &[root.join("en").join("a.md")], full);
+            result.unwrap();
+            out
+        }
+
+        /// Runs the translation of `en/a.md` in `root` and returns the
+        /// diagnostics. Checks that the run gives the error of one failed
+        /// file.
+        fn run_a_failed(root: &Path, config: &Path, full: bool) -> String {
+            let (result, out) = translate_in(root, config, &[root.join("en").join("a.md")], full);
+            assert_eq!(
+                result.unwrap_err().to_string(),
+                "translate: 1 file(s) failed"
+            );
             out
         }
 
@@ -2336,7 +2721,13 @@ mod tests {
             let out = run_a(dir.path(), &config, false);
 
             let seen = server.join().unwrap();
-            assert_eq!(out, "translate: en/a.md -> ru/a.md (create)\n");
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n{}",
+                    unchecked(TRANSLATED)
+                )
+            );
             assert_eq!(
                 read(dir.path(), "ru/a.md").unwrap(),
                 format!(
@@ -2347,6 +2738,45 @@ mod tests {
             assert_eq!(read(dir.path(), "ru/a.md.rejected"), None);
             assert_eq!(seen.len(), 1);
             assert!(message(&seen[0], 1).contains("Hello, world."));
+        }
+
+        #[test]
+        fn failed_file_does_not_stop_the_next_file() {
+            if proxy_is_set("failed_file_does_not_stop_the_next_file") {
+                return;
+            }
+            let dir = tempfile::tempdir().unwrap();
+            let (endpoint, server) = serve(vec![server_error(), write_and_finish(TRANSLATION)]);
+            let config = document(dir.path(), &endpoint, "");
+            let en = dir.path().join("en");
+            write(
+                &en.join("index.md"),
+                "# Index\n\n:::include\n# [A](a.md)\n# [B](b.md)\n:::\n",
+            );
+            write(&en.join("b.md"), SOURCE);
+
+            let (result, out) = translate_in(
+                dir.path(),
+                &config,
+                &[en.join("a.md"), en.join("b.md")],
+                false,
+            );
+
+            assert_eq!(server.join().unwrap().len(), 2);
+            assert_eq!(
+                result.unwrap_err().to_string(),
+                "translate: 1 file(s) failed"
+            );
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\nerror: ru/a.md: HTTP 500: boom\n\
+                     translate: en/b.md -> ru/b.md (create)\n{}",
+                    unchecked("translated 1, skipped 0, failed 1, warnings 0, orphans 0")
+                )
+            );
+            assert_eq!(read(dir.path(), "ru/a.md"), None);
+            assert!(read(dir.path(), "ru/b.md").is_some());
         }
 
         /// The text of `ru/a.md` before the run: a stale target file.
@@ -2368,12 +2798,15 @@ mod tests {
             let (endpoint, server) = serve(vec![server_error()]);
             let config = document(dir.path(), &endpoint, "");
 
-            let out = run_a(dir.path(), &config, false);
+            let out = run_a_failed(dir.path(), &config, false);
 
             server.join().unwrap();
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (create)\nerror: ru/a.md: HTTP 500: boom\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\nerror: ru/a.md: HTTP 500: boom\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert_eq!(read(dir.path(), "ru/a.md"), None);
             assert_eq!(read(dir.path(), "ru/a.md.rejected"), None);
@@ -2398,12 +2831,16 @@ mod tests {
             let config = document(dir.path(), &endpoint, "");
             write(&dir.path().join("ru").join("a.md"), &stale());
 
-            let out = run_a(dir.path(), &config, true);
+            let out = run_a_failed(dir.path(), &config, true);
 
             server.join().unwrap();
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (full update)\nerror: ru/a.md: HTTP 500: boom\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (full update)\n\
+                     error: ru/a.md: HTTP 500: boom\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert_eq!(read(dir.path(), "ru/a.md").unwrap(), stale());
             assert_eq!(read(dir.path(), "ru/a.md.rejected").unwrap(), TRANSLATION);
@@ -2426,12 +2863,16 @@ mod tests {
             let config = document(dir.path(), &endpoint, "");
             write(&dir.path().join("ru").join("a.md"), &stale());
 
-            let out = run_a(dir.path(), &config, true);
+            let out = run_a_failed(dir.path(), &config, true);
 
             server.join().unwrap();
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (full update)\nerror: ru/a.md: HTTP 500: boom\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (full update)\n\
+                     error: ru/a.md: HTTP 500: boom\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert_eq!(read(dir.path(), "ru/a.md").unwrap(), stale());
             assert_eq!(read(dir.path(), "ru/a.md.rejected"), None);
@@ -2463,7 +2904,13 @@ mod tests {
             let out = run_a(dir.path(), &config, false);
 
             let seen = server.join().unwrap();
-            assert_eq!(out, "translate: en/a.md -> ru/a.md (create)\n");
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n{}",
+                    unchecked(TRANSLATED)
+                )
+            );
             assert!(read(dir.path(), "ru/a.md")
                 .unwrap()
                 .ends_with(&format!("---\n{TRANSLATION}")));
@@ -2490,7 +2937,7 @@ mod tests {
             let config = document(dir.path(), &endpoint, WITH_GLOSSARY);
             write(&dir.path().join("en").join("glossary.md"), GLOSSARY);
 
-            let out = run_a(dir.path(), &config, false);
+            let out = run_a_failed(dir.path(), &config, false);
 
             assert_eq!(server.join().unwrap().len(), 2);
             let forbidden = "the text that starts at this line has the forbidden form \
@@ -2502,13 +2949,47 @@ mod tests {
                      error: ru/a.md:5: {forbidden}\n\
                      error: ru/a.md:7: {forbidden}\n\
                      warning: en/a.md:1: translation of the glossary term `Hello` is missing \
-                     in the target. Use `Привет`.\n"
+                     in the target. Use `Привет`.\n{}",
+                    unchecked("translated 0, skipped 0, failed 1, warnings 1, orphans 0")
                 )
             );
             assert_eq!(read(dir.path(), "ru/a.md"), None);
             assert!(read(dir.path(), "ru/a.md.rejected")
                 .unwrap()
                 .ends_with(&format!("---\n{FORBIDDEN}")));
+        }
+
+        /// A translation of `SOURCE` with no translation of the glossary
+        /// term `Hello`.
+        const NO_TERM: &str = "# Хай\n\nХай, world.\n";
+
+        #[test]
+        fn glossary_warning_after_the_repair_is_in_the_warning_count() {
+            if proxy_is_set("glossary_warning_after_the_repair_is_in_the_warning_count") {
+                return;
+            }
+            let dir = tempfile::tempdir().unwrap();
+            let (endpoint, server) =
+                serve(vec![write_and_finish(NO_TERM), write_and_finish(NO_TERM)]);
+            let config = document(dir.path(), &endpoint, WITH_GLOSSARY);
+            write(&dir.path().join("en").join("glossary.md"), GLOSSARY);
+
+            let out = run_a(dir.path(), &config, false);
+
+            assert_eq!(server.join().unwrap().len(), 2);
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     warning: en/a.md:1: translation of the glossary term `Hello` is missing \
+                     in the target. Use `Привет`.\n{}",
+                    unchecked("translated 1, skipped 0, failed 0, warnings 1, orphans 0")
+                )
+            );
+            assert!(read(dir.path(), "ru/a.md")
+                .unwrap()
+                .ends_with(&format!("---\n{NO_TERM}")));
+            assert_eq!(read(dir.path(), "ru/a.md.rejected"), None);
         }
     }
 
@@ -2588,19 +3069,34 @@ mod tests {
             }
 
             /// Runs the translation of `en/a.md` to `ru/a.md` and returns
-            /// the diagnostics. Checks that the run ends with the error
-            /// `not implemented`.
+            /// the diagnostics. Checks that the run succeeds.
             fn run(&self) -> String {
+                let (result, out) = self.run_result();
+                result.unwrap();
+                out
+            }
+
+            /// Runs the translation of `en/a.md` to `ru/a.md` and returns
+            /// the diagnostics. Checks that the run gives the error of one
+            /// failed file.
+            fn run_failed(&self) -> String {
                 let (err, out) = self.run_with_error();
-                assert_eq!(err.to_string(), "not implemented");
+                assert_eq!(err.to_string(), "translate: 1 file(s) failed");
                 out
             }
 
             /// Runs the translation of `en/a.md` to `ru/a.md` and returns
             /// the error of the run and the diagnostics.
             fn run_with_error(&self) -> (anyhow::Error, String) {
+                let (result, out) = self.run_result();
+                (result.unwrap_err(), out)
+            }
+
+            /// Runs the translation of `en/a.md` to `ru/a.md` and returns
+            /// the result of the run and the diagnostics.
+            fn run_result(&self) -> (Result<()>, String) {
                 let mut out = Vec::new();
-                let err = run_to(
+                let result = run_to(
                     &DebugDumper::new(false),
                     Options {
                         source_index: &self.path("en/index.md"),
@@ -2615,9 +3111,8 @@ mod tests {
                         check: false,
                     },
                     &mut out,
-                )
-                .unwrap_err();
-                (err, String::from_utf8(out).unwrap())
+                );
+                (result, String::from_utf8(out).unwrap())
             }
 
             /// Returns the blob ID of `en/a.md`.
@@ -2653,7 +3148,13 @@ mod tests {
 
             let out = fx.run();
 
-            assert_eq!(out, "translate: en/a.md -> ru/a.md (create)\n");
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n{}",
+                    unchecked(TRANSLATED)
+                )
+            );
             assert_eq!(fx.read("ru/a.md"), translated(&fx.hash(), "Second"));
             assert!(!fx.path("ru/a.md.rejected").exists());
             assert_eq!(fx.prompts().len(), 1);
@@ -2671,7 +3172,13 @@ mod tests {
 
             let out = fx.run();
 
-            assert_eq!(out, "translate: en/a.md -> ru/a.md (update)\n");
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (update)\n{}",
+                    unchecked(TRANSLATED)
+                )
+            );
             assert_eq!(fx.read("ru/a.md"), translated(&fx.hash(), "Changed"));
             let prompts = fx.prompts();
             assert_eq!(prompts.len(), 2);
@@ -2686,13 +3193,16 @@ mod tests {
             let fx =
                 Fixture::new("grep -v '^# ' \"$source\" > \"$target\"\necho 'removed the heading'");
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (create)\n\
-                 error: en/a.md:1: level 1 heading is missing in the target\n\
-                 agent output:\nremoved the heading\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     error: en/a.md:1: level 1 heading is missing in the target\n\
+                     agent output:\nremoved the heading\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert!(!fx.path("ru/a.md").exists());
             assert_eq!(
@@ -2710,7 +3220,7 @@ mod tests {
             let before = format!("---\nsource: ../en/a.md {HASH}\n---\n# Old\n");
             write(&fx.path("ru/a.md"), &before);
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert!(
                 out.starts_with(&format!(
@@ -2741,7 +3251,13 @@ mod tests {
 
             let out = fx.run();
 
-            assert_eq!(out, "translate: en/a.md -> ru/a.md (create)\n");
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n{}",
+                    unchecked(TRANSLATED)
+                )
+            );
             let first = fx.hash();
             assert_eq!(fx.read("ru/a.md"), translated(&first, "Second"));
             assert!(!fx.path("ru/a.md.rejected").exists());
@@ -2753,7 +3269,13 @@ mod tests {
             fx.change_source();
             let out = fx.run();
 
-            assert_eq!(out, "translate: en/a.md -> ru/a.md (update)\n");
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (update)\n{}",
+                    unchecked(TRANSLATED)
+                )
+            );
             assert_eq!(fx.read("ru/a.md"), translated(&fx.hash(), "Changed"));
             assert!(fs::read_to_string(&pending)
                 .unwrap()
@@ -2772,13 +3294,16 @@ mod tests {
                 "{TRANSLATE}\necho note > notes.md\necho 'wrote notes.md'"
             ));
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (create)\n\
-                 error: ru/a.md: the agent changed files other than the target file:\n  \
-                 notes.md\nagent output:\nwrote notes.md\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     error: ru/a.md: the agent changed files other than the target file:\n  \
+                     notes.md\nagent output:\nwrote notes.md\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert_eq!(fx.prompts().len(), 1);
             assert!(!fx.path("ru/a.md").exists());
@@ -2806,7 +3331,7 @@ mod tests {
                 &format!("# Hello\n\n:ru-RU\n  {}\n", "я".repeat(300_000)),
             );
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert!(
                 out.starts_with(
@@ -2815,9 +3340,91 @@ mod tests {
                 ),
                 "{out}"
             );
-            assert!(out.ends_with("\nagent output:\ntranslated\n"), "{out}");
+            assert!(
+                out.ends_with(&format!(
+                    "\nagent output:\ntranslated\n{}",
+                    unchecked(FAILED)
+                )),
+                "{out}"
+            );
             assert!(!fx.path("ru/a.md").exists());
             assert!(!fx.path("ru/a.md.rejected").exists());
+        }
+
+        #[test]
+        fn second_run_with_no_change_skips_the_file() {
+            if skip("second_run_with_no_change_skips_the_file") {
+                return;
+            }
+            let fx = Fixture::new(TRANSLATE);
+            fx.run();
+
+            let out = fx.run();
+
+            assert_eq!(
+                out,
+                unchecked("translated 0, skipped 1, failed 0, warnings 0, orphans 0")
+            );
+            assert_eq!(fx.prompts().len(), 1);
+        }
+
+        #[test]
+        fn warning_line_in_the_agent_output_is_not_a_warning_of_docbake() {
+            if skip("warning_line_in_the_agent_output_is_not_a_warning_of_docbake") {
+                return;
+            }
+            let fx = Fixture::new("echo 'warning: x'\nexit 1");
+
+            let out = fx.run_failed();
+
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     error: ru/a.md: the agent failed: exit status: 1\n\
+                     agent output:\nwarning: x\n{}",
+                    unchecked(FAILED)
+                )
+            );
+        }
+
+        #[test]
+        fn failed_blob_store_gives_a_warning_and_the_file_is_translated() {
+            use std::os::unix::fs::PermissionsExt;
+
+            if skip("failed_blob_store_gives_a_warning_and_the_file_is_translated") {
+                return;
+            }
+            let fx = Fixture::new(TRANSLATE);
+            let objects = fx.path(".git/objects");
+            let mode = |mode| fs::set_permissions(&objects, fs::Permissions::from_mode(mode));
+            mode(0o555).unwrap();
+            let probe = objects.join("probe");
+            if fs::write(&probe, "").is_ok() {
+                // The process can write to all directories.
+                fs::remove_file(&probe).unwrap();
+                mode(0o755).unwrap();
+                return;
+            }
+
+            let (result, out) = fx.run_result();
+
+            mode(0o755).unwrap();
+            result.unwrap();
+            assert!(
+                out.starts_with(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     warning: en/a.md: git hash-object failed for "
+                ),
+                "{out}"
+            );
+            assert!(
+                out.ends_with(&unchecked(
+                    "translated 1, skipped 0, failed 0, warnings 1, orphans 0"
+                )),
+                "{out}"
+            );
+            assert_eq!(fx.read("ru/a.md"), translated(&fx.hash(), "Second"));
         }
 
         /// Runs a first translation of `en/a.md`, changes the source file,
@@ -2848,13 +3455,16 @@ mod tests {
             );
             let source = fx.read("en/a.md");
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (update)\n\
-                 error: ru/a.md: the agent failed: exit status: 1\n\
-                 error: ru/a.md: the target path is a symbolic link after the agent run\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (update)\n\
+                     error: ru/a.md: the agent failed: exit status: 1\n\
+                     error: ru/a.md: the target path is a symbolic link after the agent run\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert_eq!(fx.read("en/a.md"), source);
             assert_regular_file(&fx, "ru/a.md");
@@ -2871,12 +3481,15 @@ mod tests {
             let before = update_with(&fx, "rm -f \"$target\"\nln -f en/a.md \"$target\"\nexit 1");
             let source = fx.read("en/a.md");
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (update)\n\
-                 error: ru/a.md: the agent failed: exit status: 1\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (update)\n\
+                     error: ru/a.md: the agent failed: exit status: 1\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert_eq!(fx.read("en/a.md"), source);
             assert_eq!(fx.read("ru/a.md"), before);
@@ -2891,12 +3504,15 @@ mod tests {
             let fx = Fixture::new("ln -s ../en/a.md \"$target\"");
             let source = fx.read("en/a.md");
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (create)\n\
-                 error: ru/a.md: the target path is a symbolic link after the agent run\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     error: ru/a.md: the target path is a symbolic link after the agent run\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert_eq!(fx.read("en/a.md"), source);
             assert!(fs::symlink_metadata(fx.path("ru/a.md")).is_err());
@@ -2959,12 +3575,15 @@ mod tests {
             fs::create_dir_all(fx.path("ru")).unwrap();
             std::os::unix::fs::symlink(&destination, fx.path("ru/a.md")).unwrap();
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert_eq!(
                 out,
-                "error: ru/a.md: the target path is a symbolic link; docbake writes only \
-                 regular files\n"
+                format!(
+                    "error: ru/a.md: the target path is a symbolic link; docbake writes only \
+                     regular files\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert_eq!(fs::read_link(fx.path("ru/a.md")).unwrap(), destination);
             assert_eq!(fs::read_to_string(&destination).unwrap(), text);
@@ -2981,13 +3600,16 @@ mod tests {
             ));
             let source = fx.read("en/a.md");
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (create)\n\
-                 error: ru/a.md: the agent changed files other than the target file:\n  \
-                 ru/a.md.rejected\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     error: ru/a.md: the agent changed files other than the target file:\n  \
+                     ru/a.md.rejected\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert_eq!(fx.read("en/a.md"), source);
             assert_regular_file(&fx, "ru/a.md.rejected");
@@ -3015,14 +3637,17 @@ mod tests {
                 return;
             }
 
-            let out = fx.run();
+            let out = fx.run_failed();
 
             assert_eq!(
                 out,
-                "translate: en/a.md -> ru/a.md (create)\n\
-                 error: ru/a.md: failed to read the target file after the agent run: \
-                 Permission denied (os error 13)\n\
-                 agent output:\ntranslated\n"
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     error: ru/a.md: failed to read the target file after the agent run: \
+                     Permission denied (os error 13)\n\
+                     agent output:\ntranslated\n{}",
+                    unchecked(FAILED)
+                )
             );
             assert!(!fx.path("ru/a.md").exists());
             assert!(!fx.path("ru/a.md.rejected").exists());
