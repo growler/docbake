@@ -145,13 +145,12 @@ pipeline.
    ~~~
    $ docbake check -f html -i index.md
    first-day.md:6: broken link [welcome page](index.md#wellcome): anchor '#wellcome' not found in index.md
-   /home/jane/handbook/first-day.md:NodeRef(cell:33, id:34): unresolved visible link target `index.md#wellcome`
+   first-day.md:6: unresolved visible link target `index.md#wellcome`
    Error: aborting due to 1 visible broken target
    ~~~
 
-   The first line gives the file, the line number, and the cause. The line with
-   `NodeRef` is an internal reference to the same link. It starts with the full
-   path of the file on your computer. The last line gives the number of broken
+   The first line gives the file, the line number, and the cause. The second line
+   gives the target of the same link. The last line gives the number of broken
    links. The exit status is 1.
 
 3. Change the link back to `index.md#welcome`.

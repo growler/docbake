@@ -24,8 +24,8 @@ Docbake uses the HTTP interface (REST API) of Confluence at `<server>/rest/api`.
 It supports these two types of Confluence:
 
 Confluence Server and Data Center 7.x
-:  Docbake sends a personal access token (PAT) as a Bearer token. The server URL
-   is the root URL of Confluence, for example `https://confluence.example.com`.
+:  Docbake sends a personal access token (PAT) as a Bearer token. The server URL is
+   the root URL of Confluence, for example `https://confluence.example.com`.
 
 Confluence Cloud
 :  Docbake uses Basic authentication with the email of your Atlassian account and
@@ -72,8 +72,8 @@ The `path` key has these rules:
   item is always a title.
 - Docbake finds the first parent page by its title in the full space. It finds
   each next page of the path in the child pages of the page before it.
-- Docbake compares page titles without case, as Confluence does. For example,
-  the title `User Guide` finds the page `user guide`.
+- Docbake compares page titles without case, as Confluence does. For example, the
+  title `User Guide` finds the page `user guide`.
 - All parent pages must exist. Docbake does not create them.
 
 If the `confluence` parameter, `server`, `space`, the page title, a parent page,
@@ -157,8 +157,8 @@ The `publish confluence` command then does these steps:
    searches in the child pages of the last parent page. Without parent pages, it
    searches in the full space.
 4. If the page does not exist, it creates the page and uploads all attachments.
-5. If the page exists, it updates the page. The page gets the title from
-   `path`, with the case of the letters in `path`.
+5. If the page exists, it updates the page. The page gets the title from `path`,
+   with the case of the letters in `path`.
 
 You can change any key of the `confluence` parameter on the command line. For
 example, to publish to another space, remove the `path` list and set a new
@@ -430,9 +430,9 @@ its key from the file.
    tokens.
 
 `CONFLUENCE_EMAIL`
-:  The email of the Atlassian account for Confluence Cloud. Docbake uses it for
-   any server and ignores the stored emails. When this variable is set, Docbake
-   uses Basic authentication.
+:  The email of the Atlassian account for Confluence Cloud. Docbake uses it for any
+   server and ignores the stored emails. When this variable is set, Docbake uses
+   Basic authentication.
 
 `GOOGLE_APPLICATION_CREDENTIALS`
 :  The path of the key file of a service account for Google Docs.

@@ -555,8 +555,8 @@ changes a number to text. In Typst markup, put the value in a string, for
 example `[Version #"{{ version | typst_string }}"]`.
 
 The `typst_date` filter changes a `YYYY-MM-DD` date to a Typst `datetime`
-expression. For all other values, it gives `auto`. Use it for the document
-date, for example `#set document(date: {{ date | typst_date }})`.
+expression. For all other values, it gives `auto`. Use it for the document date,
+for example `#set document(date: {{ date | typst_date }})`.
 
 ~~~typst {.as-code}
 #set page(paper: "a4", margin: 2cm)

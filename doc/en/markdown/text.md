@@ -146,8 +146,8 @@ the markup.
 - Docbake removes digits, hyphens, and underscores from the start of the text and
   changes all letters to lowercase.
 - Each sequence of spaces, hyphens, and underscores becomes one hyphen.
-- All other punctuation and symbols go away, for example `.`, `&`, `«`, and
-  `—`. Letters, digits, and combining marks stay, non-ASCII ones included.
+- All other punctuation and symbols go away, for example `.`, `&`, `«`, and `—`.
+  Letters, digits, and combining marks stay, non-ASCII ones included.
 - An empty result becomes `heading`. If the document already has the ID, Docbake
   adds `-1`, `-2`, and so on, in the order of the included files.
 

@@ -93,10 +93,10 @@ Docbake makes the pages with these rules:
   page each. The root file gets a page also when it contains only an include
   block.
 - The page of the root file is `index.html`. If an included file also gives
-  `index.html`, for example `index.md` next to the root file, the root file
-  keeps its name and the included file gives `index.html`.
-- The path of each other page is the path of its source file from the directory
-  of the root file. The extension is `.html`.
+  `index.html`, for example `index.md` next to the root file, the root file keeps
+  its name and the included file gives `index.html`.
+- The path of each other page is the path of its source file from the directory of
+  the root file. The extension is `.html`.
 - A source file that is not below the directory of the root file gets its path
   from the base directory.
 - The headings of a page keep the levels that they have in the source file.
@@ -278,10 +278,10 @@ Styles
    chapter Custom themes.
 
 Table of contents
-:  The table of contents is a field of the word processor. The file tells Word
-   to update the fields when it opens the file. Word then asks to update the
-   fields and shows the correct page numbers. Until the fields update, each
-   entry shows the page number 1.
+:  The table of contents is a field of the word processor. The file tells Word to
+   update the fields when it opens the file. Word then asks to update the fields
+   and shows the correct page numbers. Until the fields update, each entry shows
+   the page number 1.
 
 Diagrams and images
 :  Docbake renders each diagram to PNG and converts an SVG logo or image to PNG.
@@ -348,9 +348,9 @@ HTML
 
 PDF
 :  The document starts with a title page and a table of contents with three heading
-   levels. The `toc-depth` theme parameter sets the number of levels. Headings
-   have numbers, for example `1.2.1.` The page header shows the logo and the
-   title. The page footer shows the version and the page number.
+   levels. The `toc-depth` theme parameter sets the number of levels. Headings have
+   numbers, for example `1.2.1.` The page header shows the logo and the title. The
+   page footer shows the version and the page number.
 
 DOCX
 :  The document starts with a title page and a table of contents with three heading

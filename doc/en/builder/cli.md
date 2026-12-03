@@ -69,8 +69,8 @@ The commands are:
    Refer to [Publishing](publish.md).
 
 `translate`
-:  Translates the document into another language and keeps the translation in
-   sync with the source. Refer to [Translation](translate.md).
+:  Translates the document into another language and keeps the translation in sync
+   with the source. Refer to [Translation](translate.md).
 
 `init-theme`
 :  Copies a theme to a directory. Refer to [Custom
@@ -192,17 +192,16 @@ Table: Result of the `-o` flag for the root file `index.md` {#cli-output-table}
 | `docx`        | `out/handbook.docx`     | `out/index.docx` |
 | `markdown`    | `out/handbook.md`       | `out/index.md`   |
 
-For `site`, the value is always the output directory.
-`-f site -o out/site` writes `out/site/index.html` and one HTML file for each
-included file. Refer to [Site](formats.md#formats-site) in the chapter Output
-formats.
+For `site`, the value is always the output directory. `-f site -o out/site`
+writes `out/site/index.html` and one HTML file for each included file. Refer to
+[Site](formats.md#formats-site) in the chapter Output formats.
 
 For `typst`:
 
-- If the value ends with `.typ`, the value is the name of the output file.
-  `-f typst -o out/handbook.typ` writes `out/handbook.typ`.
-- If not, the value is the output directory.
-  `-f typst -o out/typst` writes `out/typst/index.typ`.
+- If the value ends with `.typ`, the value is the name of the output file. `-f
+  typst -o out/handbook.typ` writes `out/handbook.typ`.
+- If not, the value is the output directory. `-f typst -o out/typst` writes
+  `out/typst/index.typ`.
 
 Docbake creates the directories of the output path that do not exist. The output
 formats `page`, `site`, and `typst` also copy images into the output directory.
@@ -210,9 +209,8 @@ Refer to [Document files and theme files](formats.md#formats-html-files) in the
 chapter Output formats.
 
 :::note
-The extension in `-o` must match the output format. For example,
-`-f page -o out/handbook.pdf` stops with an error that names the extension
-`.html`.
+The extension in `-o` must match the output format. For example, `-f page -o
+out/handbook.pdf` stops with an error that names the extension `.html`.
 :::
 
 ## Set the base directory {#cli-base-dir}
@@ -483,10 +481,9 @@ The command renders the diagrams as follows:
 
 - It runs PlantUML, D2, Typst, and Draw.io for the diagrams of these types. If one
   of these tools is not installed, the message is `cannot find binary path`.
-- For the `docx` profile, it renders a Mermaid diagram to PNG with the Mermaid
-  CLI (`mmdc`), as DOCX output and `publish gdoc` do. If `mmdc` is not
-  installed, the message is `DOCX renders Mermaid only with mmdc: cannot find
-  binary path`.
+- For the `docx` profile, it renders a Mermaid diagram to PNG with the Mermaid CLI
+  (`mmdc`), as DOCX output and `publish gdoc` do. If `mmdc` is not installed, the
+  message is `DOCX renders Mermaid only with mmdc: cannot find binary path`.
 - For the other profiles, it renders a Mermaid diagram with `mmdc`. If `mmdc` is
   not installed, it uses the built-in renderer of Docbake.
 - It does not render a diagram that is in the artifact cache. To render all

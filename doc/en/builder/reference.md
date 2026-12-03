@@ -44,10 +44,9 @@ Each command accepts the global flags, before or after the command name:
 
 `-t <THEME>`, `--theme <THEME>`
 :  The name of a built-in theme or the path of a theme directory. Docbake looks for
-   a built-in theme with this name first. A value with `./` or a trailing `/`
-   is always a path. The default is the built-in theme, which
-   has the name `default` in Docbake 0.3.0 and later. Refer to
-   [Themes](themes.md#themes-select).
+   a built-in theme with this name first. A value with `./` or a trailing `/` is
+   always a path. The default is the built-in theme, which has the name `default`
+   in Docbake 0.3.0 and later. Refer to [Themes](themes.md#themes-select).
 
 `--theme-set <KEY=VALUE>`
 :  Sets one theme parameter. You can give this flag more than once. Refer to
@@ -211,8 +210,8 @@ Usage: docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
    configuration](translate.md#translate-config) in the chapter Translation.
 
 `--file <PATH>`
-:  Process only this source file. You can give this flag more than once. The
-   path is relative to the current directory.
+:  Process only this source file. You can give this flag more than once. The path
+   is relative to the current directory.
 
 `--force`
 :  Translate also the current files and the unmanaged files.
@@ -312,10 +311,10 @@ Usage: docbake auth confluence [OPTIONS] <SERVER> [TOKEN]
 ~~~
 
 `--email <EMAIL>`
-:  The email of the Atlassian account for Confluence Cloud. With this flag,
-   Docbake uses Basic authentication with the email and the token. Without this
-   flag, Docbake sends the token as a Bearer token and removes the stored email
-   for the server.
+:  The email of the Atlassian account for Confluence Cloud. With this flag, Docbake
+   uses Basic authentication with the email and the token. Without this flag,
+   Docbake sends the token as a Bearer token and removes the stored email for the
+   server.
 
 `<SERVER>`
 :  The URL of the Confluence server, for example `https://confluence.example.com`.
@@ -484,8 +483,8 @@ These cases have the exit status 0:
   file. Refer to [Handle broken links](cli.md#cli-broken-links) in the chapter
   Command line.
 - `meta` when the key does not exist.
-- `translate` when the link check of the target document finds errors or does
-  not run. Refer to [Link check of the target
+- `translate` when the link check of the target document finds errors or does not
+  run. Refer to [Link check of the target
   document](translate.md#translate-link-check) in the chapter Translation.
 
 The commands `serve` and `watch` run until you stop them with `Ctrl+C`.
@@ -495,14 +494,14 @@ The commands `serve` and `watch` run until you stop them with `Ctrl+C`.
 Docbake writes data to `stdout` and messages to `stderr`.
 
 `stdout`
-:  The value that `meta` prints, the output of `dump` and `parse`, the diff of
-   `fmt --check`, and the list of `translate --check`.
+:  The value that `meta` prints, the output of `dump` and `parse`, the diff of `fmt
+   --check`, and the list of `translate --check`.
 
 `stderr`
 :  All other text: the `check passed` line, the `broken link` lines, the `warning:`
    lines, the `Error:` lines, and the `--debug-dump` messages. This stream also
-   gets the messages of `fmt`, `init-theme`, `auth`, `serve`, `watch`,
-   `publish`, and `translate`, and the URL that `publish gdoc` prints.
+   gets the messages of `fmt`, `init-theme`, `auth`, `serve`, `watch`, `publish`,
+   and `translate`, and the URL that `publish gdoc` prints.
 
 So a script can read the value of `meta` from `stdout`, but it must read the URL
 of `publish gdoc` from `stderr`.
@@ -528,9 +527,9 @@ Docbake reads these environment variables:
    the token that `auth confluence` stores.
 
 `CONFLUENCE_EMAIL`
-:  The email of the Atlassian account for `publish confluence` to Confluence
-   Cloud. When Docbake has an email, it uses Basic authentication. This variable
-   has priority over the email that `auth confluence --email` stores.
+:  The email of the Atlassian account for `publish confluence` to Confluence Cloud.
+   When Docbake has an email, it uses Basic authentication. This variable has
+   priority over the email that `auth confluence --email` stores.
 
 `DOCBAKE_GDOC_CLIENT_ID`, `DOCBAKE_GDOC_CLIENT_SECRET`
 :  The ID and the secret of the Google OAuth client for `auth gdoc` and `publish
@@ -549,18 +548,18 @@ Docbake reads these environment variables:
 :  Docbake gives this variable to PlantUML without a change.
 
 `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`
-:  On Linux, these variables set the parent directory of the artifact cache, of
-   the credentials file, and of the translator configuration file. Docbake
-   ignores a variable that is not an absolute path.
+:  On Linux, these variables set the parent directory of the artifact cache, of the
+   credentials file, and of the translator configuration file. Docbake ignores a
+   variable that is not an absolute path.
 
 `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`
 :  The `translate` command sends the requests of an API translator through the
    proxy of the first variable with a valid URL, in this order: `ALL_PROXY`,
-   `all_proxy`, `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`.
-   Docbake supports only HTTP proxies. If the selected variable has a SOCKS
-   proxy URL, Docbake connects directly to the endpoint. `NO_PROXY` lists the
-   hosts that do not use the proxy. Refer to [API
-   translator](translate.md#translate-api) in the chapter Translation.
+   `all_proxy`, `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`. Docbake
+   supports only HTTP proxies. If the selected variable has a SOCKS proxy URL,
+   Docbake connects directly to the endpoint. `NO_PROXY` lists the hosts that do
+   not use the proxy. Refer to [API translator](translate.md#translate-api) in the
+   chapter Translation.
 
 Variables of the translator configuration
 :  The translator configuration file can name environment variables in `$NAME`
@@ -568,9 +567,10 @@ Variables of the translator configuration
    [Value substitution](translate.md#translate-substitution) in the chapter
    Translation.
 
-Docbake ignores a `CONFLUENCE_TOKEN`, `CONFLUENCE_EMAIL`, `DOCBAKE_GDOC_CLIENT_ID`,
-`DOCBAKE_GDOC_CLIENT_SECRET`, or `GOOGLE_APPLICATION_CREDENTIALS` variable that
-is empty. For the use of these variables, refer to [Environment
+Docbake ignores a `CONFLUENCE_TOKEN`, `CONFLUENCE_EMAIL`,
+`DOCBAKE_GDOC_CLIENT_ID`, `DOCBAKE_GDOC_CLIENT_SECRET`, or
+`GOOGLE_APPLICATION_CREDENTIALS` variable that is empty. For the use of these
+variables, refer to [Environment
 variables](publish.md#publishing-credentials-env) in the chapter Publishing.
 
 ## Related topics {#command-reference-related}

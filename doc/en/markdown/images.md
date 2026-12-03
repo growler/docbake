@@ -74,8 +74,8 @@ HTML
 DOCX
 :   Docbake converts the SVG file to a PNG image. The PNG image has one pixel for
     each SVG unit. The PNG image does not show the text of the SVG file. If the
-    conversion fails, the description (here "A cat") appears in place of the
-    image, and the build prints a warning.
+    conversion fails, the description (here "A cat") appears in place of the image,
+    and the build prints a warning.
 
 For an SVG file with text in a document that you build as DOCX, use a PNG or
 JPEG file. To give each output format its own file, refer to [Conditional
@@ -95,9 +95,9 @@ with an error. Refer to [Base directory](../document.md#base-dir) in the chapter
 Document structure.
 
 The examples in this chapter use the files of this guide. This chapter is the
-file `en/markdown/images.md`, and the images are in the directory `assets`. The
-base directory contains `en` and `assets`, so these two lines give the same
-image:
+file `markdown/images.md` in the directory of the language, and the images are
+in the directory `assets`. The base directory contains the directory of the
+language and `assets`, so these two lines give the same image:
 
 ~~~markdown
 ![A cat](../../assets/cat.svg)
@@ -233,10 +233,9 @@ HTML
 
 PDF
 :   Docbake accepts `%`, `cm`, `mm`, `in`, `pt`, `em`, `px`, and `auto`. A `px`
-    value is in pixels at 96 DPI: `200px` gives `150pt`. The units are lowercase.
-    A number without a unit or a value with a different unit stops `build -f
-    pdf` with an error that gives the file and the line. `check -f pdf` finds
-    the same errors.
+    value is in pixels at 96 DPI: `200px` gives `150pt`. The units are lowercase. A
+    number without a unit or a value with a different unit stops `build -f pdf` with
+    an error that gives the file and the line. `check -f pdf` finds the same errors.
 
 DOCX
 :   Docbake accepts `%`, `cm`, `mm`, `in`, `pt`, `em`, `px`, and a number without a

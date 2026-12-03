@@ -645,9 +645,9 @@ only the top level of the file and the fields of the selected translator:
 `reasoning-effort`
 :  Optional. A string that Docbake sends as `reasoning_effort` with no change, for
    example `none`, `low`, or `high`. The server examines the value. Absent or
-   `null`: Docbake sends no reasoning effort, and the server uses its default.
-   Some models do not accept function tools on `/chat/completions` with their
-   default reasoning effort. The server then sends HTTP 400. For such a model, set
+   `null`: Docbake sends no reasoning effort, and the server uses its default. Some
+   models do not accept function tools on `/chat/completions` with their default
+   reasoning effort. The server then sends HTTP 400. For such a model, set
    `reasoning-effort: none`.
 
 `max-turns`
@@ -739,11 +739,11 @@ each run, before the first file. The substitution applies to these fields, in
 this order: `endpoint`, `model`, `api-key`, the values of `headers` in the byte
 order of the header names, and the items of `command`. It does not apply to
 `type`, `temperature`, `reasoning-effort`, `max-turns`, `timeout`, and the keys
-of `headers`. Docbake runs each `$(COMMAND)` one time for each occurrence. The first error
-stops the substitution, so no later command starts. Docbake does not examine a
-substituted value again for `$` forms. Docbake replaces the placeholders of
-`command` after the substitution, so it also replaces a placeholder in a
-substituted value.
+of `headers`. Docbake runs each `$(COMMAND)` one time for each occurrence. The
+first error stops the substitution, so no later command starts. Docbake does not
+examine a substituted value again for `$` forms. Docbake replaces the
+placeholders of `command` after the substitution, so it also replaces a
+placeholder in a substituted value.
 
 Docbake does not write the substituted values to error messages. An error
 message gives the configuration file, the translator, the field, and the name of
@@ -765,10 +765,11 @@ in this order:
    to `--lang` and to keep the Markdown structure that the checks compare. Inline
    code, link targets, image targets, and the caption prefixes `Table:`, `Figure:`,
    and `Listing:` stay unchanged. Code blocks stay unchanged, except the text
-   labels of a diagram code block. In the front matter, the translator translates
-   only `title`, `subtitle`, and `abstract`. It edits only the target file. The
-   title of a [link by title](../markdown/links.md#links-by-title) is the
-   translated text of the heading.
+   labels of a diagram code block and the text of a `markdown` code block. In the
+   front matter, the translator translates only `title`, `subtitle`, and
+   `abstract`. It edits only the target file. The title of a [link by
+   title](../markdown/links.md#links-by-title) is the translated text of the
+   heading.
 2. The glossary preamble and its language block for the target language.
 3. The glossary entries that match the source file, for the target language, with
    their notes.
@@ -796,6 +797,14 @@ can translate the text labels in a diagram code block. A code block with the
 class `.as-code` is an ordinary code block, and the translator does not change
 it. Refer to [Diagrams](../markdown/diagrams.md) and to [Diagram source as
 code](../markdown/code.md#code-as-code).
+
+A code block with the language `markdown` is an example of Markdown text. The
+translator translates the text in it and keeps the language, the Markdown
+syntax, the `{#id}` anchors, the inline code, the link targets, the image
+targets, and the caption prefixes. The structure check compares only the
+language of such a code block. Use the language `markdown` for an example that
+shows text to translate. Use another language, for example `text`, for an
+example that must stay unchanged.
 
 The caption prefixes `Table:`, `Figure:`, and `Listing:` stay in English. A
 translated prefix makes the caption an ordinary paragraph, and the checks give
@@ -1058,6 +1067,7 @@ Each failure is an error. The source file and the target file must have:
 - The same number and levels of headings.
 - The same explicit anchors (`{#id}`), in the same order.
 - The same code blocks, in the same order. For a diagram code block, the diagram
+  language must be the same. For a code block with the language `markdown`, the
   language must be the same. For an ordinary code block, the language and the
   content must be the same. A removed or added `.as-code` class is an error.
 - The same inline code spans, with the same count of each, in any order.
@@ -1074,6 +1084,8 @@ These rules apply to the structure checks:
 - The line ends of a code block can change between `\r\n` and `\n`. The checks do
   not compare the description after the language or the attributes of a code
   block, except `{#id}`. The anchor check compares each `{#id}`.
+- A target anchor that is the automatic ID of a source heading or caption does not
+  give an error. Refer to [Linked automatic IDs](#translate-linked-ids).
 - A caption prefix must stay `Table:`, `Figure:`, or `Listing:`. A translated
   prefix gives an error.
 - A bare URL must stay a link. For example, a URL in the quotation marks « » that
@@ -1096,6 +1108,15 @@ positions where the source text did not change. Each failure is an error.
   block.
 - The check does not run when the last translation and the source text of that
   time have a different number of top-level blocks.
+- The check does not protect a block that the other checks need to change.
+  Before the check, Docbake runs the structure check and the glossary checks on
+  the target text before the run. These blocks are released:
+  - Each block with a structure finding, in the source text or in the target
+    text. A finding can be at the line of an adjacent item, so the block of that
+    item can also be released.
+  - Each block of the target text with a forbidden form of a glossary term.
+  - For a glossary term with no preferred or allowed form in the target text,
+    each block where the source text has a form of the term.
 - A change of the line ends is not a change. A change of the spaces at the end of
   a line is a change.
 - The finding shows the text of the block before the run.
@@ -1131,25 +1152,47 @@ Follow these rules for the glossary:
 - The line of a glossary finding is the line where the text block or the text part
   starts. For a front matter value, the line is 1.
 - After a change of the glossary, run the translation again with `--full`. Add
-  `--force` for the files that are current. An update cannot change the blocks
-  that the preservation check protects.
+  `--force` for the files that are current. An update changes only the blocks
+  that the preservation check releases.
+
+### Linked automatic IDs {#translate-linked-ids}
+
+A heading or a caption with no `{#id}` gets an automatic ID from its text. A
+translated text gives a different automatic ID. Docbake keeps the source ID of
+each heading and caption that a link with a `#id` fragment refers to. The link
+can be in the same file or in another file of the source document.
+
+When a file passes the checks, Docbake finds the target heading or caption at
+the same position among the headings or the captions of the file. If this item
+has no `{#id}` and its text gives a different automatic ID, Docbake adds the
+source ID at the end of its text. For example, the source heading `## Install`
+and the target heading `## Установка` give `## Установка {#install}`.
+
+Docbake adds no ID in these conditions:
+
+- The link is a [link by title](../markdown/links.md#links-by-title). The
+  translator writes the translated heading text in the title. Refer to [Link
+  repair](#translate-link-repair).
+- The automatic ID of the source heading has a suffix for a repeated ID, for
+  example `-1`.
+- The file of the heading or the caption is not in the run. Docbake adds IDs only
+  to the target files that it writes.
 
 ### Link repair {#translate-link-repair}
 
 After all files, Docbake does the link repair of the files that it wrote in the
 run. Each round of the link repair has these steps:
 
-1. Docbake reads the target document of the target index, as the link check
-   does. It finds the [links by title](../markdown/links.md#links-by-title) that
-   do not resolve and that the link check gives as an issue.
+1. Docbake reads the target document of the target index, as the link check does.
+   It finds the [links by title](../markdown/links.md#links-by-title) that do not
+   resolve and that the link check gives as an issue.
 2. For each file of the run that has such links, in include order, Docbake writes
-   the line `translate: <source> -> <target> (link repair)` and runs the
-   translator with a link task. The checks, the repair round, and the result are
-   the same as for a translation. Refer to [Repair and
-   failure](#translate-repair).
+   the line `translate: <source> -> <target> (link repair)` and runs the translator
+   with a link task. The checks, the repair round, and the result are the same as
+   for a translation. Refer to [Repair and failure](#translate-repair).
 
-Docbake does at most two rounds. A round with no such links ends the link repair.
-The link repair does not run when the link check cannot run.
+Docbake does at most two rounds. A round with no such links ends the link
+repair. The link repair does not run when the link check cannot run.
 
 The link task contains the rules, the glossary parts, the paths, the mode, the
 link rules, the problems, the source text, and the current target text. The link
@@ -1165,9 +1208,9 @@ of the link check.
   translator.
 - Agent translator: Docbake runs the command with the link task.
 
-A failed link repair does not fail the file, and the summary does not count it as
-a failed file. The target file keeps the translation of the run. The warnings of
-the link repair are in the warning count.
+A failed link repair does not fail the file, and the summary does not count it
+as a failed file. The target file keeps the translation of the run. The warnings
+of the link repair are in the warning count.
 
 ### Link check of the target document {#translate-link-check}
 
@@ -1202,12 +1245,10 @@ and as an `error:` line of the link check. Refer to [Handle broken
 links](cli.md#cli-broken-links).
 
 :::tip
-A translated heading gets a different automatic ID. A link to the automatic ID
-of a heading then breaks in the target document, in the same file and from other
-files. The translator must keep the link target, so it cannot correct the link.
-Give an explicit ID to each heading that a link refers to, for example `##
-Install {#install}`. The [link repair](#translate-link-repair) corrects only the
-title of a link by title.
+Docbake keeps the [linked automatic IDs](#translate-linked-ids) only in the
+files of the run. When a new link refers to the automatic ID of a heading in a
+current target file, the link breaks in the target document. Run the translation
+of the file with the heading again with `--force --file <source>`.
 :::
 
 ## Repair and failure {#translate-repair}
@@ -1222,9 +1263,9 @@ round gets the target text that the checks read and the findings.
 
 After the repair round, Docbake runs the checks again. Then:
 
-- If there are no errors, Docbake writes the warnings and stores the blob of the
-  source file. Then it writes the target file with the new hash and deletes
-  `<target>.rejected`.
+- If there are no errors, Docbake writes the warnings, adds the [linked automatic
+  IDs](#translate-linked-ids), and stores the blob of the source file. Then it
+  writes the target file with the new hash and deletes `<target>.rejected`.
 - If there are errors, the file fails. Docbake writes the findings. For an agent
   translator, Docbake restores the target file to its state before the first run,
   or deletes it if it did not exist. Docbake writes the result with the new hash
@@ -1287,9 +1328,9 @@ An I/O error when Docbake writes or deletes a file stops the run. If a write
 fails, for example on a full disk, the target file and `<target>.rejected` stay
 as they were before the write. Docbake deletes the new file. If the write was
 after an agent run, the target file can contain the text that the agent wrote.
-Docbake did not complete its work on this text. Examine the file with
-`git diff`. Then restore the committed version of the target file, or run
-`docbake translate --force --full --file <source>` for this file.
+Docbake did not complete its work on this text. Examine the file with `git
+diff`. Then restore the committed version of the target file, or run `docbake
+translate --force --full --file <source>` for this file.
 
 If Docbake stops during a write, a file `.<name>.docbake-tmp` can stay in the
 directory of the target file. The next write of Docbake to the same path deletes
@@ -1378,20 +1419,18 @@ lines, and no summary line. It ends with a line `Error: <cause>`. Lines with the
 cause (`Caused by:`) can follow this line.
 
 The first run creates the target files. The source index links to the automatic
-ID of a heading, and the translated heading has a different ID:
+ID of a heading in `guide/setup.md`. Docbake adds this ID to the translated
+heading:
 
 ~~~
 $ docbake translate -b docs --lang ru-RU docs/en/index.md docs/ru
 translate: en/index.md -> ru/index.md (create)
 translate: en/guide/setup.md -> ru/guide/setup.md (create)
-ru/index.md:10: broken link [Installation](guide/setup.md#install): anchor '#install' not found in ru/guide/setup.md
-error: ru/index.md:10: unresolved visible link target `guide/setup.md#install`
-summary: translated 2, skipped 0, failed 0, warnings 0, orphans 0, link errors 1
+summary: translated 2, skipped 0, failed 0, warnings 0, orphans 0, link errors 0
 ~~~
 
-After a change of `docs/en/guide/setup.md` that adds `{#install}` to the
-heading, the next run updates only this file. The target directory has an orphan
-file:
+After a change of `docs/en/guide/setup.md`, the next run updates only this file.
+The target directory has an orphan file:
 
 ~~~
 $ docbake translate -b docs --lang ru-RU docs/en/index.md docs/ru

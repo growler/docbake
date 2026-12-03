@@ -112,8 +112,8 @@ PDF
 DOCX
 :   Docbake renders the diagram to PNG with `mmdc`. There is no built-in renderer
     for PNG. Without `mmdc`, the document contains an error message in place of the
-    diagram. `check -f docx` fails if `mmdc` is not in `PATH`. The same applies
-    to Google Docs.
+    diagram. `check -f docx` fails if `mmdc` is not in `PATH`. The same applies to
+    Google Docs.
 
 Confluence
 :   Docbake renders the diagram as for PDF output.
@@ -284,11 +284,11 @@ The path rules are the rules of images. Refer to [Paths to image
 files](images.md#images-paths).
 
 :::warning
-Put the image alone in its paragraph. The paragraph can be at the top level,
-in a list item, or in a [fenced div](../markdown.md#fenced-divs) such as an
+Put the image alone in its paragraph. The paragraph can be at the top level, in
+a list item, or in a [fenced div](../markdown.md#fenced-divs) such as an
 admonition. A diagram file in a line of text, in a link, or in a table cell is
-an error: `check` and `build` stop with the message `must be the only content
-of its paragraph`.
+an error: `check` and `build` stop with the message `must be the only content of
+its paragraph`.
 :::
 
 ## Diagram source as code {#show-diagram-code}

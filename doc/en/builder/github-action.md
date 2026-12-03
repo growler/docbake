@@ -115,8 +115,8 @@ Before the first run, do these steps in the settings of the repository:
 2. Set the source to "GitHub Actions".
 
 GitHub Pages shows the file `index.html` as the start page. The `site` format
-writes the root file to `index.html`. Refer to
-[Site](formats.md#formats-site) in the chapter Output formats.
+writes the root file to `index.html`. Refer to [Site](formats.md#formats-site)
+in the chapter Output formats.
 
 ## Publish to Confluence from a workflow {#github-action-publish}
 
@@ -249,10 +249,10 @@ Select the tools for the diagram types that the document contains:
 - Draw.io diagrams need `drawio: true`. The action installs Draw.io and Xvfb with
   `sudo apt-get`, and Draw.io runs in a virtual display.
 - Mermaid diagrams need no input for the output formats `page`, `site`, `pdf`, and
-  `typst`. The `docx` output format renders Mermaid diagrams only with the
-  Mermaid CLI (`mmdc`). When `format` is `docx`, the action installs the Mermaid
-  CLI with `npm`. The runner must have Node.js 22.13 or later. GitHub-hosted
-  Ubuntu runners have Node.js. To install it for a `publish gdoc` step, set `mermaid: true`.
+  `typst`. The `docx` output format renders Mermaid diagrams only with the Mermaid
+  CLI (`mmdc`). When `format` is `docx`, the action installs the Mermaid CLI with
+  `npm`. The runner must have Node.js 22.13 or later. GitHub-hosted Ubuntu runners
+  have Node.js. To install it for a `publish gdoc` step, set `mermaid: true`.
   Refer to [Mermaid CLI](../install.md#install-mermaid) in the chapter
   Installation.
 
