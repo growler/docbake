@@ -141,6 +141,60 @@ pub(crate) fn repair_task<F: fmt::Display>(
     }
 }
 
+/// The link rules of a link repair task.
+const LINK_RULES: &str = "\
+- Each heading has an ID. An explicit ID is the `{#id}` after the heading \
+text. A heading with no explicit ID gets an automatic ID from its text: \
+remove the digits, hyphens, and underscores at the start; change the \
+letters to lowercase; change each run of spaces, hyphens, and underscores \
+to one hyphen; delete all other punctuation and symbols. Letters, digits, \
+and combining marks stay, also letters that are not ASCII. For example, \
+`## Параметры документа` gives `параметры-документа`. When an automatic ID \
+repeats, the next headings get the suffix `-1`, `-2`, and so on.
+- `[Text](# \"Heading text\")` links by heading text to a heading of the \
+same file. `[Text](file.md \"Heading text\")` links by heading text to a \
+heading of `file.md`. The path is relative to the directory of the file \
+that has the link. Docbake changes the title to an ID with the rules of \
+automatic IDs, and finds the heading with this automatic ID. A heading \
+with an explicit ID cannot be the target of a link by heading text.
+- The headings of the target files are translated. Read the target file \
+of a link to find the translated heading.
+- To fix a link by heading text, change its title to the text of the \
+translated heading.
+- Do not change link targets. Do not add, remove, or change the `{#id}` \
+anchors.
+";
+
+/// Returns the task of a link repair: the link check of the full target
+/// document found the problems `findings` in the target file.
+///
+/// `target` is the current target text. The mode of `input` has no
+/// effect.
+pub(crate) fn link_task<F: fmt::Display>(input: &Input<'_>, target: &str, findings: &[F]) -> Task {
+    let mut body = String::new();
+    push_glossary_parts(&mut body, input);
+    push_files_part(&mut body, input);
+    push_part(
+        &mut body,
+        "Mode",
+        "Link repair. The target file is a complete translation. The link \
+         check of the full target document found links by heading text in the \
+         target file that do not resolve. Fix the titles of these links.",
+    );
+    push_part(&mut body, "Link rules", LINK_RULES);
+    push_part(&mut body, "Findings", &repair_message(findings));
+    push_part(
+        &mut body,
+        "Source text",
+        &fenced("markdown", input.source_text),
+    );
+    push_part(&mut body, "Target text", &fenced("markdown", target));
+    Task {
+        rules: rules(input.source_lang, input.target_lang),
+        body,
+    }
+}
+
 /// Returns the findings in order, each with its number, and the instruction
 /// to fix only them.
 ///
@@ -235,6 +289,10 @@ fn rules(source_lang: &str, target_lang: &str) -> String {
          fenced divs, the paths of `:::include` blocks, and the rows and the \
          columns of tables.\n\
          - Keep inline code, link targets, and image targets unchanged.\n\
+         - A link with a title and the target `#`, or a file path with no `#` \
+         part, links by heading text, for example `[Text](# \"Heading\")` or \
+         `[Text](file.md \"Heading\")`. Write the title of such a link as the \
+         translated text of that heading.\n\
          - Keep the caption prefixes `Table:`, `Figure:`, and `Listing:` \
          unchanged.\n\
          - A diagram code block is a fenced code block with the language {} \
@@ -436,6 +494,7 @@ Translate one file of a Markdown document. Obey these rules.
 - Translate from the source language `en` to the target language `ru`.
 - Keep the Markdown structure: the number and the levels of the headings, the `{#id}` anchors, the names and the attributes of fenced divs, the paths of `:::include` blocks, and the rows and the columns of tables.
 - Keep inline code, link targets, and image targets unchanged.
+- A link with a title and the target `#`, or a file path with no `#` part, links by heading text, for example `[Text](# \"Heading\")` or `[Text](file.md \"Heading\")`. Write the title of such a link as the translated text of that heading.
 - Keep the caption prefixes `Table:`, `Figure:`, and `Listing:` unchanged.
 - A diagram code block is a fenced code block with the language `mermaid`, `plantuml`, `typst`, or `d2` and without the class `.as-code`. In a diagram code block, you can translate the text labels. Keep the language and the syntax.
 - Keep all other code blocks unchanged. A code block with the class `.as-code` is not a diagram code block.
@@ -962,5 +1021,42 @@ Change only the target text that matches the changed source text. Keep all other
         assert!(repair.body.ends_with(&format!("```markdown\n{after}```\n")));
         assert!(!repair.body.contains(TARGET), "{}", repair.body);
         assert!(!repair.body.contains("```diff"), "{}", repair.body);
+    }
+
+    #[test]
+    fn link_task_has_the_link_rules_the_findings_and_the_current_target() {
+        let glossary = glossary(GLOSSARY);
+        let terms = glossary_terms(SOURCE, &glossary, "ru-RU").unwrap();
+        let input = input(update(), Some(&glossary), &terms);
+        let current = "# Руководство\n\nСм. [ввод](# \"Input\").\n";
+        let findings = ["doc/ru/guide.md:3: unresolved visible link target `#`"];
+        let links = link_task(&input, current, &findings);
+        assert_eq!(links.rules, task(&input).rules);
+        assert_eq!(
+            headings(&links.body),
+            [
+                INSTRUCTIONS,
+                TERMS,
+                FILES,
+                MODE,
+                "## Link rules",
+                FINDINGS,
+                SOURCE_TEXT,
+                TARGET_TEXT
+            ]
+        );
+        assert!(links.body.contains(&format!("{MODE}\n\nLink repair.")));
+        assert!(links
+            .body
+            .contains(&format!("## Link rules\n\n{LINK_RULES}\n{FINDINGS}")));
+        assert!(links
+            .body
+            .contains(&format!("{FINDINGS}\n\n{}", repair_message(&findings))));
+        assert!(links.body.contains(&format!("```markdown\n{SOURCE}```\n")));
+        assert!(links
+            .body
+            .ends_with(&format!("```markdown\n{current}```\n")));
+        assert!(!links.body.contains(TARGET), "{}", links.body);
+        assert!(!links.body.contains("```diff"), "{}", links.body);
     }
 }

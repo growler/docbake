@@ -433,19 +433,7 @@ pub(crate) fn prepare_document_with_options(
     let canonical_root = base_dir
         .canonicalize()
         .with_context(|| format!("failed to resolve {}", base_dir.display()))?;
-    let mut graph = if options.transform_diagram_images {
-        build::parse_document_graph(&canonical_root, logger, source_path)?
-    } else {
-        build::parse_document_graph_with_options(
-            &canonical_root,
-            logger,
-            source_path,
-            build::ParseOptions {
-                transform_diagram_images: false,
-            },
-        )?
-    };
-    let diagnostics = resolve::resolve_document_graph(&canonical_root, &mut graph)?;
+    let (prepared, diagnostics) = prepare_quietly(logger, &canonical_root, source_path, options)?;
 
     if !diagnostics.is_empty() {
         for d in &diagnostics {
@@ -469,7 +457,33 @@ pub(crate) fn prepare_document_with_options(
     if let Some(name) = document_name {
         logger.log(format!("prepared document `{name}`"));
     }
-    Ok(PreparedDocument { graph })
+    Ok(prepared)
+}
+
+/// Reads and resolves the document graph of `source_path` like
+/// `prepare_document_with_options`, and returns the links that do not
+/// resolve. Prints nothing. `canonical_root` is the canonical base
+/// directory.
+pub(crate) fn prepare_quietly(
+    logger: &DebugDumper,
+    canonical_root: &Path,
+    source_path: &Path,
+    options: PrepareOptions,
+) -> Result<(PreparedDocument, Vec<resolve::LinkDiagnostic>)> {
+    let mut graph = if options.transform_diagram_images {
+        build::parse_document_graph(canonical_root, logger, source_path)?
+    } else {
+        build::parse_document_graph_with_options(
+            canonical_root,
+            logger,
+            source_path,
+            build::ParseOptions {
+                transform_diagram_images: false,
+            },
+        )?
+    };
+    let diagnostics = resolve::resolve_document_graph(canonical_root, &mut graph)?;
+    Ok((PreparedDocument { graph }, diagnostics))
 }
 
 #[cfg(test)]

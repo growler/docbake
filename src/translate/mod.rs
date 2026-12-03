@@ -10,7 +10,7 @@ mod state;
 mod task;
 mod verify;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::fmt;
 use std::fs;
@@ -25,7 +25,7 @@ use serde_yaml::Mapping;
 use crate::cli::BrokenLinkMode;
 use crate::conditional::{EffectiveFormat, RenderProfile};
 use crate::graph::build::{parse_document_graph_with_options, split_front_matter, ParseOptions};
-use crate::graph::DocumentGraph;
+use crate::graph::{DocumentGraph, PrepareOptions};
 use crate::DebugDumper;
 
 use front_matter::SourceRef;
@@ -37,6 +37,18 @@ use verify::{FileText, Finding, Severity};
 /// target file has no other hash before the run. No file has this blob ID,
 /// so a target file with it is stale and has no baseline.
 const PENDING_HASH: &str = "0000000000000000000000000000000000000000";
+
+/// The maximum number of link repair rounds of a run.
+const LINK_REPAIR_ROUNDS: usize = 2;
+
+/// The formats of the link check, in the order of its issues.
+const LINK_CHECK_FORMATS: [EffectiveFormat; 5] = [
+    EffectiveFormat::Html,
+    EffectiveFormat::Pdf,
+    EffectiveFormat::Docx,
+    EffectiveFormat::Confluence,
+    EffectiveFormat::Markdown,
+];
 
 /// The message for front matter with delimiter lines that are not exactly
 /// `---`.
@@ -113,7 +125,8 @@ pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
 /// warning for each unmanaged file that it skips. It scans the target
 /// directory for orphans. When a file needs translation, it reads the
 /// source language, the glossary, and the translator configuration, and
-/// calls `translate_file` for each such file in include order.
+/// calls `translate_file` for each such file in include order. Then it
+/// does the link repair of the translated files (see `repair_links`).
 ///
 /// Then the function writes one `orphan:` line for each orphan, does the
 /// link check of `link_check` on the target index, and writes the summary
@@ -222,9 +235,10 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
             glossary: glossary.as_ref(),
             git: git.as_deref(),
         };
+        let mut translated = Vec::new();
         for file in todo {
             let mut file_out = KeepFirstError { out, error: None };
-            let outcome = translate_file(&cx, file, &mut file_out)?;
+            let outcome = translate_file(&cx, file, None, &mut file_out)?;
             if let Some(err) = file_out.error {
                 return Err(err.into());
             }
@@ -232,6 +246,7 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
                 Outcome::Translated { warnings } => {
                     summary.translated += 1;
                     summary.warnings += warnings;
+                    translated.push(file);
                 }
                 Outcome::Failed { warnings } => {
                     summary.failed += 1;
@@ -239,6 +254,7 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
                 }
             }
         }
+        summary.warnings += repair_links(logger, &cx, &root.target, &translated, out)?;
     }
     for path in &orphans {
         writeln!(out, "orphan: {}", task_path(&base_dir, path))?;
@@ -372,13 +388,7 @@ fn link_issues(logger: &DebugDumper, base_dir: &Path, index: &Path) -> Result<Ve
     let metadata = prepared.document_metadata();
     let mut seen = HashSet::new();
     let mut issues = Vec::new();
-    for format in [
-        EffectiveFormat::Html,
-        EffectiveFormat::Pdf,
-        EffectiveFormat::Docx,
-        EffectiveFormat::Confluence,
-        EffectiveFormat::Markdown,
-    ] {
+    for format in LINK_CHECK_FORMATS {
         let profile = RenderProfile::from_metadata(format, &metadata)?;
         for issue in crate::visible_target_issues(prepared.graph(), base_dir, &profile)? {
             if seen.insert(issue.clone()) {
@@ -387,6 +397,119 @@ fn link_issues(logger: &DebugDumper, base_dir: &Path, index: &Path) -> Result<Ve
         }
     }
     Ok(issues)
+}
+
+/// Runs the link repair of the files `translated`, the files that docbake
+/// wrote in this run, and returns the number of `warning:` lines that it
+/// wrote to `out`.
+///
+/// The function does at most `LINK_REPAIR_ROUNDS` rounds. Each round reads
+/// the link problems of the target document of the target index
+/// `target_index` (see `link_problems`). For each file of `translated` that
+/// has problems, in include order, it calls `translate_file` with these
+/// problems. A round in which no file has problems ends the repair. When
+/// docbake cannot read the target document, the function stops and writes
+/// nothing; the link check then writes the cause.
+///
+/// A failed link repair keeps the target file of the translation; it is
+/// not a failed file of the summary.
+fn repair_links(
+    logger: &DebugDumper,
+    cx: &RunContext<'_>,
+    target_index: &Path,
+    translated: &[&SourceFile],
+    out: &mut dyn Write,
+) -> Result<usize> {
+    let mut warnings = 0;
+    if translated.is_empty() {
+        return Ok(warnings);
+    }
+    for _ in 0..LINK_REPAIR_ROUNDS {
+        let Ok(problems) = link_problems(logger, cx.base_dir, target_index) else {
+            return Ok(warnings);
+        };
+        let mut repaired = false;
+        for file in translated {
+            let Some(problems) = problems.get(&canonical(&file.target)) else {
+                continue;
+            };
+            repaired = true;
+            let mut file_out = KeepFirstError { out, error: None };
+            let outcome = translate_file(cx, file, Some(problems), &mut file_out)?;
+            if let Some(err) = file_out.error {
+                return Err(err.into());
+            }
+            warnings += match outcome {
+                Outcome::Translated { warnings } | Outcome::Failed { warnings } => warnings,
+            };
+        }
+        if !repaired {
+            break;
+        }
+    }
+    Ok(warnings)
+}
+
+/// Returns the canonical form of `path`, or `path` when it cannot be
+/// resolved.
+fn canonical(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Reads the document of the index `index` with the canonical base
+/// directory `base_dir` and returns the link problems that a change of a
+/// link title can fix, for each canonical file path. Prints nothing.
+///
+/// A problem is an issue of the link check (see `link_issues`) at a line
+/// where a link by heading title does not resolve. The problems of a file
+/// are in order: each such issue, then the resolution messages of the
+/// links by heading title at its line. Each problem is in the result one
+/// time.
+///
+/// Errors: `index` does not exist or is not below `base_dir`, or docbake
+/// cannot read the document.
+fn link_problems(
+    logger: &DebugDumper,
+    base_dir: &Path,
+    index: &Path,
+) -> Result<HashMap<PathBuf, Vec<String>>> {
+    let index = index.canonicalize()?;
+    if !index.starts_with(base_dir) {
+        bail!("{} is not below the base directory", index.display());
+    }
+    let (prepared, diagnostics) = crate::graph::prepare_quietly(
+        logger,
+        base_dir,
+        &index,
+        PrepareOptions {
+            transform_diagram_images: true,
+        },
+    )?;
+    let mut by_title: HashMap<(PathBuf, usize), Vec<String>> = HashMap::new();
+    for diagnostic in diagnostics.iter().filter(|diagnostic| diagnostic.by_title) {
+        by_title
+            .entry((canonical(&diagnostic.file), diagnostic.line))
+            .or_default()
+            .push(diagnostic.display_relative(base_dir));
+    }
+    let metadata = prepared.document_metadata();
+    let mut problems: HashMap<PathBuf, Vec<String>> = HashMap::new();
+    for format in LINK_CHECK_FORMATS {
+        let profile = RenderProfile::from_metadata(format, &metadata)?;
+        for issue in crate::visible_target_issues_in_files(prepared.graph(), base_dir, &profile)? {
+            let file = canonical(&issue.file);
+            let Some(messages) = by_title.get(&(file.clone(), issue.line)) else {
+                continue;
+            };
+            let list = problems.entry(file).or_default();
+            for problem in std::iter::once(&issue.text).chain(messages) {
+                if !list.contains(problem) {
+                    list.push(problem.clone());
+                }
+            }
+        }
+    }
+    Ok(problems)
 }
 
 /// Returns an error when the front matter that `front_matter::split` reads
@@ -427,8 +550,9 @@ enum Translation<'a> {
     /// The conversation of an API translator. It continues in the repair
     /// round.
     Api(api::Conversation<'a>),
-    /// An agent translator. Each run is a new process.
-    Agent(&'a config::Agent),
+    /// An agent translator and the prompt of its first run. Each run is a
+    /// new process.
+    Agent(&'a config::Agent, String),
 }
 
 /// The result of `translate_file` for a file that did not stop the run.
@@ -483,7 +607,17 @@ enum Outcome {
 ///
 /// A failed translator run is a failure of the file with no checks and no
 /// repair round (see `translate_once`).
-fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -> Result<Outcome> {
+///
+/// With `links`, the function does a link repair of the current target
+/// file: the first run gets the link task with the problems `links` (see
+/// `task::link_task`), and the mode of the progress line is
+/// `link repair`. All other steps are the same.
+fn translate_file(
+    cx: &RunContext<'_>,
+    file: &SourceFile,
+    links: Option<&[String]>,
+    out: &mut dyn Write,
+) -> Result<Outcome> {
     let source_path = task_path(cx.base_dir, &file.source);
     let target_path = task_path(cx.base_dir, &file.target);
     let source_dir = file.source.parent().unwrap_or(cx.base_dir);
@@ -581,7 +715,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
         },
         _ => None,
     };
-    let (mode, mode_name) = match (before.as_deref(), &baseline) {
+    let (mode, mut mode_name) = match (before.as_deref(), &baseline) {
         (None, _) => (Mode::Create, "create".to_string()),
         (Some(target), Some(Ok(baseline))) => {
             (Mode::Update { baseline, target }, "update".to_string())
@@ -609,6 +743,13 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
         glossary: cx.glossary,
         terms: &terms,
     };
+    let first = match links {
+        Some(problems) => {
+            mode_name = "link repair".to_string();
+            task::link_task(&input, before.as_deref().unwrap_or_default(), problems)
+        }
+        None => task::task(&input),
+    };
     writeln!(
         out,
         "translate: {source_path} -> {target_path} ({mode_name})"
@@ -620,7 +761,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
     let mut translation = match cx.translator {
         config::Translator::Api(api) => Translation::Api(api::Conversation::new(
             api,
-            &task::task(&input),
+            &first,
             before.clone().unwrap_or_default(),
             api::Workspace {
                 base_dir: cx.base_dir,
@@ -629,7 +770,7 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
                 git: cx.git,
             },
         )),
-        config::Translator::Agent(agent) => Translation::Agent(agent),
+        config::Translator::Agent(agent) => Translation::Agent(agent, first.text()),
     };
     let rebuild_with = |output: &str, source_ref: &SourceRef| {
         rebuild(
@@ -721,7 +862,8 @@ fn translate_file(cx: &RunContext<'_>, file: &SourceFile, out: &mut dyn Write) -
 
 /// Runs the translator of `translation` one time for the task of `input`:
 /// the first run when `repair` is `None`, else the repair run with the text
-/// that the checks read and their findings.
+/// that the checks read and their findings. The task of the first run is
+/// in `translation`.
 ///
 /// Returns the target text after the run and, for an agent translator, the
 /// run. Returns `None` when the run failed. Then the function has written
@@ -748,7 +890,7 @@ fn translate_once(
     out: &mut dyn Write,
 ) -> Result<Option<(String, Option<agent::Run>)>> {
     let target_path = input.target_path;
-    let agent = match translation {
+    let (agent, first) = match translation {
         Translation::Api(conversation) => {
             let result = match repair {
                 None => conversation.run(),
@@ -764,10 +906,10 @@ fn translate_once(
             }
             return Ok(Some((text.to_string(), None)));
         }
-        Translation::Agent(agent) => *agent,
+        Translation::Agent(agent, first) => (*agent, first),
     };
     let prompt = match repair {
-        None => task::task(input).text(),
+        None => first.clone(),
         Some((checked, findings)) => {
             write_file(&file.target, checked.as_bytes())
                 .with_context(|| format!("failed to write {}", file.target.display()))?;
@@ -3200,6 +3342,164 @@ mod tests {
                 .ends_with(&format!("---\n{NO_TERM}")));
             assert_eq!(read(dir.path(), "ru/a.md.rejected"), None);
         }
+
+        /// A source text with a link by heading text.
+        const LINKED: &str = "# Hello\n\nSee [the greeting](# \"Hello\").\n";
+
+        /// A translation of `LINKED` with a broken link: the title is not
+        /// translated.
+        const BROKEN: &str = "# Привет\n\nСм. [приветствие](# \"Hello\").\n";
+
+        /// The translation of `LINKED` after the link repair.
+        const FIXED: &str = "# Привет\n\nСм. [приветствие](# \"Привет\").\n";
+
+        /// Makes the document of `document` with the source text `source`
+        /// in `en/a.md`, and a current target index `ru/index.md` that
+        /// includes `ru/a.md`. Returns the path of the configuration file.
+        fn linked_document(root: &Path, endpoint: &str, source: &str) -> PathBuf {
+            let config = document(root, endpoint, "");
+            write(&root.join("en").join("a.md"), source);
+            let index = fs::read_to_string(root.join("en").join("index.md")).unwrap();
+            write(
+                &root.join("ru").join("index.md"),
+                &format!(
+                    "---\nsource: ../en/index.md {}\n---\n{index}",
+                    blob::blob_id(index.as_bytes())
+                ),
+            );
+            config
+        }
+
+        #[test]
+        fn link_repair_fixes_a_broken_link_of_a_translated_file() {
+            if proxy_is_set("link_repair_fixes_a_broken_link_of_a_translated_file") {
+                return;
+            }
+            let dir = tempfile::tempdir().unwrap();
+            let (endpoint, server) = serve(vec![write_and_finish(BROKEN), write_and_finish(FIXED)]);
+            let config = linked_document(dir.path(), &endpoint, LINKED);
+
+            let out = run_a(dir.path(), &config, false);
+
+            let seen = server.join().unwrap();
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     translate: en/a.md -> ru/a.md (link repair)\n\
+                     summary: {TRANSLATED}, link errors 0\n"
+                )
+            );
+            assert_eq!(
+                read(dir.path(), "ru/a.md").unwrap(),
+                format!(
+                    "---\nlang: ru-RU\nsource: ../en/a.md {}\n---\n{FIXED}",
+                    blob::blob_id(LINKED.as_bytes())
+                )
+            );
+            assert_eq!(seen.len(), 2);
+            let task = message(&seen[1], 1);
+            assert!(task.contains("## Mode\n\nLink repair."), "{task}");
+            assert!(task.contains("## Link rules\n\n"), "{task}");
+            assert!(
+                task.contains(
+                    "1. ru/a.md:7: unresolved visible link target `#`\n\n\
+                     2. ru/a.md:7: broken link [приветствие](#): title 'Hello' resolved to \
+                     '#hello', but this anchor was not found in ru/a.md\n"
+                ),
+                "{task}"
+            );
+            assert!(task.ends_with(&format!(
+                "```markdown\n---\nlang: ru-RU\nsource: ../en/a.md {}\n---\n{BROKEN}```\n",
+                blob::blob_id(LINKED.as_bytes())
+            )));
+        }
+
+        #[test]
+        fn link_repair_stops_after_two_rounds() {
+            if proxy_is_set("link_repair_stops_after_two_rounds") {
+                return;
+            }
+            let dir = tempfile::tempdir().unwrap();
+            let (endpoint, server) = serve(vec![
+                write_and_finish(BROKEN),
+                write_and_finish(BROKEN),
+                write_and_finish(BROKEN),
+            ]);
+            let config = linked_document(dir.path(), &endpoint, LINKED);
+
+            let out = run_a(dir.path(), &config, false);
+
+            let seen = server.join().unwrap();
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     translate: en/a.md -> ru/a.md (link repair)\n\
+                     translate: en/a.md -> ru/a.md (link repair)\n\
+                     error: ru/a.md:7: unresolved visible link target `#`\n\
+                     summary: {TRANSLATED}, link errors 1\n"
+                )
+            );
+            assert_eq!(seen.len(), 3);
+            assert!(read(dir.path(), "ru/a.md").unwrap().ends_with(BROKEN));
+        }
+
+        #[test]
+        fn failed_link_repair_keeps_the_translation() {
+            if proxy_is_set("failed_link_repair_keeps_the_translation") {
+                return;
+            }
+            let dir = tempfile::tempdir().unwrap();
+            let (endpoint, server) = serve(vec![
+                write_and_finish(BROKEN),
+                server_error(),
+                server_error(),
+            ]);
+            let config = linked_document(dir.path(), &endpoint, LINKED);
+
+            let out = run_a(dir.path(), &config, false);
+
+            server.join().unwrap();
+            assert!(
+                out.ends_with(&format!(
+                    "error: ru/a.md:7: unresolved visible link target `#`\n\
+                     summary: {TRANSLATED}, link errors 1\n"
+                )),
+                "{out}"
+            );
+            assert_eq!(
+                read(dir.path(), "ru/a.md").unwrap(),
+                format!(
+                    "---\nlang: ru-RU\nsource: ../en/a.md {}\n---\n{BROKEN}",
+                    blob::blob_id(LINKED.as_bytes())
+                )
+            );
+        }
+
+        #[test]
+        fn link_problem_that_a_title_cannot_fix_gets_no_link_repair() {
+            if proxy_is_set("link_problem_that_a_title_cannot_fix_gets_no_link_repair") {
+                return;
+            }
+            let dir = tempfile::tempdir().unwrap();
+            let (endpoint, server) =
+                serve(vec![write_and_finish("# Привет\n\nСм. [x](#hello).\n")]);
+            let config = linked_document(dir.path(), &endpoint, "# Hello\n\nSee [x](#hello).\n");
+
+            let out = run_a(dir.path(), &config, false);
+
+            let seen = server.join().unwrap();
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     error: ru/a.md:7: unresolved visible link target `#hello`\n\
+                     summary: {TRANSLATED}, link errors 1\n"
+                )
+            );
+            assert_eq!(seen.len(), 1);
+        }
     }
 
     #[cfg(unix)]
@@ -3374,6 +3674,53 @@ mod tests {
             assert!(!fx.path("ru/a.md.rejected").exists());
             assert_eq!(fx.prompts().len(), 1);
             git(fx.repo.path(), &["cat-file", "-e", &fx.hash()]);
+        }
+
+        #[test]
+        fn agent_gets_the_link_task_and_fixes_the_link() {
+            if skip("agent_gets_the_link_task_and_fixes_the_link") {
+                return;
+            }
+            let fx = Fixture::new(
+                "if grep -q '^Link repair' \"$prompt\"; then \
+                 text=$(sed 's/\"Hello\"/\"Привет\"/' \"$target\"); \
+                 printf '%s\\n' \"$text\" > \"$target\"; \
+                 else sed 's/^# Hello/# Привет/' \"$source\" > \"$target\"; fi",
+            );
+            write(&fx.path("en/a.md"), "# Hello\n\nSee [it](# \"Hello\").\n");
+            let index = fx.read("en/index.md");
+            write(
+                &fx.path("ru/index.md"),
+                &format!(
+                    "---\nsource: ../en/index.md {}\n---\n{index}",
+                    blob::blob_id(index.as_bytes())
+                ),
+            );
+
+            let out = fx.run();
+
+            assert_eq!(
+                out,
+                "translate: en/a.md -> ru/a.md (create)\n\
+                 translate: en/a.md -> ru/a.md (link repair)\n\
+                 summary: translated 1, skipped 0, failed 0, warnings 0, orphans 0, \
+                 link errors 0\n"
+            );
+            assert_eq!(
+                fx.read("ru/a.md"),
+                format!(
+                    "---\nlang: ru-RU\nsource: ../en/a.md {}\n---\n\
+                     # Привет\n\nSee [it](# \"Привет\").\n",
+                    fx.hash()
+                )
+            );
+            let prompts = fx.prompts();
+            assert_eq!(prompts.len(), 2);
+            assert!(
+                prompts[1].contains("1. ru/a.md:7: unresolved visible link target `#`\n"),
+                "{}",
+                prompts[1]
+            );
         }
 
         #[test]

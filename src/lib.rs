@@ -938,6 +938,30 @@ pub(crate) fn visible_target_issues(
     base_dir: &Path,
     profile: &RenderProfile,
 ) -> Result<Vec<String>> {
+    Ok(visible_target_issues_in_files(graph, base_dir, profile)?
+        .into_iter()
+        .map(|issue| issue.text)
+        .collect())
+}
+
+/// One issue of `visible_target_issues_in_files`.
+pub(crate) struct VisibleIssue {
+    /// The path of the file in the graph.
+    pub(crate) file: PathBuf,
+    /// The 1-based line of the target, or 0 when the target has no source
+    /// offset.
+    pub(crate) line: usize,
+    /// The issue in the form of `visible_target_issues`.
+    pub(crate) text: String,
+}
+
+/// Returns the issues of `visible_target_issues` with the file and the line
+/// of each issue.
+pub(crate) fn visible_target_issues_in_files(
+    graph: &crate::graph::DocumentGraph,
+    base_dir: &Path,
+    profile: &RenderProfile,
+) -> Result<Vec<VisibleIssue>> {
     let base_dir = base_dir
         .canonicalize()
         .unwrap_or_else(|_| base_dir.to_path_buf());
@@ -957,47 +981,62 @@ pub(crate) fn visible_target_issues(
     for (doc_id, node_ref, _) in visible_nodes {
         let doc = graph.document(doc_id);
         let rel = doc.path.strip_prefix(&base_dir).unwrap_or(&doc.path);
-        let location = |destination: &rushdown::text::Value| {
-            match crate::graph::resolve::destination_byte_offset(destination) {
-                Some(offset) => format!(
-                    "{}:{}",
-                    rel.display(),
-                    crate::graph::resolve::byte_offset_to_line(&doc.source, offset)
-                ),
-                None => rel.display().to_string(),
-            }
+        let line = |destination: &rushdown::text::Value| {
+            crate::graph::resolve::destination_byte_offset(destination).map_or(0, |offset| {
+                crate::graph::resolve::byte_offset_to_line(&doc.source, offset)
+            })
+        };
+        let mut push = |line: usize, message: String| {
+            let location = match line {
+                0 => rel.display().to_string(),
+                line => format!("{}:{line}", rel.display()),
+            };
+            issues.push(VisibleIssue {
+                file: doc.path.clone(),
+                line,
+                text: format!("{location}: {message}"),
+            });
         };
 
         if let rushdown::ast::KindData::Link(link) = doc.arena[node_ref].kind_data() {
-            let location = location(link.destination());
+            let line = line(link.destination());
             let destination = link.destination().str(&doc.source);
             let target = graph.link_target(doc_id, node_ref).unwrap_or(&destination);
             let hidden_anchor = normalize_target(target)
                 .strip_prefix('#')
                 .is_some_and(|id| !id.is_empty() && !visible_ids.contains(id));
             if graph.is_broken_target(doc_id, node_ref) || !is_resolved_internal_target(target) {
-                issues.push(format!(
-                    "{location}: unresolved visible link target `{}`",
-                    normalize_target(target)
-                ));
+                push(
+                    line,
+                    format!(
+                        "unresolved visible link target `{}`",
+                        normalize_target(target)
+                    ),
+                );
             } else if hidden_anchor {
-                issues.push(format!(
-                    "{location}: visible link target `{}` is in a block hidden \
-                     for this format or variant",
-                    normalize_target(target)
-                ));
+                push(
+                    line,
+                    format!(
+                        "visible link target `{}` is in a block hidden \
+                         for this format or variant",
+                        normalize_target(target)
+                    ),
+                );
             }
         }
 
         if let rushdown::ast::KindData::Image(image) = doc.arena[node_ref].kind_data() {
-            let location = location(image.destination());
+            let line = line(image.destination());
             let destination = image.destination().str(&doc.source);
             let target = graph.image_target(doc_id, node_ref).unwrap_or(&destination);
             if graph.is_broken_target(doc_id, node_ref) || !is_resolved_internal_target(target) {
-                issues.push(format!(
-                    "{location}: unresolved visible image target `{}`",
-                    normalize_target(target)
-                ));
+                push(
+                    line,
+                    format!(
+                        "unresolved visible image target `{}`",
+                        normalize_target(target)
+                    ),
+                );
             }
         }
     }

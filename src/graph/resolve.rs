@@ -30,6 +30,9 @@ pub(crate) struct LinkDiagnostic {
     pub target: String,
     /// Human-readable explanation of why the link is broken.
     pub message: String,
+    /// True when the link links by heading title and no heading has the ID
+    /// of the title.
+    pub by_title: bool,
 }
 
 impl LinkDiagnostic {
@@ -418,7 +421,7 @@ fn rewrite_graph_targets(
                     graph.link_targets.insert(location, rewritten);
                 }
             }
-            Err(message) => {
+            Err(error) => {
                 let line = info
                     .dest_byte_offset
                     .map(|off| byte_offset_to_line(&source_text, off))
@@ -428,7 +431,8 @@ fn rewrite_graph_targets(
                     line,
                     link_text: text,
                     target: info.destination.clone(),
-                    message,
+                    message: error.message,
+                    by_title: error.by_title,
                 });
                 // Insert the original target as a fallback so rendering can
                 // still proceed (useful in warn mode).
@@ -522,9 +526,27 @@ fn generate_heading_id(value: &str, seen: &HashSet<String>) -> String {
     }
 }
 
+/// The error of `rewrite_target`.
+struct TargetError {
+    /// Human-readable explanation of why the link is broken.
+    message: String,
+    /// True when the link links by heading title and no heading has the ID
+    /// of the title.
+    by_title: bool,
+}
+
+impl From<String> for TargetError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            by_title: false,
+        }
+    }
+}
+
 /// Rewrite a single link/image destination.
 ///
-/// Returns `Ok(rewritten)` on success, or `Err(message)` with a
+/// Returns `Ok(rewritten)` on success, or `Err(error)` with a
 /// human-readable explanation when the target cannot be resolved (broken
 /// link).  The caller is responsible for wrapping this into a
 /// [`LinkDiagnostic`].
@@ -535,7 +557,7 @@ fn rewrite_target(
     raw_target: &str,
     raw_title: Option<&str>,
     is_image: bool,
-) -> std::result::Result<String, String> {
+) -> std::result::Result<String, TargetError> {
     let target = raw_target.trim();
     let wrapped = target.starts_with('<') && target.ends_with('>');
     let target = target.trim_matches(['<', '>']);
@@ -555,13 +577,14 @@ fn rewrite_target(
             if let Some(source_anchor) = title_fragment.as_deref() {
                 let final_id = graph
                     .anchor_target(source_doc_id, source_anchor)
-                    .ok_or_else(|| {
-                        format!(
+                    .ok_or_else(|| TargetError {
+                        message: format!(
                             "title '{}' resolved to '#{}', but this anchor was not found in {}",
                             raw_title.unwrap_or_default(),
                             source_anchor,
                             graph.document(source_doc_id).path.display()
-                        )
+                        ),
+                        by_title: true,
                     })?;
                 let rewritten = format!("#{final_id}");
                 return Ok(if wrapped {
@@ -584,7 +607,8 @@ fn rewrite_target(
             None => Err(format!(
                 "anchor '#{fragment}' not found in {}",
                 graph.document(source_doc_id).path.display()
-            )),
+            )
+            .into()),
         };
     }
 
@@ -607,13 +631,14 @@ fn rewrite_target(
         } else if let Some(source_anchor) = title_fragment.as_deref() {
             let target_id = graph
                 .anchor_target(target_doc_id, source_anchor)
-                .ok_or_else(|| {
-                    format!(
+                .ok_or_else(|| TargetError {
+                    message: format!(
                         "title '{}' resolved to '#{}', but this anchor was not found in {}",
                         raw_title.unwrap_or_default(),
                         source_anchor,
                         resolved.display()
-                    )
+                    ),
+                    by_title: true,
                 })?;
             format!("#{target_id}")
         } else {

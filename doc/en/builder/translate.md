@@ -581,7 +581,8 @@ only the top level of the file and the fields of the selected translator:
 
 `max-turns`
 :  The maximum number of model responses for one file, the repair round included.
-   The default is 60.
+   The default is 60. Each [link repair](#translate-link-repair) of a file has a
+   separate count.
 
 `timeout`
 :  The time limit for one HTTP request, in seconds. The value is 1 or more. The
@@ -694,7 +695,9 @@ in this order:
    code, link targets, image targets, and the caption prefixes `Table:`, `Figure:`,
    and `Listing:` stay unchanged. Code blocks stay unchanged, except the text
    labels of a diagram code block. In the front matter, the translator translates
-   only `title`, `subtitle`, and `abstract`. It edits only the target file.
+   only `title`, `subtitle`, and `abstract`. It edits only the target file. The
+   title of a [link by title](../markdown/links.md#links-by-title) is the
+   translated text of the heading.
 2. The glossary preamble and its language block for the target language.
 3. The glossary entries that match the source file, for the target language, with
    their notes.
@@ -1060,6 +1063,41 @@ Follow these rules for the glossary:
   `--force` for the files that are current. An update cannot change the blocks
   that the preservation check protects.
 
+### Link repair {#translate-link-repair}
+
+After all files, Docbake does the link repair of the files that it wrote in the
+run. Each round of the link repair has these steps:
+
+1. Docbake reads the target document of the target index, as the link check
+   does. It finds the [links by title](../markdown/links.md#links-by-title) that
+   do not resolve and that the link check gives as an issue.
+2. For each file of the run that has such links, in include order, Docbake writes
+   the line `translate: <source> -> <target> (link repair)` and runs the
+   translator with a link task. The checks, the repair round, and the result are
+   the same as for a translation. Refer to [Repair and
+   failure](#translate-repair).
+
+Docbake does at most two rounds. A round with no such links ends the link repair.
+The link repair does not run when the link check cannot run.
+
+The link task contains the rules, the glossary parts, the paths, the mode, the
+link rules, the problems, the source text, and the current target text. The link
+rules tell how Docbake makes a heading ID and how it resolves a link by title.
+They tell the translator to change only the title of each link. The problems are
+the issues of the link check and the `broken link` messages for these links.
+
+The link repair changes only link titles, because the structure checks compare
+the link targets with the source file. All other link errors stay in the result
+of the link check.
+
+- API translator: each link repair is a new conversation with the tools of the API
+  translator.
+- Agent translator: Docbake runs the command with the link task.
+
+A failed link repair does not fail the file, and the summary does not count it as
+a failed file. The target file keeps the translation of the run. The warnings of
+the link repair are in the warning count.
+
 ### Link check of the target document {#translate-link-check}
 
 After all files, Docbake runs the link check of `docbake check` on the target
@@ -1097,7 +1135,8 @@ A translated heading gets a different automatic ID. A link to the automatic ID
 of a heading then breaks in the target document, in the same file and from other
 files. The translator must keep the link target, so it cannot correct the link.
 Give an explicit ID to each heading that a link refers to, for example `##
-Install {#install}`.
+Install {#install}`. The [link repair](#translate-link-repair) corrects only the
+title of a link by title.
 :::
 
 ## Repair and failure {#translate-repair}
@@ -1218,8 +1257,8 @@ translate: <source> -> <target> (<mode>)
 ~~~
 
 `<source>` and `<target>` are the paths of the task. `<mode>` is `create`,
-`update`, `full update`, or `full update; no baseline: <reason>`. A file that
-fails before Docbake selects the mode gets only its `error:` lines.
+`update`, `full update`, `full update; no baseline: <reason>`, or `link repair`.
+A file that fails before Docbake selects the mode gets only its `error:` lines.
 
 Docbake writes the lines of a run in this order:
 
@@ -1227,10 +1266,11 @@ Docbake writes the lines of a run in this order:
 2. A warning for each selected unmanaged file that Docbake does not translate.
 3. For each file to translate, in include order: its `translate:` line, its
    findings, its `error:` lines and warnings, and its agent output.
-4. The `orphan:` lines.
-5. The lines of the link check: the `broken link` lines and the `error:` lines, or
+4. The lines of the link repair, with the same lines for each file.
+5. The `orphan:` lines.
+6. The lines of the link check: the `broken link` lines and the `error:` lines, or
    one `note:` line.
-6. The summary line.
+7. The summary line.
 
 The summary line is the last line of the run report:
 
