@@ -46,6 +46,7 @@ const DELIMITERS: &str = "the front matter must start and end with a line that i
 pub(crate) struct Options<'a> {
     pub source_index: &'a Path,
     pub target_dir: &'a Path,
+    /// The target language tag. The command-line parser checks the tag.
     pub lang: &'a str,
     pub base: Option<&'a Path>,
     pub translator: Option<&'a str>,
@@ -100,11 +101,10 @@ pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
 /// Runs the `translate` command and writes the diagnostics of the
 /// translation to `out`.
 ///
-/// Checks the source index, the base directory, and the language tag. Reads
-/// the include graph of the source index, creates the target directory, and
-/// computes the target path of each source file. Selects the source files
-/// that `--file` names, or all source files when there is no `--file`
-/// option.
+/// Checks the source index and the base directory. Reads the include graph
+/// of the source index, creates the target directory, and computes the
+/// target path of each source file. Selects the source files that `--file`
+/// names, or all source files when there is no `--file` option.
 ///
 /// Then the function writes a warning for each source file with no target
 /// path, and does the root file check of `check_root_front_matter`.
@@ -129,9 +129,6 @@ pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
 /// gives no target directory to `check`.
 fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Result<()> {
     let (source, base_dir) = crate::resolve_input_and_base(options.source_index, options.base)?;
-    if !crate::lang::is_language_tag(options.lang) {
-        bail!("--lang: invalid language tag '{}'", options.lang);
-    }
     let graph = parse_document_graph_with_options(
         &base_dir,
         logger,
@@ -1117,35 +1114,6 @@ mod tests {
     use clap::Parser;
 
     use super::*;
-
-    #[test]
-    fn invalid_lang_is_an_error() {
-        let dir = tempfile::tempdir().unwrap();
-        let source = dir.path().join("en").join("index.md");
-        fs::create_dir_all(source.parent().unwrap()).unwrap();
-        fs::write(&source, "# Title\n").unwrap();
-        let target = dir.path().join("ru");
-
-        let err = run(
-            &DebugDumper::new(false),
-            Options {
-                source_index: &source,
-                target_dir: &target,
-                lang: "ru_RU",
-                base: None,
-                translator: None,
-                translator_config: Some(&dir.path().join("missing.yaml")),
-                file: &[],
-                force: false,
-                full: false,
-                check: false,
-            },
-        )
-        .unwrap_err();
-
-        assert_eq!(err.to_string(), "--lang: invalid language tag 'ru_RU'");
-        assert!(!target.exists());
-    }
 
     #[test]
     fn valid_arguments_create_the_target_dir() {

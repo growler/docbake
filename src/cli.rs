@@ -287,7 +287,7 @@ pub enum Command {
     /// Translate a document into another language.
     Translate {
         /// Target language as a BCP 47 tag, for example `ru-RU`.
-        #[arg(long, value_name = "TAG")]
+        #[arg(long, value_name = "TAG", value_parser = language_tag)]
         lang: String,
 
         /// Base directory for absolute path resolution.
@@ -467,6 +467,15 @@ pub enum PublishTarget {
     },
 }
 
+/// Accepts a `--lang` value that is a valid language tag.
+fn language_tag(tag: &str) -> Result<String, String> {
+    if crate::lang::is_language_tag(tag) {
+        Ok(tag.to_string())
+    } else {
+        Err(format!("invalid language tag '{tag}'"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -552,5 +561,30 @@ mod tests {
     fn translate_requires_lang() {
         let result = Cli::try_parse_from(["docbake", "translate", "doc/en/index.md", "doc/ru"]);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn translate_lang_must_be_a_language_tag() {
+        let parse = |tag: &str| {
+            Cli::try_parse_from([
+                "docbake",
+                "translate",
+                "--lang",
+                tag,
+                "doc/en/index.md",
+                "doc/ru",
+            ])
+        };
+
+        let err = parse("ru_RU").unwrap_err();
+        assert_eq!(err.kind(), clap::error::ErrorKind::ValueValidation);
+        assert!(
+            err.to_string().contains("invalid language tag 'ru_RU'"),
+            "{err}"
+        );
+        match parse("ru-RU").unwrap().command {
+            Command::Translate { lang, .. } => assert_eq!(lang, "ru-RU"),
+            other => panic!("expected translate command, got {other:?}"),
+        }
     }
 }
