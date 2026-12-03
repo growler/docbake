@@ -2436,7 +2436,7 @@ Text.
         after: &str,
     ) -> Vec<String> {
         let glossary_file = (!glossary_text.is_empty()).then(|| {
-            crate::translate::glossary::parse(Path::new("glossary.txt"), glossary_text).unwrap()
+            crate::translate::glossary::parse(Path::new("glossary.md"), glossary_text).unwrap()
         });
         let terms = match &glossary_file {
             Some(glossary_file) => {
@@ -2821,13 +2821,15 @@ Last block.";
 # Mermaid CLI
 
 :*
-  Mermaid CLI
+
+    Mermaid CLI
 
 # installer
 
 :ru-RU
-  установщик
-  !инсталлятор
+
+    установщик
+    !инсталлятор
 ";
 
     #[test]
@@ -2934,7 +2936,7 @@ Last block.";
     /// language `ru-RU`.
     fn check_glossary(glossary_text: &str, source: &str, target: &str) -> Vec<GlossaryFinding> {
         let glossary_file =
-            crate::translate::glossary::parse(Path::new("glossary.txt"), glossary_text).unwrap();
+            crate::translate::glossary::parse(Path::new("glossary.md"), glossary_text).unwrap();
         let terms =
             crate::translate::glossary::glossary_terms(source, &glossary_file, "ru-RU").unwrap();
         glossary(
@@ -3005,10 +3007,11 @@ Last block.";
     const INCLUDE: &str = "\
 # include directive | include directives
 :ru
-  директива включения
-  директивы включения
-  !инклюд
-  !инклюды
+
+    директива включения
+    директивы включения
+    !инклюд
+    !инклюды
 ";
 
     const INCLUDE_USE: &str = "`директива включения` or an allowed form";
@@ -3204,7 +3207,7 @@ Last block.";
     fn missing_do_not_translate_term_is_one_error() {
         assert_eq!(
             check_glossary(
-                "# Docbake\n:*\n  Docbake\n",
+                "# Docbake\n:*\n\n    Docbake\n",
                 "Intro.\n\nDocbake builds documents.\n",
                 "Введение.\n\nДокбейк собирает документы.\n"
             ),
@@ -3216,7 +3219,7 @@ Last block.";
     fn do_not_translate_term_with_another_form_of_its_block_gives_no_findings() {
         assert_eq!(
             check_glossary(
-                "# Docbake | Docbakes\n:*\n  Docbake\n  Docbakes\n",
+                "# Docbake | Docbakes\n:*\n\n    Docbake\n    Docbakes\n",
                 "Docbake builds documents.\n",
                 "Два Docbakes собирают документы.\n"
             ),
@@ -3228,7 +3231,7 @@ Last block.";
     fn do_not_translate_entry_with_a_language_block_gives_a_warning() {
         assert_eq!(
             check_glossary(
-                "# Docbake\n:*\n  Docbake\n:ru\n  Докбейк\n",
+                "# Docbake\n:*\n\n    Docbake\n:ru\n\n    Докбейк\n",
                 "Docbake builds documents.\n",
                 "Программа собирает документы.\n"
             ),
@@ -3240,7 +3243,7 @@ Last block.";
     fn entry_with_no_block_for_the_language_gives_no_findings() {
         assert_eq!(
             check_glossary(
-                "# include directive\n:de\n  Einbindung\n  !инклюд\n",
+                "# include directive\n:de\n\n    Einbindung\n    !инклюд\n",
                 "The include directive.\n",
                 "Инклюд.\n"
             ),
@@ -3262,18 +3265,18 @@ Last block.";
 
     #[test]
     fn entries_with_a_shared_source_form_are_satisfied_by_one_translation() {
-        let key = "# key\n:ru\n  клавиша\n\n# key\n:ru\n  ключ\n";
+        let key = "# key\n:ru\n\n    клавиша\n\n# key\n:ru\n\n    ключ\n";
         let source = "Press the key.\n";
 
         let one = check_glossary(key, source, "Ключ в словаре.\n");
         let neither = check_glossary(key, source, "Нажмите Enter.\n");
         let second_form = check_glossary(
-            "# keyboard key | key\n:ru\n  клавиша\n\n# key\n:ru\n  ключ\n",
+            "# keyboard key | key\n:ru\n\n    клавиша\n\n# key\n:ru\n\n    ключ\n",
             source,
             "Ключ в словаре.\n",
         );
         let do_not_translate = check_glossary(
-            "# Docbake\n:*\n  Docbake\n\n# Docbake\n:ru\n  Докбейк\n",
+            "# Docbake\n:*\n\n    Docbake\n\n# Docbake\n:ru\n\n    Докбейк\n",
             "Docbake builds documents.\n",
             "Докбейк собирает документы.\n",
         );
@@ -3295,10 +3298,13 @@ Last block.";
         let source = "The table.\n";
         let target = "Текст.\n";
 
-        let preferred = check_glossary("# table\n:ru\n  таблица\n", source, target);
-        let allowed = check_glossary("# table\n:ru\n  таблица\n  таблицы\n", source, target);
-        let only_forbidden =
-            check_glossary("# table\n:ru\n  таблица\n  !табличка\n", source, target);
+        let preferred = check_glossary("# table\n:ru\n\n    таблица\n", source, target);
+        let allowed = check_glossary("# table\n:ru\n\n    таблица\n    таблицы\n", source, target);
+        let only_forbidden = check_glossary(
+            "# table\n:ru\n\n    таблица\n    !табличка\n",
+            source,
+            target,
+        );
 
         assert_eq!(preferred, [missing_translation(1, "table", "`таблица`")]);
         assert_eq!(
@@ -3318,7 +3324,7 @@ Last block.";
     #[test]
     fn findings_are_in_glossary_order_with_forbidden_forms_first() {
         let got = check_glossary(
-            "# table\n:ru\n  таблица\n  !табличка\n\n# list\n:ru\n  список\n  !листинг\n",
+            "# table\n:ru\n\n    таблица\n    !табличка\n\n# list\n:ru\n\n    список\n    !листинг\n",
             "The list and the table.\n",
             "Листинг и табличка.\n",
         );
@@ -3344,7 +3350,11 @@ Last block.";
 ";
 
         assert_eq!(
-            check_glossary("# term\n:ru\n  перевод\n  !плохо\n", "The term.\n", target),
+            check_glossary(
+                "# term\n:ru\n\n    перевод\n    !плохо\n",
+                "The term.\n",
+                target
+            ),
             [
                 forbidden_form(2, "плохо", "term", "`перевод`"),
                 forbidden_form(3, "плохо", "term", "`перевод`"),
@@ -3357,7 +3367,7 @@ Last block.";
     fn forbidden_form_written_twice_gives_one_finding() {
         assert_eq!(
             check_glossary(
-                "# term\n:ru\n  перевод\n  !плохо\n  !плохо\n",
+                "# term\n:ru\n\n    перевод\n    !плохо\n    !плохо\n",
                 "The term.\n",
                 "Плохо. Перевод.\n"
             ),
@@ -3369,7 +3379,7 @@ Last block.";
     fn forbidden_findings_are_in_form_order_then_line_order() {
         assert_eq!(
             check_glossary(
-                "# term\n:ru\n  перевод\n  !bbb\n  !aaa\n",
+                "# term\n:ru\n\n    перевод\n    !bbb\n    !aaa\n",
                 "The term.\n",
                 "Перевод aaa.\n\nbbb.\n"
             ),
@@ -3382,8 +3392,8 @@ Last block.";
 
     #[test]
     fn shared_source_forms_satisfy_only_directly_and_only_terms_of_the_source() {
-        let chain = "# alpha | beta\n:ru\n  альфа\n\n# beta | gamma\n:ru\n  бета\n\n\
-                     # gamma\n:ru\n  гамма\n";
+        let chain = "# alpha | beta\n:ru\n\n    альфа\n\n# beta | gamma\n:ru\n\n    бета\n\n\
+                     # gamma\n:ru\n\n    гамма\n";
 
         let only_gamma = check_glossary(chain, "Text gamma.\n", "Альфа.\n");
         let all = check_glossary(chain, "Alpha, beta, gamma.\n", "Альфа.\n");
@@ -3402,7 +3412,7 @@ Last block.";
     fn forbidden_form_in_the_preferred_form_gives_a_finding() {
         assert_eq!(
             check_glossary(
-                "# include directive\n:ru\n  директива включения\n  !директива\n",
+                "# include directive\n:ru\n\n    директива включения\n    !директива\n",
                 "The include directive.\n",
                 "Директива включения.\n"
             ),
@@ -3418,7 +3428,7 @@ Last block.";
     #[test]
     fn invalid_target_front_matter_is_an_error() {
         let glossary_file =
-            crate::translate::glossary::parse(Path::new("glossary.txt"), INCLUDE).unwrap();
+            crate::translate::glossary::parse(Path::new("glossary.md"), INCLUDE).unwrap();
         let source = "The include directive.\n";
         let terms =
             crate::translate::glossary::glossary_terms(source, &glossary_file, "ru-RU").unwrap();
@@ -3448,7 +3458,7 @@ Last block.";
 ";
 
         assert_eq!(
-            check_glossary("# term\n:ru\n  перевод\n", source, "Текст.\n"),
+            check_glossary("# term\n:ru\n\n    перевод\n", source, "Текст.\n"),
             [missing_translation(2, "term", "`перевод`")]
         );
     }

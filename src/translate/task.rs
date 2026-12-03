@@ -418,21 +418,23 @@ mod tests {
 Use formal address.
 
 :ru
-  Use the quotation marks « ».
+:   Use the quotation marks « ».
 
 # include directive | include directives
 
 The `:::include` block that inserts another file.
 
 :ru
-  директива включения
-  директивы включения
-  !инклюд
+
+    директива включения
+    директивы включения
+    !инклюд
 
 # unused term
 
 :ru
-  неиспользуемый термин
+
+    неиспользуемый термин
 ";
 
     const INSTRUCTIONS: &str = "## Glossary instructions";
@@ -695,7 +697,7 @@ Change only the target text that matches the changed source text. Keep all other
 
     #[test]
     fn empty_preamble_and_no_language_block_give_no_instructions_part() {
-        let glossary = glossary("# include directive\n\n:de\n  Include-Direktive\n");
+        let glossary = glossary("# include directive\n\n:de\n\n    Include-Direktive\n");
         let body = task(&input(Mode::Create, Some(&glossary), &[])).body;
         assert_eq!(headings(&body), [FILES, MODE, SOURCE_TEXT]);
     }
@@ -711,14 +713,14 @@ Change only the target text that matches the changed source text. Keep all other
 
     #[test]
     fn language_block_alone_gives_an_instructions_part() {
-        let glossary = glossary(":ru\n  Use the quotation marks « ».\n");
+        let glossary = glossary(":ru\n:   Use the quotation marks « ».\n");
         let body = task(&input(Mode::Create, Some(&glossary), &[])).body;
         assert!(body.starts_with("## Glossary instructions\n\nUse the quotation marks « ».\n\n"));
     }
 
     #[test]
     fn instructions_part_has_no_block_of_another_language() {
-        let glossary = glossary("Use formal address.\n\n:de\n  Use the Sie form.\n");
+        let glossary = glossary("Use formal address.\n\n:de\n:   Use the Sie form.\n");
         let body = task(&input(Mode::Create, Some(&glossary), &[])).body;
         assert!(body.starts_with("## Glossary instructions\n\nUse formal address.\n\n## Files"));
     }
@@ -776,7 +778,7 @@ Change only the target text that matches the changed source text. Keep all other
 
     #[test]
     fn do_not_translate_mark_only_for_the_all_languages_block() {
-        let glossary = glossary("# Docbake\n\n:*\n  Docbake\n\n:ru\n  Докбейк\n");
+        let glossary = glossary("# Docbake\n\n:*\n\n    Docbake\n\n:ru\n\n    Докбейк\n");
         let entry = &glossary.entries[0];
         assert!(entry.do_not_translate);
         let all = entry.translations("de").unwrap();
@@ -795,7 +797,7 @@ Change only the target text that matches the changed source text. Keep all other
 
     #[test]
     fn all_languages_block_without_source_form_has_no_mark() {
-        let glossary = glossary("# Docbake\n\n:*\n  Doc Bake\n");
+        let glossary = glossary("# Docbake\n\n:*\n\n    Doc Bake\n");
         let entry = &glossary.entries[0];
         assert!(!entry.do_not_translate);
         let text = glossary_entry(entry, entry.translations("ru").unwrap());
@@ -958,8 +960,8 @@ Change only the target text that matches the changed source text. Keep all other
              The block that inserts a file.\n\
              It has a path.\n\n\
              Use it in an index file.\n\n\
-             :ru\n  директива включения\n\n\
-             # index file\n\n:ru\n  индексный файл\n",
+             :ru\n\n    директива включения\n\n\
+             # index file\n\n:ru\n\n    индексный файл\n",
         );
         let terms = glossary_terms(
             "Put the include directive in the index file.\n",

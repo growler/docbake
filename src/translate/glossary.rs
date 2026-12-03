@@ -6,13 +6,16 @@ use std::path::Path;
 use anyhow::{anyhow, bail, Context, Result};
 use regex::Regex;
 use rushdown::ast::{
-    walk, Arena, KindData, LinkKind, NodeRef, NodeType, TextQualifier, WalkStatus,
+    walk, Arena, CodeBlockKind, KindData, LinkKind, NodeRef, NodeType, TextQualifier, WalkStatus,
 };
+use rushdown::text::{Lines, Segment as SourceLine};
+use rushdown_definition_list::{DefinitionList, Term, TermDefinition};
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
 use super::front_matter;
 use crate::build::markdown_parser;
 use crate::caption::detect_caption_prefix;
+use crate::graph::build::remove_front_matter_block;
 use crate::graph::resolve::{byte_offset_to_line, destination_byte_offset, resolve_base_path};
 use crate::lang::is_language_tag;
 
@@ -50,7 +53,8 @@ impl Glossary {
 pub(crate) struct Instructions {
     /// Language tag as written, or `*` for all languages.
     pub(crate) tag: String,
-    /// Lines of the block without the indent, joined with `\n`.
+    /// Source text of the description without its content indent. A line
+    /// break is `\n`.
     pub(crate) text: String,
 }
 
@@ -395,220 +399,418 @@ pub(crate) fn load(
 /// messages. An error message has the form `<path>:<line>: <message>`. The
 /// first line has the number 1.
 ///
+/// The file is Markdown. The function removes one byte order mark at the
+/// start of the text. Then it reads the text with the Markdown parser of
+/// the documents and examines the top-level blocks in order.
+///
+/// A metadata block at the start of the text is YAML front matter. The
+/// block starts when the first line has only `-` characters. It ends at the
+/// next such line, or at the end of the text when no such line follows. The
+/// function does not use its keys.
+///
 /// The file has an optional preamble, then the entries. The preamble is
 /// text, then language blocks. An entry is a level 1 heading, an optional
-/// note, then one or more language blocks. The function reads the text line
-/// by line. The same rules apply to the lines in a Markdown code fence and
-/// in a YAML front matter block. The function ignores one byte order mark
-/// at the start of the text.
+/// note, then one or more language blocks.
 ///
-/// When no language block is open:
+/// - Entry heading: a level 1 heading starts an entry. The source text of
+///   the heading is the source term, without a closing `#` sequence and
+///   without an attribute block. The function does not read Markdown
+///   markup in it. It joins the lines of a heading with one space. It
+///   splits the text at ` | ` into the source forms.
+/// - Language block of the preamble: an item of a definition list. The
+///   term is a block header: `:` and the language tag, or `:*` for all
+///   languages. The description is the instruction text. Its text is the
+///   source text of the description without the indent of the description
+///   content.
+/// - Language block of an entry: a paragraph of one line that is a block
+///   header, then an indented code block. Each line of the code block is
+///   one line of the block, without the whitespace at its end. The first
+///   line is the preferred translation. A further line that starts with
+///   `!` is a forbidden form. Each other further line is an allowed form.
+/// - Text: each other block is text of the preamble or of the note. The
+///   text is the source text from the start of the line of the first such
+///   block to the first block header of the section.
 ///
-/// - A heading is a line that starts with one or more `#` characters, with
-///   no text or with a space after them. A level 1 heading starts an entry.
-///   The text after the `#` is split at ` | ` into the source forms.
-/// - A block header is a line that starts with `:`. The text after the `:`
-///   is the language tag, or `*` for all languages. The header opens a
-///   language block.
-/// - Each other line is text of the preamble or of the note.
+/// The text of the preamble, of a note, and of an instruction has no empty
+/// line at its start and no whitespace at its end. A line with only
+/// whitespace is an empty line. The first line keeps its indent.
 ///
-/// When a language block is open:
-///
-/// - A blank line closes the block.
-/// - A line with no indent closes the block. Then the rules for a line
-///   outside a block apply to it.
-/// - Each other line is a block line. It starts with two spaces.
-///
-/// The lines of a preamble block are instruction text. The first line of an
-/// entry block is the preferred translation. A further line that starts
-/// with `!` is a forbidden form. Each other further line is an allowed
-/// form.
+/// A definition list with no block header is text. A block header in a
+/// list item, in a block quote, or in another container is text of that
+/// container.
 ///
 /// Errors:
 ///
+/// - The front matter is not a YAML mapping. This message has the form
+///   `<path>: invalid YAML front matter: <message>`.
 /// - A heading has a level other than 1.
 /// - A level 1 heading has no source term, or one of its forms is empty or
 ///   starts or ends with `|`.
 /// - A tag is not `*` and is not a valid language tag.
 /// - The preamble or an entry has two blocks with the same tag. The compare
 ///   ignores ASCII letter case.
-/// - A block has no lines.
-/// - A block line has an indent other than two spaces.
+/// - A paragraph of more than one line has a line that starts with `:`.
+/// - A fenced code block comes directly after a block header of an entry.
+/// - A block header of an entry has no code block directly after it.
+/// - A line of the code block starts with whitespace.
+/// - The code block has a blank line.
 /// - The first line of an entry block starts with `!`.
 /// - A forbidden form is empty.
-/// - A text line comes after a language block of the preamble or of the
-///   same entry.
+/// - A definition list of the preamble has block headers and other terms.
+/// - A block header of the preamble does not have exactly one description
+///   of its own, or the description is empty.
+/// - The preamble has a block header that is a paragraph.
+/// - An entry has a block header that is a term of a definition list.
+/// - A block other than a language block comes after a language block of
+///   the preamble or of the same entry.
 /// - An entry has no language block.
 pub(crate) fn parse(path: &Path, text: &str) -> Result<Glossary> {
-    parse_lines(text).map_err(|(line, message)| anyhow!("{}:{line}: {message}", path.display()))
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let (mut arena, doc_ref) =
+        markdown_parser().parse(text, rushdown::parser::ParseOptions::default());
+    remove_front_matter_block(&mut arena, doc_ref, text, path)?;
+    parse_blocks(text, &arena, doc_ref).map_err(|(position, message)| {
+        anyhow!(
+            "{}:{}: {message}",
+            path.display(),
+            byte_offset_to_line(text, position)
+        )
+    })
 }
 
-/// A parse error: the line number and the message.
-type LineError = (usize, String);
-
-/// A language block before the parser examines its lines.
-struct Block<'a> {
-    /// Language tag as written, or `*`.
-    tag: &'a str,
-    /// Line number of the block header.
-    header: usize,
-    /// Line number and text of each block line. The text has no indent.
-    lines: Vec<(usize, &'a str)>,
-}
+/// A parse error: the byte position in the text and the message.
+type PositionError = (usize, String);
 
 /// The state of the parser. A section is the preamble or one entry.
 struct Parser<'a> {
+    /// The text of the file.
+    text: &'a str,
     /// The preamble blocks and the entries that are complete.
     glossary: Glossary,
-    /// The line number of the heading of the current entry, and the entry.
+    /// The position of the heading of the current entry, and the entry.
     /// `None` in the preamble.
     entry: Option<(usize, Entry)>,
-    /// Text lines of the current section.
-    text: Vec<&'a str>,
+    /// The position of the first text block of the current section.
+    text_start: Option<usize>,
+    /// The position of the first block header of the current section. The
+    /// parser uses it only when `tags` is not empty.
+    first_header: usize,
     /// Tags of the language blocks of the current section.
-    tags: Vec<&'a str>,
-    /// The open language block.
-    block: Option<Block<'a>>,
+    tags: Vec<String>,
 }
 
-/// Reads the text of a glossary file. See `parse` for the rules.
-fn parse_lines(text: &str) -> Result<Glossary, LineError> {
+/// Reads the top-level blocks of the document `doc_ref`, which the Markdown
+/// parser made from `text`. See `parse` for the rules.
+fn parse_blocks(text: &str, arena: &Arena, doc_ref: NodeRef) -> Result<Glossary, PositionError> {
     let mut parser = Parser {
+        text,
         glossary: Glossary {
             preamble: String::new(),
             preamble_blocks: Vec::new(),
             entries: Vec::new(),
         },
         entry: None,
-        text: Vec::new(),
+        text_start: None,
+        first_header: 0,
         tags: Vec::new(),
-        block: None,
     };
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    for (index, line) in text.lines().enumerate() {
-        parser.line(index + 1, line)?;
+    let mut blocks = arena[doc_ref].children(arena).peekable();
+    while let Some(block) = blocks.next() {
+        let position = block_start(arena, block);
+        match arena[block].kind_data() {
+            KindData::Heading(heading) => {
+                let level = heading.level();
+                if level != 1 {
+                    return Err((
+                        position,
+                        format!("entry heading must have level 1, found level {level}"),
+                    ));
+                }
+                parser.finish_section(position)?;
+                let term: Vec<&str> = source_lines(arena, block)
+                    .iter()
+                    .map(|line| parser.line(line).trim())
+                    .collect();
+                let entry = Entry {
+                    source_forms: source_forms(position, &term.join(" "))?,
+                    note: String::new(),
+                    blocks: Vec::new(),
+                    do_not_translate: false,
+                };
+                parser.entry = Some((position, entry));
+            }
+            KindData::Paragraph(_) => {
+                let lines = source_lines(arena, block);
+                let Some(header) = lines.iter().find(|line| parser.line(line).starts_with(':'))
+                else {
+                    parser.text_block(position)?;
+                    continue;
+                };
+                if lines.len() > 1 {
+                    return Err((
+                        header.start(),
+                        "a block header must be a paragraph of one line".to_string(),
+                    ));
+                }
+                // The errors of the block header use the position of its
+                // line. The position of the paragraph can be the position
+                // of a link reference definition before the line.
+                if parser.entry.is_none() {
+                    return Err((
+                        header.start(),
+                        "a language block of the preamble must be a definition list item"
+                            .to_string(),
+                    ));
+                }
+                let tag = parser.tag(header)?;
+                let lines = match blocks.peek().map(|&next| (next, arena[next].kind_data())) {
+                    Some((next, KindData::CodeBlock(code))) => match code.value() {
+                        Lines::Segments(lines)
+                            if code.code_block_kind() == CodeBlockKind::Indented =>
+                        {
+                            lines
+                        }
+                        _ => {
+                            return Err((
+                                block_start(arena, next),
+                                format!("language block '{tag}' must be an indented code block"),
+                            ));
+                        }
+                    },
+                    _ => {
+                        return Err((
+                            header.start(),
+                            format!("language block '{tag}' has no lines"),
+                        ));
+                    }
+                };
+                blocks.next();
+                let translations = parser.translations(tag, lines)?;
+                if let Some((_, entry)) = &mut parser.entry {
+                    entry.blocks.push(translations);
+                }
+            }
+            _ if rushdown::matches_extension_kind!(arena, block, DefinitionList) => {
+                let items: Vec<NodeRef> = arena[block].children(arena).collect();
+                let terms: Vec<&SourceLine> = items
+                    .iter()
+                    .filter(|&&item| rushdown::matches_extension_kind!(arena, item, Term))
+                    .map(|&item| &source_lines(arena, item)[0])
+                    .collect();
+                let Some(header) = terms.iter().find(|term| parser.line(term).starts_with(':'))
+                else {
+                    parser.text_block(position)?;
+                    continue;
+                };
+                if parser.entry.is_some() {
+                    return Err((
+                        header.start(),
+                        "a language block of an entry must be a paragraph and an indented \
+                         code block"
+                            .to_string(),
+                    ));
+                }
+                if let Some(term) = terms
+                    .iter()
+                    .find(|term| !parser.line(term).starts_with(':'))
+                {
+                    return Err((
+                        term.start(),
+                        "definition list has block headers and other terms".to_string(),
+                    ));
+                }
+                let end = blocks
+                    .peek()
+                    .map_or(text.len(), |&next| block_start(arena, next));
+                parser.instructions(arena, &items, end)?;
+            }
+            _ => parser.text_block(position)?,
+        }
     }
-    parser.finish_section()?;
+    parser.finish_section(text.len())?;
     Ok(parser.glossary)
 }
 
+/// Returns the position of the first line of the top-level block `block`.
+fn block_start(arena: &Arena, block: NodeRef) -> usize {
+    // The position of a definition list is the position of its first
+    // description. A list with a term before this description starts at the
+    // term, which has a source line and no position. A list has no such
+    // term when the lines before the description are another block, for
+    // example a table.
+    let term = arena[block]
+        .first_child()
+        .filter(|&child| rushdown::matches_extension_kind!(arena, child, Term));
+    match term {
+        Some(term) => source_lines(arena, term)[0].start(),
+        // Each other top-level block has a position. A paragraph directly
+        // after a link reference definition has the position of this
+        // definition.
+        None => arena[block].pos().unwrap_or_default(),
+    }
+}
+
+/// Returns the source lines of the leaf block `block`: a paragraph, a
+/// heading, or a term. A term has one source line.
+fn source_lines(arena: &Arena, block: NodeRef) -> &[SourceLine] {
+    rushdown::as_type_data!(arena, block, Block).source()
+}
+
 impl<'a> Parser<'a> {
-    /// Reads the line `line` with the line number `number`.
-    fn line(&mut self, number: usize, line: &'a str) -> Result<(), LineError> {
-        let blank = line.trim().is_empty();
-        if let Some(block) = &mut self.block {
-            if !blank && line.starts_with([' ', '\t']) {
-                let Some(text) = line
-                    .strip_prefix("  ")
-                    .filter(|text| !text.starts_with(char::is_whitespace))
-                else {
-                    return Err((
-                        number,
-                        "the indent of a language block line must be two spaces".to_string(),
-                    ));
-                };
-                block.lines.push((number, text.trim_end()));
-                return Ok(());
-            }
-            self.close_block()?;
+    /// Returns the text of the source line `line`.
+    fn line(&self, line: &SourceLine) -> &'a str {
+        &self.text[line.start()..line.stop()]
+    }
+
+    /// Reads a block at `position` that is not a language block: text of
+    /// the preamble or of the note.
+    fn text_block(&mut self, position: usize) -> Result<(), PositionError> {
+        if !self.tags.is_empty() {
+            return Err((position, "text after a language block".to_string()));
         }
-        let rest = line.trim_start_matches('#');
-        let level = line.len() - rest.len();
-        if level > 0 && (rest.is_empty() || rest.starts_with(' ')) {
-            if level > 1 {
-                return Err((
-                    number,
-                    format!("entry heading must have level 1, found level {level}"),
-                ));
-            }
-            self.finish_section()?;
-            let entry = Entry {
-                source_forms: source_forms(number, rest)?,
-                note: String::new(),
-                blocks: Vec::new(),
-                do_not_translate: false,
-            };
-            self.entry = Some((number, entry));
-        } else if let Some(tag) = line.strip_prefix(':') {
-            let tag = tag.trim_end();
-            if tag != "*" && !is_language_tag(tag) {
-                return Err((number, format!("invalid language tag '{tag}'")));
-            }
-            if self
-                .tags
-                .iter()
-                .any(|other| other.eq_ignore_ascii_case(tag))
-            {
-                return Err((number, format!("duplicate language block '{tag}'")));
-            }
-            self.tags.push(tag);
-            self.block = Some(Block {
-                tag,
-                header: number,
-                lines: Vec::new(),
-            });
-        } else if self.tags.is_empty() {
-            self.text.push(line);
-        } else if !blank {
-            return Err((number, "text after a language block".to_string()));
-        }
+        self.text_start.get_or_insert(position);
         Ok(())
     }
 
-    /// Closes the open language block and adds it to the current section.
-    /// Does nothing when no block is open.
-    fn close_block(&mut self) -> Result<(), LineError> {
-        let Some(block) = self.block.take() else {
-            return Ok(());
-        };
-        let Some(&(first_number, first)) = block.lines.first() else {
-            return Err((
-                block.header,
-                format!("language block '{}' has no lines", block.tag),
-            ));
-        };
-        let tag = block.tag.to_string();
-        let Some((_, entry)) = &mut self.entry else {
-            let lines: Vec<&str> = block.lines.iter().map(|&(_, line)| line).collect();
-            self.glossary.preamble_blocks.push(Instructions {
-                tag,
-                text: lines.join("\n"),
-            });
-            return Ok(());
-        };
-        if first.starts_with('!') {
-            return Err((
-                first_number,
-                format!("the first line of language block '{tag}' is a forbidden form"),
-            ));
+    /// Returns the tag of the block header `header` and adds it to the tags
+    /// of the current section.
+    fn tag(&mut self, header: &SourceLine) -> Result<String, PositionError> {
+        let position = header.start();
+        let tag = self.line(header)[1..].trim_end();
+        if tag != "*" && !is_language_tag(tag) {
+            return Err((position, format!("invalid language tag '{tag}'")));
         }
+        if self
+            .tags
+            .iter()
+            .any(|other| other.eq_ignore_ascii_case(tag))
+        {
+            return Err((position, format!("duplicate language block '{tag}'")));
+        }
+        if self.tags.is_empty() {
+            self.first_header = position;
+        }
+        self.tags.push(tag.to_string());
+        Ok(tag.to_string())
+    }
+
+    /// Returns the language block of an entry with the tag `tag` and the
+    /// code block lines `lines`.
+    fn translations(
+        &self,
+        tag: String,
+        lines: &[SourceLine],
+    ) -> Result<Translations, PositionError> {
         let mut translations = Translations {
             tag,
-            preferred: first.to_string(),
+            preferred: String::new(),
             allowed: Vec::new(),
             forbidden: Vec::new(),
         };
-        for &(number, line) in &block.lines[1..] {
+        for (index, segment) in lines.iter().enumerate() {
+            let position = segment.start();
+            let line = self.line(segment).trim_end();
+            let tag = &translations.tag;
+            if line.is_empty() {
+                return Err((position, format!("language block '{tag}' has a blank line")));
+            }
+            if line.starts_with(char::is_whitespace) {
+                return Err((
+                    position,
+                    "the indent of a language block line must be four spaces".to_string(),
+                ));
+            }
             match line.strip_prefix('!').map(str::trim) {
-                Some("") => return Err((number, "empty form".to_string())),
+                Some(_) if index == 0 => {
+                    return Err((
+                        position,
+                        format!("the first line of language block '{tag}' is a forbidden form"),
+                    ));
+                }
+                Some("") => return Err((position, "empty form".to_string())),
                 Some(form) => translations.forbidden.push(form.to_string()),
+                None if index == 0 => translations.preferred = line.to_string(),
                 None => translations.allowed.push(line.to_string()),
             }
         }
-        entry.blocks.push(translations);
+        Ok(translations)
+    }
+
+    /// Reads the language blocks of the preamble from the terms and the
+    /// descriptions `items` of a definition list. Each term is a block
+    /// header. `end` is the position of the end of the list.
+    fn instructions(
+        &mut self,
+        arena: &Arena,
+        items: &[NodeRef],
+        end: usize,
+    ) -> Result<(), PositionError> {
+        let is_description =
+            |item: &&NodeRef| rushdown::matches_extension_kind!(arena, **item, TermDefinition);
+        // The Markdown parser gives a description the position of the `:`
+        // of its marker.
+        let start = |item: &NodeRef| arena[*item].pos().unwrap_or_default();
+        for (index, item) in items.iter().enumerate() {
+            if is_description(&item) {
+                continue;
+            }
+            let header = &source_lines(arena, *item)[0];
+            let tag = self.tag(header)?;
+            let Some(description) = items.get(index + 1).filter(is_description) else {
+                return Err((
+                    header.start(),
+                    format!("language block '{tag}' has no description"),
+                ));
+            };
+            let next = items.get(index + 2);
+            if let Some(second) = next.filter(is_description) {
+                return Err((
+                    start(second),
+                    format!("language block '{tag}' has more than one description"),
+                ));
+            }
+            let stop = next.map_or(end, |&term| source_lines(arena, term)[0].start());
+            let text = description_text(&self.text[start(description)..stop]);
+            if text.is_empty() {
+                return Err((
+                    header.start(),
+                    format!("language block '{tag}' has no lines"),
+                ));
+            }
+            self.glossary
+                .preamble_blocks
+                .push(Instructions { tag, text });
+        }
         Ok(())
     }
 
     /// Finishes the current section at a level 1 heading or at the end of
-    /// the text.
+    /// the text. `end` is the position of the end of the section.
     ///
-    /// Closes the open language block. Stores the text of the section as
-    /// the preamble or as the note of the current entry. Adds the current
-    /// entry to the glossary.
-    fn finish_section(&mut self) -> Result<(), LineError> {
-        self.close_block()?;
-        let text = self.text.join("\n").trim().to_string();
-        self.text.clear();
+    /// Stores the text of the section as the preamble or as the note of
+    /// the current entry. Adds the current entry to the glossary.
+    fn finish_section(&mut self, end: usize) -> Result<(), PositionError> {
+        let end = if self.tags.is_empty() {
+            end
+        } else {
+            self.first_header
+        };
+        let text = match self.text_start.take() {
+            Some(start) => {
+                // The text starts at the start of the line of its first
+                // block, thus this line keeps its indent.
+                let start = self.text[..start]
+                    .rfind('\n')
+                    .map_or(0, |line_break| line_break + 1);
+                // The end can be before the start: a setext heading below a
+                // table has a position before the table, and a block
+                // header above a table also. Then the section has no text.
+                let section = self.text.get(start..end).unwrap_or_default();
+                let lines: Vec<&str> = section.lines().collect();
+                trim_text(&lines.join("\n")).to_string()
+            }
+            None => String::new(),
+        };
         self.tags.clear();
         let Some((heading, mut entry)) = self.entry.take() else {
             self.glossary.preamble = text;
@@ -631,24 +833,59 @@ impl<'a> Parser<'a> {
     }
 }
 
-/// Returns the source forms of the entry heading on line `number`.
+/// Returns the instruction text of a description of a definition list.
 ///
-/// `text` is the heading line after the leading `#`. The function splits it
-/// at ` | ` and removes the whitespace around each form. A heading with no
+/// `source` is the source text of the description. It starts with the `:`
+/// of the marker. The function removes the marker from the first line and
+/// the indent of the description content from each other line. It removes
+/// only spaces, thus a tab stays in the text. It removes the empty lines at
+/// the start of the text and the whitespace at its end.
+fn description_text(source: &str) -> String {
+    let spaces = |line: &str| line.len() - line.trim_start_matches(' ').len();
+    // The definition list parser gives a marker with 8 or more spaces after
+    // the colon a content indent of 6 columns.
+    let indent = match spaces(&source[1..]) {
+        width if width >= 8 => 6,
+        width => width + 1,
+    };
+    let source = source.replacen(':', " ", 1);
+    let lines: Vec<&str> = source
+        .lines()
+        .map(|line| &line[spaces(line).min(indent)..])
+        .collect();
+    trim_text(&lines.join("\n")).to_string()
+}
+
+/// Returns `text` without the empty lines at its start and without the
+/// whitespace at its end. A line with only whitespace is an empty line. The
+/// first line that stays keeps its indent.
+fn trim_text(text: &str) -> &str {
+    let text = text.trim_end();
+    let indent = text.len() - text.trim_start().len();
+    let start = text[..indent]
+        .rfind('\n')
+        .map_or(0, |line_break| line_break + 1);
+    &text[start..]
+}
+
+/// Returns the source forms of the entry heading at `position`.
+///
+/// `text` is the source text of the heading. The function splits it at
+/// ` | ` and removes the whitespace around each form. A heading with no
 /// text, an empty form, and a form that starts or ends with `|` are errors.
-fn source_forms(number: usize, text: &str) -> Result<Vec<String>, LineError> {
+fn source_forms(position: usize, text: &str) -> Result<Vec<String>, PositionError> {
     let forms: Vec<String> = text
         .split(" | ")
         .map(|form| form.trim().to_string())
         .collect();
     if forms == [""] {
-        return Err((number, "empty source term".to_string()));
+        return Err((position, "empty source term".to_string()));
     }
     if forms
         .iter()
         .any(|form| form.is_empty() || form.starts_with('|') || form.ends_with('|'))
     {
-        return Err((number, "empty form".to_string()));
+        return Err((position, "empty form".to_string()));
     }
     Ok(forms)
 }
@@ -664,12 +901,12 @@ mod tests {
 
     /// Returns the glossary of `text`.
     fn read(text: &str) -> Glossary {
-        parse(Path::new("glossary.txt"), text).unwrap()
+        parse(Path::new("glossary.md"), text).unwrap()
     }
 
     /// Returns the message of the error that `text` gives.
     fn error(text: &str) -> String {
-        parse(Path::new("glossary.txt"), text)
+        parse(Path::new("glossary.md"), text)
             .unwrap_err()
             .to_string()
     }
@@ -708,24 +945,26 @@ mod tests {
         let text = "Use formal address (вы). Keep product names in English.\n\
                     \n\
                     :ru-RU\n\
-                    \x20 Use the quotation marks « ».\n\
+                    :   Use the quotation marks « ».\n\
                     \n\
                     # include directive | include directives\n\
                     \n\
                     The `:::include` block that inserts another file.\n\
                     \n\
                     :ru-RU\n\
-                    \x20 директива включения\n\
-                    \x20 директивы включения\n\
-                    \x20 директиву включения\n\
-                    \x20 !инклюд\n\
+                    \n\
+                    \x20   директива включения\n\
+                    \x20   директивы включения\n\
+                    \x20   директиву включения\n\
+                    \x20   !инклюд\n\
                     \n\
                     # Docbake\n\
                     \n\
                     The product name.\n\
                     \n\
                     :*\n\
-                    \x20 Docbake\n";
+                    \n\
+                    \x20   Docbake\n";
 
         let got = read(text);
 
@@ -773,7 +1012,7 @@ mod tests {
 
     #[test]
     fn byte_order_mark_at_the_start_is_ignored() {
-        let got = read("\u{feff}# term\n\nNote.\n\n:ru\n  x\n");
+        let got = read("\u{feff}# term\n\nNote.\n\n:ru\n\n    x\n");
 
         let mut expected = entry(&["term"], vec![block("ru", "x")]);
         expected.note = "Note.".to_string();
@@ -781,8 +1020,18 @@ mod tests {
     }
 
     #[test]
+    fn line_number_after_a_byte_order_mark_is_the_file_line() {
+        let message = error("\u{feff}# t\n:ru\n\n    a\n\n## u\n");
+
+        assert_eq!(
+            message,
+            "glossary.md:6: entry heading must have level 1, found level 2"
+        );
+    }
+
+    #[test]
     fn preamble_and_note_are_optional() {
-        let got = read("# term\n:ru\n  термин\n");
+        let got = read("# term\n:ru\n\n    термин\n");
 
         assert_eq!(
             got,
@@ -792,59 +1041,349 @@ mod tests {
 
     #[test]
     fn note_keeps_its_paragraphs() {
-        let got = read("# term\n\nFirst paragraph.\n\nSecond paragraph.\n\n:ru\n  термин\n");
+        let got = read("# term\n\nFirst paragraph.\n\nSecond paragraph.\n\n:ru\n\n    термин\n");
 
         assert_eq!(got.entries[0].note, "First paragraph.\n\nSecond paragraph.");
     }
 
     #[test]
     fn preamble_keeps_its_paragraphs() {
-        let got = read("First paragraph.\n\nSecond paragraph.\n\n# term\n:ru\n  термин\n");
+        let got = read("First paragraph.\n\nSecond paragraph.\n\n# term\n:ru\n\n    термин\n");
 
         assert_eq!(got.preamble, "First paragraph.\n\nSecond paragraph.");
     }
 
     #[test]
-    fn hash_without_a_space_after_it_is_text() {
-        for line in ["#term", "#\tterm"] {
-            let got = read(&format!("{line}\n\n# t\n\n{line}\n\n:ru\n  a\n"));
+    fn note_keeps_its_markdown_markup() {
+        let got = read(
+            "# t\n\nUse *this* form:\n\n- one\n- two\n\n> quote\n\n[ref]: http://example.com\n\n\
+             :ru\n\n    a\n",
+        );
 
-            let mut expected = entry(&["t"], vec![block("ru", "a")]);
-            expected.note = line.to_string();
+        assert_eq!(
+            got.entries[0].note,
+            "Use *this* form:\n\n- one\n- two\n\n> quote\n\n[ref]: http://example.com"
+        );
+    }
+
+    #[test]
+    fn rule_line_with_a_line_of_spaces_below_it_is_note_text() {
+        let got = read("# t\n\nNote.\n\n---\n   \n\n:ru\n\n    a\n");
+
+        let mut expected = entry(&["t"], vec![block("ru", "a")]);
+        expected.note = "Note.\n\n---".to_string();
+        assert_eq!(got, entries(vec![expected]));
+    }
+
+    #[test]
+    fn indented_code_block_in_the_note_is_note_text() {
+        let got = read("# t\n\nNote.\n\n    code\n\n:ru\n\n    a\n");
+
+        let mut expected = entry(&["t"], vec![block("ru", "a")]);
+        expected.note = "Note.\n\n    code".to_string();
+        assert_eq!(got, entries(vec![expected]));
+    }
+
+    #[test]
+    fn note_that_starts_with_an_indented_code_block_keeps_the_indent() {
+        let got = read("# t\n\n    code1\n    code2\n\nNote\n\n:ru\n\n    a\n");
+
+        let mut expected = entry(&["t"], vec![block("ru", "a")]);
+        expected.note = "    code1\n    code2\n\nNote".to_string();
+        assert_eq!(got, entries(vec![expected]));
+    }
+
+    #[test]
+    fn preamble_keeps_the_indent_of_its_first_line() {
+        let got = read("  Text.\nMore.\n\n# t\n:ru\n\n    a\n");
+
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "  Text.\nMore.".to_string(),
+                preamble_blocks: Vec::new(),
+                entries: vec![entry(&["t"], vec![block("ru", "a")])],
+            }
+        );
+    }
+
+    #[test]
+    fn definition_list_with_no_block_header_is_text() {
+        let got = read("Term\n:   Text.\n\n# t\n\nOther\n:   More.\n\n:ru\n\n    a\n");
+
+        let mut expected = entry(&["t"], vec![block("ru", "a")]);
+        expected.note = "Other\n:   More.".to_string();
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "Term\n:   Text.".to_string(),
+                preamble_blocks: Vec::new(),
+                entries: vec![expected],
+            }
+        );
+    }
+
+    #[test]
+    fn definition_list_with_no_term_is_text() {
+        for text in [
+            "a | b\n--|--\n:   text\n",
+            "| a | b |\n|---|---|\n| 1 | 2 |\n:   text\n",
+            "| a | b |\n|---|---|\n:ru\n:   text\n",
+        ] {
+            let got = read(text);
+
             assert_eq!(
                 got,
                 Glossary {
-                    preamble: line.to_string(),
+                    preamble: text.trim_end().to_string(),
                     preamble_blocks: Vec::new(),
-                    entries: vec![expected],
+                    entries: Vec::new(),
                 },
-                "{line:?}"
+                "{text:?}"
+            );
+        }
+
+        let got = read("# t\n\n| a |\n|---|\n: x\n\n:ru\n\n    a\n");
+
+        let mut expected = entry(&["t"], vec![block("ru", "a")]);
+        expected.note = "| a |\n|---|\n: x".to_string();
+        assert_eq!(got, entries(vec![expected]));
+    }
+
+    #[test]
+    fn description_with_no_term_before_a_block_header_is_preamble_text() {
+        let got = read("| a |\n|---|\n: x\n\n:ru\n: y\n");
+
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "| a |\n|---|\n: x".to_string(),
+                preamble_blocks: vec![Instructions {
+                    tag: "ru".to_string(),
+                    text: "y".to_string(),
+                }],
+                entries: Vec::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn block_header_in_a_container_is_text() {
+        let got = read("# t\n\n> :ru\n\n- :de\n\n:ru\n\n    a\n");
+
+        let mut expected = entry(&["t"], vec![block("ru", "a")]);
+        expected.note = "> :ru\n\n- :de".to_string();
+        assert_eq!(got, entries(vec![expected]));
+    }
+
+    #[test]
+    fn heading_in_a_container_is_text() {
+        for note in ["> # q", "- # l", "::: note\n# d\n\n:ru\n:::"] {
+            let got = read(&format!("# t\n\n{note}\n\n:ru\n\n    a\n"));
+
+            let mut expected = entry(&["t"], vec![block("ru", "a")]);
+            expected.note = note.to_string();
+            assert_eq!(got, entries(vec![expected]), "{note:?}");
+        }
+    }
+
+    #[test]
+    fn footnote_definition_is_text() {
+        let got = read("# t\n\n[^1]: Footnote.\n\nNote[^1].\n\n:ru\n\n    a\n");
+
+        let mut expected = entry(&["t"], vec![block("ru", "a")]);
+        expected.note = "[^1]: Footnote.\n\nNote[^1].".to_string();
+        assert_eq!(got, entries(vec![expected]));
+    }
+
+    #[test]
+    fn line_with_seven_hashes_is_text() {
+        let got = read("####### seven\n\n# t\n\n####### seven\n\n:ru\n\n    a\n");
+
+        let mut expected = entry(&["t"], vec![block("ru", "a")]);
+        expected.note = "####### seven".to_string();
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "####### seven".to_string(),
+                preamble_blocks: Vec::new(),
+                entries: vec![expected],
+            }
+        );
+    }
+
+    #[test]
+    fn hash_without_a_space_after_it_is_text() {
+        let got = read("#term\n\n# t\n\n#term\n\n:ru\n\n    a\n");
+
+        let mut expected = entry(&["t"], vec![block("ru", "a")]);
+        expected.note = "#term".to_string();
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "#term".to_string(),
+                preamble_blocks: Vec::new(),
+                entries: vec![expected],
+            }
+        );
+    }
+
+    #[test]
+    fn hash_with_a_tab_after_it_starts_an_entry() {
+        let got = read("#\tterm\n:ru\n\n    a\n");
+
+        assert_eq!(got, entries(vec![entry(&["term"], vec![block("ru", "a")])]));
+    }
+
+    #[test]
+    fn heading_and_block_header_with_an_indent_of_up_to_three_spaces_are_read() {
+        for indent in [" ", "  ", "   "] {
+            let got = read(&format!("{indent}# t\n\n{indent}:ru\n\n    a\n"));
+
+            assert_eq!(
+                got,
+                entries(vec![entry(&["t"], vec![block("ru", "a")])]),
+                "{indent:?}"
             );
         }
     }
 
     #[test]
-    fn heading_and_block_header_with_an_indent_are_text() {
-        for line in [" # t", " :ru"] {
-            let got = read(&format!("Text.\n{line}\n\n# u\n:ru\n  a\n"));
+    fn heading_with_an_indent_of_four_spaces_is_text() {
+        let got = read("Text.\n\n    # t\n\n# u\n:ru\n\n    a\n");
 
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "Text.\n\n    # t".to_string(),
+                preamble_blocks: Vec::new(),
+                entries: vec![entry(&["u"], vec![block("ru", "a")])],
+            }
+        );
+    }
+
+    #[test]
+    fn setext_heading_of_level_1_starts_an_entry() {
+        let one_line = read("term a | term b\n===\n\n:ru\n\n    a\n");
+        let two_lines = read("line one\nline two\n===\n\n:ru\n\n    a\n");
+
+        assert_eq!(
+            one_line,
+            entries(vec![entry(&["term a", "term b"], vec![block("ru", "a")])])
+        );
+        assert_eq!(
+            two_lines,
+            entries(vec![entry(&["line one line two"], vec![block("ru", "a")])])
+        );
+    }
+
+    #[test]
+    fn setext_heading_of_level_2_is_an_error() {
+        let message = error("# t\n:ru\n\n    a\n\nText line\n---\n");
+
+        assert_eq!(
+            message,
+            "glossary.md:6: entry heading must have level 1, found level 2"
+        );
+    }
+
+    #[test]
+    fn table_in_the_lines_of_a_setext_heading_is_not_in_the_text() {
+        let got = read("Text\na | b\n--|--\n===\n\n:ru\n\n    x\n");
+
+        assert_eq!(got, entries(vec![entry(&["Text"], vec![block("ru", "x")])]));
+        for text in [
+            "Text\na | b\n--|--\n===\n",
+            "# t\n\nNote\na | b\n--|--\n===\n\n:ru\n\n    a\n",
+        ] {
             assert_eq!(
-                got,
-                Glossary {
-                    preamble: format!("Text.\n{line}"),
-                    preamble_blocks: Vec::new(),
-                    entries: vec![entry(&["u"], vec![block("ru", "a")])],
-                },
-                "{line:?}"
+                error(text),
+                "glossary.md:1: entry has no language block",
+                "{text:?}"
             );
         }
+    }
+
+    #[test]
+    fn table_between_a_block_header_and_its_description_is_not_in_the_text() {
+        let got = read(":ru\na | b\n--|--\n:   text\n");
+
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: String::new(),
+                preamble_blocks: vec![Instructions {
+                    tag: "ru".to_string(),
+                    text: "text".to_string(),
+                }],
+                entries: Vec::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn heading_line_in_a_code_fence_is_note_text() {
+        let text = "Text.\n\n# term\n\n```sh\n# comment\n```\n\n:ru\n\n    термин\n";
+
+        let got = read(text);
+
+        let mut expected = entry(&["term"], vec![block("ru", "термин")]);
+        expected.note = "```sh\n# comment\n```".to_string();
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "Text.".to_string(),
+                preamble_blocks: Vec::new(),
+                entries: vec![expected],
+            }
+        );
+    }
+
+    #[test]
+    fn front_matter_at_the_start_is_not_preamble_text() {
+        let got = read("---\ntitle: T\n---\n\nText.\n\n# t\n:ru\n\n    a\n");
+        let message = error("---\ntitle: T\n---\n\n## t\n");
+
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "Text.".to_string(),
+                preamble_blocks: Vec::new(),
+                entries: vec![entry(&["t"], vec![block("ru", "a")])],
+            }
+        );
+        assert_eq!(
+            message,
+            "glossary.md:5: entry heading must have level 1, found level 2"
+        );
+    }
+
+    #[test]
+    fn front_matter_with_no_closing_line_is_an_error() {
+        for text in ["---\n# t\n:ru\n\n    a\n", "----\n# t\n:ru\n\n    a\n"] {
+            assert_eq!(
+                error(text),
+                "glossary.md: invalid YAML front matter: YAML metadata must be a mapping",
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn front_matter_that_is_not_a_mapping_is_an_error() {
+        let message = error("---\n- a\n---\n# t\n:ru\n\n    a\n");
+
+        assert_eq!(
+            message,
+            "glossary.md: invalid YAML front matter: YAML metadata must be a mapping"
+        );
     }
 
     #[test]
     fn entries_with_the_same_source_term_are_kept() {
         let got = read(
-            "# key\n\nA part of a keyboard.\n\n:ru\n  клавиша\n\n\
-             # key\n\nA name in a mapping.\n\n:ru\n  ключ\n",
+            "# key\n\nA part of a keyboard.\n\n:ru\n\n    клавиша\n\n\
+             # key\n\nA name in a mapping.\n\n:ru\n\n    ключ\n",
         );
 
         let mut first = entry(&["key"], vec![block("ru", "клавиша")]);
@@ -856,7 +1395,7 @@ mod tests {
 
     #[test]
     fn same_tag_in_two_entries_is_valid() {
-        let got = read("# table\n:ru-RU\n  таблица\n\n# list\n:ru-ru\n  список\n");
+        let got = read("# table\n:ru-RU\n\n    таблица\n\n# list\n:ru-ru\n\n    список\n");
 
         assert_eq!(
             got,
@@ -868,9 +1407,9 @@ mod tests {
     }
 
     #[test]
-    fn block_ends_at_a_blank_line_and_at_a_line_with_no_indent() {
-        let blocks = read("# t\n:ru\n  a\n:de\n  b\n\n:*\n  c\n");
-        let heading = read("# t\n:ru\n  a\n# u\n:de\n  b\n");
+    fn block_ends_at_a_line_with_no_indent() {
+        let blocks = read("# t\n:ru\n\n    a\n:de\n\n    b\n\n:*\n\n    c\n");
+        let heading = read("# t\n:ru\n\n    a\n# u\n:de\n\n    b\n");
 
         assert_eq!(
             blocks,
@@ -889,8 +1428,8 @@ mod tests {
     }
 
     #[test]
-    fn line_with_only_whitespace_closes_a_block() {
-        let got = read("# t\n:ru\n  a\n   \n:de\n  b\n");
+    fn blank_lines_after_a_code_block_are_not_in_the_block() {
+        let got = read("# t\n:ru\n\n    a\n    \n\n\n:de\n\n    b\n\n    \n");
 
         assert_eq!(
             got,
@@ -902,15 +1441,30 @@ mod tests {
     }
 
     #[test]
+    fn code_block_line_with_a_tab_indent_is_a_block_line() {
+        let got = read("# t\n:ru\n\n\ta\n\tb\n");
+
+        assert_eq!(
+            got.entries[0].blocks,
+            [Translations {
+                tag: "ru".to_string(),
+                preferred: "a".to_string(),
+                allowed: vec!["b".to_string()],
+                forbidden: Vec::new(),
+            }]
+        );
+    }
+
+    #[test]
     fn last_block_without_a_final_newline_is_kept() {
-        let got = read("# t\n:ru\n  a");
+        let got = read("# t\n:ru\n\n    a");
 
         assert_eq!(got, entries(vec![entry(&["t"], vec![block("ru", "a")])]));
     }
 
     #[test]
     fn whitespace_at_the_end_of_a_line_and_around_a_forbidden_form_is_removed() {
-        let got = read("# t\n:ru \t\n  a \t\n  b \t\n  ! x  \n");
+        let got = read("# t\n:ru \t\n\n    a \t\n    b \t\n    ! x  \n");
 
         assert_eq!(
             got,
@@ -928,26 +1482,65 @@ mod tests {
 
     #[test]
     fn second_exclamation_mark_stays_in_the_forbidden_form() {
-        let got = read("# t\n:ru\n  a\n  !!x\n");
+        let got = read("# t\n:ru\n\n    a\n    !!x\n");
 
         assert_eq!(got.entries[0].blocks[0].forbidden, ["!x"]);
     }
 
     #[test]
     fn crlf_line_endings_are_read() {
-        let text = "Text.\r\n\r\n:ru\r\n  One.\r\n  Two.\r\n\r\n\
-                    # a | b\r\n\r\nNote.\r\n\r\nMore.\r\n\r\n:ru\r\n  x\r\n  y\r\n  !z\r\n";
+        let text = "Text.\r\n\r\n:ru\r\n:   One.\r\n    Two.\r\n\r\n        code\r\n\r\n\
+                    # a | b\r\n\r\nNote.\r\n\r\nMore.\r\n\r\n:ru\r\n\r\n    x\r\n    y\r\n    !z\r\n";
 
         let got = read(text);
 
         assert_eq!(got, read(&text.replace("\r\n", "\n")));
+        assert_eq!(got.preamble_blocks[0].text, "One.\nTwo.\n\n    code");
+        assert_eq!(got.entries[0].note, "Note.\n\nMore.");
     }
 
     #[test]
-    fn closing_hash_stays_in_the_source_term() {
-        let got = read("# C#\n:ru\n  Си шарп\n");
+    fn hash_at_the_end_of_a_word_stays_in_the_source_term() {
+        let got = read("# C#\n:ru\n\n    Си шарп\n");
 
         assert_eq!(got.entries[0].source_forms, ["C#"]);
+    }
+
+    #[test]
+    fn closing_hash_sequence_is_not_in_the_source_term() {
+        for (heading, expected) in [
+            ("# C# #", vec!["C#"]),
+            ("# term ##", vec!["term"]),
+            ("# a | b #", vec!["a", "b"]),
+            ("# term \\#", vec!["term \\#"]),
+        ] {
+            let got = read(&format!("{heading}\n:ru\n\n    x\n"));
+
+            assert_eq!(got.entries[0].source_forms, expected, "{heading:?}");
+        }
+    }
+
+    #[test]
+    fn attribute_block_at_the_end_of_a_heading_is_not_in_the_source_term() {
+        for (heading, expected) in [
+            ("# term {#id}", vec!["term"]),
+            ("# a | b {.class key=value}", vec!["a", "b"]),
+            ("# term ## {#id}", vec!["term"]),
+            ("# term {#id} ##", vec!["term {#id}"]),
+            ("# a {b} c", vec!["a {b} c"]),
+            ("# term {not closed", vec!["term {not closed"]),
+        ] {
+            let got = read(&format!("{heading}\n:ru\n\n    x\n"));
+
+            assert_eq!(got.entries[0].source_forms, expected, "{heading:?}");
+        }
+    }
+
+    #[test]
+    fn markdown_markup_stays_in_the_source_term() {
+        let got = read("# *a* \\| `b` &amp; c\n:ru\n\n    x\n");
+
+        assert_eq!(got.entries[0].source_forms, ["*a* \\| `b` &amp; c"]);
     }
 
     #[test]
@@ -959,7 +1552,7 @@ mod tests {
             ("#   a  |  b  ", vec!["a", "b"]),
             ("# a\t|\tb", vec!["a\t|\tb"]),
         ] {
-            let got = read(&format!("{heading}\n:ru\n  x\n"));
+            let got = read(&format!("{heading}\n:ru\n\n    x\n"));
 
             assert_eq!(got.entries[0].source_forms, expected, "{heading:?}");
         }
@@ -967,7 +1560,7 @@ mod tests {
 
     #[test]
     fn preamble_block_can_start_with_an_exclamation_mark() {
-        let got = read(":ru\n  !Важно: пишите «вы».\n  Second line.\n");
+        let got = read(":ru\n:   !Важно: пишите «вы».\n    Second line.\n");
 
         assert_eq!(
             got,
@@ -984,7 +1577,7 @@ mod tests {
 
     #[test]
     fn preamble_blocks_keep_the_file_order() {
-        let got = read(":ru\n  Use formal address.\n\n:*\n  Keep product names.\n");
+        let got = read(":ru\n:   Use formal address.\n\n:*\n:   Keep product names.\n");
 
         assert_eq!(
             got,
@@ -1006,13 +1599,115 @@ mod tests {
     }
 
     #[test]
+    fn preamble_block_keeps_its_paragraphs_and_its_code_block() {
+        let text = "Use formal address.\n\
+                    \n\
+                    :ru-RU\n\
+                    :   Use the quotation marks « » and the dash « — ». Write each heading\n\
+                    \x20   as a noun phrase.\n\
+                    \n\
+                    \x20       «Публикация документа»\n\
+                    \x20         «Формат вывода»\n\
+                    \n\
+                    \x20   Use «хост» for a computer.\n\
+                    \n\
+                    :es-ES\n\
+                    :   Use the Spanish of Spain.\n\
+                    \n\
+                    # t\n\
+                    :ru\n\
+                    \n\
+                    \x20   a\n";
+
+        let got = read(text);
+
+        assert_eq!(got.preamble, "Use formal address.");
+        assert_eq!(
+            got.preamble_blocks,
+            [
+                Instructions {
+                    tag: "ru-RU".to_string(),
+                    text: "Use the quotation marks « » and the dash « — ». Write each heading\n\
+                           as a noun phrase.\n\
+                           \n\
+                           \x20   «Публикация документа»\n\
+                           \x20     «Формат вывода»\n\
+                           \n\
+                           Use «хост» for a computer."
+                        .to_string(),
+                },
+                Instructions {
+                    tag: "es-ES".to_string(),
+                    text: "Use the Spanish of Spain.".to_string(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn preamble_block_text_has_no_content_indent_of_the_description() {
+        for (text, expected) in [
+            (":ru\n: One.\n  Two.\n\n  Three.\n", "One.\nTwo.\n\nThree."),
+            (":ru\n:  One.\n   Two.\n", "One.\nTwo."),
+            (":ru\n:   One.\nTwo.\n", "One.\nTwo."),
+            (":ru\n:   One.\n      Two.\n", "One.\n  Two."),
+            (":ru\n\n:   One.\n", "One."),
+        ] {
+            let got = read(text);
+
+            assert_eq!(got.preamble_blocks[0].text, expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn empty_lines_at_the_start_of_a_preamble_block_are_not_in_the_text() {
+        for text in [":ru\n:   \n    text\n", ":ru\n:   \n \t\n\n    text\n"] {
+            let got = read(text);
+
+            assert_eq!(got.preamble_blocks[0].text, "text", "{text:?}");
+        }
+    }
+
+    #[test]
+    fn marker_with_eight_or_more_spaces_gives_a_content_indent_of_six() {
+        for (text, expected) in [
+            (":ru\n:       One.\n        Two.\n", "One.\nTwo."),
+            (":ru\n:        One.\n      Two.\n", "   One.\nTwo."),
+            (":ru\n:          One.\n      Two.\n", "     One.\nTwo."),
+        ] {
+            let got = read(text);
+
+            assert_eq!(got.preamble_blocks[0].text, expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn tab_in_the_indent_of_a_preamble_block_stays_in_the_text() {
+        for (text, expected) in [
+            (":ru\n:\tOne.\n\tTwo.\n", "\tOne.\n\tTwo."),
+            (":ru\n:   One.\n\tTwo.\n", "One.\n\tTwo."),
+            (":ru\n:   One.\n  \tTwo.\n", "One.\n\tTwo."),
+        ] {
+            let got = read(text);
+
+            assert_eq!(got.preamble_blocks[0].text, expected, "{text:?}");
+        }
+    }
+
+    #[test]
     fn entry_is_do_not_translate_only_when_the_all_languages_block_has_a_source_form() {
         for (text, expected) in [
-            ("# Docbake | Docbakes\n:*\n  docbake\n  Docbakes\n", true),
-            ("# Docbake\n:*\n  The Docbake tool\n", false),
-            ("# Docbake\n:ru\n  Docbake\n", false),
-            ("# Docbake\n:*\n  The Docbake tool\n  !Docbake\n", false),
-            ("# X\n:*\n  x\n", false),
+            (
+                "# Docbake | Docbakes\n:*\n\n    docbake\n    Docbakes\n",
+                true,
+            ),
+            ("# Docbake\n:*\n\n    The Docbake tool\n", false),
+            ("# Docbake\n:ru\n\n    Docbake\n", false),
+            (
+                "# Docbake\n:*\n\n    The Docbake tool\n    !Docbake\n",
+                false,
+            ),
+            ("# X\n:*\n\n    x\n", false),
         ] {
             let got = read(text);
 
@@ -1024,16 +1719,16 @@ mod tests {
     fn heading_of_another_level_is_an_error() {
         for (text, expected) in [
             (
-                "## term\n:ru\n  термин\n",
-                "glossary.txt:1: entry heading must have level 1, found level 2",
+                "## term\n:ru\n\n    термин\n",
+                "glossary.md:1: entry heading must have level 1, found level 2",
             ),
             (
-                "# term\n:ru\n  термин\n\n### term\n",
-                "glossary.txt:5: entry heading must have level 1, found level 3",
+                "# term\n:ru\n\n    термин\n\n### term\n",
+                "glossary.md:6: entry heading must have level 1, found level 3",
             ),
             (
-                "# t\n:ru\n  a\n## u\n",
-                "glossary.txt:4: entry heading must have level 1, found level 2",
+                "# t\n:ru\n\n    a\n## u\n",
+                "glossary.md:5: entry heading must have level 1, found level 2",
             ),
         ] {
             assert_eq!(error(text), expected, "{text:?}");
@@ -1043,11 +1738,11 @@ mod tests {
     #[test]
     fn invalid_language_tag_is_an_error() {
         for header in [":ru_RU", ":", ":ru-RU text", ":**", ": ru"] {
-            let message = error(&format!("# t\n{header}\n  a\n"));
+            let message = error(&format!("# t\n{header}\n\n    a\n"));
 
             assert_eq!(
                 message,
-                format!("glossary.txt:2: invalid language tag '{}'", &header[1..]),
+                format!("glossary.md:2: invalid language tag '{}'", &header[1..]),
                 "{header:?}"
             );
         }
@@ -1055,23 +1750,34 @@ mod tests {
 
     #[test]
     fn invalid_language_tag_in_the_preamble_is_an_error() {
-        let message = error("Text.\n\n:ru_RU\n  a\n");
+        let message = error("Text.\n\n:ru_RU\n:   a\n");
 
-        assert_eq!(message, "glossary.txt:3: invalid language tag 'ru_RU'");
+        assert_eq!(message, "glossary.md:3: invalid language tag 'ru_RU'");
     }
 
     #[test]
     fn language_block_without_lines_is_an_error() {
         for (text, line) in [
             ("# t\n:ru", 2),
-            ("# t\n:ru\n\n:de\n  a\n", 2),
-            ("# t\n:ru\n  \n", 2),
-            ("# t\n:ru\n# next\n:ru\n  a\n", 2),
-            ("Text.\n\n:ru\n\n# t\n:ru\n  a\n", 3),
+            ("# t\n:ru\n\n:de\n\n    a\n", 2),
+            ("# t\n:ru\n# next\n:ru\n\n    a\n", 2),
+            ("# t\n\n:ru\n\nText.\n", 3),
+            ("Text.\n\n:ru\n:   \n\n# t\n:ru\n\n    a\n", 3),
         ] {
             assert_eq!(
                 error(text),
-                format!("glossary.txt:{line}: language block 'ru' has no lines"),
+                format!("glossary.md:{line}: language block 'ru' has no lines"),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn fenced_code_block_after_a_block_header_is_an_error() {
+        for text in ["# t\n\n:ru\n\n```\na\n```\n", "# t\n\n:ru\n\n~~~\na\n~~~\n"] {
+            assert_eq!(
+                error(text),
+                "glossary.md:5: language block 'ru' must be an indented code block",
                 "{text:?}"
             );
         }
@@ -1079,11 +1785,11 @@ mod tests {
 
     #[test]
     fn first_line_that_is_forbidden_is_an_error() {
-        let message = error("# t\n:ru\n  !плохо\n");
+        let message = error("# t\n:ru\n\n    !плохо\n");
 
         assert_eq!(
             message,
-            "glossary.txt:3: the first line of language block 'ru' is a forbidden form"
+            "glossary.md:4: the first line of language block 'ru' is a forbidden form"
         );
     }
 
@@ -1091,20 +1797,20 @@ mod tests {
     fn two_blocks_with_the_same_tag_are_an_error() {
         for (text, expected) in [
             (
-                "# t\n:ru\n  a\n:ru\n  b\n",
-                "glossary.txt:4: duplicate language block 'ru'",
+                "# t\n:ru\n\n    a\n:ru\n\n    b\n",
+                "glossary.md:5: duplicate language block 'ru'",
             ),
             (
-                "# t\n:ru-RU\n  a\n\n:ru-ru\n  b\n",
-                "glossary.txt:5: duplicate language block 'ru-ru'",
+                "# t\n:ru-RU\n\n    a\n\n:ru-ru\n\n    b\n",
+                "glossary.md:6: duplicate language block 'ru-ru'",
             ),
             (
-                ":ru\n  a\n:ru\n  b\n",
-                "glossary.txt:3: duplicate language block 'ru'",
+                ":ru\n:   a\n\n:ru\n:   b\n",
+                "glossary.md:4: duplicate language block 'ru'",
             ),
             (
-                "# t\n:*\n  a\n:*\n  b\n",
-                "glossary.txt:4: duplicate language block '*'",
+                "# t\n:*\n\n    a\n:*\n\n    b\n",
+                "glossary.md:5: duplicate language block '*'",
             ),
         ] {
             assert_eq!(error(text), expected, "{text:?}");
@@ -1112,13 +1818,152 @@ mod tests {
     }
 
     #[test]
-    fn indent_other_than_two_spaces_is_an_error() {
-        for indent in [" ", "   ", "    ", "\t", "  \t"] {
-            let message = error(&format!("# t\n:ru\n  a\n{indent}b\n"));
-
+    fn code_block_line_with_more_indent_is_an_error() {
+        for (text, line) in [
+            ("# t\n:ru\n\n    a\n     b\n", 5),
+            ("# t\n:ru\n\n    a\n      b\n", 5),
+            ("# t\n:ru\n\n    a\n    \tb\n", 5),
+            ("# t\n:ru\n\n    a\n\t b\n", 5),
+            ("# t\n:ru\n\n    a\n\t\tb\n", 5),
+            ("# t\n:ru\n\n     a\n", 4),
+        ] {
             assert_eq!(
-                message, "glossary.txt:4: the indent of a language block line must be two spaces",
-                "{indent:?}"
+                error(text),
+                format!(
+                    "glossary.md:{line}: the indent of a language block line must be four spaces"
+                ),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn blank_line_in_a_code_block_is_an_error() {
+        for text in [
+            "# t\n\n:ru\n\n    a\n\n    b\n",
+            "# t\n\n:ru\n\n    a\n    \n    b\n",
+            "# t\n\n:ru\n\n    a\n \t\n    b\n",
+        ] {
+            assert_eq!(
+                error(text),
+                "glossary.md:6: language block 'ru' has a blank line",
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn block_header_in_a_paragraph_of_more_than_one_line_is_an_error() {
+        for (text, line) in [
+            ("# t\n\nNote line\n:ru\n\n    a\n", 4),
+            ("# t\n\n:ru\n:de\n\n    a\n", 3),
+            ("# t\n\n:ru\n    a\n", 3),
+            ("# t\n\n:ru\n :   Text.\n", 3),
+            ("Text.\n:ru\n", 2),
+        ] {
+            assert_eq!(
+                error(text),
+                format!("glossary.md:{line}: a block header must be a paragraph of one line"),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn definition_list_with_block_headers_and_other_terms_is_an_error() {
+        for (text, line) in [
+            ("Text.\n:ru\n:   Use formal address.\n", 1),
+            (":ru\n:   Use formal address.\n\nOther\n:   Text.\n", 4),
+            ("Term\n:   Text.\n\n:ru\n:   Use formal address.\n", 1),
+        ] {
+            assert_eq!(
+                error(text),
+                format!("glossary.md:{line}: definition list has block headers and other terms"),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn block_header_with_no_description_of_its_own_is_an_error() {
+        let message = error("Text.\n\n:ru\n:de\n:   Use formal address.\n");
+
+        assert_eq!(
+            message,
+            "glossary.md:3: language block 'ru' has no description"
+        );
+    }
+
+    #[test]
+    fn block_header_with_two_descriptions_is_an_error() {
+        for (text, line) in [
+            (":ru\n:   One.\n:   Two.\n", 3),
+            (":ru\n:   One.\n\n:   Two.\n", 4),
+        ] {
+            assert_eq!(
+                error(text),
+                format!("glossary.md:{line}: language block 'ru' has more than one description"),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn paragraph_block_header_in_the_preamble_is_an_error() {
+        for (text, line) in [
+            ("Text.\n\n:ru\n\n    a\n", 3),
+            (":ru\n", 1),
+            ("Text.\n\n:ru\n\n# t\n:ru\n\n    a\n", 3),
+        ] {
+            assert_eq!(
+                error(text),
+                format!(
+                    "glossary.md:{line}: a language block of the preamble must be a definition \
+                     list item"
+                ),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn error_at_a_block_header_after_a_link_reference_definition_has_the_header_line() {
+        for (text, expected) in [
+            (
+                "[x]: y\n:ru\n",
+                "glossary.md:2: a language block of the preamble must be a definition list item",
+            ),
+            (
+                "Text.\n\n[x]: y\n:ru\n\n# t\n:ru\n\n    a\n",
+                "glossary.md:4: a language block of the preamble must be a definition list item",
+            ),
+            (
+                "# t\n\n[x]: y\n:ru\n\n",
+                "glossary.md:4: language block 'ru' has no lines",
+            ),
+            (
+                "# t\n\n[x]: y\n[z]: w\n:ru\n\nText\n",
+                "glossary.md:5: language block 'ru' has no lines",
+            ),
+        ] {
+            assert_eq!(error(text), expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn definition_list_block_header_in_an_entry_is_an_error() {
+        for (text, line) in [
+            ("# t\n\n:ru\n:   Text.\n", 3),
+            ("# t\n\n:ru\n\n    a\n\n:de\n:   Text.\n", 7),
+            ("# t\n\nTerm\n:   Text.\n\n:ru\n:   Text.\n", 6),
+        ] {
+            assert_eq!(
+                error(text),
+                format!(
+                    "glossary.md:{line}: a language block of an entry must be a paragraph and \
+                     an indented code block"
+                ),
+                "{text:?}"
             );
         }
     }
@@ -1126,14 +1971,21 @@ mod tests {
     #[test]
     fn text_after_a_language_block_is_an_error() {
         for (text, line) in [
-            ("# t\n:ru\n  a\ntext\n", 4),
-            ("# t\n:ru\n  a\n\n  b\n", 5),
-            ("# t\n:ru\n  a\n  \n  b\n", 5),
-            ("Text.\n\n:ru\n  a\n\nMore text.\n", 6),
+            ("# t\n:ru\n\n    a\ntext\n", 5),
+            ("# t\n:ru\n\n    a\n\ntext\n", 6),
+            ("# t\n:ru\n\n    a\n  b\n", 5),
+            ("# t\n:ru\n\n    a\n\n- item\n", 6),
+            ("# t\n:ru\n\n    a\n\n```\ncode\n```\n", 6),
+            ("# t\n:ru\n\n    a\n\nTerm\n:   Text.\n", 6),
+            ("# t\n:ru\n\n    a\n\n[ref]: http://example.com\n", 6),
+            ("# t\n:ru\n\n    a\n\n[^1]: Footnote.\n", 6),
+            ("Text.\n\n:ru\n:   a\n\nMore text.\n", 6),
+            (":ru\n:   a\n\n[ref]: http://example.com\n", 4),
+            (":ru\n:   a\n\n[^1]: Footnote.\n", 4),
         ] {
             assert_eq!(
                 error(text),
-                format!("glossary.txt:{line}: text after a language block"),
+                format!("glossary.md:{line}: text after a language block"),
                 "{text:?}"
             );
         }
@@ -1141,26 +1993,26 @@ mod tests {
 
     #[test]
     fn empty_source_term_is_an_error() {
-        for heading in ["#", "# "] {
-            let message = error(&format!("{heading}\n:ru\n  a\n"));
+        for heading in ["#", "# ", "# #", "# ##"] {
+            let message = error(&format!("{heading}\n:ru\n\n    a\n"));
 
-            assert_eq!(message, "glossary.txt:1: empty source term", "{heading:?}");
+            assert_eq!(message, "glossary.md:1: empty source term", "{heading:?}");
         }
     }
 
     #[test]
     fn empty_form_is_an_error() {
         for (text, line) in [
-            ("# a |  | b\n:ru\n  a\n", 1),
-            ("# a | \n:ru\n  a\n", 1),
-            ("# | \n:ru\n  a\n", 1),
-            ("# a | | b\n:ru\n  a\n", 1),
-            ("# a |\n:ru\n  a\n", 1),
-            ("# t\n:ru\n  a\n  !\n", 4),
+            ("# a |  | b\n:ru\n\n    a\n", 1),
+            ("# a | \n:ru\n\n    a\n", 1),
+            ("# | \n:ru\n\n    a\n", 1),
+            ("# a | | b\n:ru\n\n    a\n", 1),
+            ("# a |\n:ru\n\n    a\n", 1),
+            ("# t\n:ru\n\n    a\n    !\n", 5),
         ] {
             assert_eq!(
                 error(text),
-                format!("glossary.txt:{line}: empty form"),
+                format!("glossary.md:{line}: empty form"),
                 "{text:?}"
             );
         }
@@ -1168,22 +2020,16 @@ mod tests {
 
     #[test]
     fn entry_without_a_language_block_is_an_error() {
-        for text in ["# term\n\nNote.\n", "# term\n\nNote.\n\n# next\n:ru\n  a\n"] {
+        for text in [
+            "# term\n\nNote.\n",
+            "# term\n\nNote.\n\n# next\n:ru\n\n    a\n",
+        ] {
             assert_eq!(
                 error(text),
-                "glossary.txt:1: entry has no language block",
+                "glossary.md:1: entry has no language block",
                 "{text:?}"
             );
         }
-    }
-
-    #[test]
-    fn heading_line_in_a_code_fence_starts_an_entry() {
-        let text = "Text.\n\n# term\n\n```sh\n# comment\n```\n\n:ru\n  термин\n";
-
-        let message = error(text);
-
-        assert_eq!(message, "glossary.txt:3: entry has no language block");
     }
 
     /// Returns an entry with one block for each of `tags`, in this order.
@@ -1246,8 +2092,8 @@ mod tests {
 
     #[test]
     fn instructions_come_from_the_most_specific_preamble_block() {
-        let both = read(":*\n  Keep product names.\n\n:ru\n  Use formal address.\n");
-        let one = read(":ru\n  Use formal address.\n");
+        let both = read(":*\n:   Keep product names.\n\n:ru\n:   Use formal address.\n");
+        let one = read(":ru\n:   Use formal address.\n");
 
         let text = |glossary: &Glossary, lang: &str| {
             glossary.instructions(lang).map(|block| block.text.clone())
@@ -1406,9 +2252,10 @@ mod tests {
         let glossary = read(
             "# include directive | include directives\n\
              :ru\n\
-             \x20 директива включения\n\
-             \x20 директивы включения\n\
-             \x20 !инклюд\n",
+             \n\
+             \x20   директива включения\n\
+             \x20   директивы включения\n\
+             \x20   !инклюд\n",
         );
         let entry = &glossary.entries[0];
         let block = entry.translations("ru-RU").unwrap();
@@ -1845,9 +2692,9 @@ mod tests {
     #[test]
     fn terms_are_the_entries_with_a_source_form_in_the_text() {
         let glossary = read(
-            "# table | tables\n:de\n  Tabelle\n:ru\n  таблица\n\n\
-             # list\n:ru\n  список\n\n\
-             # include directive\n:ru\n  директива включения\n",
+            "# table | tables\n:de\n\n    Tabelle\n:ru\n\n    таблица\n\n\
+             # list\n:ru\n\n    список\n\n\
+             # include directive\n:ru\n\n    директива включения\n",
         );
 
         let got = glossary_terms(
@@ -1870,7 +2717,7 @@ mod tests {
     fn term_that_continues_on_the_next_line_is_found() {
         let got = terms(
             "the include\ndirective\n",
-            "# include directive\n:ru\n  директива включения\n",
+            "# include directive\n:ru\n\n    директива включения\n",
         );
 
         assert_eq!(got, ["директива включения"]);
@@ -1884,7 +2731,7 @@ mod tests {
             "See [the page](include.md) here.\n",
             "Go to <https://example.com/include> now.\n",
         ] {
-            let got = terms(text, "# include\n:ru\n  включение\n");
+            let got = terms(text, "# include\n:ru\n\n    включение\n");
 
             assert_eq!(got, Vec::<String>::new(), "{text:?}");
         }
@@ -1892,7 +2739,7 @@ mod tests {
 
     #[test]
     fn term_in_the_title_is_found_and_term_in_another_key_is_not() {
-        let glossary = "# include\n:ru\n  включение\n";
+        let glossary = "# include\n:ru\n\n    включение\n";
 
         let title = terms("---\ntitle: The include block\n---\nText.\n", glossary);
         let author = terms("---\nauthor: The include block\n---\nText.\n", glossary);
@@ -1905,7 +2752,7 @@ mod tests {
     fn entry_with_no_block_for_the_language_is_not_a_term() {
         let got = terms(
             "A table, a list, and a name.\n",
-            "# table\n:de\n  Tabelle\n\n# list\n:ru\n  список\n\n# name\n:*\n  Name\n",
+            "# table\n:de\n\n    Tabelle\n\n# list\n:ru\n\n    список\n\n# name\n:*\n\n    Name\n",
         );
 
         assert_eq!(got, ["список", "Name"]);
@@ -1914,7 +2761,10 @@ mod tests {
     #[test]
     fn term_does_not_match_across_inline_code_and_across_blocks() {
         for text in ["include `x` directive\n", "include\n\ndirective\n"] {
-            let got = terms(text, "# include directive\n:ru\n  директива включения\n");
+            let got = terms(
+                text,
+                "# include directive\n:ru\n\n    директива включения\n",
+            );
 
             assert_eq!(got, Vec::<String>::new(), "{text:?}");
         }
@@ -1924,7 +2774,7 @@ mod tests {
     fn entries_with_the_same_source_term_are_both_returned() {
         let got = terms(
             "Press the key.\n",
-            "# key\n:ru\n  клавиша\n\n# key\n:ru\n  ключ\n",
+            "# key\n:ru\n\n    клавиша\n\n# key\n:ru\n\n    ключ\n",
         );
 
         assert_eq!(got, ["клавиша", "ключ"]);
@@ -1932,7 +2782,7 @@ mod tests {
 
     #[test]
     fn term_in_a_segment_after_the_first_one_is_found() {
-        let glossary = "# include\n:ru\n  включение\n";
+        let glossary = "# include\n:ru\n\n    включение\n";
 
         let paragraph = terms("The first paragraph.\n\nThe include block.\n", glossary);
         let body = terms("---\ntitle: The title\n---\nThe include block.\n", glossary);
@@ -1945,7 +2795,7 @@ mod tests {
     fn term_in_the_attribute_block_of_a_caption_is_not_found() {
         let got = terms(
             "Table: The CLI options {#table-flags}\n\n| a | b |\n|---|---|\n| c | d |\n",
-            "# flags\n:ru\n  флаги\n",
+            "# flags\n:ru\n\n    флаги\n",
         );
 
         assert_eq!(got, Vec::<String>::new());
@@ -1953,7 +2803,7 @@ mod tests {
 
     #[test]
     fn invalid_front_matter_is_an_error_of_the_term_search() {
-        let glossary = read("# include\n:ru\n  включение\n");
+        let glossary = read("# include\n:ru\n\n    включение\n");
 
         let err = glossary_terms(
             "---\ntitle: [The include block\n---\nText.\n",
@@ -1995,11 +2845,11 @@ mod tests {
     fn relative_path_resolves_from_the_source_dir() {
         let (_dir, base) = base_dir();
         write(
-            &base.join("en").join("glossary.txt"),
-            "# term\n:ru\n  термин\n",
+            &base.join("en").join("glossary.md"),
+            "# term\n:ru\n\n    термин\n",
         );
 
-        let got = load(&metadata(json!("glossary.txt")), &base, &base.join("en")).unwrap();
+        let got = load(&metadata(json!("glossary.md")), &base, &base.join("en")).unwrap();
 
         assert_eq!(
             got,
@@ -2011,12 +2861,12 @@ mod tests {
     fn path_with_a_leading_slash_resolves_from_the_base_dir() {
         let (_dir, base) = base_dir();
         write(
-            &base.join("shared").join("glossary.txt"),
-            "# term\n:ru\n  термин\n",
+            &base.join("shared").join("glossary.md"),
+            "# term\n:ru\n\n    термин\n",
         );
 
         let got = load(
-            &metadata(json!("/shared/glossary.txt")),
+            &metadata(json!("/shared/glossary.md")),
             &base,
             &base.join("en"),
         )
@@ -2058,16 +2908,16 @@ mod tests {
         let (_dir, parent) = base_dir();
         let base = parent.join("root");
         fs::create_dir_all(base.join("en")).unwrap();
-        write(&parent.join("glossary.txt"), "# term\n:ru\n  термин\n");
+        write(&parent.join("glossary.md"), "# term\n:ru\n\n    термин\n");
 
         let err = load(
-            &metadata(json!("../../glossary.txt")),
+            &metadata(json!("../../glossary.md")),
             &base,
             &base.join("en"),
         )
         .unwrap_err();
 
-        assert_eq!(err.to_string(), "glossary: cannot use ../../glossary.txt");
+        assert_eq!(err.to_string(), "glossary: cannot use ../../glossary.md");
         assert!(
             format!("{err:#}").contains("escapes the project root"),
             "{err:#}"
@@ -2080,14 +2930,14 @@ mod tests {
         let (_dir, parent) = base_dir();
         let base = parent.join("root");
         fs::create_dir_all(base.join("en")).unwrap();
-        write(&parent.join("glossary.txt"), "# term\n:ru\n  термин\n");
+        write(&parent.join("glossary.md"), "# term\n:ru\n\n    термин\n");
         std::os::unix::fs::symlink(
-            parent.join("glossary.txt"),
-            base.join("en").join("glossary.txt"),
+            parent.join("glossary.md"),
+            base.join("en").join("glossary.md"),
         )
         .unwrap();
 
-        let err = load(&metadata(json!("glossary.txt")), &base, &base.join("en")).unwrap_err();
+        let err = load(&metadata(json!("glossary.md")), &base, &base.join("en")).unwrap_err();
 
         assert!(
             format!("{err:#}").contains("escapes the project root"),
@@ -2112,10 +2962,10 @@ mod tests {
     #[test]
     fn parse_error_names_the_file_and_the_line() {
         let (_dir, base) = base_dir();
-        let path = base.join("en").join("glossary.txt");
+        let path = base.join("en").join("glossary.md");
         write(&path, "Text.\n\n## term\n");
 
-        let err = load(&metadata(json!("glossary.txt")), &base, &base.join("en")).unwrap_err();
+        let err = load(&metadata(json!("glossary.md")), &base, &base.join("en")).unwrap_err();
 
         assert_eq!(
             err.to_string(),

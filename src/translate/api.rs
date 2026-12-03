@@ -2207,21 +2207,24 @@ pub(super) mod tests {
     /// languages, and an entry for `de`.
     fn test_glossary() -> Glossary {
         glossary::parse(
-            Path::new("glossary.txt"),
+            Path::new("glossary.md"),
             "# Include directive | include directives\n\
              \n\
              :ru\n\
-             \x20 директива включения\n\
+             \n\
+             \x20   директива включения\n\
              \n\
              # Docbake\n\
              \n\
              :*\n\
-             \x20 Docbake\n\
+             \n\
+             \x20   Docbake\n\
              \n\
              # Base directory\n\
              \n\
              :de\n\
-             \x20 Basisverzeichnis\n",
+             \n\
+             \x20   Basisverzeichnis\n",
         )
         .unwrap()
     }

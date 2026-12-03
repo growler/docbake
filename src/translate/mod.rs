@@ -3239,7 +3239,7 @@ mod tests {
 
         /// A glossary with the term `Hello`, its translation `Привет`, and
         /// the forbidden form `Здравствуй`.
-        const GLOSSARY: &str = "# Hello\n\n:ru-RU\n  Привет\n  !Здравствуй\n";
+        const GLOSSARY: &str = "# Hello\n\n:ru-RU\n\n    Привет\n    !Здравствуй\n";
 
         /// A translation of `SOURCE` with the forbidden form.
         const FORBIDDEN: &str = "# Здравствуй\n\nЗдравствуй, world.\n";
@@ -3941,7 +3941,7 @@ mod tests {
             // of a regular expression.
             write(
                 &fx.path("en/glossary.md"),
-                &format!("# Hello\n\n:ru-RU\n  {}\n", "я".repeat(300_000)),
+                &format!("# Hello\n\n:ru-RU\n\n    {}\n", "я".repeat(300_000)),
             );
 
             let out = fx.run_failed();
@@ -3979,7 +3979,7 @@ mod tests {
             );
             write(
                 &fx.path("en/glossary.md"),
-                "# Mermaid CLI\n\n:*\n  Mermaid CLI\n",
+                "# Mermaid CLI\n\n:*\n\n    Mermaid CLI\n",
             );
             write(
                 &fx.path("en/a.md"),
