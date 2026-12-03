@@ -535,6 +535,29 @@ mod tests {
     }
 
     #[test]
+    fn keeps_definition_that_starts_with_indented_code_block() -> Result<()> {
+        for src in [
+            "Term\n:         code\n",
+            "Term\n:           code\n",
+            "Term\n:         code\n          more\n",
+            "Term\n:         code\n\n      Para\n",
+            "> Term\n> :         code\n",
+        ] {
+            assert_eq!(super::format_markdown(src)?, src);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn formats_definition_with_indented_code_on_next_line_once() -> Result<()> {
+        let src = "Term\n:   \n        code\n";
+        let once = super::format_markdown(src)?;
+        assert_eq!(once, "Term\n:         code\n");
+        assert_eq!(super::format_markdown(&once)?, once);
+        Ok(())
+    }
+
+    #[test]
     fn keeps_later_block_of_definition_in_block_quote() -> Result<()> {
         for src in [
             "> Term\n> :   Text\n>\n>     Para two\n",

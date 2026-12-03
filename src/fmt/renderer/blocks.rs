@@ -521,8 +521,22 @@ impl MarkdownFmtRenderer {
             }
 
             for def_ref in definitions {
-                let definition_prefix = definition_prefix_from_source(arena, def_ref, source)
-                    .unwrap_or_else(|| ":  ".to_string());
+                // An indented code block as the first child has the content
+                // offset of 6 columns, and the code renderer writes its four
+                // code columns.
+                let starts_with_indented_code = arena[def_ref].first_child().is_some_and(|child| {
+                    matches!(
+                        arena[child].kind_data(),
+                        KindData::CodeBlock(code)
+                            if matches!(code.code_block_kind(), CodeBlockKind::Indented)
+                    )
+                });
+                let definition_prefix = if starts_with_indented_code {
+                    ":     ".to_string()
+                } else {
+                    definition_prefix_from_source(arena, def_ref, source)
+                        .unwrap_or_else(|| ":  ".to_string())
+                };
                 let wrapped_indent = " ".repeat(definition_prefix.chars().count());
                 let content_width = definition_content_width(&definition_prefix);
                 let children: Vec<NodeRef> = arena[def_ref].children(arena).collect();
