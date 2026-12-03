@@ -575,6 +575,28 @@ mod tests {
     }
 
     #[test]
+    fn formats_tab_definition_marker_once() -> Result<()> {
+        for (src, want) in [
+            ("Term\n:\tText\n\n\tpara\n", "Term\n:   Text\n\n    para\n"),
+            (
+                "Term\n:\tText\n\n\t    code\n",
+                "Term\n:   Text\n\n        code\n",
+            ),
+            ("Term\n: \tText\n", "Term\n:   Text\n"),
+            ("Term\n:\t\tText\n", "Term\n:       Text\n"),
+            (
+                "> Term\n> :\tText\n>\n>     para\n",
+                "> Term\n> :   Text\n>\n>     para\n",
+            ),
+        ] {
+            let once = super::format_markdown(src)?;
+            assert_eq!(once, want, "{src:?}");
+            assert_eq!(super::format_markdown(&once)?, once);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn keeps_later_block_of_definition_in_block_quote() -> Result<()> {
         for src in [
             "> Term\n> :   Text\n>\n>     Para two\n",

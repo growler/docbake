@@ -544,11 +544,19 @@ impl MarkdownFmtRenderer {
                 let definition_prefix = if starts_with_indented_code {
                     ":     ".to_string()
                 } else {
-                    definition_prefix_from_source(arena, def_ref, source)
-                        .unwrap_or_else(|| ":  ".to_string())
+                    let prefix = definition_prefix_from_source(arena, def_ref, source)
+                        .unwrap_or_else(|| ":  ".to_string());
+                    // The width of a tab depends on its column, so a marker
+                    // with a tab gets spaces up to the content offset.
+                    if prefix.contains('\t') {
+                        let offset = crate::definition_content_offset(&prefix);
+                        format!(":{}", " ".repeat(offset - 1))
+                    } else {
+                        prefix
+                    }
                 };
                 let wrapped_indent = " ".repeat(definition_prefix.chars().count());
-                let content_width = definition_content_width(&definition_prefix);
+                let content_width = crate::definition_content_offset(&definition_prefix);
                 let children: Vec<NodeRef> = arena[def_ref].children(arena).collect();
                 let Some((first_child, rest)) = children.split_first() else {
                     out.push_str(":\n");
@@ -659,15 +667,5 @@ impl MarkdownFmtRenderer {
                 .lines()
                 .all(|line| line.starts_with('+') || line.starts_with('|'));
         Ok(grid_like.then(|| text.to_string()))
-    }
-}
-
-/// Returns the content offset of a description with the marker `prefix`.
-/// The definition list parser gives a marker with 8 or more spaces after the
-/// colon a content offset of 6 columns.
-fn definition_content_width(prefix: &str) -> usize {
-    match prefix.chars().count() {
-        width if width > 8 => 6,
-        width => width,
     }
 }

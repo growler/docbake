@@ -1316,6 +1316,20 @@ pub(crate) fn definition_list_is_tight(
     })
 }
 
+/// Returns the content offset in columns of a description of a definition
+/// list. `marker` starts with the `:` of the marker; only the whitespace
+/// after the colon counts. Tab stops are 4 columns apart, counted from the
+/// colon. The definition list parser gives 8 or more columns of whitespace
+/// after the colon a content offset of 6 columns.
+pub(crate) fn definition_content_offset(marker: &str) -> usize {
+    debug_assert!(marker.starts_with(':'));
+    let after_colon = &marker[1..];
+    match rushdown::util::indent_width(after_colon.as_bytes(), 1).0 {
+        width if width >= 8 => 6,
+        width => width + 1,
+    }
+}
+
 /// Check whether a space-separated class string contains an admonition type.
 /// Returns the first matching admonition type, if any.
 pub(crate) fn admonition_type(classes: &str) -> Option<&'static str> {
