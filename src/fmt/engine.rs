@@ -499,6 +499,42 @@ mod tests {
     }
 
     #[test]
+    fn keeps_indented_code_block_in_definition_list() -> Result<()> {
+        for src in [
+            ":ru-RU\n:   Some text\n\n        verbatim\n",
+            "Term\n:  Text\n\n       code\n",
+            "Term\n:   Text\n\n          extra\n        base\n",
+            "Term\n:   Text\n\n        code\n\n    After.\n",
+            "Term\n:   One\n\n    Two\n\n        code\n",
+            "> Term\n> :   Text\n>\n>         code\n",
+            "Term\n:   First\n\nTerm2\n: Second\n\n      code\n",
+            "Term\n:   First\n:  Second\n\n       code\n",
+            "- Term\n  :   Text\n\n          code\n",
+            "Term\n:        Text\n\n          code\n",
+            "Term\n:       Text\n\n            code\n",
+        ] {
+            assert_eq!(super::format_markdown(src)?, src);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn formats_indented_code_block_in_definition_list_once() -> Result<()> {
+        let src = concat!(
+            "Term\n",
+            ":   The formatter wraps this long line of words at the line width, ",
+            "and the code block that follows the paragraph keeps its own indent ",
+            "after each run.\n\n",
+            "        verbatim\n",
+        );
+        let once = super::format_markdown(src)?;
+        assert_ne!(once, src);
+        assert!(once.ends_with("\n\n        verbatim\n"), "{once:?}");
+        assert_eq!(super::format_markdown(&once)?, once);
+        Ok(())
+    }
+
+    #[test]
     fn preserves_block_style_footnote_definition() -> Result<()> {
         let src = concat!(
             "Text with a footnote[^fn2].\n\n",

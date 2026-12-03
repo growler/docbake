@@ -524,6 +524,12 @@ impl MarkdownFmtRenderer {
                 let definition_prefix = definition_prefix_from_source(arena, def_ref, source)
                     .unwrap_or_else(|| ":  ".to_string());
                 let wrapped_indent = " ".repeat(definition_prefix.chars().count());
+                // The definition list parser gives a marker with 8 or more
+                // spaces after the colon a content offset of 6 columns.
+                let content_width = match definition_prefix.chars().count() {
+                    width if width > 8 => 6,
+                    width => width,
+                };
                 let children: Vec<NodeRef> = arena[def_ref].children(arena).collect();
                 let Some((first_child, rest)) = children.split_first() else {
                     out.push_str(":\n");
@@ -568,9 +574,20 @@ impl MarkdownFmtRenderer {
                         heading_shift,
                     )?;
                     let rendered = rendered.trim_end_matches('\n');
-                    let child_indent =
+                    // The code renderer writes the four code columns and the
+                    // raw line, so the child needs only the content indent of
+                    // the description.
+                    let indented_code = matches!(
+                        arena[*child].kind_data(),
+                        KindData::CodeBlock(code)
+                            if matches!(code.code_block_kind(), CodeBlockKind::Indented)
+                    );
+                    let child_indent = if indented_code {
+                        " ".repeat(content_width)
+                    } else {
                         definition_child_indent_from_source(arena, def_ref, *child, source)
-                            .unwrap_or_else(|| wrapped_indent.clone());
+                            .unwrap_or_else(|| wrapped_indent.clone())
+                    };
                     for line in rendered.lines() {
                         if line.is_empty() {
                             out.push('\n');
