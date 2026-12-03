@@ -1006,7 +1006,7 @@ mod tests {
     }
 
     #[test]
-    fn example_of_the_user_guide_gives_its_parts() {
+    fn glossary_with_each_kind_of_part_gives_its_parts() {
         let text = "Use formal address. Keep product names in English.\n\
                     \n\
                     :ru-RU\n\

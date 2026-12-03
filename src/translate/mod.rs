@@ -2061,7 +2061,6 @@ mod tests {
 
     #[test]
     fn check_does_not_read_the_glossary() {
-        // Pins the documented behavior: a run with `--check` does not read the glossary.
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("en").join("index.md");
         write(&source, "---\nglossary: glossary.md\n---\n\n# Index\n");
