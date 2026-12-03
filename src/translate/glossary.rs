@@ -837,21 +837,21 @@ impl<'a> Parser<'a> {
 ///
 /// `source` is the source text of the description. It starts with the `:`
 /// of the marker. The function removes the marker from the first line and
-/// the indent of the description content from each other line. It removes
-/// only spaces, thus a tab stays in the text. It removes the empty lines at
-/// the start of the text and the whitespace at its end.
+/// the indent of the description content from each other line. It counts
+/// the indent in columns, with tab stops 4 columns apart. A tab only partly
+/// inside the indent leaves its other columns as spaces. It removes the
+/// empty lines at the start of the text and the whitespace at its end.
 fn description_text(source: &str) -> String {
-    let spaces = |line: &str| line.len() - line.trim_start_matches(' ').len();
-    // The definition list parser gives a marker with 8 or more spaces after
-    // the colon a content indent of 6 columns.
-    let indent = match spaces(&source[1..]) {
-        width if width >= 8 => 6,
-        width => width + 1,
-    };
+    let indent = crate::definition_content_offset(source);
     let source = source.replacen(':', " ", 1);
-    let lines: Vec<&str> = source
+    let lines: Vec<String> = source
         .lines()
-        .map(|line| &line[spaces(line).min(indent)..])
+        .map(
+            |line| match rushdown::util::indent_position(line.as_bytes(), 0, indent) {
+                Some((pos, padding)) => format!("{}{}", " ".repeat(padding), &line[pos..]),
+                None => line.trim_start_matches([' ', '\t']).to_string(),
+            },
+        )
         .collect();
     trim_text(&lines.join("\n")).to_string()
 }
@@ -1785,11 +1785,15 @@ mod tests {
     }
 
     #[test]
-    fn tab_in_the_indent_of_a_preamble_block_stays_in_the_text() {
+    fn tab_in_the_indent_of_a_preamble_block_counts_to_the_next_tab_stop() {
         for (text, expected) in [
-            (":ru\n:\tOne.\n\tTwo.\n", "\tOne.\n\tTwo."),
-            (":ru\n:   One.\n\tTwo.\n", "One.\n\tTwo."),
-            (":ru\n:   One.\n  \tTwo.\n", "One.\n\tTwo."),
+            (":ru\n:\tOne.\n\tTwo.\n", "One.\nTwo."),
+            (":ru\n: \tOne.\n\t\tTwo.\n", "One.\n\tTwo."),
+            (":ru\n:   One.\n\tTwo.\n", "One.\nTwo."),
+            (":ru\n:   One.\n  \tTwo.\n", "One.\nTwo."),
+            (":ru\n:  One.\n\tTwo.\n", "One.\n Two."),
+            (":ru\n:\t\t One.\n\t\tTwo.\n", "   One.\n  Two."),
+            (":ru\n:\tOne.\n\n\t    code\n", "One.\n\n    code"),
         ] {
             let got = read(text);
 
