@@ -337,7 +337,7 @@ full update. Commit the source files to keep the baselines.
 The front matter of the source index can name a glossary file:
 
 ~~~yaml
-glossary: glossary.txt
+glossary: glossary.md
 ~~~
 
 The path is relative to the source index. A path that starts with `/` is
@@ -348,59 +348,82 @@ Docbake reads the glossary only when a selected file needs translation. An error
 in the `glossary` key or in the glossary file stops the run before the first
 file.
 
-The glossary is a text file with a strict structure:
+A run with `--check` does not read the glossary and does not report a glossary
+error.
+
+The glossary is a Markdown file with a strict structure:
 
 ~~~text
-Use formal address (вы). Keep product names in English.
+Use formal address. Keep product names in English.
 
 :ru-RU
-  Use the quotation marks « ».
+:   Use the quotation marks « » and the dash « — ». Write each heading as a noun
+    phrase.
+
+        «Публикация документа»
+
+    Use «хост» for a computer.
+
+:es-ES
+:   Use the Spanish of Spain.
 
 # include directive | include directives
 
 The `:::include` block that inserts another file.
 
 :ru-RU
-  директива включения
-  директивы включения
-  директиву включения
-  !инклюд
+
+    директива включения
+    директивы включения
+    !инклюд
 
 # Docbake
 
 The product name.
 
 :*
-  Docbake
+
+    Docbake
 ~~~
 
-Give the glossary file an extension other than `md`, for example `txt`. The
-`fmt` command formats each file with the extension `md`, in any letter case, and
-it joins the lines of a language block into one line. The parser of the glossary
-does not examine the extension.
+The [`fmt` command](cli.md#fmt) formats each file with the extension `md`. Give
+the glossary file this extension, so that `fmt` formats it.
 
 Parts of the file:
 
 Preamble
-:  The text before the first heading. It contains instructions for all target
-   languages. It can contain language blocks with instructions for one language.
-   The translator gets the preamble in each task. The preamble is optional.
+:  The blocks before the first language block of the preamble and before the first
+   entry heading. The preamble contains instructions for all target languages. The
+   translator gets the preamble in each task, with its Markdown markup. The
+   preamble is optional.
+
+Language block of the preamble
+:  An item of a [definition list](../markdown/lists.md#definition-lists). The first
+   line of the item is a block header: `:` and a language tag, or `:*` for all
+   target languages. The definition contains the instructions for this language. It
+   can have more than one block. Write the definition marker as `:` and three
+   spaces, as in the example. Then a code block in the definition has an indent of
+   eight spaces: four spaces for the definition and four spaces for the code block.
+   The translator gets the definition of the selected block in each task, after the
+   preamble.
 
 Entry heading
-:  A level 1 heading (`# `) starts an entry. The heading text is the source term.
-   More forms of the source term follow, each after ` | `. The heading is plain
-   text: Docbake does not read Markdown markup in it.
+:  A level 1 heading starts an entry. The heading text is the source term. More
+   forms of the source term follow, each after ` | `. The heading is plain text:
+   Docbake does not read Markdown markup in it.
 
 Note
-:  The paragraphs between the heading and the first language block. The note gives
-   the context of the term to the translator. The note is optional.
+:  The blocks between the entry heading and the first language block of the entry.
+   The note gives the context of the term to the translator, with its Markdown
+   markup. The note is optional.
 
-Language block
-:  A line that starts with `:` and a language tag, then lines with an indent of
-   exactly two spaces. The tag `*` applies to all target languages. A blank line or
-   a line with no indent ends the block. The lines are plain text.
+Language block of an entry
+:  A block header in a paragraph of one line, then an empty line, then an [indented
+   code block](../markdown/code.md#code-indented). The block header is `:` and a
+   language tag, or `:*` for all target languages. Each line of the code block has
+   an indent of four spaces. The lines are plain text.
 
-The lines of a language block:
+The lines of a language block of an entry:
 
 - The first line is the preferred translation.
 - Each further line is an allowed form, for example an inflected form.
@@ -425,27 +448,75 @@ Docbake uses one block and does not merge blocks. The same rule selects the
 language block of the preamble. If an entry has no block for the target
 language, the entry does not apply to this language.
 
+### Markdown rules of the glossary {#translate-glossary-markdown}
+
+These rules apply:
+
+- Docbake reads the glossary with the Markdown parser of the documents and
+  examines only the top-level blocks. A heading or a block header in a code block,
+  a list item, a block quote, or a fenced div is text of that block.
+- Docbake reads a heading in the `#` form and a heading with a line of `=` or `-`
+  characters below the text. A text line with a `---` line directly below it is a
+  level 2 heading, and thus an error. An empty line before the `---` line prevents
+  this.
+- The source term does not include a closing sequence of `#` characters of a
+  heading in the `#` form. It also does not include a `{...}` block that the
+  Markdown parser reads as an attribute block of the heading. Thus `# printf
+  {args}` gives the source term `printf`. A backslash before the `{` keeps the
+  `{...}` text and the backslash in the source term: `# x \{args}` gives the
+  source term `x \{args}`. Docbake does not resolve backslash escapes (refer to
+  [Term matching](#translate-term-matching)). Thus this term matches only text
+  that has the same backslash.
+- The glossary can start with [front
+  matter](../document.md#document-front-matter). Docbake does not use its keys.
+  The front matter must be a YAML mapping. A first line that has only `-`
+  characters starts the front matter. When no closing line follows, the front
+  matter holds the full file. Then the glossary has no entry, or the run stops
+  with the front matter error.
+- A line of a top-level paragraph that starts with `:` is a block header. The
+  `fmt` command wraps the lines of a paragraph. It can move a word that starts
+  with `:` and has more characters, for example `:::include`, to the start of a
+  line. The next `translate` run then stops with the error `a block header must be
+  a paragraph of one line`. Write such a word as inline code.
+- A fenced div, a fenced code block, or an HTML comment with no end in the
+  preamble text holds the rest of the file. Then the rest of the file is preamble
+  text: the glossary has no entry, and Docbake gives no error.
+- Docbake ignores a byte order mark at the start of the file.
+
 ### Glossary errors {#translate-glossary-errors}
 
 Docbake rejects the glossary with an error that gives the file and the line in
 these conditions:
 
-- A line starts with two or more `#`, then a space or the end of the line.
+- The front matter is not a YAML mapping. This error gives only the file.
+- A heading has a level other than 1.
+- The source term is empty, or a form is empty.
+- A form of the heading starts or ends with `|`.
 - A language block has a tag that is not a valid BCP 47 tag and is not `*`.
-- A language block has no lines.
-- The first line of a language block of an entry starts with `!`.
 - An entry or the preamble has two blocks with the same tag. Tags that are
   different only in letter case are the same tag.
-- A line in a language block has an indent other than two spaces.
-- Text follows a language block in the same entry or in the preamble.
-- The source term is empty, or a form is empty.
+- A top-level paragraph of more than one line has a line that starts with `:`.
+  Refer to [Markdown rules of the glossary](#translate-glossary-markdown).
+- A fenced code block comes directly after a block header of an entry. The message
+  is `language block '<tag>' must be an indented code block`.
+- No code block comes directly after a block header of an entry. The message is
+  `language block '<tag>' has no lines`. A diagram code block after a block header
+  also gives this message. A diagram code block is a fenced code block with the
+  language `mermaid`, `plantuml`, `typst`, or `d2`, and without the class
+  `.as-code`.
+- A line of a language block of an entry has an indent of more than four spaces.
+- A language block of an entry has an empty line between two lines.
+- The first line of a language block of an entry starts with `!`.
 - A forbidden form is empty, for example a line with only `!`.
-- A form of the heading starts or ends with `|`.
+- A definition list of the preamble has a block header and also a definition list
+  term that is not a block header.
+- A block header of the preamble has no definition of its own, or it has more than
+  one definition.
+- The definition of a block header of the preamble is empty.
+- The preamble has a block header in a paragraph.
+- An entry has a block header in a definition list.
+- Text follows a language block in the same entry or in the preamble.
 - An entry has no language block.
-
-A line that starts with `# ` in the first column always starts an entry, also in
-a code block. A line with only whitespace characters is a blank line. Docbake
-ignores a byte order mark at the start of the file.
 
 ### Term matching {#translate-term-matching}
 
