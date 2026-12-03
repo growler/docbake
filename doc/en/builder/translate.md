@@ -577,7 +577,7 @@ only the top level of the file and the fields of the selected translator:
 
 `timeout`
 :  The time limit for one HTTP request, in seconds. The value is 1 or more. The
-   default is 300.
+   default is 300. A very large value gives no time limit.
 
 `headers`
 :  Optional. More HTTP headers. A `headers` key `Authorization` together with

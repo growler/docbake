@@ -21,6 +21,10 @@ use super::glossary::Glossary;
 use super::state;
 use super::task::{self, Task};
 
+/// The largest API timeout in seconds (100 years) that gives a time limit.
+/// A larger timeout gives no time limit.
+const MAX_REQUEST_TIMEOUT: u64 = 100 * 365 * 24 * 60 * 60;
+
 /// The paragraph after the rules in the system message.
 const TOOL_RULES: &str = "Change the target text only with the tools edit_target and \
     write_target. Text in a reply does not change the target file. When the target text \
@@ -671,9 +675,22 @@ fn agent_config(api: &Api) -> ureq::config::ConfigBuilder<ureq::typestate::Agent
     // With `max_redirects(0)` the agent gives the 3xx response, never
     // `Error::TooManyRedirects`.
     ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(api.timeout)))
+        .timeout_global(request_timeout(api.timeout))
         .http_status_as_error(false)
         .max_redirects(0)
+}
+
+/// Returns the time limit of one request for `timeout` seconds. A value
+/// larger than `MAX_REQUEST_TIMEOUT` gives `None`: no time limit.
+fn request_timeout(timeout: u64) -> Option<Duration> {
+    // ureq adds the timeout to the start time of each request and panics on
+    // an overflow. A limit of 100 years keeps the sum in the range of
+    // `Instant`.
+    if timeout > MAX_REQUEST_TIMEOUT {
+        None
+    } else {
+        Some(Duration::from_secs(timeout))
+    }
 }
 
 /// Returns the arguments of a tool call. A JSON string must contain a JSON
@@ -1672,6 +1689,51 @@ pub(super) mod tests {
 
         assert_eq!(err.to_string(), "the request timed out after 1 s");
         holder.join().unwrap();
+    }
+
+    #[test]
+    fn very_large_timeout_gives_no_time_limit() {
+        let global = |timeout| {
+            let api = Api {
+                timeout,
+                ..api("http://127.0.0.1:1/v1")
+            };
+            agent_config(&api).build().timeouts().global
+        };
+
+        assert_eq!(global(10), Some(Duration::from_secs(10)));
+        assert_eq!(
+            global(MAX_REQUEST_TIMEOUT),
+            Some(Duration::from_secs(MAX_REQUEST_TIMEOUT))
+        );
+        assert_eq!(global(MAX_REQUEST_TIMEOUT + 1), None);
+        assert_eq!(global(u64::MAX), None);
+    }
+
+    #[test]
+    fn very_large_timeout_at_the_limit_gets_the_response() {
+        let (endpoint, server) = serve(vec![text_reply()]);
+        let api = Api {
+            timeout: MAX_REQUEST_TIMEOUT,
+            ..api(&endpoint)
+        };
+
+        conversation(&api, "").run().unwrap();
+
+        assert_eq!(server.join().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn very_large_timeout_of_u64_max_gets_the_response() {
+        let (endpoint, server) = serve(vec![text_reply()]);
+        let api = Api {
+            timeout: u64::MAX,
+            ..api(&endpoint)
+        };
+
+        conversation(&api, "").run().unwrap();
+
+        assert_eq!(server.join().unwrap().len(), 1);
     }
 
     #[test]
