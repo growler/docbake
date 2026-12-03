@@ -524,12 +524,7 @@ impl MarkdownFmtRenderer {
                 let definition_prefix = definition_prefix_from_source(arena, def_ref, source)
                     .unwrap_or_else(|| ":  ".to_string());
                 let wrapped_indent = " ".repeat(definition_prefix.chars().count());
-                // The definition list parser gives a marker with 8 or more
-                // spaces after the colon a content offset of 6 columns.
-                let content_width = match definition_prefix.chars().count() {
-                    width if width > 8 => 6,
-                    width => width,
-                };
+                let content_width = definition_content_width(&definition_prefix);
                 let children: Vec<NodeRef> = arena[def_ref].children(arena).collect();
                 let Some((first_child, rest)) = children.split_first() else {
                     out.push_str(":\n");
@@ -582,11 +577,16 @@ impl MarkdownFmtRenderer {
                         KindData::CodeBlock(code)
                             if matches!(code.code_block_kind(), CodeBlockKind::Indented)
                     );
+                    // A later block is always at or past the content offset of
+                    // the description. The source can give less, for example
+                    // when the line starts with a block quote marker.
                     let child_indent = if indented_code {
                         " ".repeat(content_width)
                     } else {
-                        definition_child_indent_from_source(arena, def_ref, *child, source)
-                            .unwrap_or_else(|| wrapped_indent.clone())
+                        let recovered =
+                            definition_child_indent_from_source(arena, def_ref, *child, source)
+                                .unwrap_or_else(|| wrapped_indent.clone());
+                        " ".repeat(recovered.len().max(content_width))
                     };
                     for line in rendered.lines() {
                         if line.is_empty() {
@@ -635,5 +635,15 @@ impl MarkdownFmtRenderer {
                 .lines()
                 .all(|line| line.starts_with('+') || line.starts_with('|'));
         Ok(grid_like.then(|| text.to_string()))
+    }
+}
+
+/// Returns the content offset of a description with the marker `prefix`.
+/// The definition list parser gives a marker with 8 or more spaces after the
+/// colon a content offset of 6 columns.
+fn definition_content_width(prefix: &str) -> usize {
+    match prefix.chars().count() {
+        width if width > 8 => 6,
+        width => width,
     }
 }

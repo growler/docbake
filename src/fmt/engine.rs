@@ -535,6 +535,19 @@ mod tests {
     }
 
     #[test]
+    fn keeps_later_block_of_definition_in_block_quote() -> Result<()> {
+        for src in [
+            "> Term\n> :   Text\n>\n>     Para two\n",
+            "> Term\n> :   Text\n>\n>     - item\n",
+            "> Term\n> :   Text\n>\n>     > quote\n",
+            "> - Term\n>   :   Text\n>\n>       Para two\n",
+        ] {
+            assert_eq!(super::format_markdown(src)?, src);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn preserves_block_style_footnote_definition() -> Result<()> {
         let src = concat!(
             "Text with a footnote[^fn2].\n\n",
