@@ -1006,6 +1006,88 @@ mod tests {
     }
 
     #[test]
+    fn example_of_the_user_guide_gives_its_parts() {
+        let text = "Use formal address. Keep product names in English.\n\
+                    \n\
+                    :ru-RU\n\
+                    :   Use the quotation marks « » and the dash « — ». Write each heading as a noun\n\
+                    \x20   phrase.\n\
+                    \n\
+                    \x20       «Публикация документа»\n\
+                    \n\
+                    \x20   Use «хост» for a computer.\n\
+                    \n\
+                    :es-ES\n\
+                    :   Use the Spanish of Spain.\n\
+                    \n\
+                    # include directive | include directives\n\
+                    \n\
+                    The `:::include` block that inserts another file.\n\
+                    \n\
+                    :ru-RU\n\
+                    \n\
+                    \x20   директива включения\n\
+                    \x20   директивы включения\n\
+                    \x20   !инклюд\n\
+                    \n\
+                    # Docbake\n\
+                    \n\
+                    The product name.\n\
+                    \n\
+                    :*\n\
+                    \n\
+                    \x20   Docbake\n";
+
+        let got = read(text);
+
+        assert_eq!(
+            got,
+            Glossary {
+                preamble: "Use formal address. Keep product names in English.".to_string(),
+                preamble_blocks: vec![
+                    Instructions {
+                        tag: "ru-RU".to_string(),
+                        text: "Use the quotation marks « » and the dash « — ». Write each heading \
+                               as a noun\n\
+                               phrase.\n\
+                               \n\
+                               \x20   «Публикация документа»\n\
+                               \n\
+                               Use «хост» for a computer."
+                            .to_string(),
+                    },
+                    Instructions {
+                        tag: "es-ES".to_string(),
+                        text: "Use the Spanish of Spain.".to_string(),
+                    },
+                ],
+                entries: vec![
+                    Entry {
+                        source_forms: vec![
+                            "include directive".to_string(),
+                            "include directives".to_string(),
+                        ],
+                        note: "The `:::include` block that inserts another file.".to_string(),
+                        blocks: vec![Translations {
+                            tag: "ru-RU".to_string(),
+                            preferred: "директива включения".to_string(),
+                            allowed: vec!["директивы включения".to_string()],
+                            forbidden: vec!["инклюд".to_string()],
+                        }],
+                        do_not_translate: false,
+                    },
+                    Entry {
+                        source_forms: vec!["Docbake".to_string()],
+                        note: "The product name.".to_string(),
+                        blocks: vec![block("*", "Docbake")],
+                        do_not_translate: true,
+                    },
+                ],
+            }
+        );
+    }
+
+    #[test]
     fn empty_text_gives_an_empty_glossary() {
         assert_eq!(read(""), entries(Vec::new()));
     }
@@ -1340,6 +1422,25 @@ mod tests {
     }
 
     #[test]
+    fn block_with_no_end_in_the_preamble_makes_the_file_preamble_text() {
+        for before in ["", "Text.\n\n"] {
+            for start in ["::: note", "```", "<!-- comment"] {
+                let text = format!("{before}{start}\nText.\n\n# t\n\n:ru\n\n    a\n");
+
+                assert_eq!(
+                    read(&text),
+                    Glossary {
+                        preamble: text.trim_end().to_string(),
+                        preamble_blocks: Vec::new(),
+                        entries: Vec::new(),
+                    },
+                    "{text:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn front_matter_at_the_start_is_not_preamble_text() {
         let got = read("---\ntitle: T\n---\n\nText.\n\n# t\n:ru\n\n    a\n");
         let message = error("---\ntitle: T\n---\n\n## t\n");
@@ -1529,6 +1630,8 @@ mod tests {
             ("# term {#id} ##", vec!["term {#id}"]),
             ("# a {b} c", vec!["a {b} c"]),
             ("# term {not closed", vec!["term {not closed"]),
+            ("# printf {args}", vec!["printf"]),
+            ("# x \\{args}", vec!["x \\{args}"]),
         ] {
             let got = read(&format!("{heading}\n:ru\n\n    x\n"));
 
@@ -1779,6 +1882,19 @@ mod tests {
                 error(text),
                 "glossary.md:5: language block 'ru' must be an indented code block",
                 "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn diagram_code_block_after_a_block_header_has_no_lines() {
+        for language in ["mermaid", "plantuml", "typst", "d2"] {
+            let text = format!("# t\n\n:ru\n\n```{language}\na\n```\n");
+
+            assert_eq!(
+                error(&text),
+                "glossary.md:3: language block 'ru' has no lines",
+                "{language:?}"
             );
         }
     }

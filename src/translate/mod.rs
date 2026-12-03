@@ -2060,6 +2060,27 @@ mod tests {
     }
 
     #[test]
+    fn check_does_not_read_the_glossary() {
+        // Pins the documented behavior: a run with `--check` does not read the glossary.
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("en").join("index.md");
+        write(&source, "---\nglossary: glossary.md\n---\n\n# Index\n");
+        write(&dir.path().join("en").join("glossary.md"), "## t\n");
+
+        let check = run_check(&[], &source, &dir.path().join("ru")).unwrap_err();
+        let (run, _) = translate_in(dir.path(), &dir.path().join("missing.yaml"), &[], false);
+
+        assert_eq!(
+            check.to_string(),
+            "translate --check: 1 file(s) need translation"
+        );
+        assert!(run
+            .unwrap_err()
+            .to_string()
+            .ends_with("glossary.md:1: entry heading must have level 1, found level 2"));
+    }
+
+    #[test]
     fn check_does_not_create_the_target_dir() {
         let dir = tempfile::tempdir().unwrap();
         let source = small_document(dir.path());
