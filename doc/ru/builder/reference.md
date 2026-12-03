@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/reference.md 6af53329360de1541c02fb9a51243e9327b297a2
+source: ../../en/builder/reference.md 085e9ce589c384c8d8f1f48cd37a436efdb8b058
 ---
 # Справочник команд {#command-reference}
 
@@ -86,7 +86,7 @@ Commands:
 вывода](formats.md).
 
 ~~~text
-Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPUT>
+Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT>... --output <OUTPUT>
 ~~~
 
 `-f <FORMAT>`, `--format <FORMAT>`
@@ -94,8 +94,10 @@ Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPU
    `docx`. Флаг также принимает имена `html` для `page`, `html-multi` для `site` и
    `docx-gdoc` для `docx`.
 
-`-i <INPUT>`, `--input <INPUT>`
-:  Обязательный флаг. Корневой файл.
+`-i <INPUT>...`, `--input <INPUT>...`
+:  Обязательный флаг. Корневой файл. Для `page` и `site` можно указать несколько
+   корневых файлов — по одному для каждого языка. См. раздел [Набор
+   языков](formats.md#formats-language-set) в главе «Форматы вывода».
 
 `-o <OUTPUT>`, `--output <OUTPUT>`
 :  Обязательный флаг. Выходной файл или выходной каталог. См. [Выбор выходного
@@ -123,7 +125,8 @@ Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPU
    Этот флаг можно указать только один раз.
 
 Описание трёх флагов `--meta` см. в разделе [Переопределение параметров
-документа](cli.md#metadata-overrides) главы «Командная строка».
+документа](cli.md#metadata-overrides) главы «Командная строка». Если указано
+несколько корневых файлов, все три флага применяются к каждому из них.
 
 ## docbake serve {#ref-serve}
 

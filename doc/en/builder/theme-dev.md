@@ -467,6 +467,24 @@ with the same name.
    `serve` command sets it. In all other commands it is an empty string. Print it
    directly before the `</body>` tag.
 
+`lang_code`
+:  The language code of the document, for example `es` for `es-ES`. Docbake sets it
+   only when it builds a [language set](formats.md#formats-language-set).
+
+`languages`
+:  A list of mappings, one for each language of the [language
+   set](formats.md#formats-language-set), in the order of the root files. Docbake
+   sets it only when it builds a language set. Each mapping has these keys:
+
+   - `code` -- the language code, for example `es`.
+   - `tag` -- the `lang` document parameter of that language, for example `es-ES`.
+   - `label` -- the language code in capital letters, for example `ES`.
+   - `href` -- the relative link from the current page to the same page in that
+     language. If that language has no page with the same path, the link goes to its
+     first page.
+   - `current` -- `true` for the language of the current page.
+   - `exact` -- `true` if that language has a page with the same path.
+
 `template-multipage.html` gets these variables in addition:
 
 `page_title`

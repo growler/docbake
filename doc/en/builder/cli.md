@@ -143,6 +143,10 @@ $ docbake build -f typst -i index.md -o out/typst
 Refer to [Output formats](formats.md) for the result of each output format. The
 `pdf` output format needs [Typst](../install.md#install-typst).
 
+For the `page` and `site` output formats, the `-i` flag accepts more than one
+root file, one for each language. Refer to [Language
+set](formats.md#formats-language-set) in the chapter Output formats.
+
 When the build is successful, `build` prints no message and exits with the
 status 0. For the `pdf` output format, Typst can print its own warnings.
 
@@ -195,6 +199,10 @@ Table: Result of the `-o` flag for the root file `index.md` {#cli-output-table}
 For `site`, the value is always the output directory. `-f site -o out/site`
 writes `out/site/index.html` and one HTML file for each included file. Refer to
 [Site](formats.md#formats-site) in the chapter Output formats.
+
+For more than one root file, the value is always the output directory. Each
+language goes into a subdirectory with the name of its language code. Refer to
+[Language set](formats.md#formats-language-set) in the chapter Output formats.
 
 For `typst`:
 

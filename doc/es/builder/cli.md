@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/cli.md 711620d7682a2b9b1efbc3e59d58dc6e80f2e8ba
+source: ../../en/builder/cli.md f5f2d1b85559ce8259cff01d1f1e0207f14e6a79
 ---
 # Línea de comandos {#command-line}
 
@@ -147,6 +147,10 @@ $ docbake build -f typst -i index.md -o out/typst
 Consulta el capítulo [Formatos de salida](formats.md) para conocer el resultado de cada
 formato de salida. El formato de salida `pdf` necesita [Typst](../install.md#install-typst).
 
+Para los formatos de salida `page` y `site`, la opción `-i` acepta más de un
+archivo raíz, uno por cada idioma. Consulta la sección [Conjunto de idiomas](formats.md#formats-language-set)
+del capítulo «Formatos de salida».
+
 Cuando la generación se realiza correctamente, `build` no imprime ningún
 mensaje y termina con el código de salida 0. Para el formato de salida `pdf`,
 Typst puede imprimir sus propias advertencias.
@@ -200,6 +204,11 @@ Table: Resultado de la opción `-o` para el archivo raíz `index.md` {#cli-outpu
 Para `site`, el valor siempre es el directorio de salida.
 `-f site -o out/site` escribe `out/site/index.html` y un archivo HTML por cada
 archivo incluido. Consulta la sección [Sitio](formats.md#formats-site) del capítulo
+«Formatos de salida».
+
+Si hay más de un archivo raíz, el valor siempre es el directorio de salida. Cada
+idioma se coloca en un subdirectorio cuyo nombre es su código de idioma. Consulta
+la sección [Conjunto de idiomas](formats.md#formats-language-set) del capítulo
 «Formatos de salida».
 
 Para `typst`:

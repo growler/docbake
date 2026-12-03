@@ -1494,6 +1494,8 @@ job](github-action.md#github-action-more-commands).
 - [Command reference](reference.md#ref-translate) -- the flags of `translate`.
 - [Validate a document (`check`)](cli.md#check) -- the link check for one format
   of the target document.
+- [Language set](formats.md#formats-language-set) -- an HTML page or site with a
+  language switch, from the source document and its translations.
 - [Document structure](../document.md#document-lang) -- the `lang` document
   parameter.
 - [Document structure](../document.md#base-dir) -- the base directory.

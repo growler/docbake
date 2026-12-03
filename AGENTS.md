@@ -22,6 +22,14 @@ Typst), or publish the compiled document to Confluence or Google Docs.
 - **HTML renderer** (`src/render_html.rs`): single-page HTML via `rushdown` HTML
   renderer + Tera templates.
 - **HTML multi-page** (`src/render_html_multi.rs`): multi-page HTML output.
+- **Language set** (`src/languages.rs`): `build -f page|site` with several
+  `-i` roots. `build_language_set_command` (`src/lib.rs`) plans each root
+  (language code = primary subtag of `lang`, lowercase; a repeated code is an
+  error), builds each into `<out>/<code>/`, and writes `<out>/index.html`, a
+  redirect to the first language. Templates get `lang_code` and `languages`
+  (`{code, tag, label, href, current, exact}`); `exact` is false when the
+  other language has no page with the same path (`href` then goes to its root
+  page). `serve` and `watch` take one root only.
 - **Typst/PDF renderer** (`src/render_typst.rs`): emits `.typ` markup, then shells
   out to external `typst compile` to produce PDF. **`typst` must be installed on
   PATH.**
@@ -85,7 +93,8 @@ Global: `--debug-dump`, `-t/--theme <dir>`, `--theme-set KEY=VALUE`
 (repeatable), `--cache <dir>`, `--no-cache`
 
 Build: `-f/--format <page|site|pdf|typst|markdown|docx>`,
-`-i/--input <file.md>`, `-o/--output <target>`, `-b/--base <dir>`
+`-i/--input <file.md>...` (several roots: language set, `page`/`site` only),
+`-o/--output <target>`, `-b/--base <dir>`
 
 Translate: `--lang <TAG>` (required; the clap parser rejects a tag that is
 not valid, status 2), `-b/--base <dir>`, `--translator <name>`,
@@ -119,8 +128,10 @@ GitHub Actions workflows are in `.github/workflows/`:
   with write access on the tap repository.
 - `pages.yml` runs when a `vX.Y.Z` tag is pushed, or by hand. It runs the local
   action with a debug build and all diagram tools to build `doc/en/index.md`
-  with `-f site -b doc` into `site/`. Then it runs `docbake build` with the
-  installed tools for `page` (`page/index.html`), `pdf`, and `docx`. The PDF and
+  with `-f site -b doc` into `target/action/site` (a test of the action only).
+  Then it runs `docbake build` with the installed tools for the language set
+  `doc/*/index.md` as `site` (`site/<code>/`) and `page` (`page/<code>/`), and
+  for `doc/en/index.md` as `pdf` and `docx`. The PDF and
   DOCX files are `pdf/docbake-user-guide-<ver>.pdf` and
   `docx/docbake-user-guide-<ver>.docx`, with `<ver>` from `Cargo.toml`.
   `pdf/index.html`, `docx/index.html`, and the root `index.html` are redirects

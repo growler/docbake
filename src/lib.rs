@@ -18,6 +18,7 @@ mod html;
 mod html_page;
 mod html_site;
 pub(crate) mod lang;
+mod languages;
 mod logo;
 pub(crate) mod multiline_table;
 mod publish;
@@ -45,7 +46,7 @@ use crate::cli::{BrokenLinkMode, CheckFormat, Cli, OutputFormat};
 use crate::conditional::{EffectiveFormat, RenderProfile};
 use crate::graph::prepare_document;
 use crate::html_page::{build_html_document, build_toc};
-use crate::html_site::build_multi_page_html;
+use crate::html_site::build_multi_page_html_with_languages;
 use crate::logo::Logo;
 use crate::render_typst::TypstRenderer;
 use crate::theme::Theme;
@@ -69,21 +70,22 @@ pub fn run(cli: Cli) -> Result<()> {
             ref meta_file,
         } => {
             let meta_overrides = parse_meta_pairs(meta)?;
-            build_command(
-                &logger,
-                &cache,
-                &theme,
-                BuildCommandOptions {
-                    format,
-                    input,
-                    output,
-                    base: base.as_deref(),
-                    broken_links,
-                    meta_drops: meta_drop,
-                    meta_overrides: &meta_overrides,
-                    meta_file: meta_file.as_deref(),
-                },
-            )
+            let options = BuildCommandOptions {
+                format,
+                input: &input[0],
+                output,
+                base: base.as_deref(),
+                broken_links,
+                meta_drops: meta_drop,
+                meta_overrides: &meta_overrides,
+                meta_file: meta_file.as_deref(),
+                language: None,
+            };
+            if input.len() == 1 {
+                build_command(&logger, &cache, &theme, options)
+            } else {
+                build_language_set_command(&logger, &cache, &theme, input, options)
+            }
         }
         cli::Command::Dump { ref path, ref base } => {
             let (source, base_dir) = resolve_input_and_base(path, base.as_deref())?;
@@ -585,6 +587,7 @@ fn resolve_output(output: &Path, input: &Path, format: OutputFormat) -> Result<(
     }
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct BuildCommandOptions<'a> {
     pub format: OutputFormat,
     pub input: &'a Path,
@@ -594,6 +597,8 @@ pub(crate) struct BuildCommandOptions<'a> {
     pub meta_drops: &'a [String],
     pub meta_overrides: &'a [(String, String)],
     pub meta_file: Option<&'a Path>,
+    /// The language of this build in a language set.
+    pub language: Option<languages::CurrentLanguage<'a>>,
 }
 
 /// Build the document, then fail when a diagram did not render. The output
@@ -606,11 +611,127 @@ pub(crate) fn build_command(
 ) -> Result<()> {
     crate::diagram::take_failures();
     build_output(logger, cache, theme, options)?;
+    diagram_failures()
+}
+
+fn diagram_failures() -> Result<()> {
     match crate::diagram::take_failures() {
         0 => Ok(()),
         1 => bail!("1 diagram failed to render"),
         n => bail!("{n} diagrams failed to render"),
     }
+}
+
+/// Build one HTML output for each input into `<output>/<code>/`, then
+/// write `<output>/index.html`, which redirects to the first language.
+/// The `input` of `options` is not used.
+pub(crate) fn build_language_set_command(
+    logger: &DebugDumper,
+    cache: &Cache,
+    theme: &Theme,
+    inputs: &[PathBuf],
+    options: BuildCommandOptions<'_>,
+) -> Result<()> {
+    match options.format {
+        OutputFormat::HtmlMulti => {}
+        OutputFormat::Html if options.output.extension().is_some_and(|ext| ext == "html") => {
+            bail!(
+                "output {} is a file; with several inputs, the output must be a directory",
+                options.output.display()
+            );
+        }
+        OutputFormat::Html => {}
+        _ => bail!("several inputs need the page or site format"),
+    }
+
+    let mut set: Vec<languages::Language> = Vec::new();
+    for input in inputs {
+        let language = plan_language(logger, BuildCommandOptions { input, ..options })?;
+        if let Some(other) = set.iter().position(|l| l.code == language.code) {
+            bail!(
+                "inputs {} and {} have the same language code '{}'",
+                inputs[other].display(),
+                input.display(),
+                language.code
+            );
+        }
+        set.push(language);
+    }
+
+    crate::diagram::take_failures();
+    for (index, input) in inputs.iter().enumerate() {
+        let output = options.output.join(&set[index].code);
+        build_output(
+            logger,
+            cache,
+            theme,
+            BuildCommandOptions {
+                input,
+                output: &output,
+                language: Some(languages::CurrentLanguage {
+                    languages: &set,
+                    index,
+                }),
+                ..options
+            },
+        )?;
+    }
+    let redirect = options.output.join("index.html");
+    fs::write(&redirect, languages::redirect_html(&set))
+        .with_context(|| format!("failed to write {}", redirect.display()))?;
+    logger.log(format!("wrote {}", redirect.display()));
+    diagram_failures()
+}
+
+/// Read the language tag of an input and find the output paths of its
+/// pages. The paths are relative to the language directory.
+fn plan_language(
+    logger: &DebugDumper,
+    options: BuildCommandOptions<'_>,
+) -> Result<languages::Language> {
+    let (source, base_dir) = resolve_input_and_base(options.input, options.base)?;
+    let doc_name = source
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    let build = prepare_document(
+        logger,
+        &base_dir,
+        &source,
+        Some(&doc_name),
+        BrokenLinkMode::Warn,
+    )?;
+    let mut metadata = build.document_metadata();
+    apply_meta_file_from_path(&mut metadata, options.meta_file)?;
+    apply_meta_drops(&mut metadata, options.meta_drops);
+    apply_meta_overrides(&mut metadata, options.meta_overrides)?;
+    let tag = lang::document_lang(&metadata)
+        .with_context(|| format!("in {}", source.display()))?
+        .to_string();
+
+    let pages = match options.format {
+        OutputFormat::HtmlMulti => {
+            let profile = RenderProfile::from_metadata(
+                EffectiveFormat::from_output_format(options.format),
+                &metadata,
+            )?;
+            let root_source_dir = source
+                .parent()
+                .ok_or_else(|| anyhow!("input path has no parent directory"))?;
+            crate::html_site::build_multi_page_plan(&build, &profile, root_source_dir, &base_dir)?
+                .pages
+                .into_iter()
+                .map(|page| page.output_path)
+                .collect()
+        }
+        _ => vec![resolve_output(Path::new(""), &source, options.format)?.0],
+    };
+    Ok(languages::Language {
+        code: languages::language_code(&tag),
+        tag,
+        pages,
+    })
 }
 
 /// Build the document. A diagram that does not render prints a warning and
@@ -630,6 +751,7 @@ pub(crate) fn build_output(
         meta_drops,
         meta_overrides,
         meta_file,
+        language,
     } = options;
     let (source, base_dir) = resolve_input_and_base(input, base)?;
     let (output_file, output_dir) = resolve_output(output, &source, format)?;
@@ -768,6 +890,9 @@ pub(crate) fn build_output(
     let mut template_context =
         build_template_context(&metadata, style.as_deref(), &theme.parameters()?)?;
     Logo::insert_into(logo.as_ref(), &mut template_context);
+    if let Some(language) = language {
+        template_context.insert("lang_code", language.code());
+    }
 
     // ── Diagram themes ──────────────────────────────────────────────────
     let diagram_themes = crate::diagram::DiagramThemes {
@@ -782,6 +907,10 @@ pub(crate) fn build_output(
             let toc = build_toc(build.graph(), &render_profile)?;
             let search_json = search_index::build_search_index(&build, &render_profile)?;
             template_context.insert("search_index", &search_json);
+            if let Some(language) = language {
+                let page = output_file.strip_prefix(&output_dir)?;
+                template_context.insert("languages", &language.links(page));
+            }
             let html = build_html_document(
                 &template,
                 &template_context,
@@ -812,7 +941,7 @@ pub(crate) fn build_output(
             let search_json =
                 search_index::build_search_index_multi(&build, &render_profile, &plan)?;
             template_context.insert("search_index", &search_json);
-            let pages = build_multi_page_html(
+            let pages = build_multi_page_html_with_languages(
                 &template,
                 &template_context,
                 &build,
@@ -820,6 +949,7 @@ pub(crate) fn build_output(
                 &base_dir,
                 cache,
                 &diagram_themes,
+                language,
             )?;
             for page in &pages {
                 let target = output_dir.join(&page.path);
@@ -1699,6 +1829,7 @@ mod tests {
                     meta_drops: &[],
                     meta_overrides: &[],
                     meta_file: None,
+                    language: None,
                 },
             )
             .expect_err(name);
@@ -1739,6 +1870,7 @@ mod tests {
                     meta_drops: &[],
                     meta_overrides: &[],
                     meta_file: None,
+                    language: None,
                 },
             )
             .expect_err(dest);
@@ -1780,6 +1912,7 @@ mod tests {
                     meta_drops: &[],
                     meta_overrides: &[],
                     meta_file: None,
+                    language: None,
                 },
             )
             .unwrap_or_else(|err| panic!("{name}: {err:#}"));
@@ -1790,6 +1923,158 @@ mod tests {
         let site = std::fs::read_to_string(dir.path().join("site/index.html")).unwrap();
         assert!(site.contains("<title>Heading</title>"), "{site}");
         assert!(!site.contains("<h1 class=\"title\">"), "{site}");
+    }
+
+    fn write_language_set(root: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let write = |path: &str, text: &str| {
+            let path = root.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(
+            "doc/en/index.md",
+            "---\ntitle: Guide\nlang: en-US\n---\n# Intro {#intro}\n\n\
+             :::include\n# [Part](a/part.md)\n:::\n",
+        );
+        write("doc/en/a/part.md", "# Part {#part}\n\nText.\n");
+        write(
+            "doc/es/index.md",
+            "---\ntitle: Guía\nlang: es-ES\n---\n# Introducción {#intro}\n",
+        );
+        vec![root.join("doc/en/index.md"), root.join("doc/es/index.md")]
+    }
+
+    fn build_language_set(
+        root: &std::path::Path,
+        inputs: &[std::path::PathBuf],
+        format: crate::cli::OutputFormat,
+        output: &std::path::Path,
+        meta_overrides: &[(String, String)],
+    ) -> anyhow::Result<()> {
+        super::build_language_set_command(
+            &super::DebugDumper::new(false),
+            &crate::cache::Cache::new(None, true).unwrap(),
+            &crate::theme::Theme::embedded("default"),
+            inputs,
+            super::BuildCommandOptions {
+                format,
+                input: &inputs[0],
+                output,
+                base: Some(&root.join("doc")),
+                broken_links: crate::cli::BrokenLinkMode::Warn,
+                meta_drops: &[],
+                meta_overrides,
+                meta_file: None,
+                language: None,
+            },
+        )
+    }
+
+    #[test]
+    fn build_site_language_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let inputs = write_language_set(dir.path());
+        let out = dir.path().join("site");
+        build_language_set(
+            dir.path(),
+            &inputs,
+            crate::cli::OutputFormat::HtmlMulti,
+            &out,
+            &[],
+        )
+        .unwrap();
+
+        let read = |path: &str| std::fs::read_to_string(out.join(path)).unwrap();
+        let redirect = read("index.html");
+        assert!(redirect.contains("url=en/index.html"), "{redirect}");
+
+        let part = read("en/a/part.html");
+        assert!(part.contains("<details class=\"lang-switch\""), "{part}");
+        assert!(part.contains("hreflang=\"en-US\" href=\"../../en/a/part.html\""));
+        // `es` has no `a/part.html`: the link goes to its root page and
+        // there is no alternate link.
+        assert!(part.contains("href=\"../../es/index.html\""), "{part}");
+        assert!(!part.contains("hreflang=\"es-ES\""), "{part}");
+
+        let es = read("es/index.html");
+        assert!(es.contains("<html lang=\"es-ES\""), "{es}");
+        assert!(es.contains("hreflang=\"en-US\" href=\"../en/index.html\""));
+        assert!(es.contains(">ES</summary>"), "{es}");
+    }
+
+    #[test]
+    fn build_page_language_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let inputs = write_language_set(dir.path());
+        let out = dir.path().join("page");
+        build_language_set(
+            dir.path(),
+            &inputs,
+            crate::cli::OutputFormat::Html,
+            &out,
+            &[],
+        )
+        .unwrap();
+
+        let es = std::fs::read_to_string(out.join("es/index.html")).unwrap();
+        assert!(es.contains("hreflang=\"en-US\" href=\"../en/index.html\""));
+        assert!(es.contains(">ES</summary>"), "{es}");
+        let redirect = std::fs::read_to_string(out.join("index.html")).unwrap();
+        assert!(redirect.contains("url=en/index.html"), "{redirect}");
+
+        let err = build_language_set(
+            dir.path(),
+            &inputs,
+            crate::cli::OutputFormat::Html,
+            &dir.path().join("out.html"),
+            &[],
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("must be a directory"), "{err:#}");
+    }
+
+    #[test]
+    fn language_set_rejects_same_code_and_other_formats() {
+        let dir = tempfile::tempdir().unwrap();
+        let inputs = write_language_set(dir.path());
+        let out = dir.path().join("out");
+        let lang = [("lang".to_string(), "en-GB".to_string())];
+        let err = build_language_set(
+            dir.path(),
+            &inputs,
+            crate::cli::OutputFormat::HtmlMulti,
+            &out,
+            &lang,
+        )
+        .unwrap_err();
+        assert!(
+            err.to_string().contains("same language code 'en'"),
+            "{err:#}"
+        );
+
+        let err = build_language_set(
+            dir.path(),
+            &inputs,
+            crate::cli::OutputFormat::Pdf,
+            &out,
+            &[],
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("page or site format"), "{err:#}");
+    }
+
+    #[test]
+    fn build_input_takes_several_files() {
+        use clap::Parser;
+
+        let cli = crate::cli::Cli::try_parse_from([
+            "docbake", "build", "-f", "site", "-i", "en.md", "es.md", "-o", "out",
+        ])
+        .unwrap();
+        match cli.command {
+            crate::cli::Command::Build { input, .. } => assert_eq!(input.len(), 2),
+            other => panic!("expected build command, got {other:?}"),
+        }
     }
 
     /// `check -f docx` renders Mermaid to PNG with `mmdc` only, as the

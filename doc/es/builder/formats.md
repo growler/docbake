@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/formats.md f5e5bcd262e44053cdc49cb964c3b6675c8cca3c
+source: ../../en/builder/formats.md d6ec61a93dd42bc6d7a12ee5ba0d3a0f540ec2ae
 ---
 # Formatos de salida {#output-formats}
 
@@ -141,6 +141,63 @@ Añade algo de texto al archivo raíz. Así, un servidor web encontrará
 Docbake no elimina archivos del directorio de salida. Si cambias el nombre de
 un archivo fuente o lo eliminas, elimina el directorio de salida antes de la
 siguiente generación.
+
+### Conjunto de idiomas {#formats-language-set}
+
+Un conjunto de idiomas es un documento en varios idiomas. Cada idioma tiene su
+propio archivo raíz, por ejemplo `docs/en/index.md` y `docs/es/index.md`. Para
+crear los archivos fuente de un nuevo idioma, utiliza el [comando `translate`](translate.md).
+
+Para generar un conjunto de idiomas, proporciona más de un archivo raíz a la
+opción `-i`. Solo los formatos de salida `page` y `site` aceptan más de un
+archivo raíz. El valor de `-o` es siempre un directorio.
+
+~~~
+$ docbake build -f site -b docs -i docs/en/index.md docs/es/index.md -o out/site
+$ docbake build -f site -b docs -i docs/*/index.md -o out/site
+~~~
+
+El primer comando genera estos archivos:
+
+~~~text
+out/site/
+  index.html
+  en/
+    index.html
+    first-day.html
+  es/
+    index.html
+    first-day.html
+~~~
+
+Docbake genera cada archivo raíz en su propio directorio según las reglas del
+formato de salida. El nombre del directorio es el código de idioma. El código de
+idioma es la parte del parámetro del documento `lang` que precede al primer
+guion, en minúsculas. Por ejemplo, `es-ES` da lugar a `es`. Un archivo raíz sin
+`lang` recibe el código `en`. Si dos archivos raíz dan lugar al mismo código,
+la generación se detiene con un error. El orden de los archivos raíz determina
+el orden de los idiomas.
+
+El archivo `index.html` del directorio de salida dirige el navegador a la
+primera página del primer idioma.
+
+La cabecera de cada página tiene un selector de idioma. El selector muestra el
+código de idioma de la página en mayúsculas, por ejemplo `EN`. Haz clic en el
+selector para ver los códigos de los demás idiomas. Haz clic en un código para
+abrir la misma página en ese idioma:
+
+- Si el otro idioma tiene una página con la misma ruta, el navegador abre esa
+  página. El navegador permanece en la misma sección de la página porque el
+  comando `translate` conserva los ID de los encabezados.
+- Si no, el navegador abre la primera página del otro idioma.
+
+El elemento `<head>` de cada página tiene un elemento `<link rel="alternate" hreflang="...">`
+por cada idioma que tiene una página con la misma ruta.
+
+Cada directorio de idioma tiene sus propios [Archivos del documento y archivos del tema](#formats-html-files)
+y su propio índice de búsqueda.
+
+Los comandos `serve` y `watch` solo aceptan un archivo raíz.
 
 ### Archivos del documento y archivos del tema {#formats-html-files}
 

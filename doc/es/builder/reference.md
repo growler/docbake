@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/reference.md 6af53329360de1541c02fb9a51243e9327b297a2
+source: ../../en/builder/reference.md 085e9ce589c384c8d8f1f48cd37a436efdb8b058
 ---
 # Referencia de comandos {#command-reference}
 
@@ -85,7 +85,7 @@ documento](cli.md#build) del capítulo «Línea de comandos» y el capítulo
 [Formatos de salida](formats.md).
 
 ~~~text
-Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPUT>
+Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT>... --output <OUTPUT>
 ~~~
 
 `-f <FORMAT>`, `--format <FORMAT>`
@@ -93,8 +93,10 @@ Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPU
    `docx`. La opción también acepta los nombres `html` para `page`, `html-multi`
    para `site` y `docx-gdoc` para `docx`.
 
-`-i <INPUT>`, `--input <INPUT>`
-:  Obligatoria. El archivo raíz.
+`-i <INPUT>...`, `--input <INPUT>...`
+:  Obligatoria. El archivo raíz. Para `page` y `site`, puedes indicar más de un
+   archivo raíz, uno por cada idioma. Consulta la sección [Conjunto de idiomas](formats.md#formats-language-set)
+   del capítulo «Formatos de salida».
 
 `-o <OUTPUT>`, `--output <OUTPUT>`
 :  Obligatoria. El archivo o directorio de salida. Consulta la sección [Seleccionar la ruta de
@@ -122,7 +124,8 @@ Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPU
    iniciales. Solo puedes indicar esta opción una vez.
 
 Para las tres opciones `--meta`, consulta la sección [Sobrescribir parámetros del
- documento](cli.md#metadata-overrides) del capítulo «Línea de comandos».
+ documento](cli.md#metadata-overrides) del capítulo «Línea de comandos». Si hay más
+de un archivo raíz, las tres opciones se aplican a cada archivo raíz.
 
 ## docbake serve {#ref-serve}
 

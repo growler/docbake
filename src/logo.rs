@@ -291,6 +291,7 @@ mod tests {
                 meta_drops: &[],
                 meta_overrides: &[],
                 meta_file: None,
+                language: None,
             },
         )
         .unwrap();

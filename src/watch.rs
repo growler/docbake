@@ -43,6 +43,7 @@ pub(crate) fn watch_command(
             meta_drops,
             meta_overrides,
             meta_file,
+            language: None,
         },
     )?;
 
@@ -85,6 +86,7 @@ pub(crate) fn watch_command(
                         meta_drops: &meta_drops_w,
                         meta_overrides: &meta_w,
                         meta_file: meta_file_w.as_deref(),
+                        language: None,
                     },
                 ) {
                     Ok(()) => {

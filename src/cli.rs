@@ -98,9 +98,11 @@ pub enum Command {
         #[arg(short = 'f', long)]
         format: OutputFormat,
 
-        /// Root markdown file.
-        #[arg(short = 'i', long)]
-        input: PathBuf,
+        /// Root markdown file.  Several files (page and site formats
+        /// only) build one output for each language into
+        /// `<output>/<code>/`; the code is the primary subtag of `lang`.
+        #[arg(short = 'i', long, num_args = 1.., required = true)]
+        input: Vec<PathBuf>,
 
         /// Output file or directory.
         #[arg(short = 'o', long)]

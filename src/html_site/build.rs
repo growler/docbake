@@ -17,6 +17,7 @@ use crate::diagram::{
 };
 use crate::graph::PreparedDocument;
 use crate::html::RenderState;
+use crate::languages::CurrentLanguage;
 
 use super::footnotes::build_page_footnote_plan;
 use super::path_utils::{compute_asset_prefix, compute_relative_href};
@@ -50,6 +51,31 @@ pub(crate) fn build_multi_page_html(
     base_dir: &Path,
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
+) -> Result<Vec<RenderedPage>> {
+    build_multi_page_html_with_languages(
+        template,
+        context,
+        prepared,
+        profile,
+        base_dir,
+        cache,
+        diagram_themes,
+        None,
+    )
+}
+
+/// Build all pages for multi-page HTML output. With `language`, the
+/// template of each page also gets `languages`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_multi_page_html_with_languages(
+    template: &str,
+    context: &tera::Context,
+    prepared: &PreparedDocument,
+    profile: &RenderProfile,
+    base_dir: &Path,
+    cache: &crate::cache::Cache,
+    diagram_themes: &DiagramThemes,
+    language: Option<CurrentLanguage<'_>>,
 ) -> Result<Vec<RenderedPage>> {
     let graph = prepared.graph();
     let root_doc = graph.root_document();
@@ -177,6 +203,9 @@ pub(crate) fn build_multi_page_html(
         }
         if let Some(ref up) = up {
             page_ctx.insert("up", up);
+        }
+        if let Some(language) = language {
+            page_ctx.insert("languages", &language.links(&page_info.output_path));
         }
 
         let html = tera::Tera::one_off(template, &page_ctx, false)

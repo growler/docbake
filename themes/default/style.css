@@ -366,6 +366,79 @@ b, strong {
     display: block;
 }
 
+/* Language switch: the code of the current language opens a menu with
+   the codes of the other languages. */
+.lang-switch {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.lang-switch summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.125rem;
+    height: 2.125rem;
+    padding: 0 0.4rem;
+    border: 1px solid var(--c-border);
+    border-radius: 0.5rem;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--c-text-secondary);
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.lang-switch summary::-webkit-details-marker {
+    display: none;
+}
+
+.lang-switch summary:hover,
+.lang-switch[open] summary {
+    background: var(--c-surface);
+    color: var(--c-heading);
+}
+
+.lang-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 100;
+    min-width: 100%;
+    margin: 8px 0 0;
+    padding: 0.3rem;
+    list-style: none;
+    background: var(--c-bg);
+    border: 1px solid var(--c-border-strong);
+    border-radius: 0.5rem;
+    box-shadow: 0 12px 32px var(--c-shadow);
+}
+
+.lang-menu li {
+    margin: 0;
+    padding: 0;
+}
+
+.lang-menu a {
+    display: block;
+    padding: 0.35rem 0.5rem;
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: center;
+    color: var(--c-text);
+    text-decoration: none;
+}
+
+.lang-menu a:hover {
+    background: var(--c-surface);
+    color: var(--c-accent);
+}
+
 
 /* ════════════════════════════════════════════════════════════════════════
    LAYOUT — sidebar navigation + text column + "On this page" column

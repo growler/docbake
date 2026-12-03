@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/translate.md 19fd7d31380e88bcef312fd54c3552dd02fd08fb
+source: ../../en/builder/translate.md 102347f2486183fbdbd30b42cbc2541072aba8a6
 ---
 # Traducción {#translation}
 
@@ -1606,6 +1606,7 @@ Consulte [Más comandos de Docbake en un trabajo](github-action.md#github-action
 
 - [Referencia de comandos](reference.md#ref-translate) -- las opciones de `translate`.
 - [Validar un documento (`check`)](cli.md#check) -- la comprobación de enlaces para un formato del documento de destino.
+- [Conjunto de idiomas](formats.md#formats-language-set) -- una página o un sitio HTML con un selector de idioma, a partir del documento fuente y sus traducciones.
 - [Estructura del documento](../document.md#document-lang) -- el parámetro de documento `lang`.
 - [Estructura del documento](../document.md#base-dir) -- el directorio base.
 - [Diagramas](../markdown/diagrams.md) -- bloques de código de diagramas y la clase `.as-code`.

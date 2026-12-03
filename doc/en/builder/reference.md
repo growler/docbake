@@ -79,7 +79,7 @@ document](cli.md#build) in the chapter Command line, and to [Output
 formats](formats.md).
 
 ~~~text
-Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPUT>
+Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT>... --output <OUTPUT>
 ~~~
 
 `-f <FORMAT>`, `--format <FORMAT>`
@@ -87,8 +87,10 @@ Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPU
    `docx`. The flag also accepts the names `html` for `page`, `html-multi` for
    `site`, and `docx-gdoc` for `docx`.
 
-`-i <INPUT>`, `--input <INPUT>`
-:  Necessary. The root file.
+`-i <INPUT>...`, `--input <INPUT>...`
+:  Necessary. The root file. For `page` and `site`, you can give more than one root
+   file, one for each language. Refer to [Language
+   set](formats.md#formats-language-set) in the chapter Output formats.
 
 `-o <OUTPUT>`, `--output <OUTPUT>`
 :  Necessary. The output file or the output directory. Refer to [Select the output
@@ -115,7 +117,8 @@ Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPU
    this flag only once.
 
 For the three `--meta` flags, refer to [Override document
-parameters](cli.md#metadata-overrides) in the chapter Command line.
+parameters](cli.md#metadata-overrides) in the chapter Command line. With more
+than one root file, the three flags apply to each root file.
 
 ## docbake serve {#ref-serve}
 

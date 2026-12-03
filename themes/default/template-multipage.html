@@ -25,6 +25,15 @@
      next           — next page navigation (object with .href, .title)
      up             — parent page navigation (object with .href, .title)
 
+   Language set (build with several inputs; not set for one input):
+
+     lang_code      — code of this language: the primary subtag of
+                      lang in lower case (also the output directory)
+     languages      — array of {code, tag, label, href, current, exact},
+                      one for each language in the input order; href
+                      goes to the same page in that language, or to its
+                      root page when exact is false
+
    Theme parameters (from theme.yaml and --theme-set):
 
      theme.fonts.name         — font set name (academic, corporate,
@@ -61,6 +70,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   {% if date is defined %}<meta name="date" content="{{ date | str | escape }}" />{% endif %}
   <title>{% if page_title and page_title != title %}{{ page_title | escape }}{% if title %} — {% endif %}{% endif %}{{ title | default(value="") | str | escape }}</title>
+  {% if languages is defined %}{% for l in languages %}{% if l.exact %}
+  <link rel="alternate" hreflang="{{ l.tag }}" href="{{ l.href }}" />
+  {% endif %}{% endfor %}{% endif %}
   {% set fonts = theme.fonts %}
   {% if theme["web-fonts"].name == "cdn" %}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -128,6 +140,16 @@
         <kbd class="search-shortcut">/</kbd>
         <div class="search-results" role="listbox"></div>
       </div>
+      {% endif %}
+      {% if languages is defined %}
+      <details class="lang-switch">
+        <summary title="{{ lang }}" aria-label="Language">{{ lang_code | upper }}</summary>
+        <ul class="lang-menu">
+          {% for l in languages %}{% if not l.current %}
+          <li><a href="{{ l.href }}" lang="{{ l.tag }}" title="{{ l.tag }}"{% if l.exact %} data-exact{% endif %}>{{ l.label }}</a></li>
+          {% endif %}{% endfor %}
+        </ul>
+      </details>
       {% endif %}
       <button class="theme-toggle" type="button" aria-label="Switch colour mode" title="Switch colour mode">
         <svg class="icon-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3z"/></svg>
@@ -502,6 +524,28 @@
   });
 })();
 </script>
+
+{# ── Language switch ─────────────────────────────────────────────────── #}
+{% if languages is defined %}
+<script>
+(function() {
+  var sw = document.querySelector('.lang-switch');
+  if (!sw) return;
+  /* Keep the position on the page when the other language has the same
+     page.  The translated pages keep the heading IDs. */
+  sw.addEventListener('click', function(e) {
+    var a = e.target.closest('a[data-exact]');
+    if (a && location.hash) a.href = a.href.split('#')[0] + location.hash;
+  });
+  document.addEventListener('click', function(e) {
+    if (!sw.contains(e.target)) sw.open = false;
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') sw.open = false;
+  });
+})();
+</script>
+{% endif %}
 
 {# ── Code block language labels ──────────────────────────────────────── #}
 <script>

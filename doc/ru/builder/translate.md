@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/translate.md 19fd7d31380e88bcef312fd54c3552dd02fd08fb
+source: ../../en/builder/translate.md 102347f2486183fbdbd30b42cbc2541072aba8a6
 ---
 # Перевод {#translation}
 
@@ -1575,6 +1575,8 @@ Error: translate --check: 1 file(s) need translation
   справочнике команд.
 - [Проверка документа (`check`)](cli.md#check) — проверка ссылок для одного
   формата целевого документа.
+- [Набор языков](formats.md#formats-language-set) — страница или сайт HTML с
+  переключением языка, созданные из исходного документа и его переводов.
 - [Язык](../document.md#document-lang) — параметр документа `lang` в главе
   «Структура документа».
 - [Базовый каталог](../document.md#base-dir) — базовый каталог в главе «Структура

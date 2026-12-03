@@ -125,6 +125,62 @@ start page.
 Docbake does not delete files from the output directory. If you rename or remove
 a source file, delete the output directory before the next build.
 
+### Language set {#formats-language-set}
+
+A language set is one document in more than one language. Each language has its
+own root file, for example `docs/en/index.md` and `docs/es/index.md`. To make
+the source files of a new language, use the [`translate` command](translate.md).
+
+To build a language set, give more than one root file to the `-i` flag. Only the
+`page` and `site` output formats accept more than one root file. The value of
+`-o` is always a directory.
+
+~~~
+$ docbake build -f site -b docs -i docs/en/index.md docs/es/index.md -o out/site
+$ docbake build -f site -b docs -i docs/*/index.md -o out/site
+~~~
+
+The first command writes these files:
+
+~~~text
+out/site/
+  index.html
+  en/
+    index.html
+    first-day.html
+  es/
+    index.html
+    first-day.html
+~~~
+
+Docbake builds each root file into its own directory with the rules of the
+output format. The name of the directory is the language code. The language code
+is the part of the `lang` document parameter before the first hyphen, in
+lowercase letters. For example, `es-ES` gives `es`. A root file without `lang`
+gets the code `en`. If two root files give the same code, the build stops with
+an error. The order of the root files is the order of the languages.
+
+The file `index.html` in the output directory sends the browser to the first
+page of the first language.
+
+The header of each page has a language switch. The switch shows the language
+code of the page in capital letters, for example `EN`. Click the switch to see
+the codes of the other languages. Click a code to open the same page in that
+language:
+
+- If the other language has a page with the same path, the browser opens this
+  page. The browser stays at the same section of the page, because the `translate`
+  command keeps the heading IDs.
+- If not, the browser opens the first page of the other language.
+
+The `<head>` element of each page has a `<link rel="alternate" hreflang="...">`
+element for each language that has a page with the same path.
+
+Each language directory has its own [document files and theme
+files](#formats-html-files) and its own search index.
+
+The `serve` and `watch` commands accept only one root file.
+
 ### Document files and theme files {#formats-html-files}
 
 The `page` and `site` output formats can write two directories. For `site`, they

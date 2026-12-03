@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/theme-dev.md 5a10bcd3b964bdaf3572766c42c014d1a8c2641e
+source: ../../en/builder/theme-dev.md 2dd3c3ecac4620bac21e48db33f155080049f696
 ---
 # Temas personalizados {#custom-themes}
 
@@ -377,6 +377,19 @@ Docbake establece las variables siguientes. Cada una sustituye a un parámetro d
 
 `live_update`
 :  Un elemento `<script>` que vuelve a cargar la página después de cada generación. Solo lo establece el comando `serve`. En todos los demás comandos es una cadena vacía. Imprímelo justo antes de la etiqueta `</body>`.
+
+`lang_code`
+:  El código de idioma del documento, por ejemplo `es` para `es-ES`. Docbake solo lo establece cuando genera un [conjunto de idiomas](formats.md#formats-language-set).
+
+`languages`
+:  Una lista de mapas, uno por cada idioma del [conjunto de idiomas](formats.md#formats-language-set), en el orden de los archivos raíz. Docbake solo la establece cuando genera un conjunto de idiomas. Cada mapa tiene estas claves:
+
+   - `code` -- el código de idioma, por ejemplo `es`.
+   - `tag` -- el parámetro del documento `lang` de ese idioma, por ejemplo `es-ES`.
+   - `label` -- el código de idioma en mayúsculas, por ejemplo `ES`.
+   - `href` -- el enlace relativo desde la página actual hasta la misma página en ese idioma. Si ese idioma no tiene una página con la misma ruta, el enlace lleva a su primera página.
+   - `current` -- `true` para el idioma de la página actual.
+   - `exact` -- `true` si ese idioma tiene una página con la misma ruta.
 
 `template-multipage.html` recibe además estas variables:
 
