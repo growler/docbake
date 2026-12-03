@@ -10,8 +10,12 @@ use crate::graph::build::split_front_matter;
 /// Keys with a text value that the translator translates.
 pub(crate) const TRANSLATABLE: [&str; 3] = ["title", "subtitle", "abstract"];
 
-/// Keys that select the publish destination of a document.
-const DESTINATION: [&str; 2] = ["confluence", "google-docs"];
+/// Keys of the source front matter that a new target file does not get.
+///
+/// `confluence` and `google-docs` select the publish destination, which is
+/// different for each language. `glossary` names the glossary of the source
+/// document, with a path relative to the source index.
+const NOT_COPIED: [&str; 3] = ["confluence", "google-docs", "glossary"];
 
 /// The value of the `source` key of a target file.
 #[derive(Debug, PartialEq, Eq)]
@@ -144,8 +148,7 @@ pub(crate) fn source_ref(source: &Path, target: &Path, hash: &str) -> Result<Sou
 /// The result starts from a base mapping and keeps its key order:
 ///
 /// - For a new target file, the base is `source` without the keys
-///   `confluence` and `google-docs`. These keys select the publish
-///   destination, which is different for each language.
+///   `confluence`, `google-docs`, and `glossary` (see `NOT_COPIED`).
 /// - For an existing target file, the base is `target` with all its keys.
 ///
 /// The keys `title`, `subtitle`, and `abstract` get the value from `output`
@@ -166,7 +169,7 @@ pub(crate) fn build(
         Some(target) => target.clone(),
         None => source
             .iter()
-            .filter(|(key, _)| !DESTINATION.iter().any(|name| key.as_str() == Some(name)))
+            .filter(|(key, _)| !NOT_COPIED.iter().any(|name| key.as_str() == Some(name)))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect(),
     };
@@ -622,6 +625,43 @@ mod tests {
         assert_mapping(
             &got,
             &format!("a: 1\nb: 2\nc: 3\nd: 4\ne: 5\nlang: ru-RU\nsource: ../en/index.md {HASH}\n"),
+        );
+    }
+
+    #[test]
+    fn create_does_not_copy_the_glossary_key() {
+        let source = mapping("title: Guide\nglossary: glossary.txt\nauthor: Ann\n");
+
+        let got = build(&source, None, &Mapping::new(), "ru-RU", &reference());
+
+        assert_mapping(
+            &got,
+            &format!("title: Guide\nauthor: Ann\nlang: ru-RU\nsource: ../en/index.md {HASH}\n"),
+        );
+    }
+
+    #[test]
+    fn update_keeps_the_glossary_key_of_the_target() {
+        let source = mapping("title: Guide\nglossary: glossary.txt\n");
+        let target = mapping(&format!(
+            "title: Руководство\nglossary: ru-glossary.txt\nlang: ru-RU\n\
+             source: ../en/index.md {OLD_HASH}\n"
+        ));
+
+        let got = build(
+            &source,
+            Some(&target),
+            &Mapping::new(),
+            "ru-RU",
+            &reference(),
+        );
+
+        assert_mapping(
+            &got,
+            &format!(
+                "title: Руководство\nglossary: ru-glossary.txt\nlang: ru-RU\n\
+                 source: ../en/index.md {HASH}\n"
+            ),
         );
     }
 
