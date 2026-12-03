@@ -120,7 +120,9 @@ pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
 /// line (see `Summary`) as the last line. The result is an error when one
 /// or more files failed. Link errors and a link check that did not run do
 /// not make the result an error. A run that stops with an error writes no
-/// orphan lines, does no link check, and writes no summary line.
+/// orphan lines, does no link check, and writes no summary line. A write
+/// error of the diagnostics of a file stops the run after the steps of
+/// that file (see `KeepFirstError`).
 ///
 /// With `--check`, the function does not create the target directory. After
 /// the file selection, it calls `check`, prints the check report to stdout,
@@ -221,7 +223,12 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
             git: git.as_deref(),
         };
         for file in todo {
-            match translate_file(&cx, file, out)? {
+            let mut file_out = KeepFirstError { out, error: None };
+            let outcome = translate_file(&cx, file, &mut file_out)?;
+            if let Some(err) = file_out.error {
+                return Err(err.into());
+            }
+            match outcome {
                 Outcome::Translated { warnings } => {
                     summary.translated += 1;
                     summary.warnings += warnings;
@@ -243,6 +250,46 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
         bail!("translate: {} file(s) failed", summary.failed);
     }
     Ok(())
+}
+
+/// The diagnostics output of one file.
+///
+/// A failed write to `out` does not stop the steps of the file. The first
+/// error of `out` goes to `error`, and the writer then drops all later
+/// text. Thus docbake restores the target file or writes it, and writes
+/// `<target>.rejected`, also when it cannot write the diagnostics. The
+/// caller returns the kept error after the file.
+struct KeepFirstError<'a> {
+    out: &'a mut dyn Write,
+    /// The first write error of `out`, or `None`.
+    error: Option<io::Error>,
+}
+
+impl Write for KeepFirstError<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.error.is_some() {
+            return Ok(buf.len());
+        }
+        match self.out.write(buf) {
+            // `write_all` writes the text again after this error.
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => Err(err),
+            Err(err) => {
+                self.error = Some(err);
+                Ok(buf.len())
+            }
+            result => result,
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        if self.error.is_some() {
+            return Ok(());
+        }
+        if let Err(err) = self.out.flush() {
+            self.error = Some(err);
+        }
+        Ok(())
+    }
 }
 
 /// The counts of a `translate` run.
@@ -3064,7 +3111,14 @@ mod tests {
             /// the result of the run and the diagnostics.
             fn run_result(&self) -> (Result<()>, String) {
                 let mut out = Vec::new();
-                let result = run_to(
+                let result = self.run_to(&mut out);
+                (result, String::from_utf8(out).unwrap())
+            }
+
+            /// Runs the translation of `en/a.md` to `ru/a.md`, writes the
+            /// diagnostics to `out`, and returns the result of the run.
+            fn run_to(&self, out: &mut dyn Write) -> Result<()> {
+                run_to(
                     &DebugDumper::new(false),
                     Options {
                         source_index: &self.path("en/index.md"),
@@ -3078,9 +3132,8 @@ mod tests {
                         full: false,
                         check: false,
                     },
-                    &mut out,
-                );
-                (result, String::from_utf8(out).unwrap())
+                    out,
+                )
             }
 
             /// Returns the blob ID of `en/a.md`.
@@ -3151,6 +3204,52 @@ mod tests {
             let prompts = fx.prompts();
             assert_eq!(prompts.len(), 2);
             assert!(prompts[1].contains("## Changes"), "{}", prompts[1]);
+        }
+
+        /// An `out` that fails each write.
+        struct FailingOut;
+
+        impl Write for FailingOut {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::Error::other("diagnostics closed"))
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        #[test]
+        fn write_error_of_the_diagnostics_restores_the_target_after_a_failed_agent_run() {
+            if skip("write_error_of_the_diagnostics_restores_the_target_after_a_failed_agent_run") {
+                return;
+            }
+            let fx = Fixture::new(TRANSLATE);
+            fx.run();
+            let before = fx.read("ru/a.md");
+            fx.change_source();
+            fx.set_script("echo 'agent text' > \"$target\"\nexit 3");
+
+            let err = fx.run_to(&mut FailingOut).unwrap_err();
+
+            assert_eq!(err.to_string(), "diagnostics closed");
+            assert_eq!(fx.read("ru/a.md"), before);
+            assert_eq!(fx.read("ru/a.md.rejected"), "agent text\n");
+        }
+
+        #[test]
+        fn write_error_of_the_diagnostics_writes_the_target_after_a_passed_agent_run() {
+            if skip("write_error_of_the_diagnostics_writes_the_target_after_a_passed_agent_run") {
+                return;
+            }
+            let fx = Fixture::new(TRANSLATE);
+            fx.run();
+            fx.change_source();
+
+            let err = fx.run_to(&mut FailingOut).unwrap_err();
+
+            assert_eq!(err.to_string(), "diagnostics closed");
+            assert_eq!(fx.read("ru/a.md"), translated(&fx.hash(), "Changed"));
         }
 
         #[test]
