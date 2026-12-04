@@ -751,4 +751,72 @@ mod tests {
         assert_eq!(formatted, src);
         Ok(())
     }
+
+    /// Formats `src` and returns a description of each problem: a line that
+    /// starts with `marker` followed by a space or the line end, or output
+    /// that changes when it is formatted again.
+    fn wrap_marker_problems(src: &str, marker: &str) -> Result<Vec<String>> {
+        let once = super::format_markdown(src)?;
+        let mut problems = Vec::new();
+        let starts_line = once.lines().any(|line| {
+            line.trim_start()
+                .strip_prefix(marker)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+        });
+        if starts_line {
+            problems.push(format!("{marker:?} starts a line: {once:?}"));
+        }
+        let twice = super::format_markdown(&once)?;
+        if twice != once {
+            problems.push(format!("{marker:?} not idempotent: {twice:?}"));
+        }
+        Ok(problems)
+    }
+
+    #[test]
+    fn wrap_keeps_code_span_marker_off_line_start() -> Result<()> {
+        let mut problems = Vec::new();
+        for marker in ["-", "+"] {
+            let src = format!("{} `a {marker} b` tail.\n", "a".repeat(76));
+            problems.extend(wrap_marker_problems(&src, marker)?);
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
+        Ok(())
+    }
+
+    #[test]
+    fn wrap_keeps_block_marker_off_line_start() -> Result<()> {
+        let mut problems = Vec::new();
+        for marker in [
+            "-", "+", "*", "#", ">", "1.", "1)", "2.", "```", "~~~", "<div>", "</DIV>", "<p/>",
+            "<script>", "<!--", "<?php", ":",
+        ] {
+            let src = format!("{} {marker} x y.\n", "a".repeat(79));
+            problems.extend(wrap_marker_problems(&src, marker)?);
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
+        Ok(())
+    }
+
+    #[test]
+    fn wrap_breaks_before_html_that_cannot_end_a_paragraph() -> Result<()> {
+        let prefix = "a".repeat(79);
+        for word in ["<length>", "<https://example.com>", "<span>", "<divx>"] {
+            let src = format!("{prefix} {word} x\n");
+            let formatted = super::format_markdown(&src)?;
+            assert_eq!(formatted, format!("{prefix}\n{word} x\n"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn wrap_keeps_block_marker_off_last_line() -> Result<()> {
+        let mut problems = Vec::new();
+        for marker in ["-", "---", "===", "***", "|---|---|"] {
+            let src = format!("{} {marker}\n", "a".repeat(79));
+            problems.extend(wrap_marker_problems(&src, marker)?);
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
+        Ok(())
+    }
 }

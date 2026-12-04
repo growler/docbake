@@ -288,19 +288,19 @@ impl MarkdownFmtRenderer {
         let mut out = Vec::new();
         let mut current = String::new();
 
-        for word in paragraph_words(text) {
+        for word in wrap_units(text) {
             if current.is_empty() {
-                current.push_str(word);
+                current.push_str(&word);
                 continue;
             }
 
             let next_len = current.chars().count() + 1 + word.chars().count();
             if next_len <= self.paragraph_width {
                 current.push(' ');
-                current.push_str(word);
+                current.push_str(&word);
             } else {
                 out.push(current);
-                current = word.to_string();
+                current = word;
             }
         }
 
@@ -310,6 +310,132 @@ impl MarkdownFmtRenderer {
 
         out.join("\n")
     }
+}
+
+/// Splits paragraph text into the units that the wrapper puts on lines. A word
+/// that can start a block at the start of a line is joined to the word before
+/// it, so the wrapper never puts it at the start of a line.
+fn wrap_units(text: &str) -> Vec<String> {
+    let mut units: Vec<String> = Vec::new();
+    for word in paragraph_words(text) {
+        match units.last_mut() {
+            Some(last) if starts_block(word) => {
+                last.push(' ');
+                last.push_str(word);
+            }
+            _ => units.push(word.to_string()),
+        }
+    }
+    units
+}
+
+/// Returns true when a line that starts with `word` can start a block (list
+/// item, heading, setext underline, thematic break, block quote, fenced code,
+/// HTML block, definition, or table delimiter row) and end the paragraph.
+fn starts_block(word: &str) -> bool {
+    let ordered_marker = word
+        .strip_suffix(['.', ')'])
+        .is_some_and(|n| (1..=9).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()));
+    matches!(word, "+" | ":")
+        || ['-', '=', '*', '_']
+            .iter()
+            .any(|&c| word.chars().all(|d| d == c))
+        || (word.len() <= 6 && word.chars().all(|c| c == '#'))
+        || word.starts_with('>')
+        || starts_html_block(word)
+        || word.starts_with("```")
+        || word.starts_with("~~~")
+        || ordered_marker
+        || (word.contains('-') && word.chars().all(|c| matches!(c, '|' | ':' | '-')))
+}
+
+/// The tag names of the HTML blocks that can end a paragraph (CommonMark HTML
+/// block types 1 and 6, with the list of the rushdown parser).
+const HTML_BLOCK_TAGS: &[&str] = &[
+    "address",
+    "article",
+    "aside",
+    "base",
+    "basefont",
+    "blockquote",
+    "body",
+    "caption",
+    "center",
+    "col",
+    "colgroup",
+    "dd",
+    "details",
+    "dialog",
+    "dir",
+    "div",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "frame",
+    "frameset",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hr",
+    "html",
+    "iframe",
+    "legend",
+    "li",
+    "link",
+    "main",
+    "menu",
+    "menuitem",
+    "meta",
+    "nav",
+    "noframes",
+    "ol",
+    "optgroup",
+    "option",
+    "p",
+    "param",
+    "pre",
+    "script",
+    "search",
+    "section",
+    "style",
+    "summary",
+    "table",
+    "tbody",
+    "td",
+    "textarea",
+    "tfoot",
+    "th",
+    "thead",
+    "title",
+    "tr",
+    "track",
+    "ul",
+];
+
+/// Returns true when a line that starts with `word` can start an HTML block
+/// that ends a paragraph (CommonMark HTML block types 1 to 6). Other HTML
+/// tags, placeholders such as `<path>`, and autolinks cannot end a paragraph.
+fn starts_html_block(word: &str) -> bool {
+    let Some(rest) = word.strip_prefix('<') else {
+        return false;
+    };
+    if rest.starts_with(['!', '?']) {
+        return true;
+    }
+    let rest = rest.strip_prefix('/').unwrap_or(rest);
+    let name_len = rest.bytes().take_while(u8::is_ascii_alphanumeric).count();
+    let (name, after) = rest.split_at(name_len);
+    (after.is_empty() || after.starts_with('>') || after.starts_with("/>"))
+        && HTML_BLOCK_TAGS.contains(&name.to_ascii_lowercase().as_str())
 }
 
 /// Splits paragraph text into words at whitespace. Inside a code span, a run
