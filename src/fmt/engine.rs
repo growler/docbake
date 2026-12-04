@@ -485,6 +485,28 @@ mod tests {
     }
 
     #[test]
+    fn keeps_space_at_soft_break_in_image_alt_text() -> Result<()> {
+        let src = concat!(
+            "![Una persona en las\n",
+            "montañas](../../assets/illustration-small.png){height=\"3cm\"}\n",
+        );
+        let formatted = super::format_markdown(src)?;
+        let joined = formatted.replace('\n', " ");
+        assert!(
+            joined.contains(concat!(
+                "![Una persona en las montañas]",
+                "(../../assets/illustration-small.png){height=\"3cm\"}",
+            )),
+            "image alt text changed: {formatted:?}"
+        );
+        assert!(
+            !formatted.contains("lasmontañas"),
+            "soft break dropped in alt text: {formatted:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
     fn preserves_tilde_fence_inside_list_item() -> Result<()> {
         let src = "* Item 1\n\n* Item 2\n\n  ~~~\n  code\n  ~~~\n\n* Item 3\n";
         let formatted = super::format_markdown(src)?;

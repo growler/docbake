@@ -145,7 +145,6 @@ impl MarkdownFmtRenderer {
     ) -> Result<()> {
         for child in arena[node_ref].children(arena) {
             match arena[child].kind_data() {
-                KindData::Text(text) => out.push_str(&text.value().str(source)),
                 KindData::CodeSpan(cs) => out.push_str(&cs.value().value(source)),
                 _ => self.render_inline(out, arena, child, source)?,
             }
