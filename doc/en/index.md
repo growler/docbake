@@ -3,14 +3,8 @@ title:    Docbake User Guide
 subtitle: Build HTML, PDF, and DOCX documents from Markdown
 lang:     en-US
 glossary: ../glossary.md
-version:  0.3.1
+version:  0.4.0
 logo: ../assets/logo.svg
-confluence:
-  server: https://confluence.example.com
-  space: DOCS
-  path:
-    - "Documentation"
-    - "Docbake User Guide"
 ---
 ::: {.warning if-format="confluence"}
 Do not edit this page. Docbake generates this page from Markdown source files.

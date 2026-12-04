@@ -1,3 +1,18 @@
+docbake (0.4.0) unstable; urgency=medium
+
+  * feat(translate): add the translate command; an agent or an
+    OpenAI-compatible API translates a document, with a glossary, structure
+    checks, change detection, and link repair
+  * feat(build): build page and site outputs as a language set
+  * feat(theme): localize generated words with labels.yaml
+  * feat(theme): link the PDF of the document from the HTML header
+  * feat(confluence): support Confluence Cloud
+  * docs: add the Russian and Spanish translations of the user guide
+  * ci(pages): build a PDF for each language and link it from the site
+  * fix: many fixes in fmt, translate, and multiline tables
+
+ -- Alexey Naidyonov <alexey.naidyonov@gmail.com>  Fri, 04 Dec 2026 12:18:22 +0100
+
 docbake (0.3.1) unstable; urgency=medium
 
   * ci(pages): publish the manual as site, page, pdf, and docx

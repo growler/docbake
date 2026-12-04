@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/github-action.md 3672f2aa5c36a0bbc07f022c9542d5120a675213
+source: ../../en/builder/github-action.md 72f7e1ab07d7180feccad2621c15d087ed0ec468
 ---
 # GitHub Action {#github-action}
 
@@ -24,7 +24,7 @@ En cualquier otro ejecutor, la acción se detiene con un error.
 
 Los ejemplos generan el proyecto `handbook` del capítulo [Inicio
 rápido](../quick-start.md). El proyecto es el directorio `handbook` del
-repositorio. Los ejemplos utilizan la etiqueta de versión `v0.3.1`. Sustitúyela
+repositorio. Los ejemplos utilizan la etiqueta de versión `v0.4.0`. Sustitúyela
 por la etiqueta de versión que utilices.
 
 ## Generar un archivo PDF {#github-action-pdf}
@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: docbake
-        uses: growler/docbake@v0.3.1
+        uses: growler/docbake@v0.4.0
         with:
           format: pdf
           input: handbook/index.md
@@ -90,7 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: growler/docbake@v0.3.1
+      - uses: growler/docbake@v0.4.0
         with:
           format: site
           input: handbook/index.md
@@ -144,7 +144,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: growler/docbake@v0.3.1
+      - uses: growler/docbake@v0.4.0
         with:
           format: page
           input: handbook/index.md
@@ -201,7 +201,7 @@ Las demás entradas tienen valores predeterminados:
 
 `version`
 :  La etiqueta de la versión de Docbake que se va a descargar, por ejemplo,
-   `v0.3.1`. El valor predeterminado es la etiqueta de la línea `uses:`.
+   `v0.4.0`. El valor predeterminado es la etiqueta de la línea `uses:`.
 
 `binary`
 :  La ruta de un binario de `docbake` en el ejecutor. Cuando estableces esta
@@ -237,7 +237,7 @@ una rama o a un commit, establece la entrada `version`:
 ~~~yaml
 - uses: growler/docbake@main
   with:
-    version: v0.3.1
+    version: v0.4.0
     format: page
     input: handbook/index.md
     output: out/handbook.html
@@ -294,7 +294,7 @@ después añade un archivo PDF al sitio:
 ~~~yaml
 steps:
   - uses: actions/checkout@v7
-  - uses: growler/docbake@v0.3.1
+  - uses: growler/docbake@v0.4.0
     with:
       format: site
       input: handbook/index.md
@@ -320,7 +320,7 @@ compara la suma de comprobación y genera el documento en el formato de salida
 docs:site:
   stage: build
   variables:
-    DOCBAKE_URL: https://github.com/growler/docbake/releases/download/v0.3.1
+    DOCBAKE_URL: https://github.com/growler/docbake/releases/download/v0.4.0
   before_script:
     - curl -fsSLO "$DOCBAKE_URL/docbake-linux-amd64.tar.gz"
     - curl -fsSLO "$DOCBAKE_URL/SHA256SUMS"
