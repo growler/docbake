@@ -59,6 +59,10 @@
      authors        — author name(s) as an array
      version        — document version
      lang           — document language (default: "en")
+     pdf            — PDF link in the header: a path, or a map from
+                      language code to path; the path is relative to
+                      the output root unless it starts with http://,
+                      https:// or /
      front_matter   — full front-matter object for custom fields
 
    All front-matter keys are optional.
@@ -150,6 +154,17 @@
           {% endif %}{% endfor %}
         </ul>
       </details>
+      {% endif %}
+      {% if pdf is defined %}
+        {% if pdf is map %}
+          {% if lang_code is defined %}{% set pdf_code = lang_code %}{% else %}{% set pdf_code = lang | split(pat="-") | first | lower %}{% endif %}
+          {% set pdf_path = pdf[pdf_code] | default(value="") | str %}
+        {% else %}
+          {% set pdf_path = pdf | str %}
+        {% endif %}
+        {% if pdf_path %}
+      <a class="pdf-link" href="{% if not (pdf_path is starting_with(pat="http://") or pdf_path is starting_with(pat="https://") or pdf_path is starting_with(pat="/")) %}{{ asset_prefix }}{% endif %}{{ pdf_path | escape }}" target="_blank" rel="noopener" title="PDF"><span>PDF</span></a>
+        {% endif %}
       {% endif %}
       <button class="theme-toggle" type="button" aria-label="Switch colour mode" title="Switch colour mode">
         <svg class="icon-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3z"/></svg>

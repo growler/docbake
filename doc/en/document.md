@@ -332,6 +332,42 @@ DOCX
 :  The logo is in the same positions as in PDF output. Docbake converts an SVG logo
    to PNG.
 
+### PDF link {#document-pdf}
+
+`pdf`
+:  The path to a PDF file of the document, for example `pdf: ../guide.pdf`. The
+   built-in theme then shows a PDF button in the page header, to the left of the
+   color mode button. The button opens the PDF file.
+
+The value is one of these:
+
+- A string. All languages use this path.
+- A mapping from a language code to a path, for example `{en: ../pdf/en.pdf, ru:
+  ../pdf/ru.pdf}`. Each language uses the path of its language code. A language
+  without a path has no PDF button. The language code is the first part of the
+  `lang` document parameter, in lowercase.
+
+These rules apply:
+
+- A relative path starts from the output root. In a [language
+  set](builder/formats.md#formats-language-set), the output root of a language is
+  the directory of that language, for example `out/en/`.
+- Each page of `site` output gets the correct relative link to the PDF file.
+- A path that starts with `http://`, `https://`, or `/` stays as it is.
+- Docbake does not copy the PDF file and does not examine it. Put the PDF file at
+  the path yourself.
+- Only the `page` and `site` output formats use this parameter.
+
+The PDF link is a part of the presentation. You can set it for one build with
+the `--meta` flag, and keep it out of the front matter:
+
+~~~
+$ docbake build -f site -i en/index.md -i ru/index.md -o out/site \
+    --meta pdf.en ../../pdf/guide-en.pdf --meta pdf.ru ../../pdf/guide-ru.pdf
+~~~
+
+In this example, the PDF files are in `out/pdf/`.
+
 ### Variants {#document-variants}
 
 `variants`

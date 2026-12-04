@@ -2003,6 +2003,56 @@ mod tests {
     }
 
     #[test]
+    fn build_site_language_set_pdf_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let inputs = write_language_set(dir.path());
+        let pdf_link = |out: &std::path::Path, path: &str| {
+            let html = std::fs::read_to_string(out.join(path)).unwrap();
+            let start = html.find("class=\"pdf-link\" href=\"")?;
+            let rest = &html[start + 23..];
+            Some(rest[..rest.find('"').unwrap()].to_string())
+        };
+
+        // A map: each language gets its own path; a relative path gets
+        // the prefix of the page; a language without a path has no link.
+        let out = dir.path().join("map");
+        let meta = [("pdf.en".to_string(), "../pdf/en.pdf".to_string())];
+        build_language_set(
+            dir.path(),
+            &inputs,
+            crate::cli::OutputFormat::HtmlMulti,
+            &out,
+            &meta,
+        )
+        .unwrap();
+        assert_eq!(pdf_link(&out, "en/index.html").unwrap(), "../pdf/en.pdf");
+        assert_eq!(
+            pdf_link(&out, "en/a/part.html").unwrap(),
+            "../../pdf/en.pdf"
+        );
+        assert_eq!(pdf_link(&out, "es/index.html"), None);
+
+        // A string: all languages use it; a URL stays as it is.
+        let out = dir.path().join("url");
+        let meta = [("pdf".to_string(), "https://example.com/g.pdf".to_string())];
+        build_language_set(
+            dir.path(),
+            &inputs,
+            crate::cli::OutputFormat::HtmlMulti,
+            &out,
+            &meta,
+        )
+        .unwrap();
+        for path in ["en/a/part.html", "es/index.html"] {
+            assert_eq!(
+                pdf_link(&out, path).unwrap(),
+                "https://example.com/g.pdf",
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
     fn build_page_language_set() {
         let dir = tempfile::tempdir().unwrap();
         let inputs = write_language_set(dir.path());

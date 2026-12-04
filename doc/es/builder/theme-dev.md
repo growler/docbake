@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/theme-dev.md 2dd3c3ecac4620bac21e48db33f155080049f696
+source: ../../en/builder/theme-dev.md 7029930948da356bb05b34cc5f27a373c737fef4
 ---
 # Temas personalizados {#custom-themes}
 
@@ -440,6 +440,11 @@ parámetro del documento correspondiente.
 `lang`
 :  El idioma del documento, por ejemplo `en-US`. Si los metadatos iniciales no
    tienen el parámetro del documento `lang`, el valor es `en`.
+
+`pdf`
+:  El valor del parámetro del documento `pdf`: una ruta o un mapa de códigos de
+   idioma a rutas. Consulta la sección [Enlace al
+   PDF](../document.md#document-pdf).
 
 `front_matter`
 :  Un mapa con todos los parámetros del documento. Úsalo para tus propios

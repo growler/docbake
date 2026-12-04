@@ -228,7 +228,12 @@ b, strong {
     height: var(--header-h);
     max-width: var(--page-max-w);
     margin: 0 auto;
-    padding: 0 var(--page-pad-x);
+    /* The last button ends on the right border of .content-wrap. If the
+       window is narrower than the page, that border is on the window edge,
+       and the row keeps its right padding. */
+    padding: 0 clamp(0px, var(--page-pad-x) - (100vw - var(--page-max-w)) / 2,
+                     var(--page-pad-x))
+             0 var(--page-pad-x);
 }
 
 #title-block-header .title-brand {
@@ -313,9 +318,10 @@ b, strong {
     margin-bottom: 0.25rem;
 }
 
-/* Header buttons: the menu button (narrow screens) and the colour-mode
-   switch. */
+/* Header buttons: the menu button (narrow screens), the PDF link and the
+   colour-mode switch. */
 .nav-toggle,
+.pdf-link,
 .theme-toggle {
     display: inline-flex;
     align-items: center;
@@ -336,11 +342,13 @@ b, strong {
     margin-left: -0.5rem;
 }
 
+.pdf-link,
 .theme-toggle {
     border-color: var(--c-border);
 }
 
 .nav-toggle:hover,
+.pdf-link:hover,
 .theme-toggle:hover {
     background: var(--c-surface);
     color: var(--c-heading);
@@ -354,6 +362,23 @@ b, strong {
 .theme-toggle svg {
     width: 1rem;
     height: 1rem;
+}
+
+/* The PDF link has the text style of the language code, condensed. */
+.pdf-link {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.pdf-link:hover {
+    text-decoration: none;
+}
+
+.pdf-link span {
+    display: inline-block;
+    transform: scaleX(0.8);
 }
 
 /* The switch shows the mode that a click selects. */
@@ -1127,8 +1152,9 @@ sup a {
     display: none;
 }
 
+/* The expand button stays at the bottom, where the collapse button is. */
 .content-wrap.sidebar-hidden .sidebar-collapse {
-    margin-top: 1.5rem;
+    margin-top: auto;
 }
 
 

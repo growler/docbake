@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/document.md 65a1dc0e26dd0b38b277aa2fac823312d9044aa4
+source: ../en/document.md 5af20496407afc104b8a9200b7bbe9649a9376f2
 ---
 # Estructura del documento {#document-structure}
 
@@ -359,6 +359,44 @@ PDF
 DOCX
 :  El logotipo aparece en las mismas posiciones que en la salida PDF. Docbake
    convierte un logotipo SVG a PNG.
+
+### Enlace al PDF {#document-pdf}
+
+`pdf`
+:  La ruta a un archivo PDF del documento, por ejemplo `pdf: ../guide.pdf`. El tema
+   integrado muestra entonces un botón de PDF en el encabezado de la página, a la
+   izquierda del botón del modo de color. El botón abre el archivo PDF.
+
+El valor puede ser uno de los siguientes:
+
+- Una cadena. Todos los idiomas utilizan esta ruta.
+- Un mapa de códigos de idioma a rutas, por ejemplo `{en: ../pdf/en.pdf, ru:
+  ../pdf/ru.pdf}`. Cada idioma utiliza la ruta correspondiente a su código. Un
+  idioma sin ruta no tiene botón de PDF. El código de idioma es la primera parte
+  del parámetro `lang` del documento, en minúsculas.
+
+Se aplican estas reglas:
+
+- Una ruta relativa parte de la raíz de salida. En un [conjunto de
+  idiomas](builder/formats.md#formats-language-set), la raíz de salida de un
+  idioma es el directorio de ese idioma, por ejemplo `out/en/`.
+- Cada página de la salida `site` recibe el enlace relativo correcto al archivo
+  PDF.
+- Una ruta que empieza por `http://`, `https://` o `/` permanece sin cambios.
+- Docbake no copia ni examina el archivo PDF. Coloca tú mismo el archivo PDF en la
+  ruta indicada.
+- Solo los formatos de salida `page` y `site` utilizan este parámetro.
+
+El enlace al PDF forma parte de la presentación. Puedes establecerlo para una
+compilación con la opción `--meta` y mantenerlo fuera de los metadatos
+iniciales:
+
+~~~
+$ docbake build -f site -i en/index.md -i ru/index.md -o out/site \
+    --meta pdf.en ../../pdf/guide-en.pdf --meta pdf.ru ../../pdf/guide-ru.pdf
+~~~
+
+En este ejemplo, los archivos PDF están en `out/pdf/`.
 
 ### Variantes {#document-variants}
 

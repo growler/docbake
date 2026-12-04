@@ -222,6 +222,14 @@ PlantUML and Mermaid measure text with the installed system fonts.
 Template context variables are documented in comments at the top of each default
 template file.
 
+The default HTML templates show a PDF link in the header, left of the colour
+mode switch, when the `pdf` metadata key is set (usually `--meta`, since it is
+presentation). The value is a path, or a map language code -> path (`--meta
+pdf.en PATH`; the code is `lang_code`, or the primary subtag of `lang` for one
+input). A relative path is relative to the output root and gets `asset_prefix`;
+`http://`, `https://` and `/` paths stay as they are. Docbake does not copy or
+check the file. Tera 2 syntax: `is map`, `is starting_with(pat="...")`.
+
 Artifact cache (rendered diagrams) uses platform-standard user cache directory
 by default (`~/.cache/docbake` on Linux, `~/Library/Caches/docbake` on
 macOS); override with `--cache <dir>` or disable with `--no-cache`.

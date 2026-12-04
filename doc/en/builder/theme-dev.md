@@ -425,6 +425,10 @@ each variable only when the front matter has the related document parameter.
 :  The document language, for example `en-US`. If the front matter has no `lang`
    document parameter, the value is `en`.
 
+`pdf`
+:  The value of the `pdf` document parameter: a path, or a mapping from a language
+   code to a path. Refer to [PDF link](../document.md#document-pdf).
+
 `front_matter`
 :  A mapping with all document parameters. Use it for your own document parameters
    and for the ones that have the name of a variable in the next list.
