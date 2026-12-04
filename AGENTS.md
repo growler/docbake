@@ -130,12 +130,14 @@ GitHub Actions workflows are in `.github/workflows/`:
   action with a debug build and all diagram tools to build `doc/en/index.md`
   with `-f site -b doc` into `target/action/site` (a test of the action only).
   Then it runs `docbake build` with the installed tools for the language set
-  `doc/*/index.md` as `site` (`site/<code>/`) and `page` (`page/<code>/`), and
-  for `doc/en/index.md` as `pdf` and `docx`. The PDF and
-  DOCX files are `pdf/docbake-user-guide-<ver>.pdf` and
+  `doc/*/index.md` as `site` (`site/<code>/`) and `page` (`page/<code>/`), as
+  `pdf` for each language, and for `doc/en/index.md` as `docx`. The PDF files
+  are `pdf/docbake-user-guide.<ver>.<code>.pdf` (`<code>` is the `doc/`
+  subdirectory name); `--meta pdf.<code> ../../pdf/...` links each language of
+  the site and page to its PDF. The DOCX file is
   `docx/docbake-user-guide-<ver>.docx`, with `<ver>` from `Cargo.toml`.
   `pdf/index.html`, `docx/index.html`, and the root `index.html` are redirects
-  to the PDF file, the DOCX file, and `site/`. It deploys the result to GitHub
+  to the English PDF, the DOCX file, and `site/`. It deploys the result to GitHub
   Pages at <https://growler.github.io/docbake/>. Pages source is "GitHub
   Actions", and the `github-pages` environment allows deployment from `v*`
   tags.

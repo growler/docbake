@@ -48,11 +48,22 @@ jobs:
           name="docbake-user-guide-$version"
           out=target/pages
           languages=(doc/*/index.md)
-          docbake build -f site -b doc -i "${languages[@]}" -o "$out/site"
-          docbake build -f page -b doc -i "${languages[@]}" -o "$out/page"
-          build() { docbake build -f "$1" -b doc -i doc/en/index.md -o "$2"; }
-          build pdf "$out/pdf/$name.pdf"
-          build docx "$out/docx/$name.docx"
+          # One PDF for each language: pdf/docbake-user-guide.<ver>.<code>.pdf.
+          # The code is the directory name, the same as the site directory.
+          # The site and page header of each language links to its PDF.
+          pdf_links=()
+          for input in "${languages[@]}"; do
+            code="$(basename "$(dirname "$input")")"
+            pdf="docbake-user-guide.$version.$code.pdf"
+            docbake build -f pdf -b doc -i "$input" -o "$out/pdf/$pdf"
+            pdf_links+=(--meta "pdf.$code" "../../pdf/$pdf")
+          done
+          docbake build -f site -b doc -i "${languages[@]}" -o "$out/site" \
+            "${pdf_links[@]}"
+          docbake build -f page -b doc -i "${languages[@]}" -o "$out/page" \
+            "${pdf_links[@]}"
+          docbake build -f docx -b doc -i doc/en/index.md \
+            -o "$out/docx/$name.docx"
           redirect() {
             cat > "$1" <<EOF
           <!doctype html>
@@ -69,7 +80,7 @@ jobs:
           EOF
           }
           redirect "$out/index.html" site/
-          redirect "$out/pdf/index.html" "$name.pdf"
+          redirect "$out/pdf/index.html" "docbake-user-guide.$version.en.pdf"
           redirect "$out/docx/index.html" "$name.docx"
 
       - uses: actions/configure-pages@v6
