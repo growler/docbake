@@ -5,11 +5,15 @@ description: >-
   HTML, PDF, DOCX, Confluence, or Google Docs. Covers the CommonMark extensions
   docbake adds: :::include file assembly, Table:/Figure:/Listing: captions,
   cross-reference anchors, admonitions, grid and multiline tables, diagrams, and
-  if-format / if-variant conditional blocks. Use this skill for any .md file in a
-  docbake project (doc/, docs/), whenever the user asks to write, edit,
-  restructure, review, or translate documentation here, and whenever a file
-  contains :::include, :::note, Table:, Figure:, Listing:, if-format, or a grid
-  table -- even when the request is only "update the docs" or "add a section".
+  if-format / if-variant conditional blocks. Also covers docbake translate (file
+  states, translator configuration, checks, failed and rejected files) and how
+  to build and maintain a translation glossary. Use this skill for any .md file
+  in a docbake project (doc/, docs/), whenever the user asks to write, edit,
+  restructure, review, or translate documentation here, to set up or fix a
+  translation run, or to write glossary terms, and whenever a file contains
+  :::include, :::note, Table:, Figure:, Listing:, if-format, a grid table, or a
+  glossary entry with :ru-RU / :* language blocks -- even when the request is
+  only "update the docs", "add a section", or "add a term".
 ---
 # Writing documentation for docbake
 
@@ -519,6 +523,35 @@ nested quotes and code blocks.
 A thematic break is three or more `-`, `*`, or `_` on a line of its own,
 surrounded by blank lines.
 
+## Translation
+
+`docbake translate` writes a translated copy of a document into a parallel
+directory, for example `doc/ru` from `doc/en`. It runs an LLM translator only
+for files that are missing or changed since the last translation. Then it checks
+the structure of each result against the source. The front matter of each target
+file holds a `source` field with the hash of the source file. Docbake writes
+this field. Do not edit it.
+
+```bash
+docbake translate -b doc --lang ru-RU --check doc/en/index.md doc/ru
+docbake translate -b doc --lang ru-RU doc/en/index.md doc/ru
+```
+
+Give a `-b` directory that contains the source and the target directories. Read
+`references/translate.md` before you run the command, set up a translator, or
+analyze a failed file or a `.rejected` file. Read `references/translate.md` also
+when you are the agent that a translation task runs.
+
+A glossary file fixes the terminology of the translation. The `glossary` key in
+the source index names it. Read `references/glossary.md` before you create or
+edit a glossary, or when a run reports a glossary error or a glossary term
+finding.
+
+To change a translated document, change the source file and run `translate`
+again. An update keeps the target blocks whose source did not change, but a full
+update (`--full`, or no baseline in git) translates the whole file again and can
+remove a manual edit of the target file.
+
 ## Conventions that keep builds green
 
 1. Put a blank line before and after every block element: headings, code blocks,
@@ -609,3 +642,12 @@ DIAGRAM AS CODE      ```mermaid {.as-code}\ngraph LR\n```
    `publish`, `auth`, `meta`, metadata overrides, and parser debugging. Read this
    before you run the builder with options other than the `check` and `fmt`
    commands above.
+
+`references/translate.md`
+:  The `translate` command: flags, common runs, file states, front matter of target
+   files, change detection, translator configuration, checks, repair, output, check
+   mode, and the rules for an agent that does a translation task.
+
+`references/glossary.md`
+:  The glossary file format, term matching, a procedure to build a glossary, entry
+   patterns, traps, validation, and maintenance.

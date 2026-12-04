@@ -127,6 +127,17 @@ key file and needs no browser, which suits CI. `DOCBAKE_GDOC_CLIENT_ID` and
 `DOCBAKE_GDOC_CLIENT_SECRET` set the OAuth2 client and take priority over the
 stored client.
 
+## Translate
+
+```bash
+docbake translate -b doc --lang ru-RU doc/en/index.md doc/ru
+docbake translate -b doc --lang ru-RU --check doc/en/index.md doc/ru
+```
+
+`translate` writes a translated copy of the document into the target directory.
+For the flags, the translator configuration, and the checks, read
+`references/translate.md`.
+
 ## Read one metadata value
 
 ```bash

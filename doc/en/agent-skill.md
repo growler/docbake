@@ -22,6 +22,10 @@ With the skill, the agent does these tasks:
 - It runs `docbake check` to find broken links and diagram errors, and `docbake
   fmt` to wrap the paragraphs and align the tables. Refer to [Command
   line](builder/cli.md).
+- It runs `docbake translate`, sets up a translator, and finds the cause of a
+  failed file. It builds and maintains the glossary of a translation: it finds the
+  terms, writes the entries with their forms, and validates the file. Refer to
+  [Translation](builder/translate.md).
 
 The skill uses the [Agent Skills](https://agentskills.io) format. The skill is
 in the directory `skills/docbake-docs/` of the source repository.

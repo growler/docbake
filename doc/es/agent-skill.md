@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/agent-skill.md dd6b50fca165fcf1c59b534504c91fb4bf442591
+source: ../en/agent-skill.md ce94bef982d8ea8587cec6e15cdc754b2a4b928b
 ---
 # Skill del agente {#agent-skill}
 
@@ -26,6 +26,10 @@ Con la skill, el agente realiza estas tareas:
 - Ejecuta `docbake check` para detectar enlaces rotos y errores en los diagramas,
   y `docbake fmt` para ajustar los párrafos y alinear las tablas. Consulta el
   capítulo «[Línea de comandos](builder/cli.md)».
+- Ejecuta `docbake translate`, configura un traductor y encuentra la causa del
+  fallo de un archivo. Crea y mantiene el glosario de una traducción: encuentra
+  los términos, escribe las entradas con sus formas y valida el archivo. Consulta
+  el capítulo «[Traducción](builder/translate.md)».
 
 La skill utiliza el formato [Agent Skills](https://agentskills.io). La skill se
 encuentra en el directorio `skills/docbake-docs/` del repositorio de código
