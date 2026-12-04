@@ -672,8 +672,8 @@ only the top level of the file and the fields of the selected translator:
    translator](#translate-agent).
 
 `timeout`
-:  The time limit for one run, in seconds. The value is 1 or more. The default is
-   1800. A very large value gives no time limit. The value `0` is an error.
+:  The time limit for one run, in seconds. The value is 1 or more. The default
+   is 1800. A very large value gives no time limit. The value `0` is an error.
 
 The `command` items can contain these placeholders:
 
