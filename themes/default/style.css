@@ -1251,7 +1251,7 @@ sup a {
 
 
 /* ════════════════════════════════════════════════════════════════════════
-   Multipage navigation bar (prev / up / next)
+   Multipage navigation bar (prev / next)
    ════════════════════════════════════════════════════════════════════════ */
 
 .page-nav {
@@ -1294,9 +1294,6 @@ sup a {
 .page-nav .prev { grid-column: 1; text-align: left; }
 
 .page-nav .next { grid-column: 2; text-align: right; }
-
-.page-nav .up { grid-column: 1 / -1; text-align: center; }
-.page-nav .up::before { content: "Up"; }
 
 
 /* ════════════════════════════════════════════════════════════════════════

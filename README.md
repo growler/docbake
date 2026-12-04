@@ -28,8 +28,8 @@ documentation for the latest release is available in these formats:
 
 ## Installation
 
-On macOS and Linux, install docbake with Homebrew. Homebrew loads formulas
-only from trusted taps, so trust the tap first:
+On macOS and Linux, install docbake with Homebrew. Homebrew loads formulas only
+from trusted taps, so trust the tap first:
 
 ```bash
 brew trust growler/tap
@@ -128,8 +128,8 @@ have this flag. The built-in theme has the font sets `academic` (the default),
 `corporate`, `versatile`, `contemporary`, and `neutral`:
 
 - `docbake --theme-set fonts=corporate build ...` -- the IBM Plex fonts
-- `docbake --theme-set web-fonts=bundled build -f site ...` -- HTML output
-  with the font files in the output directory
+- `docbake --theme-set web-fonts=bundled build -f site ...` -- HTML output with
+  the font files in the output directory
 
 ## Publication to Confluence
 
@@ -158,15 +158,14 @@ Use `id:` when the title of a parent page is long or can change.
 
 Docbake supports Confluence Server and Data Center 7.x, and Confluence Cloud.
 For Server and Data Center, it uses a Personal Access Token as a Bearer token.
-For Cloud, it uses Basic authentication with the account email and an API
-token, and `confluence.server` is the site URL with `/wiki`, for example
+For Cloud, it uses Basic authentication with the account email and an API token,
+and `confluence.server` is the site URL with `/wiki`, for example
 `https://example.atlassian.net/wiki`.
 
-Docbake reads the token from the `CONFLUENCE_TOKEN` environment variable and
-the email from `CONFLUENCE_EMAIL`. If a variable is not set, docbake uses the
-value that you stored with `docbake auth confluence [--email <email>]
-<server>`. The token owner must have write permission in the target Confluence
-space.
+Docbake reads the token from the `CONFLUENCE_TOKEN` environment variable and the
+email from `CONFLUENCE_EMAIL`. If a variable is not set, docbake uses the value
+that you stored with `docbake auth confluence [--email <email>] <server>`. The
+token owner must have write permission in the target Confluence space.
 
 ## Publication to Google Docs
 
