@@ -7,6 +7,7 @@ use rushdown::ast::{Arena, NodeRef};
 use rushdown_footnote::FootnoteReference;
 
 use super::footnotes::collect_footnote_labels;
+use super::source_recovery::find_backtick_closing_run;
 use super::{FootnoteLabels, MarkdownFmtRenderer};
 use crate::conditional::RenderProfile;
 use crate::graph::PreparedDocument;
@@ -287,7 +288,7 @@ impl MarkdownFmtRenderer {
         let mut out = Vec::new();
         let mut current = String::new();
 
-        for word in text.split_whitespace() {
+        for word in paragraph_words(text) {
             if current.is_empty() {
                 current.push_str(word);
                 continue;
@@ -309,4 +310,74 @@ impl MarkdownFmtRenderer {
 
         out.join("\n")
     }
+}
+
+/// Splits paragraph text into words at whitespace. Inside a code span, a run
+/// of two or more whitespace characters stays in the word, because CommonMark
+/// keeps it in the code span content.
+fn paragraph_words(text: &str) -> Vec<&str> {
+    let code_spans = code_span_ranges(text);
+    let in_code_span = |start: usize, end: usize| {
+        code_spans
+            .iter()
+            .any(|range| range.start <= start && end <= range.end)
+    };
+
+    let mut words = Vec::new();
+    let mut word_start = None;
+    let mut chars = text.char_indices().peekable();
+    while let Some((start, c)) = chars.next() {
+        if !c.is_whitespace() {
+            word_start.get_or_insert(start);
+            continue;
+        }
+        let mut end = start + c.len_utf8();
+        let mut run_len = 1;
+        while let Some(&(next, d)) = chars.peek() {
+            if !d.is_whitespace() {
+                break;
+            }
+            end = next + d.len_utf8();
+            run_len += 1;
+            chars.next();
+        }
+        if run_len >= 2 && in_code_span(start, end) {
+            word_start.get_or_insert(start);
+            continue;
+        }
+        if let Some(word_start) = word_start.take() {
+            words.push(&text[word_start..start]);
+        }
+    }
+    if let Some(word_start) = word_start {
+        words.push(&text[word_start..]);
+    }
+    words
+}
+
+/// Returns the byte ranges of the code span contents in `text`.
+fn code_span_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
+    let bytes = text.as_bytes();
+    let mut ranges = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' => i += 2,
+            b'`' => {
+                let mut open_end = i;
+                while open_end < bytes.len() && bytes[open_end] == b'`' {
+                    open_end += 1;
+                }
+                match find_backtick_closing_run(bytes, open_end, open_end - i) {
+                    Some(close_start) => {
+                        ranges.push(open_end..close_start);
+                        i = close_start + (open_end - i);
+                    }
+                    None => i = open_end,
+                }
+            }
+            _ => i += 1,
+        }
+    }
+    ranges
 }

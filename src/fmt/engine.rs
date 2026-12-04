@@ -455,6 +455,36 @@ mod tests {
     }
 
     #[test]
+    fn preserves_space_runs_inside_code_spans() -> Result<()> {
+        let src = "The separator line `+              +    +` shows that.\n";
+        let formatted = super::format_markdown(src)?;
+        assert!(
+            formatted.contains("`+              +    +`"),
+            "code span spaces changed: {formatted:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn does_not_wrap_inside_space_runs_of_code_spans() -> Result<()> {
+        // The prefix is 73 chars, so the code span covers columns 74..96.
+        let src = concat!(
+            "This paragraph has words before the code span to push it over ",
+            "the limit: `+              +    +` and more words after it.\n",
+        );
+        let formatted = super::format_markdown(src)?;
+        let joined = formatted.replace('\n', " ");
+        assert!(
+            joined.contains("`+              +    +`"),
+            "code span spaces changed: {formatted:?}"
+        );
+        for line in formatted.lines() {
+            assert!(line.chars().count() <= 80, "line over 80 chars: {line:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn preserves_tilde_fence_inside_list_item() -> Result<()> {
         let src = "* Item 1\n\n* Item 2\n\n  ~~~\n  code\n  ~~~\n\n* Item 3\n";
         let formatted = super::format_markdown(src)?;

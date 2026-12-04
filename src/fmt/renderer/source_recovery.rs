@@ -63,7 +63,11 @@ pub(super) fn code_span_has_explicit_padding(
         && raw_content.chars().any(|c| !c.is_whitespace())
 }
 
-fn find_backtick_closing_run(bytes: &[u8], mut from: usize, open_len: usize) -> Option<usize> {
+pub(super) fn find_backtick_closing_run(
+    bytes: &[u8],
+    mut from: usize,
+    open_len: usize,
+) -> Option<usize> {
     while from < bytes.len() {
         if bytes[from] != b'`' {
             from += 1;
