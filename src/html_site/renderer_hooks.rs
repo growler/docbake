@@ -23,6 +23,7 @@ use crate::html::{
     LinkRenderData, RenderState, SharedFormatFencedDivHtmlRenderer, SharedHeadingHtmlRenderer,
     SuppressFootnoteDefinitionRenderer, TableWrapHtmlRenderer,
 };
+use crate::labels::Labels;
 
 use super::footnotes::FootnotePlan;
 use super::path_utils::compute_relative_href;
@@ -352,6 +353,7 @@ pub(super) fn render_page_footnotes<W: TextWrite>(
 
 pub(super) fn multi_format_fenced_div_renderer<'cb, W>(
     profile: RenderProfile,
+    labels: Rc<Labels>,
 ) -> impl RendererExtension<'cb, W>
 where
     W: TextWrite + 'cb,
@@ -366,6 +368,7 @@ where
                     skip_heading_key,
                     true,
                     profile.clone(),
+                    labels.clone(),
                 )
             },
             rushdown::renderer::NoRendererOptions,

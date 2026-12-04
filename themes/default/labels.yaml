@@ -1,0 +1,76 @@
+# The words that docbake adds to the output, for each language.
+#
+# A top-level key is a language tag: a primary language subtag (`ru`) or a
+# full tag (`pt-BR`). For each key of a label, docbake uses the first value
+# that it finds in this order:
+#
+#   1. this file, the full tag of the document language
+#   2. this file, the primary subtag of the document language
+#   3. the file of the built-in default theme, the full tag
+#   4. the file of the built-in default theme, the primary subtag
+#   5. the file of the built-in default theme, `en`
+#
+# A theme file can give only some keys or some languages.
+
+en:
+  # Admonition titles, for an admonition without a heading.
+  note: Note
+  warning: Warning
+  important: Important
+  caution: Caution
+  tip: Tip
+  related: Related
+  # Caption words (PDF and DOCX) and the text between the caption number
+  # and the caption text.
+  table: Table
+  figure: Figure
+  listing: Listing
+  caption_separator: ": "
+  # The title of the table of contents (PDF).
+  contents: Contents
+  # The word before the document version on the title page (PDF and DOCX).
+  version: Version
+  # HTML pages.
+  on_this_page: On this page
+  previous: Previous
+  next: Next
+  search: Search…
+  no_results: No results
+
+ru:
+  note: Примечание
+  warning: Предупреждение
+  important: Важно
+  caution: Внимание
+  tip: Совет
+  related: См. также
+  table: Таблица
+  figure: Рисунок
+  listing: Листинг
+  caption_separator: ". "
+  contents: Содержание
+  version: Версия
+  on_this_page: На этой странице
+  previous: Назад
+  next: Далее
+  search: Поиск…
+  no_results: Ничего не найдено
+
+es:
+  note: Nota
+  warning: Advertencia
+  important: Importante
+  caution: Precaución
+  tip: Consejo
+  related: Temas relacionados
+  table: Tabla
+  figure: Figura
+  listing: Listado
+  caption_separator: ": "
+  contents: Índice
+  version: Versión
+  on_this_page: En esta página
+  previous: Anterior
+  next: Siguiente
+  search: Buscar…
+  no_results: Sin resultados

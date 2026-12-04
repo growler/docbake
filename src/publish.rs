@@ -470,6 +470,7 @@ pub(crate) fn publish_gdoc_command(
     let logo_asset = crate::logo::Logo::resolve(theme, &metadata, &base_dir, source_dir)?
         .map(|logo| (logo.data, logo.ext));
     let docx_params = theme.docx_params()?;
+    let labels = theme.labels(crate::lang::document_lang(&metadata)?)?;
 
     // ── render to DOCX ──────────────────────────────────────────────────
     let renderer = crate::docx::DocxRenderer::new(
@@ -479,6 +480,7 @@ pub(crate) fn publish_gdoc_command(
         &base_dir,
         logo_asset,
         &docx_params,
+        &labels,
         render_profile,
     );
     let docx_bytes = renderer.render(&build, &metadata)?.into_bytes()?;

@@ -398,6 +398,7 @@ fn renders_typst_footnotes_from_definition_nodes() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -502,6 +503,7 @@ fn renders_typst_definition_lists() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -1264,6 +1266,7 @@ fn figure_caption_with_regular_image_renders_typst() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -2177,6 +2180,7 @@ fn typst_text_resolves_backslash_escapes_and_entities() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -2208,6 +2212,7 @@ fn typst_ordered_task_items_have_checkboxes() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -2246,6 +2251,7 @@ fn typst_ordered_list_keeps_start_number_zero() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -2281,6 +2287,7 @@ fn typst_labels_admonition_title_and_plain_fenced_div() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -2292,6 +2299,39 @@ fn typst_labels_admonition_title_and_plain_fenced_div() {
     );
     assert!(
         rendered.contains("#metadata(none) <boxid>\nBox text."),
+        "{rendered}"
+    );
+}
+
+#[test]
+fn typst_admonition_without_heading_gets_label_of_language() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(&root.join("doc/index.md"), ":::warning\nText.\n:::\n");
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        root,
+        &root.join("doc/index.md"),
+        None,
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let labels = crate::theme::Theme::embedded("default")
+        .labels("ru")
+        .unwrap();
+    let rendered = crate::render_typst::TypstRenderer::new(
+        root.to_path_buf(),
+        Default::default(),
+        None,
+        None,
+        None,
+        labels,
+        RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
+    )
+    .render_document(&prepared, &DebugDumper::new(false))
+    .unwrap();
+    assert!(
+        rendered.contains("#admonition(\"warning\", [Предупреждение])["),
         "{rendered}"
     );
 }
@@ -2319,6 +2359,7 @@ fn typst_admonition_title_keeps_inline_markup() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -2358,6 +2399,7 @@ fn typst_labels_stay_valid_for_punctuation_in_ids() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -2571,6 +2613,7 @@ fn renders_typst_autolinks_without_angle_brackets() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))
@@ -2611,6 +2654,7 @@ fn link_with_explicit_id_is_a_link_target() {
         None,
         None,
         None,
+        crate::labels::english(),
         RenderProfile::from_metadata(EffectiveFormat::Pdf, &serde_json::Map::new()).unwrap(),
     )
     .render_document(&prepared, &DebugDumper::new(false))

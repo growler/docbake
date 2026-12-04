@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/links.md f275da10c0a0bc210c693eb6f69876cbf19ea5a7
+source: ../../en/markdown/links.md 947d2d52f24c572f47c4346fa7b259edf5e8c6e6
 ---
 # Enlaces y notas al pie {#links}
 
@@ -418,10 +418,8 @@ Confluence
 :  El texto de la leyenda es un párrafo en cursiva debajo del bloque. No tiene
    número.
 
-La palabra anterior al número depende del parámetro `lang` del documento. La
-salida PDF muestra las palabras «Table» y «Figure» en el idioma del documento.
-La palabra «Listing» en la salida PDF y las tres palabras en la salida DOCX
-están en ruso para el idioma `ru` y en inglés para todos los demás idiomas.
+La palabra anterior al número depende del parámetro `lang` del documento.
+Consulta la sección [Idioma](../document.md#document-lang).
 
 ## Notas al pie {#footnotes}
 

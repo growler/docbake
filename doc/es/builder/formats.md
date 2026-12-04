@@ -126,8 +126,8 @@ Cada página tiene estos elementos de navegación:
 - Enlaces a la página anterior y a la página siguiente.
 - Para una página situada debajo de otra, la ruta desde la parte superior del
   árbol.
-- Una lista de los encabezados de la página, con el título «On this page». El tema
-  integrado solo muestra esta lista en una ventana de más de 1280 píxeles de
+- Una lista de los encabezados de la página, con el título «En esta página». El
+  tema integrado solo muestra esta lista en una ventana de más de 1280 píxeles de
   ancho.
 
 El nivel del encabezado en el [bloque de inclusión](../document.md#include)
@@ -239,7 +239,7 @@ directorios.
 ### Índice y búsqueda {#formats-html-toc}
 
 En el formato de salida `page`, la barra lateral muestra el índice del documento
-completo. En el formato de salida `site`, la lista «On this page» muestra los
+completo. En el formato de salida `site`, la lista «En esta página» muestra los
 encabezados de una página. Para eliminar un encabezado de estas listas, consulta
 la sección [Encabezados](../markdown/text.md#headings) del capítulo «Texto».
 

@@ -24,6 +24,14 @@
 //
 // All front-matter keys are optional.
 //
+// Labels (from labels.yaml of the theme and of the built-in default theme,
+// for the document language):
+//
+//   labels.table, labels.figure, labels.listing — caption words
+//   labels.caption_separator — text between the caption number and text
+//   labels.contents  — title of the table of contents
+//   labels.version   — word before the version on the title page
+//
 // Theme parameters (from theme.yaml and --theme-set):
 //
 //   theme.fonts.name   — font set name (academic, corporate, versatile,
@@ -345,16 +353,17 @@
 // ── Figure captions ─────────────────────────────────────────────────────
 #show figure.caption: it => text(size: scale-main-font(0.9), style: "italic", it)
 
+// ── Caption words ───────────────────────────────────────────────────────
+#show figure.where(kind: table): set figure(supplement: "{{ labels.table | typst_string }}")
+#show figure.where(kind: image): set figure(supplement: "{{ labels.figure | typst_string }}")
+#show figure.where(kind: raw): set figure(supplement: "{{ labels.listing | typst_string }}")
+#set figure.caption(separator: "{{ labels.caption_separator | typst_string }}")
+
 // ── Listing (code block) captions ───────────────────────────────────────
-// Place caption above the code block, left-align everything (unlike tables
-// and images which stay centered), and set the language-dependent supplement.
+// Place caption above the code block, and left-align everything (unlike
+// tables and images which stay centered).
 #show figure.where(kind: raw): set figure.caption(position: top)
 #show figure.where(kind: raw): set align(left)
-{% if lang == "ru" %}
-#show figure.where(kind: raw): set figure(supplement: "Листинг")
-{% else %}
-#show figure.where(kind: raw): set figure(supplement: "Listing")
-{% endif %}
 
 // ── Outline (TOC) styling ───────────────────────────────────────────────
 #show outline.entry: it => {
@@ -388,7 +397,7 @@
 {% endif %}
 {% if version %}
 #v(2em)
-#align(right, text(font: font-sans, size: scale-main-font(1.45), fill: luma(100), [Version #"{{ version | typst_string }}"]))
+#align(right, text(font: font-sans, size: scale-main-font(1.45), fill: luma(100), [#"{{ labels.version | typst_string }}" #"{{ version | typst_string }}"]))
 {% endif %}
 #v(2fr)
 {% if date %}
@@ -401,7 +410,7 @@
 #pagebreak()
 
 // ── Table of contents ───────────────────────────────────────────────────
-#outline(indent: 1.5em, depth: {{ theme["toc-depth"].name }})
+#outline(title: "{{ labels.contents | typst_string }}", indent: 1.5em, depth: {{ theme["toc-depth"].name }})
 #pagebreak()
 
 {{ body | safe }}

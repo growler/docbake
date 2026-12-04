@@ -21,6 +21,12 @@
                       goes to the page of that language; exact is true
                       when that page has the same file name
 
+   Labels (from labels.yaml of the theme and of the built-in default
+   theme, for the document language):
+
+     labels.search      — placeholder of the search field
+     labels.no_results  — text when the search finds nothing
+
    Theme parameters (from theme.yaml and --theme-set):
 
      theme.fonts.name         — font set name (academic, corporate,
@@ -135,9 +141,9 @@
         <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="8.5" cy="8.5" r="5.5"/><line x1="13" y1="13" x2="18" y2="18"/>
         </svg>
-        <input id="doc-search" name="doc-search" class="search-input" type="search" placeholder="Search…" aria-label="Search documentation" autocomplete="off" />
+        <input id="doc-search" name="doc-search" class="search-input" type="search" placeholder="{{ labels.search | escape }}" aria-label="Search documentation" autocomplete="off" />
         <kbd class="search-shortcut">/</kbd>
-        <div class="search-results" role="listbox"></div>
+        <div class="search-results" role="listbox" data-empty="{{ labels.no_results | escape }}"></div>
       </div>
       {% endif %}
       {% if languages is defined %}
@@ -217,7 +223,7 @@
   function render(hits) {
     selectedIdx = -1;
     if (hits.length === 0) {
-      results.innerHTML = '<div class="search-empty">No results</div>';
+      results.innerHTML = '<div class="search-empty">' + escapeHtml(results.dataset.empty) + '</div>';
       results.classList.add('is-open');
       return;
     }

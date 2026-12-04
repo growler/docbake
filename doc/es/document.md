@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/document.md 5af20496407afc104b8a9200b7bbe9649a9376f2
+source: ../en/document.md 545a370def2fbb88265456af67417ca64499702d
 ---
 # Estructura del documento {#document-structure}
 
@@ -294,9 +294,9 @@ Markdown
    muestran ningún autor.
 
 `version`
-:  La versión del documento. En la portada aparece el texto «Version» seguido del
-   valor. Escribe el valor entre comillas. Sin ellas, YAML interpreta `1.10` como
-   el número 1,1.
+:  La versión del documento. En la portada de las salidas PDF y DOCX aparece la
+   palabra «Versión» en el idioma del documento, seguida del valor. Escribe el
+   valor entre comillas. Sin ellas, YAML interpreta `1.10` como el número 1,1.
 
 `date`
 :  La fecha del documento. Docbake muestra el texto tal como lo escribes y no
@@ -315,20 +315,32 @@ Una comilla doble detiene la compilación del PDF.
    predeterminado es `en`. El estándar de Internet [RFC 5646] especifica el formato
    de la etiqueta.
 
+Una etiqueta no válida detiene la compilación con el error `invalid language
+tag`. El formato de salida `markdown` y el comando `publish confluence` no
+examinan la etiqueta.
+
+El idioma determina las palabras que Docbake añade a la salida:
+
+- Los títulos predeterminados de los avisos, por ejemplo «Nota»
+- Las palabras «Tabla», «Figura» y «Listado» en los títulos
+- El título del índice y la palabra «Versión» en la portada
+- El texto de las páginas HTML, por ejemplo «En esta página» («On this page» en
+  inglés) y «Anterior»
+
+El tema integrado incluye estas palabras en inglés, ruso y español. Para todos
+los demás idiomas, aparecen en inglés. Un tema puede añadir un idioma o cambiar
+las palabras. Consulta la sección
+[Etiquetas](builder/theme-dev.md#theme-labels).
+
 HTML
 :  El atributo `lang` de la página recibe la etiqueta.
 
 PDF
 :  [Typst](install.md#install-typst) recibe el idioma y la región. Typst los
-   utiliza para la separación silábica y traduce las palabras «Contents», «Table» y
-   «Figure». Docbake solo traduce la palabra «Listing» al ruso. Para todos los
-   demás idiomas, esta palabra aparece en inglés.
+   utiliza para la separación silábica.
 
 DOCX
-:  El texto recibe el idioma. Las palabras «Table», «Figure» y «Listing» de los
-   títulos aparecen en ruso para el idioma `ru` y en inglés para todos los demás
-   idiomas. Una etiqueta no válida detiene la compilación DOCX con el error
-   `invalid language tag`.
+:  El texto recibe el idioma.
 
 ### Logotipo {#document-logo}
 

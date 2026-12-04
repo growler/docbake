@@ -67,8 +67,8 @@ you use.
 
 :::note
 If a file is missing in a custom theme, Docbake does not use the file of the
-built-in theme. The only exception is `docx.yaml`. Refer to [Theme
-directory](#theme-dir).
+built-in theme. The only exceptions are `docx.yaml` and `labels.yaml`. Refer to
+[Theme directory](#theme-dir).
 :::
 
 ## Theme directory {#theme-dir}
@@ -83,6 +83,7 @@ my-theme/
   style.css                  Style sheet for HTML
   theme.yaml                 Definitions of the theme parameters
   docx.yaml                  DOCX style settings
+  labels.yaml                Words that Docbake adds to the output
   theme.puml                 PlantUML theme
   theme.mmd                  Mermaid theme
   theme.d2                   D2 theme
@@ -105,6 +106,7 @@ Table: Theme files {#theme-dir-files}
 | `style.css`                           | HTML templates (the `style` variable) | Docbake does not set the `style` variable   |
 | `theme.yaml`                          | Theme parameters                      | The theme has no theme parameters           |
 | `docx.yaml`                           | `docx` output format, `publish gdoc`  | Docbake uses the file of the built-in theme |
+| `labels.yaml`                         | Words that Docbake adds to the output | Docbake uses the file of the built-in theme |
 | `theme.puml`, `theme.mmd`, `theme.d2` | Diagrams                              | Diagrams of this type get no theme          |
 | `assets/`                             | HTML and PDF templates, theme logo    | No static files, no theme logo              |
 | `fonts/`                              | PDF output                            | Typst uses only the installed fonts         |
@@ -245,6 +247,63 @@ All other lines and all comments stay the same. Write each theme parameter in
 block style, with the `default:` key on its own line, as in the examples above.
 If a theme parameter that you set has no such line, the command stops and
 exports nothing.
+
+## Labels {#theme-labels}
+
+Docbake adds some words to the output, for example the default titles of
+admonitions and the caption words. The `labels.yaml` file of the theme gives
+these words, the labels, for each language. The `lang` document parameter
+selects the language. Refer to [Language](../document.md#document-lang).
+
+Each top-level key of the file is a language tag, for example `ru` or `pt-BR`.
+Under each tag, each key is the name of a label, and the value is its text:
+
+~~~yaml
+ru:
+  note: Примечание
+  version: Версия
+pt-BR:
+  note: Nota
+~~~
+
+For each label, Docbake uses the first value that it finds in this order:
+
+1. The `labels.yaml` file of the theme, with the full language tag of the document,
+   for example `pt-BR`.
+2. The `labels.yaml` file of the theme, with the primary language subtag, for
+   example `pt`.
+3. The `labels.yaml` file of the built-in theme, with the full language tag.
+4. The `labels.yaml` file of the built-in theme, with the primary language subtag.
+5. The `labels.yaml` file of the built-in theme, with the language `en`.
+
+Docbake compares the language tags without case. A theme file can give only some
+labels and some languages. If the theme has no `labels.yaml` file, Docbake uses
+the file of the built-in theme. The built-in theme has labels for English
+(`en`), Russian (`ru`), and Spanish (`es`). If the two files have no labels for
+the document language, Docbake prints a warning and uses the English labels.
+
+These errors stop the build: a top-level key that is not a valid language tag, a
+label name that is not in the table below, and a label without text.
+
+Table: Labels {#theme-labels-keys}
+
+| Label                                                       | Text                                                                | English text   |
+| ----------------------------------------------------------- | ------------------------------------------------------------------- | -------------- |
+| `note`, `warning`, `important`, `caution`, `tip`, `related` | Default title of an admonition of this type                         | Note, Warning  |
+| `table`, `figure`, `listing`                                | Word before the caption number in PDF and DOCX output               | Table, Figure  |
+| `caption_separator`                                         | Text between the caption number and the caption text, PDF and DOCX  | `: `           |
+| `contents`                                                  | Title of the table of contents in PDF output                        | Contents       |
+| `version`                                                   | Word before the version on the title page of PDF and DOCX output    | Version        |
+| `on_this_page`                                              | Title of the list of the headings of the page, `site` output format | On this page   |
+| `previous`, `next`                                          | Links to the previous page and to the next page, `site` format      | Previous, Next |
+| `search`                                                    | Placeholder text of the search field, HTML output                   | Search…        |
+| `no_results`                                                | Text when the search finds nothing, HTML output                     | No results     |
+
+Docbake itself writes the default titles of admonitions in each output format,
+and all labels in DOCX output. In Confluence output, an admonition without a
+heading has no title. The templates get all labels in the `labels` variable, for
+example `{{ labels.on_this_page | escape }}`. The templates of the built-in
+theme print the other labels. A custom template must print them itself.
 
 ## Add a font set {#custom-themes-font-set}
 
@@ -466,6 +525,10 @@ with the same name.
 :  The theme parameters, for example `theme.fonts.sans`. Refer to [Theme parameters
    file](#theme-yaml).
 
+`labels`
+:  The labels of the document language, for example `labels.search`. Refer to
+   [Labels](#theme-labels).
+
 `live_update`
 :  A `<script>` element that loads the page again after each build. Only the
    `serve` command sets it. In all other commands it is an empty string. Print it
@@ -549,6 +612,10 @@ parameters). It also gets these variables:
 `theme`
 :  The theme parameters, for example `theme.fonts.serif`. Refer to [Theme
    parameters file](#theme-yaml).
+
+`labels`
+:  The labels of the document language, for example `labels.contents`. Refer to
+   [Labels](#theme-labels).
 
 The document body calls functions that the template must define. If the document
 uses an element and the template does not define its function, `typst compile`
@@ -645,8 +712,9 @@ chapter Themes.
 The HTML code in the `body` variable uses these classes:
 
 - `admonition` and the admonition type, for example `admonition note`, on the
-  `<div>` element of an admonition. A title of an admonition has the class
-  `admonition-title`.
+  `<div>` element of an admonition. The title of an admonition has the class
+  `admonition-title`. An admonition without a heading gets the default title of
+  its type.
 - `listing` on the `<figure>` element of a code block with a caption.
 - `table-wrap` on the `<div>` element around each table. The built-in theme
   scrolls a wide table horizontally in this element.

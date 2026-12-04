@@ -14,6 +14,7 @@ use rushdown_footnote::FootnoteReference;
 
 use crate::conditional::RenderProfile;
 use crate::graph::PreparedDocument;
+use crate::labels::Labels;
 use crate::DebugDumper;
 
 pub struct TypstRenderer {
@@ -31,6 +32,8 @@ pub struct TypstRenderer {
     mermaid_theme: Option<String>,
     /// D2 theme content (prepended before diagram source).
     d2_theme: Option<String>,
+    /// The words that the renderer adds: the admonition titles.
+    labels: Labels,
     profile: RenderProfile,
 }
 
@@ -57,6 +60,7 @@ impl TypstRenderer {
         plantuml_theme: Option<String>,
         mermaid_theme: Option<String>,
         d2_theme: Option<String>,
+        labels: Labels,
         profile: RenderProfile,
     ) -> Self {
         Self {
@@ -66,6 +70,7 @@ impl TypstRenderer {
             plantuml_theme,
             mermaid_theme,
             d2_theme,
+            labels,
             profile,
         }
     }
@@ -507,19 +512,6 @@ impl TypstRenderer {
         Ok(())
     }
 
-    /// Default (fallback) admonition titles when no heading is present.
-    fn admonition_default_title(adm_type: &str) -> &'static str {
-        match adm_type {
-            "note" => "Note",
-            "warning" => "Warning",
-            "important" => "Important",
-            "caution" => "Caution",
-            "tip" => "Tip",
-            "related" => "Related",
-            _ => "Note",
-        }
-    }
-
     fn render_admonition(
         &self,
         out: &mut String,
@@ -538,16 +530,10 @@ impl TypstRenderer {
                 self.render_inline_children(&mut title_buf, context, first)?;
                 (title_buf, true)
             } else {
-                (
-                    escape_typst_markup(Self::admonition_default_title(adm_type)),
-                    false,
-                )
+                (escape_typst_markup(self.labels.admonition(adm_type)), false)
             }
         } else {
-            (
-                escape_typst_markup(Self::admonition_default_title(adm_type)),
-                false,
-            )
+            (escape_typst_markup(self.labels.admonition(adm_type)), false)
         };
 
         // Label the title heading with its explicit id, if it has one.

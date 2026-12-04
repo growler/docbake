@@ -16,6 +16,7 @@ use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
 
 use crate::conditional::RenderProfile;
+use crate::labels::Labels;
 
 /// Returns `true` when the image at `node_ref` is not the sole child of a
 /// `Paragraph` — i.e. it appears inline alongside other content.
@@ -322,6 +323,8 @@ pub(crate) struct SharedFormatFencedDivHtmlRenderer<W: TextWrite> {
     skip_heading_key: ContextKey<NodeRefValue>,
     skip_include_blocks: bool,
     profile: RenderProfile,
+    /// The admonition titles for an admonition without a heading.
+    labels: Rc<Labels>,
 }
 
 impl<W: TextWrite> SharedFormatFencedDivHtmlRenderer<W> {
@@ -329,12 +332,14 @@ impl<W: TextWrite> SharedFormatFencedDivHtmlRenderer<W> {
         skip_heading_key: ContextKey<NodeRefValue>,
         skip_include_blocks: bool,
         profile: RenderProfile,
+        labels: Rc<Labels>,
     ) -> Self {
         Self {
             _phantom: std::marker::PhantomData,
             skip_heading_key,
             skip_include_blocks,
             profile,
+            labels,
         }
     }
 }
@@ -392,8 +397,19 @@ impl<W: TextWrite> RenderNode<W> for SharedFormatFencedDivHtmlRenderer<W> {
                 }
                 w.write_str(">")?;
 
-                if let Some(first_child) = arena[node_ref].children(arena).next() {
-                    if matches!(arena[first_child].kind_data(), KindData::Heading(_)) {
+                let heading = arena[node_ref]
+                    .children(arena)
+                    .next()
+                    .filter(|&first| matches!(arena[first].kind_data(), KindData::Heading(_)));
+                match heading {
+                    None => {
+                        let adm_type = crate::admonition_type(&classes).unwrap_or_default();
+                        let title = escape_html(self.labels.admonition(adm_type).as_bytes());
+                        w.write_str("<p class=\"admonition-title\">")?;
+                        w.write_str(std::str::from_utf8(&title).unwrap_or_default())?;
+                        w.write_str("</p>\n")?;
+                    }
+                    Some(first_child) => {
                         let title_html = heading_text_html(arena, first_child, source);
                         w.write_str("<p class=\"admonition-title\"")?;
                         if let Some(id) = arena[first_child].attributes().get("id") {

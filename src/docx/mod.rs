@@ -23,7 +23,7 @@
 //!
 //! Links are clickable: see [`links`].
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -36,10 +36,10 @@ use crate::cache::Cache;
 use crate::conditional::RenderProfile;
 use crate::diagram::DiagramThemes;
 use crate::graph::{DocumentGraph, PreparedDocument};
+use crate::labels::Labels;
 use crate::DebugDumper;
 
 use self::footnotes::FootnotesPart;
-use self::lang::CaptionLabels;
 use self::links::ExternalLinks;
 use self::package::Package;
 use self::params::DocxParams;
@@ -55,7 +55,6 @@ mod font_table;
 mod footnotes;
 mod header_footer;
 mod inline;
-mod lang;
 mod links;
 mod media;
 mod numbering;
@@ -90,8 +89,9 @@ pub(crate) struct DocxRenderer<'a> {
     list_num_counter: RefCell<usize>,
     /// The layout of each rendered table, in document order.
     tables: RefCell<Vec<TableLayout>>,
-    /// The caption labels of the document language.
-    caption_labels: Cell<&'static CaptionLabels>,
+    /// The words that the renderer adds: admonition titles, caption words
+    /// and the version word of the title page.
+    labels: &'a Labels,
     /// The number of the last caption of each kind: table, figure and
     /// listing.
     caption_counters: RefCell<[usize; 3]>,
@@ -124,6 +124,7 @@ struct RenderContext<'a> {
 }
 
 impl<'a> DocxRenderer<'a> {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         cache: &'a Cache,
         diagram_themes: &'a DiagramThemes,
@@ -131,6 +132,7 @@ impl<'a> DocxRenderer<'a> {
         base_dir: &'a Path,
         logo_asset: Option<(Vec<u8>, String)>,
         params: &'a DocxParams,
+        labels: &'a Labels,
         profile: RenderProfile,
     ) -> Self {
         Self {
@@ -148,7 +150,7 @@ impl<'a> DocxRenderer<'a> {
             footnote_links: RefCell::new(ExternalLinks::default()),
             list_num_counter: RefCell::new(numbering::FIRST_LIST_NUM_ID),
             tables: RefCell::new(Vec::new()),
-            caption_labels: Cell::new(lang::caption_labels(crate::lang::DEFAULT_LANG)),
+            labels,
             caption_counters: RefCell::new([0; 3]),
             footnotes: RefCell::new(FootnotesPart::default()),
             profile,
@@ -164,7 +166,6 @@ impl<'a> DocxRenderer<'a> {
     ) -> Result<Package> {
         let graph = prepared.graph();
         let lang = crate::lang::document_lang(metadata)?;
-        self.caption_labels.set(lang::caption_labels(lang));
         *self.caption_counters.borrow_mut() = [0; 3];
         *self.footnotes.borrow_mut() = FootnotesPart::default();
         *self.document_links.borrow_mut() = ExternalLinks::default();

@@ -8,6 +8,7 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 
 use crate::cli::OutputFormat;
 use crate::docx::params::DocxParams;
+use crate::labels::{Labels, LabelsFile};
 
 // ============================================================================
 // Embedded themes
@@ -30,6 +31,7 @@ const THEME_PUML: &str = "theme.puml";
 const THEME_MMD: &str = "theme.mmd";
 const THEME_D2: &str = "theme.d2";
 const DOCX_YAML: &str = "docx.yaml";
+const LABELS_YAML: &str = "labels.yaml";
 const THEME_YAML: &str = "theme.yaml";
 const ASSETS_DIR: &str = "assets";
 const FONTS_DIR: &str = "fonts";
@@ -509,21 +511,7 @@ impl Theme {
         if let Some(text) = self.read_text_file(DOCX_YAML)? {
             return Ok((self.id(), self.render_theme_file(DOCX_YAML, &text)?));
         }
-        // A broken symlink or a path that cannot be checked is an error. Only
-        // a missing file selects the default theme.
-        if let ThemeSource::Custom(dir) = &self.source {
-            let path = dir.join(DOCX_YAML);
-            match fs::symlink_metadata(&path) {
-                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-                Err(err) => {
-                    return Err(err).with_context(|| format!("failed to check {}", path.display()))
-                }
-                Ok(_) => bail!(
-                    "{} is a symlink to a missing or inaccessible target",
-                    path.display()
-                ),
-            }
-        }
+        self.check_missing_file(DOCX_YAML)?;
         let default = Theme {
             source: ThemeSource::Embedded(EMBEDDED_DEFAULT_THEME),
             sets: Vec::new(),
@@ -532,6 +520,60 @@ impl Theme {
             anyhow!("embedded theme '{EMBEDDED_DEFAULT_THEME}' has no {DOCX_YAML}")
         })?;
         Ok((default.id(), default.render_theme_file(DOCX_YAML, &text)?))
+    }
+
+    /// Return the labels of the language tag `lang`, from `labels.yaml` of
+    /// this theme and of the embedded default theme. See [`crate::labels`]
+    /// for the order of the lookup. When neither file has the language,
+    /// print a warning and use the `en` labels of the default theme.
+    pub(crate) fn labels(&self, lang: &str) -> Result<Labels> {
+        let default_theme = Theme {
+            source: ThemeSource::Embedded(EMBEDDED_DEFAULT_THEME),
+            sets: Vec::new(),
+        };
+        let default = default_theme.labels_file()?.ok_or_else(|| {
+            anyhow!("embedded theme '{EMBEDDED_DEFAULT_THEME}' has no {LABELS_YAML}")
+        })?;
+        let theme = self.labels_file()?;
+        let (labels, found) = crate::labels::resolve(lang, theme.as_ref(), &default)?;
+        if !found {
+            eprintln!(
+                "warning: no labels for language '{lang}' in theme '{}'; using '{}'",
+                self.id(),
+                crate::labels::FALLBACK_LANG
+            );
+        }
+        Ok(labels)
+    }
+
+    /// Return the parsed `labels.yaml` of this theme, or `None` when the
+    /// theme has no `labels.yaml`.
+    fn labels_file(&self) -> Result<Option<LabelsFile>> {
+        let Some(text) = self.read_text_file(LABELS_YAML)? else {
+            self.check_missing_file(LABELS_YAML)?;
+            return Ok(None);
+        };
+        crate::labels::parse(&text)
+            .map(Some)
+            .with_context(|| format!("invalid {LABELS_YAML} in theme '{}'", self.id()))
+    }
+
+    /// Fail when the file `name` of a custom theme is a broken symlink or a
+    /// path that cannot be checked. Only a missing file selects the file of
+    /// the default theme.
+    fn check_missing_file(&self, name: &str) -> Result<()> {
+        let ThemeSource::Custom(dir) = &self.source else {
+            return Ok(());
+        };
+        let path = dir.join(name);
+        match fs::symlink_metadata(&path) {
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(err) => Err(err).with_context(|| format!("failed to check {}", path.display())),
+            Ok(_) => bail!(
+                "{} is a symlink to a missing or inaccessible target",
+                path.display()
+            ),
+        }
     }
 
     /// Render the text of the theme file `name` with Tera against the
@@ -832,8 +874,8 @@ fn strip_comment_lines(content: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        Theme, ThemeSource, DOCX_YAML, EMBEDDED_DEFAULT_THEME, EMBEDDED_THEME_NAMES, THEME_MMD,
-        THEME_PUML, THEME_YAML,
+        Theme, ThemeSource, DOCX_YAML, EMBEDDED_DEFAULT_THEME, EMBEDDED_THEME_NAMES, LABELS_YAML,
+        THEME_MMD, THEME_PUML, THEME_YAML,
     };
     use crate::docx::params::{
         Border, BorderSpace, EighthPoints, LineSpacing, Rgb, Twips, REQUIRED_STYLES,
@@ -1537,5 +1579,77 @@ mod tests {
             script.contains("currentLink.scrollIntoView({ block: 'nearest' })"),
             "{script}"
         );
+    }
+
+    #[test]
+    fn default_labels_have_every_key_in_each_language() {
+        let theme = Theme::embedded(EMBEDDED_DEFAULT_THEME);
+        let file = theme.labels_file().unwrap().unwrap();
+        let tags: Vec<&str> = file.keys().map(String::as_str).collect();
+        assert_eq!(tags, ["en", "es", "ru"]);
+        let english = theme.labels("en").unwrap();
+        for tag in ["es", "ru"] {
+            assert_eq!(file[tag].len(), file["en"].len(), "{tag}");
+            let labels = theme.labels(tag).unwrap();
+            assert_ne!(labels.note, english.note, "{tag}");
+        }
+    }
+
+    #[test]
+    fn default_labels_follow_the_language() {
+        let theme = Theme::embedded(EMBEDDED_DEFAULT_THEME);
+        assert_eq!(theme.labels("en-US").unwrap().note, "Note");
+        let ru = theme.labels("ru-RU").unwrap();
+        assert_eq!(
+            [ru.note.as_str(), ru.table.as_str()],
+            ["Примечание", "Таблица"]
+        );
+        assert_eq!(ru.caption_separator, ". ");
+        assert_eq!(theme.labels("es").unwrap().warning, "Advertencia");
+        assert_eq!(theme.labels("de").unwrap().note, "Note");
+    }
+
+    #[test]
+    fn custom_theme_without_labels_yaml_uses_default() {
+        let dir = tempfile::tempdir().unwrap();
+        let theme = Theme::custom(dir.path());
+        assert_eq!(theme.labels("ru").unwrap().note, "Примечание");
+    }
+
+    #[test]
+    fn custom_theme_labels_replace_some_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(LABELS_YAML),
+            "ru:\n  note: Заметка\nde:\n  note: Hinweis\n",
+        )
+        .unwrap();
+        let theme = Theme::custom(dir.path());
+        let ru = theme.labels("ru").unwrap();
+        assert_eq!([ru.note.as_str(), ru.tip.as_str()], ["Заметка", "Совет"]);
+        let de = theme.labels("de-DE").unwrap();
+        assert_eq!([de.note.as_str(), de.tip.as_str()], ["Hinweis", "Tip"]);
+    }
+
+    #[test]
+    fn invalid_custom_labels_yaml_names_theme_and_key() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(LABELS_YAML), "ru:\n  notes: x\n").unwrap();
+        let err = format!("{:#}", Theme::custom(dir.path()).labels("ru").unwrap_err());
+        assert!(err.starts_with("invalid labels.yaml in theme '"), "{err}");
+        assert!(err.contains("ru.notes: unknown label"), "{err}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn custom_theme_broken_labels_yaml_symlink_is_error() {
+        let dir = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(
+            dir.path().join("missing.yaml"),
+            dir.path().join(LABELS_YAML),
+        )
+        .unwrap();
+        let theme = Theme::custom(dir.path());
+        assert!(theme.labels("en").is_err());
     }
 }

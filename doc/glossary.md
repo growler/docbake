@@ -1,5 +1,9 @@
-Use formal address. Keep product names, format names, and the labels that the
-built-in theme shows (for example "On this page", "Note", "Warning") in English.
+Use formal address. Keep product names and format names in English. The
+built-in theme shows its labels (for example "On this page", "Note", "Warning")
+in the language of the document. When a sentence names such a label as the
+output shows it, write the label of the target language from the list below.
+When a sentence names the English label, for example "In English, the default
+titles are", keep the English text.
 The text of a link to a heading must be the same as the translated text of that
 heading. A sentence that names a file of this guide in the en directory must
 name the same file in the target directory.
@@ -13,7 +17,12 @@ name the same file in the target directory.
     «X»». The Markdown attribute title of a link or an image is «заголовок ссылки»
     or «атрибут title», never bare «заголовок», because «заголовок» is a heading.
     Use «название» for the title of a document, a page, or a caption. A list item is
-    «элемент списка». Use «хост», not «узел», for a computer.
+    «элемент списка». Use «хост», not «узел», for a computer. The labels of the
+    built-in theme: Note «Примечание», Warning «Предупреждение», Important
+    «Важно», Caution «Внимание», Tip «Совет», Related «См. также», Table
+    «Таблица», Figure «Рисунок», Listing «Листинг», Contents «Содержание»,
+    Version «Версия», On this page «На этой странице», Previous «Назад», Next
+    «Далее», Search… «Поиск…», No results «Ничего не найдено».
 
 :es-ES
 :   Use the Spanish of Spain. Address the reader with tú, not usted, and with
@@ -27,7 +36,12 @@ name the same file in the target directory.
     «X»». «Encabezado» is a heading. Use «título» for the title of a document, a
     page, an admonition, or a caption. The Markdown attribute title of a link or an
     image is «atributo title», never bare «título». A list item is «elemento de
-    lista». Use «host», not «nodo», for a computer.
+    lista». Use «host», not «nodo», for a computer. The labels of the built-in
+    theme: Note «Nota», Warning «Advertencia», Important «Importante», Caution
+    «Precaución», Tip «Consejo», Related «Temas relacionados», Table «Tabla»,
+    Figure «Figura», Listing «Listado», Contents «Índice», Version «Versión», On
+    this page «En esta página», Previous «Anterior», Next «Siguiente», Search…
+    «Buscar…», No results «Sin resultados».
 
 # handbook
 

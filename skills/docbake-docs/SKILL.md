@@ -257,7 +257,8 @@ PDF the three kinds are numbered in separate sequences.
 ## Admonitions
 
 Six types are available: `note`, `tip`, `warning`, `caution`, `important`, and
-`related`. Each has a default title.
+`related`. Each has a default title in the language of the `lang` front matter
+key.
 
 ```markdown
 :::note

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/roadmap.md 9d311ca77dafed76843ee4ade46e7589957d6345
+source: ../en/roadmap.md 30c906380e3a3babdc25f39f36fe9a1574e1eeab
 ---
 # Funcionalidades previstas {#roadmap}
 
@@ -25,20 +25,11 @@ Consulta el capítulo [Tablas](markdown/tables.md).
 
 ## Traducción del texto fijo {#roadmap-localization}
 
-Docbake añade algunas palabras a la salida y el parámetro del documento `lang`
-no las cambia todas. Estas palabras aparecen en inglés en cualquier idioma:
-
-- Los [títulos predeterminados de los
-  avisos](markdown/admonitions.md#admonitions-types), por ejemplo «Note» y
-  «Warning»
-- La palabra «Version» en la portada de la salida PDF y DOCX
-- El texto de los controles HTML, por ejemplo «Previous» y «Next» en el formato de
-  salida `site`
-
-En la salida PDF, las palabras «Table» y «Figure» de los títulos y el título de
-la tabla de contenidos sí cambian con `lang`. La palabra «Listing» de los
-títulos solo cambia para el ruso. Consulta la sección
-[Idioma](document.md#document-lang).
+El parámetro del documento `lang` selecciona el idioma de las palabras que
+Docbake añade a la salida. Consulta la sección
+[Etiquetas](builder/theme-dev.md#theme-labels). El texto para lectores de
+pantalla en las plantillas HTML del tema integrado está en inglés para todos los
+idiomas, por ejemplo el atributo `aria-label` «Search documentation».
 
 ## Limitaciones de esta versión {#roadmap-limits}
 

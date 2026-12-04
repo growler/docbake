@@ -17,6 +17,7 @@ pub(crate) mod grid_table;
 mod html;
 mod html_page;
 mod html_site;
+pub(crate) mod labels;
 pub(crate) mod lang;
 mod languages;
 mod logo;
@@ -816,6 +817,7 @@ pub(crate) fn build_output(
     let render_profile = RenderProfile::from_metadata(effective_format, &metadata)?;
 
     enforce_visible_target_policy(build.graph(), &base_dir, &render_profile, broken_links)?;
+    let labels = theme.labels(lang::document_lang(&metadata)?)?;
 
     let source_dir = source
         .parent()
@@ -840,6 +842,7 @@ pub(crate) fn build_output(
             &base_dir,
             logo_asset,
             &docx_params,
+            &labels,
             render_profile.clone(),
         );
         let package = renderer.render(&build, &metadata)?;
@@ -888,7 +891,7 @@ pub(crate) fn build_output(
 
     let style = theme.style_css()?;
     let mut template_context =
-        build_template_context(&metadata, style.as_deref(), &theme.parameters()?)?;
+        build_template_context(&metadata, style.as_deref(), &theme.parameters()?, &labels)?;
     Logo::insert_into(logo.as_ref(), &mut template_context);
     if let Some(language) = language {
         template_context.insert("lang_code", language.code());
@@ -919,6 +922,7 @@ pub(crate) fn build_output(
                 &toc,
                 cache,
                 &diagram_themes,
+                &labels,
             )?;
             fs::write(&output_file, html)
                 .with_context(|| format!("failed to write {}", output_file.display()))?;
@@ -949,6 +953,7 @@ pub(crate) fn build_output(
                 &base_dir,
                 cache,
                 &diagram_themes,
+                &labels,
                 language,
             )?;
             for page in &pages {
@@ -970,6 +975,7 @@ pub(crate) fn build_output(
                 diagram_themes.plantuml.clone(),
                 diagram_themes.mermaid.clone(),
                 diagram_themes.d2.clone(),
+                labels.clone(),
                 render_profile.clone(),
             );
             let body = renderer.render_document(&build, logger)?;
@@ -997,6 +1003,7 @@ pub(crate) fn build_output(
                 diagram_themes.plantuml.clone(),
                 diagram_themes.mermaid.clone(),
                 diagram_themes.d2.clone(),
+                labels.clone(),
                 render_profile.clone(),
             );
             let body = renderer.render_document(&build, logger)?;

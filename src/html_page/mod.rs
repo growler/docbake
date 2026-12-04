@@ -32,6 +32,7 @@ use crate::html::{
     SharedFormatFencedDivHtmlRenderer, SharedHeadingHtmlRenderer,
     SuppressFootnoteDefinitionRenderer, TableWrapHtmlRenderer,
 };
+use crate::labels::Labels;
 
 const SKIP_ADMONITION_HEADING: &str = "docbake-skip-admonition-heading";
 
@@ -93,6 +94,7 @@ fn build_footnote_plan(
     Ok(FootnotePlan { refs, ordered })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_html_document(
     template: &str,
     context: &tera::Context,
@@ -101,6 +103,7 @@ pub fn build_html_document(
     toc: &str,
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
+    labels: &Labels,
 ) -> Result<String> {
     let state = Rc::new(RenderState::default());
     let diagram_opts = DiagramHtmlRendererOptions {
@@ -121,7 +124,10 @@ pub fn build_html_document(
             .and(definition_list_html_renderer_extension())
             .and(crate::bracketed_span::bracketed_span_html_renderer_extension())
             .and(crate::caption::caption_html_renderer_extension())
-            .and(format_specific_fenced_div_renderer(profile.clone()))
+            .and(format_specific_fenced_div_renderer(
+                profile.clone(),
+                Rc::new(labels.clone()),
+            ))
             .and(diagram_html_renderer_extension(diagram_opts.clone()))
             .and(graph_html_renderer_extension(
                 prepared,
@@ -509,6 +515,7 @@ where
 
 fn format_specific_fenced_div_renderer<'cb, W>(
     profile: RenderProfile,
+    labels: Rc<Labels>,
 ) -> impl RendererExtension<'cb, W>
 where
     W: TextWrite + 'cb,
@@ -523,6 +530,7 @@ where
                     skip_heading_key,
                     false,
                     profile.clone(),
+                    labels.clone(),
                 )
             },
             rushdown::renderer::NoRendererOptions,
@@ -690,6 +698,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            &crate::labels::english(),
         )?;
 
         assert!(html.contains("class=\"footnote-ref\""));
@@ -723,6 +732,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            &crate::labels::english(),
         )?;
 
         assert!(
@@ -774,6 +784,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            &crate::labels::english(),
         )?;
         let index = crate::search_index::build_search_index(&prepared, &profile)?;
         let entries: Vec<serde_json::Value> = serde_json::from_str(&index)?;
@@ -792,6 +803,46 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("Result Admonition text."));
+        Ok(())
+    }
+
+    #[test]
+    fn admonition_without_heading_gets_label_title() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("doc/index.md"),
+            ":::warning\nText.\n:::\n\n:::note\nText.\n:::\n",
+        );
+        let prepared = prepare_document(
+            &DebugDumper::new(false),
+            root,
+            &root.join("doc/index.md"),
+            Some("test"),
+            BrokenLinkMode::Error,
+        )?;
+        let mut labels = crate::theme::Theme::embedded("default").labels("ru")?;
+        labels.note = "<A & B>".to_string();
+        let html = build_html_document(
+            "{{ body }}",
+            &tera::Context::new(),
+            &prepared,
+            &html_profile(),
+            "",
+            &Cache::new(None, true)?,
+            &DiagramThemes::default(),
+            &labels,
+        )?;
+        assert!(
+            html.contains(
+                "<div class=\"admonition warning\"><p class=\"admonition-title\">Предупреждение</p>\n<p>Text.</p>"
+            ),
+            "{html}"
+        );
+        assert!(
+            html.contains("<p class=\"admonition-title\">&lt;A &amp; B&gt;</p>"),
+            "{html}"
+        );
         Ok(())
     }
 
@@ -820,6 +871,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            &crate::labels::english(),
         )?;
 
         assert!(

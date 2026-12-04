@@ -19,18 +19,11 @@ multiline tables, or grid tables. Refer to [Tables](markdown/tables.md).
 
 ## Translation of fixed text {#roadmap-localization}
 
-Docbake adds some words to the output, and the `lang` document parameter does
-not change all of them. These words are English in any language:
-
-- The [default titles of admonitions](markdown/admonitions.md#admonitions-types),
-  for example "Note" and "Warning"
-- The word "Version" on the title page of PDF and DOCX output
-- The text of the HTML controls, for example "Previous" and "Next" in the `site`
-  output format
-
-In PDF output, the caption words "Table" and "Figure" and the title of the table
-of contents do change with `lang`. The caption word "Listing" changes only for
-Russian. Refer to [Document structure](document.md#document-lang).
+The `lang` document parameter selects the language of the words that Docbake
+adds to the output. Refer to [Labels](builder/theme-dev.md#theme-labels). The
+text for screen readers in the HTML templates of the built-in theme is in
+English for all languages, for example the `aria-label` attribute "Search
+documentation".
 
 ## Limits of this version {#roadmap-limits}
 

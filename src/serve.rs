@@ -249,6 +249,7 @@ fn rebuild(
     let render_profile =
         RenderProfile::from_metadata(EffectiveFormat::from_output_format(format), &metadata)?;
     crate::enforce_visible_target_policy(build.graph(), base_dir, &render_profile, broken_links)?;
+    let labels = theme.labels(crate::lang::document_lang(&metadata)?)?;
 
     let source_dir = source
         .parent()
@@ -266,7 +267,7 @@ fn rebuild(
 
     let style = theme.style_css()?;
     let mut template_context =
-        build_template_context(&metadata, style.as_deref(), &theme.parameters()?)?;
+        build_template_context(&metadata, style.as_deref(), &theme.parameters()?, &labels)?;
     Logo::insert_into(logo.as_ref(), &mut template_context);
     template_context.insert("live_update", LIVE_UPDATE_JS);
 
@@ -290,6 +291,7 @@ fn rebuild(
                 &toc,
                 cache,
                 &diagram_themes,
+                &labels,
             )?;
             let output_file = output_dir.join("index.html");
             fs::write(&output_file, &html)
@@ -321,6 +323,7 @@ fn rebuild(
                 base_dir,
                 cache,
                 &diagram_themes,
+                &labels,
             )?;
             for page in &pages {
                 let target = output_dir.join(&page.path);

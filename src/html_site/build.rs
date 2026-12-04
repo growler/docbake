@@ -17,6 +17,7 @@ use crate::diagram::{
 };
 use crate::graph::PreparedDocument;
 use crate::html::RenderState;
+use crate::labels::Labels;
 use crate::languages::CurrentLanguage;
 
 use super::footnotes::build_page_footnote_plan;
@@ -43,6 +44,7 @@ pub(crate) struct RenderedPage {
 }
 
 /// Build all pages for multi-page HTML output.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_multi_page_html(
     template: &str,
     context: &tera::Context,
@@ -51,6 +53,7 @@ pub(crate) fn build_multi_page_html(
     base_dir: &Path,
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
+    labels: &Labels,
 ) -> Result<Vec<RenderedPage>> {
     build_multi_page_html_with_languages(
         template,
@@ -60,6 +63,7 @@ pub(crate) fn build_multi_page_html(
         base_dir,
         cache,
         diagram_themes,
+        labels,
         None,
     )
 }
@@ -75,8 +79,10 @@ pub(crate) fn build_multi_page_html_with_languages(
     base_dir: &Path,
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
+    labels: &Labels,
     language: Option<CurrentLanguage<'_>>,
 ) -> Result<Vec<RenderedPage>> {
+    let labels = Rc::new(labels.clone());
     let graph = prepared.graph();
     let root_doc = graph.root_document();
     let root_source_dir = root_doc
@@ -114,7 +120,10 @@ pub(crate) fn build_multi_page_html_with_languages(
                 .and(definition_list_html_renderer_extension())
                 .and(crate::bracketed_span::bracketed_span_html_renderer_extension())
                 .and(crate::caption::caption_html_renderer_extension())
-                .and(multi_format_fenced_div_renderer(profile.clone()))
+                .and(multi_format_fenced_div_renderer(
+                    profile.clone(),
+                    labels.clone(),
+                ))
                 .and(diagram_html_renderer_extension(diagram_opts.clone()))
                 .and(multi_page_renderer_extension(
                     graph,

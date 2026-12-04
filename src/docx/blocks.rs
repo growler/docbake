@@ -334,12 +334,12 @@ impl<'a> DocxRenderer<'a> {
         }
 
         if let Some(ct_ref) = caption_text_ref {
-            let labels = self.caption_labels.get();
+            let labels = self.labels;
             let caption = rushdown::as_extension_data!(arena, node_ref, Caption);
             let (seq, word, slot) = match caption.kind() {
-                CaptionKind::Table => ("Table", labels.table, 0),
-                CaptionKind::Figure => ("Figure", labels.figure, 1),
-                CaptionKind::Listing => ("Listing", labels.listing, 2),
+                CaptionKind::Table => ("Table", &labels.table, 0),
+                CaptionKind::Figure => ("Figure", &labels.figure, 1),
+                CaptionKind::Listing => ("Listing", &labels.listing, 2),
             };
             let number = {
                 let mut counters = self.caption_counters.borrow_mut();
@@ -356,7 +356,7 @@ impl<'a> DocxRenderer<'a> {
             );
             let runs = self.collect_child_runs(&self.styled_context(context, "Caption"), ct_ref)?;
             if !runs.is_empty() {
-                para = para.add_run(Run::new().add_text(labels.separator));
+                para = para.add_run(Run::new().add_text(&labels.caption_separator));
             }
             para.children.extend(runs);
             if let Some(bookmark) = bookmark {

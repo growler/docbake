@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/theme-dev.md 7029930948da356bb05b34cc5f27a373c737fef4
+source: ../../en/builder/theme-dev.md 9f8532d189faccddcd1c8331811dccfdae3dd375
 ---
 # Temas personalizados {#custom-themes}
 
@@ -73,8 +73,8 @@ salida que utilices.
 
 :::note
 Si falta un archivo en un tema personalizado, Docbake no usa el archivo del tema
-integrado. La única excepción es `docx.yaml`. Consulta la sección [Directorio
-del tema](#theme-dir).
+integrado. Las únicas excepciones son `docx.yaml` y `labels.yaml`. Consulta la
+sección [Directorio del tema](#theme-dir).
 :::
 
 ## Directorio del tema {#theme-dir}
@@ -89,6 +89,7 @@ my-theme/
   style.css                  Style sheet for HTML
   theme.yaml                 Definitions of the theme parameters
   docx.yaml                  DOCX style settings
+  labels.yaml                Words that Docbake adds to the output
   theme.puml                 PlantUML theme
   theme.mmd                  Mermaid theme
   theme.d2                   D2 theme
@@ -112,6 +113,7 @@ Table: Archivos del tema {#theme-dir-files}
 | `style.css`                           | Plantillas HTML (la variable `style`)    | Docbake no establece la variable `style`       |
 | `theme.yaml`                          | Parámetros del tema                      | El tema no tiene parámetros                    |
 | `docx.yaml`                           | Formato de salida `docx`, `publish gdoc` | Docbake usa el archivo del tema integrado      |
+| `labels.yaml`                         | Palabras que Docbake añade a la salida   | Docbake usa el archivo del tema integrado      |
 | `theme.puml`, `theme.mmd`, `theme.d2` | Diagramas                                | Los diagramas de ese tipo no reciben tema      |
 | `assets/`                             | Plantillas HTML y PDF, logotipo del tema | No hay archivos estáticos ni logotipo del tema |
 | `fonts/`                              | Salida PDF                               | Typst solo usa las fuentes instaladas          |
@@ -255,6 +257,70 @@ establezcas. Todas las demás líneas y todos los comentarios permanecen iguales
 Escribe cada parámetro del tema en estilo de bloque, con la clave `default:` en
 una línea propia, como en los ejemplos anteriores. Si un parámetro del tema que
 estableces no tiene esa línea, el comando se detiene y no exporta nada.
+
+## Etiquetas {#theme-labels}
+
+Docbake añade algunas palabras a la salida, por ejemplo los títulos
+predeterminados de los avisos y las palabras de los títulos de tablas, figuras y
+listados. El archivo `labels.yaml` del tema proporciona estas palabras, las
+etiquetas, para cada idioma. El parámetro del documento `lang` selecciona el
+idioma. Consulta la sección [Idioma](../document.md#document-lang).
+
+Cada clave de nivel superior del archivo es una etiqueta de idioma, por ejemplo
+`ru` o `pt-BR`. Bajo cada etiqueta de idioma, cada clave es el nombre de una
+etiqueta y su valor es el texto correspondiente:
+
+~~~yaml
+ru:
+  note: Примечание
+  version: Версия
+pt-BR:
+  note: Nota
+~~~
+
+Para cada etiqueta, Docbake usa el primer valor que encuentra en este orden:
+
+1. El archivo `labels.yaml` del tema, con la etiqueta de idioma completa del
+   documento, por ejemplo `pt-BR`.
+2. El archivo `labels.yaml` del tema, con la subetiqueta de idioma principal, por
+   ejemplo `pt`.
+3. El archivo `labels.yaml` del tema integrado, con la etiqueta de idioma completa.
+4. El archivo `labels.yaml` del tema integrado, con la subetiqueta de idioma
+   principal.
+5. El archivo `labels.yaml` del tema integrado, con el idioma `en`.
+
+Docbake compara las etiquetas de idioma sin distinguir entre mayúsculas y
+minúsculas. Un archivo del tema puede proporcionar solo algunas etiquetas y
+algunos idiomas. Si el tema no tiene un archivo `labels.yaml`, Docbake usa el
+archivo del tema integrado. El tema integrado tiene etiquetas para inglés
+(`en`), ruso (`ru`) y español (`es`). Si ninguno de los dos archivos tiene
+etiquetas para el idioma del documento, Docbake muestra una advertencia y usa
+las etiquetas en inglés.
+
+Estos errores detienen la generación: una clave de nivel superior que no es una
+etiqueta de idioma válida, un nombre de etiqueta que no figura en la tabla
+siguiente y una etiqueta sin texto.
+
+Table: Etiquetas {#theme-labels-keys}
+
+| Etiqueta                                                    | Texto                                                                    | Texto en inglés |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------ | --------------- |
+| `note`, `warning`, `important`, `caution`, `tip`, `related` | Título predeterminado de un aviso de este tipo                           | Note, Warning   |
+| `table`, `figure`, `listing`                                | Palabra anterior al número del título en la salida PDF y DOCX            | Table, Figure   |
+| `caption_separator`                                         | Texto entre el número y el texto del título, en PDF y DOCX               | `: `            |
+| `contents`                                                  | Título del índice en la salida PDF                                       | Contents        |
+| `version`                                                   | Palabra anterior a la versión en la portada de la salida PDF y DOCX      | Version         |
+| `on_this_page`                                              | Título de la lista de encabezados de la página, formato de salida `site` | On this page    |
+| `previous`, `next`                                          | Enlaces a la página anterior y a la siguiente, formato `site`            | Previous, Next  |
+| `search`                                                    | Texto del marcador de posición del campo de búsqueda, salida HTML        | Search…         |
+| `no_results`                                                | Texto cuando la búsqueda no encuentra resultados, salida HTML            | No results      |
+
+Docbake escribe los títulos predeterminados de los avisos en cada formato de
+salida y todas las etiquetas en la salida DOCX. En la salida Confluence, un
+aviso sin encabezado no tiene título. Las plantillas reciben todas las etiquetas
+en la variable `labels`, por ejemplo `{{ labels.on_this_page | escape }}`. Las
+plantillas del tema integrado imprimen las demás etiquetas. Una plantilla
+personalizada debe imprimirlas por sí misma.
 
 ## Añadir un conjunto de fuentes {#custom-themes-font-set}
 
@@ -485,6 +551,10 @@ del documento con el mismo nombre.
 :  Los parámetros del tema, por ejemplo `theme.fonts.sans`. Consulta la sección
    [Archivo de parámetros del tema](#theme-yaml).
 
+`labels`
+:  Las etiquetas del idioma del documento, por ejemplo `labels.search`. Consulta la
+   sección [Etiquetas](#theme-labels).
+
 `live_update`
 :  Un elemento `<script>` que vuelve a cargar la página después de cada generación.
    Solo lo establece el comando `serve`. En todos los demás comandos es una cadena
@@ -573,6 +643,10 @@ propios parámetros del documento). También recibe estas variables:
 `theme`
 :  Los parámetros del tema, por ejemplo `theme.fonts.serif`. Consulta la sección
    [Archivo de parámetros del tema](#theme-yaml).
+
+`labels`
+:  Las etiquetas del idioma del documento, por ejemplo `labels.contents`. Consulta
+   la sección [Etiquetas](#theme-labels).
 
 El cuerpo del documento llama a funciones que la plantilla debe definir. Si el
 documento usa un elemento y la plantilla no define su función, `typst compile`
@@ -671,7 +745,8 @@ atributo `data-theme` del elemento `<html>` en `light` o `dark`. La regla
 El código HTML de la variable `body` usa estas clases:
 
 - `admonition` y el tipo de aviso, por ejemplo `admonition note`, en el elemento
-  `<div>` de un aviso. El título de un aviso tiene la clase `admonition-title`.
+  `<div>` de un aviso. El título de un aviso tiene la clase `admonition-title`. Un
+  aviso sin encabezado recibe el título predeterminado de su tipo.
 - `listing` en el elemento `<figure>` de un bloque de código con título.
 - `table-wrap` en el elemento `<div>` que rodea cada tabla. El tema integrado
   permite desplazar horizontalmente una tabla ancha en este elemento.

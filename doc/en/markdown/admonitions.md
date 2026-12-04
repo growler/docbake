@@ -86,9 +86,9 @@ Result:
 `related` -- related material in a neutral style.
 :::
 
-The default titles are "Note", "Tip", "Warning", "Caution", "Important", and
-"Related". They are in English for any value of the `lang` document parameter.
-For a document in another language, set a title in each admonition.
+In English, the default titles are "Note", "Tip", "Warning", "Caution",
+"Important", and "Related". The `lang` document parameter selects the language
+of the default titles. Refer to [Language](../document.md#document-lang).
 
 This guide uses the `related` type with the title "Result" for the result of
 each syntax example.

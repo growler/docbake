@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/admonitions.md 3c5c98e01a0a40b1483a46592310d22deceda7a4
+source: ../../en/markdown/admonitions.md cf77eb480799c3935568167c3dabe6dfac50b894
 ---
 # Avisos {#admonitions}
 
@@ -29,7 +29,7 @@ El comando `check` no escribe archivos de salida.
 :::
 
 Este aviso no tiene un título propio, por lo que la salida muestra el título
-predeterminado del tipo, «Note».
+predeterminado del tipo, «Nota».
 
 Escribe el nombre del tipo en minúsculas. Un div delimitado con la clase `NOTE`
 es un div delimitado normal. Deja una línea vacía antes y después de cada aviso.
@@ -91,9 +91,10 @@ Resultado:
 `related` -- material relacionado con un estilo neutro.
 :::
 
-Los títulos predeterminados son «Note», «Tip», «Warning», «Caution», «Important»
-y «Related». Están en inglés para cualquier valor del parámetro de documento
-`lang`. Para un documento en otro idioma, establece un título en cada aviso.
+En inglés, los títulos predeterminados son «Note», «Tip», «Warning», «Caution»,
+«Important» y «Related». El parámetro de documento `lang` selecciona el idioma
+de los títulos predeterminados. Consulta la sección
+[Idioma](../document.md#document-lang).
 
 Esta guía utiliza el tipo `related` con el título «Resultado» para el resultado
 de cada ejemplo de sintaxis.

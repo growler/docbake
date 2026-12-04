@@ -144,6 +144,7 @@ fn rewrites_absolute_markdown_links_with_custom_base() {
         &base_dir,
         &cache,
         &DiagramThemes::default(),
+        &crate::labels::english(),
     )
     .unwrap();
 
@@ -180,6 +181,7 @@ fn renders_page_footnotes_in_multi_page_output() {
         root,
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
+        &crate::labels::english(),
     )
     .unwrap();
 
@@ -215,6 +217,7 @@ fn wraps_tables_in_scroll_container_in_multi_page_output() {
         root,
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
+        &crate::labels::english(),
     )
     .unwrap();
 
@@ -253,6 +256,7 @@ fn builds_expanded_and_intra_page_toc_for_current_page() {
         root,
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
+        &crate::labels::english(),
     )
     .unwrap();
 
@@ -290,6 +294,7 @@ fn expanded_toc_does_not_double_open_heading_lists() {
         root,
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
+        &crate::labels::english(),
     )
     .unwrap();
 
@@ -343,6 +348,7 @@ fn heading_tocs_handle_level_jumps() {
         root,
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
+        &crate::labels::english(),
     )
     .unwrap();
 
@@ -415,6 +421,7 @@ fn writes_root_page_as_index_html() {
         &base_dir,
         &cache,
         &DiagramThemes::default(),
+        &crate::labels::english(),
     )
     .unwrap();
     let ch1_html = page_html(&pages, "ch1.html");
@@ -515,6 +522,7 @@ fn keeps_heading_fragment_of_link_by_title() {
         &base_dir,
         &cache,
         &DiagramThemes::default(),
+        &crate::labels::english(),
     )
     .unwrap();
 
@@ -588,6 +596,7 @@ fn keeps_graph_target_of_link_to_hidden_include_in_warn_mode() {
         &base_dir,
         &cache,
         &DiagramThemes::default(),
+        &crate::labels::english(),
     )
     .unwrap();
 

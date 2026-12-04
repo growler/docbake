@@ -5,6 +5,7 @@ use std::process::Command;
 
 use crate::code_block_attribute::code_block_attribute_parser_extension;
 use crate::diagram::{diagram_parser_extension, DiagramParserOptions};
+use crate::labels::Labels;
 use anyhow::{bail, Context, Result};
 use rushdown::parser::{self, ParserExtension};
 use rushdown_definition_list::definition_list_parser_extension;
@@ -96,6 +97,7 @@ pub(crate) fn build_template_context(
     metadata: &JsonMap<String, JsonValue>,
     style: Option<&str>,
     theme: &JsonMap<String, JsonValue>,
+    labels: &Labels,
 ) -> Result<tera::Context> {
     let mut data = metadata.clone();
 
@@ -131,6 +133,8 @@ pub(crate) fn build_template_context(
     }
     // Theme parameters from `theme.yaml` and `--theme-set`.
     context.insert("theme", theme);
+    // The words of `labels.yaml` for the document language.
+    context.insert("labels", labels);
     // Inject CSS content.
     if let Some(css) = style {
         context.insert("style", css);
@@ -262,8 +266,13 @@ mod tests {
             let theme = Theme::resolve(None, &[format!("fonts={set}")]).unwrap();
             let mut metadata = JsonMap::new();
             metadata.insert("title".into(), "Fonts".into());
-            let context =
-                build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+            let context = build_template_context(
+                &metadata,
+                None,
+                &theme.parameters().unwrap(),
+                &crate::labels::english(),
+            )
+            .unwrap();
             let template = theme.template_for(OutputFormat::Pdf).unwrap();
             let body = "= Heading\n\nText _italic_ *bold*.\n\n#inline-code(\"a != b\")\n";
             let typst = render_pdf_template(&template, &context, body).unwrap();
@@ -295,8 +304,13 @@ mod tests {
         }
         let dir = tempfile::tempdir().unwrap();
         let theme = Theme::resolve(None, &[]).unwrap();
-        let context =
-            build_template_context(&JsonMap::new(), None, &theme.parameters().unwrap()).unwrap();
+        let context = build_template_context(
+            &JsonMap::new(),
+            None,
+            &theme.parameters().unwrap(),
+            &crate::labels::english(),
+        )
+        .unwrap();
         let template = theme.template_for(OutputFormat::Pdf).unwrap();
         let fonts = theme.font_dir().unwrap().unwrap();
         let page = |label: &str, input: &Path| -> String {
@@ -339,8 +353,13 @@ mod tests {
         }
         let dir = tempfile::tempdir().unwrap();
         let theme = Theme::resolve(None, &[]).unwrap();
-        let context =
-            build_template_context(&JsonMap::new(), None, &theme.parameters().unwrap()).unwrap();
+        let context = build_template_context(
+            &JsonMap::new(),
+            None,
+            &theme.parameters().unwrap(),
+            &crate::labels::english(),
+        )
+        .unwrap();
         let template = theme.template_for(OutputFormat::Pdf).unwrap();
         let fonts = theme.font_dir().unwrap().unwrap();
         let body = "#let mark(l) = context [#metadata(here().position().y.pt()) #label(l)]\n\
@@ -394,8 +413,13 @@ mod tests {
             metadata.insert(key.into(), format!("<i>{key}</i>\"").into());
         }
         metadata.insert("abstract".into(), "<p>abstract</p>".into());
-        let mut context =
-            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        let mut context = build_template_context(
+            &metadata,
+            None,
+            &theme.parameters().unwrap(),
+            &crate::labels::english(),
+        )
+        .unwrap();
         context.insert("logo", "<i>logo</i>\"");
         context.insert("toc", "");
         context.insert("body", "");
@@ -416,8 +440,13 @@ mod tests {
         let mut metadata = JsonMap::new();
         metadata.insert("title".into(), 2024.into());
         metadata.insert("date".into(), 2024.into());
-        let context =
-            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        let context = build_template_context(
+            &metadata,
+            None,
+            &theme.parameters().unwrap(),
+            &crate::labels::english(),
+        )
+        .unwrap();
         let template = theme.template_for(OutputFormat::Html).unwrap();
         let html = tera::Tera::one_off(&template, &context, false).unwrap();
         assert!(html.contains("<title>2024</title>"));
@@ -430,8 +459,13 @@ mod tests {
         let mut metadata = JsonMap::new();
         metadata.insert("title".into(), "T".into());
         metadata.insert("author".into(), serde_json::json!(["Ann", "<Bob>"]));
-        let mut context =
-            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        let mut context = build_template_context(
+            &metadata,
+            None,
+            &theme.parameters().unwrap(),
+            &crate::labels::english(),
+        )
+        .unwrap();
         context.insert("toc", "");
         context.insert("body", "");
         let template = theme.template_for(OutputFormat::Html).unwrap();
@@ -447,7 +481,13 @@ mod tests {
     /// `theme` namespace is empty.
     #[test]
     fn template_with_empty_theme_notes_missing_parameters() {
-        let context = build_template_context(&JsonMap::new(), None, &JsonMap::new()).unwrap();
+        let context = build_template_context(
+            &JsonMap::new(),
+            None,
+            &JsonMap::new(),
+            &crate::labels::english(),
+        )
+        .unwrap();
         let err = render_pdf_template("{{ theme.fonts.sans }}", &context, "").unwrap_err();
         let message = format!("{err:#}");
         assert!(
@@ -462,7 +502,9 @@ mod tests {
         let mut metadata = JsonMap::new();
         metadata.insert("author".into(), serde_json::json!(["Ann", "Bob"]));
         metadata.insert("authors".into(), serde_json::json!(["Team"]));
-        let context = build_template_context(&metadata, None, &JsonMap::new()).unwrap();
+        let context =
+            build_template_context(&metadata, None, &JsonMap::new(), &crate::labels::english())
+                .unwrap();
         let out = tera::Tera::one_off(
             "{% for a in authors %}[{{ a }}]{% endfor %} {{ author }}",
             &context,
@@ -487,8 +529,13 @@ mod tests {
         for key in KEYS {
             metadata.insert(key.into(), format!(r#"{key} "q" \ ] @Y"#).into());
         }
-        let context =
-            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        let context = build_template_context(
+            &metadata,
+            None,
+            &theme.parameters().unwrap(),
+            &crate::labels::english(),
+        )
+        .unwrap();
         let template = theme.template_for(OutputFormat::Pdf).unwrap();
         let typst = render_pdf_template(&template, &context, "Text.\n").unwrap();
         for key in KEYS {
@@ -527,8 +574,13 @@ mod tests {
         ] {
             let mut metadata = JsonMap::new();
             metadata.insert("date".into(), date.into());
-            let context =
-                build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+            let context = build_template_context(
+                &metadata,
+                None,
+                &theme.parameters().unwrap(),
+                &crate::labels::english(),
+            )
+            .unwrap();
             let typst = render_pdf_template(&template, &context, "").unwrap();
             assert!(typst.contains(expected), "{date}: {expected}");
         }
@@ -542,8 +594,13 @@ mod tests {
         let mut metadata = JsonMap::new();
         metadata.insert("title".into(), "T".into());
         metadata.insert("date".into(), "2020-03-04".into());
-        let mut context =
-            build_template_context(&metadata, None, &theme.parameters().unwrap()).unwrap();
+        let mut context = build_template_context(
+            &metadata,
+            None,
+            &theme.parameters().unwrap(),
+            &crate::labels::english(),
+        )
+        .unwrap();
         context.insert("toc", "");
         context.insert("body", "");
         context.insert("toc_page", "");
@@ -564,15 +621,43 @@ mod tests {
     fn default_theme_pdf_toc_depth_follows_theme_parameter() {
         for (sets, depth) in [(vec![], 3), (vec!["toc-depth=2".to_string()], 2)] {
             let theme = Theme::resolve(None, &sets).unwrap();
-            let context =
-                build_template_context(&JsonMap::new(), None, &theme.parameters().unwrap())
-                    .unwrap();
+            let context = build_template_context(
+                &JsonMap::new(),
+                None,
+                &theme.parameters().unwrap(),
+                &crate::labels::english(),
+            )
+            .unwrap();
             let template = theme.template_for(OutputFormat::Pdf).unwrap();
             let typst = render_pdf_template(&template, &context, "").unwrap();
             assert!(
-                typst.contains(&format!("#outline(indent: 1.5em, depth: {depth})")),
+                typst.contains(&format!(
+                    "#outline(title: \"Contents\", indent: 1.5em, depth: {depth})"
+                )),
                 "{sets:?}"
             );
+        }
+    }
+
+    #[test]
+    fn default_theme_pdf_uses_labels_of_the_language() {
+        let theme = Theme::resolve(None, &[]).unwrap();
+        let mut metadata = JsonMap::new();
+        metadata.insert("version".to_string(), serde_json::Value::from("2.0"));
+        let labels = theme.labels("ru").unwrap();
+        let context =
+            build_template_context(&metadata, None, &theme.parameters().unwrap(), &labels).unwrap();
+        let template = theme.template_for(OutputFormat::Pdf).unwrap();
+        let typst = render_pdf_template(&template, &context, "").unwrap();
+        for part in [
+            "#show figure.where(kind: table): set figure(supplement: \"Таблица\")",
+            "#show figure.where(kind: image): set figure(supplement: \"Рисунок\")",
+            "#show figure.where(kind: raw): set figure(supplement: \"Листинг\")",
+            "#set figure.caption(separator: \". \")",
+            "[#\"Версия\" #\"2.0\"]",
+            "#outline(title: \"Содержание\", ",
+        ] {
+            assert!(typst.contains(part), "{part}");
         }
     }
 }

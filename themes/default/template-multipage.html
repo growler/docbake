@@ -34,6 +34,15 @@
                       goes to the same page in that language, or to its
                       root page when exact is false
 
+   Labels (from labels.yaml of the theme and of the built-in default
+   theme, for the document language):
+
+     labels.search      — placeholder of the search field
+     labels.no_results  — text when the search finds nothing
+     labels.on_this_page — title of the intra-page TOC
+     labels.previous    — word on the link to the previous page
+     labels.next        — word on the link to the next page
+
    Theme parameters (from theme.yaml and --theme-set):
 
      theme.fonts.name         — font set name (academic, corporate,
@@ -140,9 +149,9 @@
         <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="8.5" cy="8.5" r="5.5"/><line x1="13" y1="13" x2="18" y2="18"/>
         </svg>
-        <input id="doc-search" name="doc-search" class="search-input" type="search" placeholder="Search…" aria-label="Search documentation" autocomplete="off" />
+        <input id="doc-search" name="doc-search" class="search-input" type="search" placeholder="{{ labels.search | escape }}" aria-label="Search documentation" autocomplete="off" />
         <kbd class="search-shortcut">/</kbd>
-        <div class="search-results" role="listbox"></div>
+        <div class="search-results" role="listbox" data-empty="{{ labels.no_results | escape }}"></div>
       </div>
       {% endif %}
       {% if languages is defined %}
@@ -205,10 +214,10 @@
 
       <div class="page-nav">
         {% if prev %}
-          <a class="prev" href="{{ prev.href }}">{{ prev.title | escape }}</a>
+          <a class="prev" href="{{ prev.href }}"><span class="page-nav-label">&larr;&nbsp; {{ labels.previous | escape }}</span>{{ prev.title | escape }}</a>
         {% endif %}
         {% if next %}
-          <a class="next" href="{{ next.href }}">{{ next.title | escape }}</a>
+          <a class="next" href="{{ next.href }}"><span class="page-nav-label">{{ labels.next | escape }} &nbsp;&rarr;</span>{{ next.title | escape }}</a>
         {% endif %}
       </div>
     </main>
@@ -216,7 +225,7 @@
     {# ── Right sidebar: intra-page headings TOC ──────────────────────── #}
     {% if toc_page %}
     <aside id="toc-page" class="toc-page" role="doc-toc" aria-label="On this page">
-      <div class="toc-page-title">On this page</div>
+      <div class="toc-page-title">{{ labels.on_this_page | escape }}</div>
       {{ toc_page | safe }}
     </aside>
     {% endif %}
@@ -253,7 +262,7 @@
   function render(hits) {
     selectedIdx = -1;
     if (hits.length === 0) {
-      results.innerHTML = '<div class="search-empty">No results</div>';
+      results.innerHTML = '<div class="search-empty">' + escapeHtml(results.dataset.empty) + '</div>';
       results.classList.add('is-open');
       return;
     }

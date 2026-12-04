@@ -75,7 +75,8 @@ impl<'a> DocxRenderer<'a> {
             fields.title,
         ));
 
-        let version = (!fields.version.is_empty()).then(|| format!("Version {}", fields.version));
+        let version = (!fields.version.is_empty())
+            .then(|| format!("{} {}", self.labels.version, fields.version));
         for (style, text) in [
             ("Subtitle", fields.subtitle),
             ("DocumentVersion", version.as_deref().unwrap_or_default()),

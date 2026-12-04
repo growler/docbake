@@ -389,10 +389,8 @@ DOCX
 Confluence
 :  The caption text is a paragraph in italic below the block. It has no number.
 
-The word before the number follows the `lang` document parameter. PDF output has
-the words "Table" and "Figure" in the language of the document. The word
-"Listing" in PDF output, and all three words in DOCX output, are Russian for the
-language `ru` and English for all other languages.
+The word before the number follows the `lang` document parameter. Refer to
+[Language](../document.md#document-lang).
 
 ## Footnotes {#footnotes}
 

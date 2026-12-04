@@ -39,6 +39,12 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   and footer, TOC, numbering) and the parallel diagram prefetch.
 - **Theme** (`src/theme.rs`): loads theme from a directory or embedded default.
   Convention-based file names.
+- **Labels** (`src/labels.rs`): the words that docbake adds to the output
+  (admonition default titles, caption words, `version`, `contents`, HTML
+  template text). `Theme::labels(lang)` resolves them from `labels.yaml` of
+  the theme and of the embedded default theme; `lib.rs`, `serve.rs` and
+  `publish.rs` resolve once per build from `document_lang` and pass `Labels`
+  to the renderers and to `build_template_context` (Tera `labels`).
 - **Build helpers** (`src/build.rs`): markdown parser construction, template
   context building, asset copying, Typst compilation.
 - **Translation** (`src/translate/`): the `translate` command. `mod.rs` holds
@@ -178,6 +184,7 @@ theme-dir/
   theme.mmd                  # Mermaid theme (prepended to diagrams)
   theme.d2                   # D2 theme (prepended to diagrams)
   docx.yaml                  # DOCX style parameters (page, fonts, colours, styles)
+  labels.yaml                # Words docbake adds to the output, per language
   theme.yaml                 # Theme parameters (`--theme-set KEY=VALUE`)
   assets/                    # Static files referenced by templates
   fonts/                     # Font files, given to Typst with --font-path
@@ -205,6 +212,15 @@ directives). The diagram cache key is the themed source, so a different
 unrendered; with `--theme-set` it rewrites only the `default:` line of each
 given parameter in the exported `theme.yaml` (`set_parameter_defaults`; a
 parameter in flow style is an error).
+
+`labels.yaml` maps a language tag to label keys (the fields of
+`labels::Labels`). For each key the lookup order is: theme full tag, theme
+primary subtag, default full tag, default primary subtag, default `en`; tags
+compare without case. A theme without the file uses the default file. An
+unknown key, an empty value, or an invalid tag is an error; a language that
+neither file has prints a warning. The HTML renderer writes
+`<p class="admonition-title">` with the label for an admonition without a
+heading.
 
 The `default` theme has the parameters `fonts` (`academic` (default):
 PT Serif/Sans/Mono; `corporate`: IBM Plex; `versatile`: Source Serif 4,

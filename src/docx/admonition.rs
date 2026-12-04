@@ -6,47 +6,33 @@ use super::inline::run_child;
 use super::tables::{Frame, TableLayout};
 use super::{DocxRenderer, RenderContext};
 
-/// The styles and the default title of each admonition type: (type, header
-/// style ID, body style ID, default title). The theme `docx.yaml` defines
-/// the styles. A header style is based on `AdmonitionHeader`. A body style
-/// is based on `AdmonitionBody`.
-const ADMONITION_STYLES: &[(&str, &str, &str, &str)] = &[
-    ("note", "AdmonitionNoteHeader", "AdmonitionNoteBody", "Note"),
+/// The styles of each admonition type: (type, header style ID, body style
+/// ID). The theme `docx.yaml` defines the styles. A header style is based
+/// on `AdmonitionHeader`. A body style is based on `AdmonitionBody`.
+const ADMONITION_STYLES: &[(&str, &str, &str)] = &[
+    ("note", "AdmonitionNoteHeader", "AdmonitionNoteBody"),
     (
         "warning",
         "AdmonitionWarningHeader",
         "AdmonitionWarningBody",
-        "Warning",
     ),
     (
         "important",
         "AdmonitionImportantHeader",
         "AdmonitionImportantBody",
-        "Important",
     ),
     (
         "caution",
         "AdmonitionCautionHeader",
         "AdmonitionCautionBody",
-        "Caution",
     ),
-    ("tip", "AdmonitionTipHeader", "AdmonitionTipBody", "Tip"),
+    ("tip", "AdmonitionTipHeader", "AdmonitionTipBody"),
     (
         "related",
         "AdmonitionRelatedHeader",
         "AdmonitionRelatedBody",
-        "Related",
     ),
 ];
-
-/// Gives the default title of the admonition type `adm_type`.
-pub(super) fn default_title(adm_type: &str) -> &'static str {
-    ADMONITION_STYLES
-        .iter()
-        .find(|(t, ..)| *t == adm_type)
-        .expect("ADMONITION_STYLES covers ADMONITION_TYPES")
-        .3
-}
 
 /// Gives the body style ID of the admonition type `adm_type`.
 pub(super) fn body_style(adm_type: &str) -> &'static str {
@@ -94,10 +80,11 @@ impl<'a> DocxRenderer<'a> {
     ) -> Result<Docx> {
         let arena = context.arena;
         let children: Vec<_> = arena[node_ref].children(arena).collect();
-        let &(_, header_style, body_style, default_title) = ADMONITION_STYLES
+        let &(_, header_style, body_style) = ADMONITION_STYLES
             .iter()
             .find(|(t, ..)| *t == adm_type)
             .expect("ADMONITION_STYLES covers ADMONITION_TYPES");
+        let default_title = self.labels.admonition(adm_type);
 
         let (title, skip_first) = if let Some(&first) = children.first() {
             if matches!(arena[first].kind_data(), KindData::Heading(_)) {
@@ -190,7 +177,7 @@ mod tests {
         assert_eq!(types, ADMONITION_TYPES);
         for name in EMBEDDED_THEME_NAMES {
             let params = Theme::embedded(name).docx_params().unwrap();
-            for (t, header, body, _) in ADMONITION_STYLES {
+            for (t, header, body) in ADMONITION_STYLES {
                 for (id, base) in [(header, "AdmonitionHeader"), (body, "AdmonitionBody")] {
                     let style = params
                         .styles

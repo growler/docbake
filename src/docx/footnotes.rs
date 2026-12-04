@@ -30,7 +30,6 @@ use rushdown_footnote::FootnoteReference;
 
 use crate::caption::{Caption, CaptionText};
 
-use super::admonition::default_title;
 use super::inline::run_child;
 use super::numbering::LIST_LEVELS;
 use super::{DocxRenderer, RenderContext};
@@ -244,7 +243,8 @@ impl<'a> DocxRenderer<'a> {
                                 matches!(arena[first].kind_data(), KindData::Heading(_))
                             });
                         if !has_title {
-                            let title = run_child(Run::new().add_text(default_title(adm_type)));
+                            let title =
+                                run_child(Run::new().add_text(self.labels.admonition(adm_type)));
                             self.footnote_paragraph(FOOTNOTE_TEXT, &[title])?;
                         }
                     }

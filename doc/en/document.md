@@ -270,9 +270,9 @@ Markdown
    `page` output format and DOCX output then show no author.
 
 `version`
-:  The version of the document. On the title page, the text is "Version" and the
-   value. Put the value in quotation marks. Without them, YAML reads `1.10` as the
-   number 1.1.
+:  The version of the document. On the title page of PDF and DOCX output, the text
+   is the word "Version" in the document language and the value. Put the value in
+   quotation marks. Without them, YAML reads `1.10` as the number 1.1.
 
 `date`
 :  The date of the document. Docbake shows the text as you write it and does not
@@ -290,20 +290,30 @@ A double quotation mark stops the PDF build.
 :  The language tag of the document, for example `en-US` or `ru-RU`. The default is
    `en`. The Internet standard [RFC 5646] gives the form of the tag.
 
+A tag that is not valid stops the build with the error `invalid language tag`.
+The `markdown` output format and the `publish confluence` command do not examine
+the tag.
+
+The language selects the words that Docbake adds to the output:
+
+- The default titles of admonitions, for example "Note"
+- The words "Table", "Figure", and "Listing" in captions
+- The title of the table of contents and the word "Version" on the title page
+- The text of the HTML pages, for example "On this page" and "Previous"
+
+The built-in theme has these words in English, Russian, and Spanish. For all
+other languages, the words are in English. A theme can add a language or change
+the words. Refer to [Labels](builder/theme-dev.md#theme-labels).
+
 HTML
 :  The `lang` attribute of the page gets the tag.
 
 PDF
 :  [Typst](install.md#install-typst) gets the language and the region. Typst uses
-   them for hyphenation, and it translates the words "Contents", "Table", and
-   "Figure". Docbake translates the word "Listing" only to Russian. For all other
-   languages, this word is in English.
+   them for hyphenation.
 
 DOCX
-:  The text gets the language. The words "Table", "Figure", and "Listing" in
-   captions are Russian for the language `ru` and English for all other languages.
-   A tag that is not valid stops the DOCX build with the error `invalid language
-   tag`.
+:  The text gets the language.
 
 ### Logo {#document-logo}
 

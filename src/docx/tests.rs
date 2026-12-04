@@ -78,11 +78,22 @@ fn with_renderer<T>(
     logo_asset: Option<(Vec<u8>, String)>,
     f: impl FnOnce(&DocxRenderer<'_>) -> T,
 ) -> T {
+    with_renderer_in("en", logo_asset, f)
+}
+
+/// Calls `f` with a renderer that has the labels of the language tag
+/// `lang` from the default theme.
+fn with_renderer_in<T>(
+    lang: &str,
+    logo_asset: Option<(Vec<u8>, String)>,
+    f: impl FnOnce(&DocxRenderer<'_>) -> T,
+) -> T {
     let cache = Cache::new(None, true).unwrap();
     let themes = DiagramThemes::default();
     let logger = DebugDumper::new(false);
     let profile = RenderProfile::from_metadata(EffectiveFormat::Docx, &JsonMap::new()).unwrap();
     let params = Theme::embedded("default").docx_params().unwrap();
+    let labels = Theme::embedded("default").labels(lang).unwrap();
     let renderer = DocxRenderer::new(
         &cache,
         &themes,
@@ -90,6 +101,7 @@ fn with_renderer<T>(
         Path::new("."),
         logo_asset,
         &params,
+        &labels,
         profile,
     );
     f(&renderer)
@@ -194,7 +206,9 @@ fn render_package_with_logo(
     )
     .unwrap();
     let metadata = prepared.document_metadata();
-    with_renderer(logo_asset, |r| r.render(&prepared, &metadata))
+    // `render` reports an invalid tag; the labels of such a tag are English.
+    let lang = crate::lang::document_lang(&metadata).unwrap_or("en");
+    with_renderer_in(lang, logo_asset, |r| r.render(&prepared, &metadata))
 }
 
 /// Renders `markdown` with the files `files` in the same directory. `edit`
@@ -248,7 +262,10 @@ fn render_in_with_params(
     let metadata = prepared.document_metadata();
     let themes = DiagramThemes::default();
     let profile = RenderProfile::from_metadata(EffectiveFormat::Docx, &JsonMap::new()).unwrap();
-    let renderer = DocxRenderer::new(cache, &themes, &logger, dir, None, params, profile);
+    // `render` reports an invalid tag; the labels of such a tag are English.
+    let lang = crate::lang::document_lang(&metadata).unwrap_or("en");
+    let labels = Theme::embedded("default").labels(lang).unwrap();
+    let renderer = DocxRenderer::new(cache, &themes, &logger, dir, None, params, &labels, profile);
     renderer.render(&prepared, &metadata)
 }
 
@@ -823,6 +840,47 @@ Related text.
     for part in ["<w:i />", "<w:strike />", "<w:sz ", "<w:color"] {
         assert!(!document.contains(part), "{part} in {document}");
     }
+}
+
+#[test]
+fn labels_follow_the_document_language() {
+    let parts = render_parts(
+        "\
+---
+title: Т
+version: 2.0
+lang: ru-RU
+---
+:::warning
+Текст.
+:::
+
+Текст[^a].
+
+[^a]:
+    :::tip
+    Совет в сноске.
+    :::
+",
+    )
+    .unwrap();
+    let document = parts("word/document.xml");
+    let version = between(
+        &document,
+        r#"<w:pStyle w:val="DocumentVersion" />"#,
+        "</w:p>",
+    );
+    assert!(
+        version.contains(r#"<w:t xml:space="preserve">Версия 2.0</w:t>"#),
+        "{version}"
+    );
+    let paragraphs = text_paragraphs(&document);
+    assert!(
+        paragraphs.contains(&"[AdmonitionWarningHeader] Предупреждение".to_string()),
+        "{paragraphs:?}"
+    );
+    let notes = parts("word/footnotes.xml");
+    assert!(notes.contains(">Совет</w:t>"), "{notes}");
 }
 
 #[test]
