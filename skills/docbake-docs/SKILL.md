@@ -13,7 +13,8 @@ description: >-
   translation run, or to write glossary terms, and whenever a file contains
   :::include, :::note, Table:, Figure:, Listing:, if-format, a grid table, or a
   glossary entry with :ru-RU / :* language blocks -- even when the request is
-  only "update the docs", "add a section", or "add a term".
+  only "update the docs", "add a section", or "add a term". Also covers how to
+  install docbake, Typst, and the diagram tools when a command is not found.
 ---
 # Writing documentation for docbake
 
@@ -52,8 +53,9 @@ docbake fmt --check doc/en
 files. Run it once per visibility profile you care about (`html`, `pdf`, `docx`,
 `confluence`, `markdown`), because conditional blocks change what is visible.
 When the builder is not installed, run it from a checkout of the docbake source
-with `cargo run -- check -f html ...`. `references/cli.md` lists every builder
-command and flag.
+with `cargo run -- check -f html ...`. In other directories, read
+`references/install.md` and ask the user before you install docbake or an
+external tool. `references/cli.md` lists every builder command and flag.
 
 ## Document structure
 
@@ -652,3 +654,9 @@ DIAGRAM AS CODE      ```mermaid {.as-code}\ngraph LR\n```
 `references/glossary.md`
 :  The glossary file format, term matching, a procedure to build a glossary, entry
    patterns, traps, validation, and maintenance.
+
+`references/install.md`
+:  How to install docbake and the external tools (Typst, PlantUML, Mermaid CLI, D2,
+   Draw.io): the version check, the install methods for each platform, how to
+   select one, and the rule to ask the user before an install. Read this when
+   `docbake` or a tool is not on `PATH`, or when the version is earlier than 0.4.0.
