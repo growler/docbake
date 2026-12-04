@@ -129,7 +129,8 @@ pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
 /// directory for orphans. When a file needs translation, it reads the
 /// source language, the glossary, and the translator configuration, and
 /// calls `translate_file` for each such file in include order. Then it
-/// does the link repair of the translated files (see `repair_links`).
+/// does the link repair of the translated files (see `repair_links`), and
+/// formats them (see `format_files`).
 ///
 /// Then the function writes one `orphan:` line for each orphan, does the
 /// link check of `link_check` on the target index, and writes the summary
@@ -260,6 +261,7 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
             }
         }
         summary.warnings += repair_links(logger, &cx, &root.target, &translated, out)?;
+        summary.warnings += format_files(&base_dir, &translated, out)?;
     }
     for path in &orphans {
         writeln!(out, "orphan: {}", task_path(&base_dir, path))?;
@@ -450,6 +452,39 @@ fn repair_links(
         }
         if !repaired {
             break;
+        }
+    }
+    Ok(warnings)
+}
+
+/// Formats the target file of each file of `translated`, the files that
+/// docbake wrote in this run, with the formatter of the `fmt` command, and
+/// returns the number of `warning:` lines that it wrote to `out`.
+///
+/// When docbake cannot read or format a target file, the function writes a
+/// warning and keeps the file. An error of the write of a target file is an
+/// error of the function.
+fn format_files(base_dir: &Path, translated: &[&SourceFile], out: &mut dyn Write) -> Result<usize> {
+    let mut warnings = 0;
+    for file in translated {
+        let formatted = fs::read_to_string(&file.target)
+            .map_err(anyhow::Error::from)
+            .and_then(|text| Ok((crate::fmt::format_markdown(&text)?, text)));
+        let (formatted, text) = match formatted {
+            Ok(result) => result,
+            Err(err) => {
+                writeln!(
+                    out,
+                    "warning: {}: failed to format the target file: {err:#}",
+                    task_path(base_dir, &file.target)
+                )?;
+                warnings += 1;
+                continue;
+            }
+        };
+        if formatted != text {
+            write_file(&file.target, formatted.as_bytes())
+                .with_context(|| format!("failed to write {}", file.target.display()))?;
         }
     }
     Ok(warnings)
@@ -3545,6 +3580,40 @@ mod tests {
                     blob::blob_id(LINKED.as_bytes())
                 )
             );
+        }
+
+        /// A source text with a paragraph line longer than the line width
+        /// of the formatter.
+        const LONG: &str = "# Hello\n\nThe gateway takes the requests of the clients \
+                            and sends each request to the service that owns the path.\n";
+
+        /// A translation of `LONG` with a paragraph line longer than the
+        /// line width of the formatter.
+        const LONG_TRANSLATION: &str = "# Привет\n\nШлюз принимает запросы клиентов и \
+                                        отправляет каждый запрос в службу, которая владеет \
+                                        этим путём.\n";
+
+        /// `LONG_TRANSLATION` after the formatter.
+        const FORMATTED: &str = "# Привет\n\nШлюз принимает запросы клиентов и отправляет \
+                                 каждый запрос в службу, которая\nвладеет этим путём.\n";
+
+        #[test]
+        fn translated_file_is_formatted() {
+            if proxy_is_set("translated_file_is_formatted") {
+                return;
+            }
+
+            let (out, requests, target) = translate_linked(LONG, LONG_TRANSLATION);
+
+            assert_eq!(
+                out,
+                format!(
+                    "translate: en/a.md -> ru/a.md (create)\n\
+                     summary: {TRANSLATED}, link errors 0\n"
+                )
+            );
+            assert_eq!(requests, 1);
+            assert_eq!(target, target_file(LONG, FORMATTED));
         }
 
         /// Runs the API translator on the source text `source` of `en/a.md`

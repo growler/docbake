@@ -1212,6 +1212,16 @@ A failed link repair does not fail the file, and the summary does not count it
 as a failed file. The target file keeps the translation of the run. The warnings
 of the link repair are in the warning count.
 
+### Formatting of target files {#translate-format}
+
+After the link repair, Docbake formats each target file that it wrote in the
+run. It uses the formatter of the [`fmt` command](cli.md#fmt). Docbake writes no
+line for a formatted file. The `source` value does not change, because it
+contains the hash of the source text.
+
+If Docbake cannot read or format a target file, it writes a warning and keeps
+the file. The file stays in the `translated` count.
+
 ### Link check of the target document {#translate-link-check}
 
 After all files, Docbake runs the link check of `docbake check` on the target
@@ -1379,10 +1389,11 @@ Docbake writes the lines of a run in this order:
 3. For each file to translate, in include order: its `translate:` line, its
    findings, its `error:` lines and warnings, and its agent output.
 4. The lines of the link repair, with the same lines for each file.
-5. The `orphan:` lines.
-6. The lines of the link check: the `broken link` lines and the `error:` lines, or
+5. A warning for each target file that Docbake cannot format.
+6. The `orphan:` lines.
+7. The lines of the link check: the `broken link` lines and the `error:` lines, or
    one `note:` line.
-7. The summary line.
+8. The summary line.
 
 The summary line is the last line of the run report:
 

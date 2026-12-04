@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/translate.md 102347f2486183fbdbd30b42cbc2541072aba8a6
+source: ../../en/builder/translate.md 64d33b7737bf75d75d6b39a2d61824d1db067c7a
 ---
 # Traducción {#translation}
 
@@ -1307,6 +1307,17 @@ lo cuenta como archivo fallido. El archivo de destino conserva la traducción de
 la ejecución. Las advertencias de la reparación de enlaces se incluyen en el
 recuento de advertencias.
 
+### Formato de los archivos de destino {#translate-format}
+
+Después de la reparación de enlaces, Docbake da formato a cada archivo de
+destino que ha escrito durante la ejecución. Utiliza el formateador del [comando
+`fmt`](cli.md#fmt). Docbake no escribe ninguna línea por un archivo formateado.
+El valor de `source` no cambia, porque contiene el hash del texto fuente.
+
+Si Docbake no puede leer o dar formato a un archivo de destino, escribe una
+advertencia y conserva el archivo. El archivo permanece en el recuento de
+`translated`.
+
 ### Comprobación de enlaces del documento de destino {#translate-link-check}
 
 Después de todos los archivos, Docbake ejecuta la comprobación de enlaces de
@@ -1498,10 +1509,11 @@ Docbake escribe las líneas de una ejecución en este orden:
    `translate:`, sus incidencias, sus líneas `error:` y advertencias, y su salida
    del agente.
 4. Las líneas de la reparación de enlaces, con las mismas líneas para cada archivo.
-5. Las líneas `orphan:`.
-6. Las líneas de la comprobación de enlaces: las líneas `broken link` y las líneas
+5. Una advertencia por cada archivo de destino al que Docbake no puede dar formato.
+6. Las líneas `orphan:`.
+7. Las líneas de la comprobación de enlaces: las líneas `broken link` y las líneas
    `error:`, o una línea `note:`.
-7. La línea de resumen.
+8. La línea de resumen.
 
 La línea de resumen es la última línea del informe de ejecución:
 
