@@ -10,9 +10,9 @@
 :  Select a value of a theme parameter from the theme `theme.yaml`. Repeatable. The
    built-in theme has the parameters `fonts` (`academic` (default), `corporate`,
    `versatile`, `contemporary`, `neutral`), `web-fonts` (`cdn` (default),
-   `bundled`) and `toc-depth` (`1` to `6`, default `3`: heading levels in the
-   PDF table of contents). An unknown key or value is an error. Docbake 0.3.0
-   and later have this flag.
+   `bundled`) and `toc-depth` (`1` to `6`, default `3`: heading levels in the PDF
+   table of contents). An unknown key or value is an error. Docbake 0.3.0 and later
+   have this flag.
 
 `--cache <dir>`
 :  Directory for rendered diagrams. The default is the user cache directory of the
@@ -93,10 +93,10 @@ docbake publish gdoc -i doc/en/index.md -b doc --write-id
 ```
 
 `publish confluence` reads the target from the `confluence` front matter key.
-Without `confluence.path`, the page title is the document `title`. Title
-lookup ignores case, as Confluence does; an update sets the title, with its
-case, from the document. A Confluence Cloud live doc stops the publish with an
-error: convert it to a page or delete it in Confluence.
+Without `confluence.path`, the page title is the document `title`. Title lookup
+ignores case, as Confluence does; an update sets the title, with its case, from
+the document. A Confluence Cloud live doc stops the publish with an error:
+convert it to a page or delete it in Confluence.
 
 `publish gdoc` renders the document as DOCX and uploads it to Google Drive,
 which converts it to a Google Doc. `google-docs.id` in the front matter selects

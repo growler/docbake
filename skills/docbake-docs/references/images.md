@@ -2,14 +2,14 @@
 
 ## Default size
 
-An image without `width` and `height` has its own size, limited by the space
-for text:
+An image without `width` and `height` has its own size, limited by the space for
+text:
 
-- HTML shows the image at its own size, at most the column width. The CSS of
-  the theme sets `max-width: 100%`.
+- HTML shows the image at its own size, at most the column width. The CSS of the
+  theme sets `max-width: 100%`.
 - PDF uses the pixels at the resolution of the file, or at 72 DPI when the file
-  sets no resolution. Typst makes the image smaller to fit the text area and
-  keeps its aspect ratio.
+  sets no resolution. Typst makes the image smaller to fit the text area and keeps
+  its aspect ratio.
 - DOCX uses the pixels at 96 DPI. DOCX makes the image smaller to fit the text
   area and keeps its aspect ratio.
 
@@ -23,13 +23,13 @@ units:
   keeps the aspect ratio.
 - PDF accepts `%`, `cm`, `mm`, `in`, `pt` and `em`. Typst rejects `px` and a
   number without a unit.
-- DOCX accepts `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` and a number without a
-  unit (pixels at 96 DPI). `em` is the font size of the body text. A width in
-  `%` is a part of the text width. A height in `%` is a part of the text
-  height. `auto` is the same as no value. An invalid value stops the build.
+- DOCX accepts `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` and a number without a unit
+  (pixels at 96 DPI). `em` is the font size of the body text. A width in `%` is a
+  part of the text width. A height in `%` is a part of the text height. `auto` is
+  the same as no value. An invalid value stops the build.
 
-Only `%` works in all formats. Use `width` in `%` for an image that all
-formats show.
+Only `%` works in all formats. Use `width` in `%` for an image that all formats
+show.
 
 ## DOCX details
 

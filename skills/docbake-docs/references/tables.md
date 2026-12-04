@@ -2,18 +2,18 @@
 
 Three table syntaxes are available. Pick the smallest one that fits the content.
 
-| Need                                   | Use             |
-| -------------------------------------- | --------------- |
-| Short single-line cells                | Pipe table      |
-| Cells that wrap over several lines     | Multiline table |
-| Merged cells                           | Grid table      |
+| Need                               | Use             |
+| ---------------------------------- | --------------- |
+| Short single-line cells            | Pipe table      |
+| Cells that wrap over several lines | Multiline table |
+| Merged cells                       | Grid table      |
 
 Every table takes a caption. See the caption rules in `SKILL.md`.
 
 No table syntax holds block content in a cell. A list, a code block, or a second
-paragraph in a cell renders as inline text. Use hard line breaks (see the end
-of this file) to put values on separate lines, or move the block content out of
-the table.
+paragraph in a cell renders as inline text. Use hard line breaks (see the end of
+this file) to put values on separate lines, or move the block content out of the
+table.
 
 ## Pipe tables
 
@@ -119,9 +119,9 @@ logical row.
 
 ### Alignment
 
-A `:` next to a `+` in any separator line sets that column's alignment:
-`+:--+` left, `+--:+` right, `+:-:+` centered, `+---+` default. The alignment is
-taken from the first separator line that carries markers, which is normally the
+A `:` next to a `+` in any separator line sets that column's alignment: `+:--+`
+left, `+--:+` right, `+:-:+` centered, `+---+` default. The alignment is taken
+from the first separator line that carries markers, which is normally the
 `+===+` line.
 
 ```markdown
@@ -198,9 +198,9 @@ Inside any table cell (pipe, multiline, or grid), two markers force a hard line
 break. The break becomes `<br>` in HTML and `\ \n` in Typst and PDF.
 
 Backslash at the end of a cell line
-:  When the last non-space character of the line is `\`, the parser removes it
-   and inserts a hard break. A double backslash `\\` stays literal, as in
-   ordinary Markdown.
+:  When the last non-space character of the line is `\`, the parser removes it and
+   inserts a hard break. A double backslash `\\` stays literal, as in ordinary
+   Markdown.
 
 Inline HTML `<br>`, `<br/>`, `<br />`
 :  Recognised anywhere in the cell. The match is case insensitive.

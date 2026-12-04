@@ -4,13 +4,13 @@ A diagram is written inline as a fenced code block in a diagram language, or
 kept in an external file and included with image syntax. Both forms take a
 `Figure:` caption and behave like an image in the assembled document.
 
-| Language | Code block   | File extensions      | External tool                |
-| -------- | ------------ | -------------------- | ---------------------------- |
-| PlantUML | `plantuml`   | `.puml`, `.plantuml` | `plantuml` (needs Java)      |
-| Mermaid  | `mermaid`    | `.mmd`, `.mermaid`   | `mmdc`, or the built-in one  |
-| Typst    | `typst`      | `.typ`               | `typst`                      |
-| D2       | `d2`         | `.d2`                | `d2`                         |
-| Draw.io  | not supported | `.drawio`           | `drawio`                     |
+| Language | Code block    | File extensions      | External tool               |
+| -------- | ------------- | -------------------- | --------------------------- |
+| PlantUML | `plantuml`    | `.puml`, `.plantuml` | `plantuml` (needs Java)     |
+| Mermaid  | `mermaid`     | `.mmd`, `.mermaid`   | `mmdc`, or the built-in one |
+| Typst    | `typst`       | `.typ`               | `typst`                     |
+| D2       | `d2`          | `.d2`                | `d2`                        |
+| Draw.io  | not supported | `.drawio`            | `drawio`                    |
 
 Every tool must be on `PATH` at build time. `docbake check` renders all
 diagrams, so it finds diagram syntax errors before a full build.
@@ -67,14 +67,14 @@ graph LR
 The `width` and `height` attributes set the diagram size. Each output format
 accepts different units:
 
-- HTML writes the values to the CSS `width` and `height` of the element around
-  the diagram.
+- HTML writes the values to the CSS `width` and `height` of the element around the
+  diagram.
 - PDF accepts `%`, `cm`, `mm`, `in`, `pt` and `em`. Typst rejects `px` and a
   number without a unit.
-- DOCX accepts the units of images: `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` and
-  a number without a unit (pixels at 96 DPI). A width in `%` is a part of the
-  text width. A height in `%` is a part of the text height. An invalid value
-  stops the build.
+- DOCX accepts the units of images: `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` and a
+  number without a unit (pixels at 96 DPI). A width in `%` is a part of the text
+  width. A height in `%` is a part of the text height. An invalid value stops the
+  build.
 
 Only `%` works in all formats. Use `width` in `%`.
 
@@ -86,8 +86,8 @@ a -> b
 
 In DOCX, the diagram is a PNG image. With only one of the two attributes, the
 diagram keeps its aspect ratio. Without the two attributes, the diagram has the
-size of the PNG at the resolution of the tool: 144 DPI for Typst, 192 DPI for
-D2 and 96 DPI for Mermaid, PlantUML and Draw.io. If a diagram is wider or taller
+size of the PNG at the resolution of the tool: 144 DPI for Typst, 192 DPI for D2
+and 96 DPI for Mermaid, PlantUML and Draw.io. If a diagram is wider or taller
 than the text area of the page, DOCX makes the diagram smaller to fit the text
 area. The width and the height change by the same factor. With both attributes,
 the diagram keeps the ratio of the two values.

@@ -11,7 +11,6 @@ description: >-
   contains :::include, :::note, Table:, Figure:, Listing:, if-format, or a grid
   table -- even when the request is only "update the docs" or "add a section".
 ---
-
 # Writing documentation for docbake
 
 `docbake` compiles a tree of Markdown files into a single document. Output
@@ -36,8 +35,8 @@ Most of the rules below exist to keep anchors stable and links valid.
    heading depth.
 3. Match the formatting the `fmt` command produces: paragraphs wrapped at 80
    columns, aligned pipe tables, ATX headings, renumbered ordered lists, no
-   trailing whitespace, single blank lines, no blank line after the front
-   matter. Run `fmt` on the files you change.
+   trailing whitespace, single blank lines, no blank line after the front matter.
+   Run `fmt` on the files you change.
 4. Verify your changes before you report them as done:
 
 ```bash
@@ -86,8 +85,8 @@ google-docs:
 :  Shown on the PDF title page and in document properties.
 
 `lang`
-:  RFC 5646 language tag, for example `ru-RU` or `en-US`. Sets the `lang`
-   attribute in HTML and PDF.
+:  RFC 5646 language tag, for example `ru-RU` or `en-US`. Sets the `lang` attribute
+   in HTML and PDF.
 
 `date`
 :  `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS`.
@@ -97,18 +96,18 @@ google-docs:
    [Conditional content](#conditional-content).
 
 `logo`
-:  Path to an SVG, PNG, or JPEG file that replaces the theme logo. The file
-   must be in the base directory. A missing file stops the build.
+:  Path to an SVG, PNG, or JPEG file that replaces the theme logo. The file must be
+   in the base directory. A missing file stops the build.
 
 `confluence`
-:  Publishing target. `path` is a string or an array. The last element is the
-   page title; earlier elements are the ancestor chain. An element can be a page
-   title or a literal ID in the form `id:12345678`. Without `path`, the page
-   title is `title`.
+:  Publishing target. `path` is a string or an array. The last element is the page
+   title; earlier elements are the ancestor chain. An element can be a page title
+   or a literal ID in the form `id:12345678`. Without `path`, the page title is
+   `title`.
 
 `google-docs`
-:  `id` selects an existing Google Doc to update. `folder` selects the Drive
-   folder for a new document.
+:  `id` selects an existing Google Doc to update. `folder` selects the Drive folder
+   for a new document.
 
 Any field can be overridden at build time with `--meta`, `--meta-drop`, and
 `--meta-file`. Each `--meta variants <value>` adds one value to the `variants`
@@ -151,14 +150,13 @@ Every heading gets an automatic ID derived from its text:
 1. Remove leading digits, hyphens, and underscores: `1. Intro` gives `intro`.
 2. Convert to lowercase.
 3. Change each run of spaces, hyphens, and underscores to one hyphen.
-4. Delete all other punctuation and symbols, `«` and `—` included. Keep
-   letters, digits, and combining marks, non-ASCII ones included.
+4. Delete all other punctuation and symbols, `«` and `—` included. Keep letters,
+   digits, and combining marks, non-ASCII ones included.
 5. An empty result becomes `heading`.
 
-Examples: `Hello_World: Foo.Bar` gives `hello-world-foobar`.
-`## Параметры документа` gives `параметры-документа`. Automatic IDs that repeat
-get a `-1`, `-2` suffix in source order. A repeated explicit ID of any kind
-stops the build.
+Examples: `Hello_World: Foo.Bar` gives `hello-world-foobar`. `## Параметры
+документа` gives `параметры-документа`. Automatic IDs that repeat get a `-1`,
+`-2` suffix in source order. A repeated explicit ID of any kind stops the build.
 
 Set an explicit ID when the anchor matters:
 
@@ -177,15 +175,15 @@ headings are easier to link to.
 
 ### Every way to create an anchor
 
-| Element     | Syntax                  | ID source                        |
-| ----------- | ----------------------- | -------------------------------- |
-| Heading     | `# Text {#id}`          | Explicit, or auto from text      |
-| Image       | `![Alt](path){#id}`     | Explicit only                    |
-| Caption     | `Table: Caption {#id}`  | Explicit, or auto from caption   |
-| Code block  | ` ```lang Description ` | Auto from the description text   |
-| Code block  | ` ```lang {#id} `       | Explicit                         |
-| Fenced div  | `:::{#id}`              | Explicit                         |
-| Inline span | `[text]{#id}`           | Explicit                         |
+| Element     | Syntax                        | ID source                      |
+| ----------- | ----------------------------- | ------------------------------ |
+| Heading     | `# Text {#id}`                | Explicit, or auto from text    |
+| Image       | `![Alt](path){#id}`           | Explicit only                  |
+| Caption     | `Table: Caption {#id}`        | Explicit, or auto from caption |
+| Code block  | ```` ```lang Description ```` | Auto from the description text |
+| Code block  | ```` ```lang {#id} ````       | Explicit                       |
+| Fenced div  | `:::{#id}`                    | Explicit                       |
+| Inline span | `[text]{#id}`                 | Explicit                       |
 
 All anchor types share one namespace, so a code block cannot collide with a
 heading.
@@ -231,8 +229,8 @@ A caption is a standalone paragraph that starts with `Table:`, `Figure:`, or
 Place it directly before or after the block it describes. A caption attaches to
 the next block that can take a caption first, then to the previous one. Tables,
 images, diagrams, code blocks, and fenced divs take captions. HTML puts the
-caption above the block. PDF puts `Listing:` captions above and table and
-figure captions below.
+caption above the block. PDF puts `Listing:` captions above and table and figure
+captions below.
 
 ```markdown
 Table: Applied standards {#standards-table}
@@ -249,8 +247,8 @@ to link to. Images, diagrams, and fenced divs take an explicit `{#id}`, and code
 blocks take an ID from their description, but a caption also gives the block a
 number and a title.
 
-`Figure:` applies to images and diagrams. `Listing:` applies to code blocks.
-In PDF the three kinds are numbered in separate sequences.
+`Figure:` applies to images and diagrams. `Listing:` applies to code blocks. In
+PDF the three kinds are numbered in separate sequences.
 
 ## Admonitions
 
@@ -323,17 +321,17 @@ rendering, the table of contents, the search index, footnote numbering, diagram
 checks, or asset copying. The conditional attributes are control data and never
 reach the output.
 
-Class-based visibility such as `:::pdf` or `:::{.html .pdf}` has no effect.
-Use `if-format`. Ordinary CSS classes on fenced divs still work as classes.
+Class-based visibility such as `:::pdf` or `:::{.html .pdf}` has no effect. Use
+`if-format`. Ordinary CSS classes on fenced divs still work as classes.
 
 ## Text
 
-| Syntax                   | Result        |
-| ------------------------ | ------------- |
-| `*italic*`, `_italic_`   | italic        |
-| `**bold**`, `__bold__`   | bold          |
-| `~~strike~~`             | strikethrough |
-| `` `code` ``             | inline code   |
+| Syntax                 | Result        |
+| ---------------------- | ------------- |
+| `*italic*`, `_italic_` | italic        |
+| `**bold**`, `__bold__` | bold          |
+| `~~strike~~`           | strikethrough |
+| `` `code` ``           | inline code   |
 
 Escape any ASCII punctuation character with `\` to keep it literal. Escapes have
 no effect inside code spans and code blocks.
@@ -390,16 +388,16 @@ import requests
 :  Turn on line numbering, starting at N.
 
 `{.as-code}`
-:  For a diagram language, show the source as highlighted code instead of
-   rendering it.
+:  For a diagram language, show the source as highlighted code instead of rendering
+   it.
 
 `{key=value}`
 :  Any other attribute is written to the `<pre>` element.
 
 Add a `Listing:` caption when the block needs a stable reference.
 
-Prefer fenced blocks over indented blocks. Indented blocks carry no language,
-no ID, and no attributes.
+Prefer fenced blocks over indented blocks. Indented blocks carry no language, no
+ID, and no attributes.
 
 ## Lists
 
@@ -459,9 +457,8 @@ breaks inside a cell, read `references/tables.md`.
 ![Alt text](path/to/image.png "Optional title"){#id .class width=50%}
 ```
 
-PNG, JPEG, and SVG are the safe choices across every output format. Paths
-follow the link rules. Image files are copied to the output directory during the
-build.
+PNG, JPEG, and SVG are the safe choices across every output format. Paths follow
+the link rules. Image files are copied to the output directory during the build.
 
 An image alone in its paragraph renders as a block figure. An image inside a
 paragraph of text receives the `.inline-image` class automatically and is sized
@@ -528,8 +525,8 @@ surrounded by blank lines.
    tables, images, admonitions, blockquotes, thematic breaks, and `:::include`
    blocks. A missing blank line can make the element parse as plain text.
 
-2. Give important anchors an explicit `{#id}`. Automatic IDs change when the
-   text changes, and every link into them then fails the build.
+2. Give important anchors an explicit `{#id}`. Automatic IDs change when the text
+   changes, and every link into them then fails the build.
 
 3. Caption every table, figure, and listing that other text refers to. A table
    without a caption has no ID to link to.
@@ -543,10 +540,10 @@ surrounded by blank lines.
 7. Remember the level shift when you add a file to an `:::include` block. A file
    included with `##` must be written as if its own `#` heading were an `##`.
 
-8. Run `check` for each format profile that the document ships in. A block
-   hidden from `html` can still hold a broken link that breaks the PDF build.
-   Treat a warning in the output as an error: a broken same-file link prints a
-   warning and does not change the exit status.
+8. Run `check` for each format profile that the document ships in. A block hidden
+   from `html` can still hold a broken link that breaks the PDF build. Treat a
+   warning in the output as an error: a broken same-file link prints a warning and
+   does not change the exit status.
 
 ## Quick reference
 
@@ -590,25 +587,25 @@ DIAGRAM AS CODE      ```mermaid {.as-code}\ngraph LR\n```
 ## Reference files
 
 `references/tables.md`
-:  Multiline tables, grid tables, column and row spans, headerless tables, and
-   hard line breaks inside cells. Read this before writing any table that a pipe
-   table cannot express.
+:  Multiline tables, grid tables, column and row spans, headerless tables, and hard
+   line breaks inside cells. Read this before writing any table that a pipe table
+   cannot express.
 
 `references/diagrams.md`
 :  PlantUML, Mermaid, Typst, D2, and Draw.io. Rendering modes, external tools,
    widths, and page selection.
 
 `references/images.md`
-:  Default image size and the `width` / `height` units of each output format.
-   Read this before you size an image for PDF or DOCX.
+:  Default image size and the `width` / `height` units of each output format. Read
+   this before you size an image for PDF or DOCX.
 
 `references/output-formats.md`
-:  The full format list, the visibility profile of each command, and the
-   behavior differences between formats. Read this when output differs between
-   formats or when a build fails in one format only.
+:  The full format list, the visibility profile of each command, and the behavior
+   differences between formats. Read this when output differs between formats or
+   when a build fails in one format only.
 
 `references/cli.md`
 :  The builder commands and flags: `build`, `check`, `fmt`, `serve`, `watch`,
-   `publish`, `auth`, `meta`, metadata overrides, and parser debugging. Read
-   this before you run the builder with options other than the `check` and
-   `fmt` commands above.
+   `publish`, `auth`, `meta`, metadata overrides, and parser debugging. Read this
+   before you run the builder with options other than the `check` and `fmt`
+   commands above.

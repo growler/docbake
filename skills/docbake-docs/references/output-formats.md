@@ -6,8 +6,8 @@
 :  One linear HTML page holding the whole document. Alias `html`.
 
 `site`
-:  A set of HTML pages that mirrors the source structure. Each `.md` file
-   becomes a page. Alias `html-multi`.
+:  A set of HTML pages that mirrors the source structure. Each `.md` file becomes a
+   page. Alias `html-multi`.
 
 `pdf`
 :  PDF produced through the Typst typesetting system.
@@ -53,25 +53,25 @@ Variants come from the `variants` metadata array:
 variants: ["enterprise", "foo"]
 ```
 
-They can also be supplied on the command line with repeated
-`--meta variants <value>`. `cli.md` describes the metadata overrides.
+They can also be supplied on the command line with repeated `--meta variants
+<value>`. `cli.md` describes the metadata overrides.
 
 ## Behaviour that differs between formats
 
-| Feature          | HTML                              | PDF                            |
-| ---------------- | --------------------------------- | ------------------------------ |
-| Inline HTML      | `<!-- raw HTML omitted -->`       | Dropped                        |
-| Footnotes        | End of document, with back-links  | Bottom of the referencing page |
-| Mermaid          | Rendered in the browser           | SVG from `mmdc` or built-in    |
-| Link titles      | Tooltip                           | Not shown                      |
-| Internal links   | HTML anchors                      | Typst labels                   |
+| Feature        | HTML                             | PDF                            |
+| -------------- | -------------------------------- | ------------------------------ |
+| Inline HTML    | `<!-- raw HTML omitted -->`      | Dropped                        |
+| Footnotes      | End of document, with back-links | Bottom of the referencing page |
+| Mermaid        | Rendered in the browser          | SVG from `mmdc` or built-in    |
+| Link titles    | Tooltip                          | Not shown                      |
+| Internal links | HTML anchors                     | Typst labels                   |
 
 PDF specifics:
 
-- An internal link resolves to `#link(<label>)[...]`. A link to a label that
-  does not exist renders as plain text.
-- Table and figure captions become `#figure(caption: [...])` and appear below
-  the block.
+- An internal link resolves to `#link(<label>)[...]`. A link to a label that does
+  not exist renders as plain text.
+- Table and figure captions become `#figure(caption: [...])` and appear below the
+  block.
 - `Listing:` captions become `#figure(kind: raw, caption: [...])`, appear above
   the block, and are numbered in their own sequence.
 - Code blocks become `#code("...", lang: ..., start-line: ...)`.
@@ -80,12 +80,12 @@ PDF specifics:
 Confluence specifics:
 
 - A native table-of-contents macro is inserted at the top of the page.
-- Admonitions become Confluence macros: `note` to note, `tip` to tip,
-  `warning`, `important`, and `caution` to warning, `related` to info. The
-  default titles are not added.
-- When the first visible node of the assembled document is a `warning`,
-  `caution`, or `important` admonition, that block is placed above the table of
-  contents. This is the way to put a critical notice at the very top:
+- Admonitions become Confluence macros: `note` to note, `tip` to tip, `warning`,
+  `important`, and `caution` to warning, `related` to info. The default titles are
+  not added.
+- When the first visible node of the assembled document is a `warning`, `caution`,
+  or `important` admonition, that block is placed above the table of contents.
+  This is the way to put a critical notice at the very top:
 
 ```markdown
 :::{.warning if-format="confluence"}
