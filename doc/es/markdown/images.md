@@ -14,17 +14,19 @@ Para crear una imagen a partir de código fuente de texto, consulta el capítulo
 
 En este capítulo:
 
-- [Sintaxis de las imágenes](#images-syntax) y [Formatos de archivo](#images-formats)
+- [Sintaxis de las imágenes](#images-syntax) y [Formatos de
+  archivo](#images-formats)
 - [Rutas a los archivos de imagen](#images-paths)
 - [Imágenes de bloque e imágenes en línea](#images-inline)
 - [Atributos de imagen](#image-attributes): anchura, altura y unidades
 - [Pies de imagen](#image-captions) y enlaces a una imagen
-- [Tamaño predeterminado](#images-default-size) y [Tamaño de las imágenes en DOCX](#images-docx-size)
+- [Tamaño predeterminado](#images-default-size) y [Tamaño de las imágenes en
+  DOCX](#images-docx-size)
 
 ## Sintaxis de las imágenes {#images-syntax}
 
-Una imagen tiene una descripción entre corchetes y una ruta entre paréntesis.
-El atributo title entre comillas y los atributos entre llaves son opcionales. La
+Una imagen tiene una descripción entre corchetes y una ruta entre paréntesis. El
+atributo title entre comillas y los atributos entre llaves son opcionales. La
 salida DOCX no muestra el texto de los archivos SVG. Consulta la sección
 [Formatos de archivo](#images-formats).
 
@@ -37,7 +39,8 @@ Descripción
     HTML escribe la descripción en el atributo `alt`.
 
 Ruta
-:   La ubicación del archivo de imagen. Consulta la sección [Rutas a los archivos de imagen](#images-paths).
+:   La ubicación del archivo de imagen. Consulta la sección [Rutas a los archivos de
+    imagen](#images-paths).
 
 Atributo title
 :   La salida HTML escribe el atributo title en el atributo `title` y el navegador
@@ -74,19 +77,20 @@ Las salidas HTML, PDF y DOCX muestran archivos PNG, JPEG y SVG:
 :::
 
 HTML
-:   La página muestra el archivo SVG. Una imagen con fondo transparente deja ver
-    el fondo de la página. En modo oscuro, el gato negro de este ejemplo aparece
-    sobre una página oscura.
+:   La página muestra el archivo SVG. Una imagen con fondo transparente deja ver el
+    fondo de la página. En modo oscuro, el gato negro de este ejemplo aparece sobre
+    una página oscura.
 
 DOCX
-:   Docbake convierte el archivo SVG en una imagen PNG. La imagen PNG tiene un
-    píxel por cada unidad SVG. La imagen PNG no muestra el texto del archivo SVG.
-    Si la conversión falla, la descripción (aquí «Un gato») aparece en lugar de
-    la imagen y la compilación emite una advertencia.
+:   Docbake convierte el archivo SVG en una imagen PNG. La imagen PNG tiene un píxel
+    por cada unidad SVG. La imagen PNG no muestra el texto del archivo SVG. Si la
+    conversión falla, la descripción (aquí «Un gato») aparece en lugar de la imagen
+    y la compilación emite una advertencia.
 
 Para un archivo SVG con texto en un documento que compiles como DOCX, usa un
-archivo PNG o JPEG. Para proporcionar a cada formato de salida su propio archivo,
-consulta la sección [Bloques para determinados formatos de salida](conditional.md#if-format).
+archivo PNG o JPEG. Para proporcionar a cada formato de salida su propio
+archivo, consulta la sección [Bloques para determinados formatos de
+salida](conditional.md#if-format).
 
 ## Rutas a los archivos de imagen {#images-paths}
 
@@ -97,14 +101,14 @@ Docbake acepta dos tipos de ruta:
 - Una ruta que comienza por `/` parte del directorio base.
 
 El archivo de imagen debe estar en el directorio base o en uno de sus
-subdirectorios. Si el archivo no existe o no está dentro del directorio base,
-la compilación se detiene con un error. Consulta la sección [Directorio base](../document.md#base-dir)
-del capítulo «Estructura del documento».
+subdirectorios. Si el archivo no existe o no está dentro del directorio base, la
+compilación se detiene con un error. Consulta la sección [Directorio
+base](../document.md#base-dir) del capítulo «Estructura del documento».
 
 Los ejemplos de este capítulo usan los archivos de esta guía. Este capítulo es
-el archivo `markdown/images.md` en el directorio del idioma, y las imágenes están
-en el directorio `assets`. El directorio base contiene el directorio del idioma y
-`assets`, por lo que estas dos líneas proporcionan la misma imagen:
+el archivo `markdown/images.md` en el directorio del idioma, y las imágenes
+están en el directorio `assets`. El directorio base contiene el directorio del
+idioma y `assets`, por lo que estas dos líneas proporcionan la misma imagen:
 
 ~~~markdown
 ![Un gato](../../assets/cat.svg)
@@ -125,8 +129,8 @@ La posición de la imagen en el párrafo determina cómo la muestra Docbake:
 
 - Una imagen que es el único contenido de un párrafo es una imagen de bloque.
   Docbake la muestra como un bloque independiente.
-- Una imagen en un párrafo con texto es una imagen en línea. Tiene la altura de
-  la línea de texto.
+- Una imagen en un párrafo con texto es una imagen en línea. Tiene la altura de la
+  línea de texto.
 
 ~~~markdown
 ![Una persona en las montañas](../../assets/illustration-small.png){width="25%"}
@@ -139,12 +143,13 @@ La compilación ha terminado ![Correcto](../../assets/ok.png) y el texto contin�
 
 ![Una persona en las montañas](../../assets/illustration-small.png){width="25%"}
 
-La compilación ha terminado ![Correcto](../../assets/ok.png) y el texto continúa.
+La compilación ha terminado ![Correcto](../../assets/ok.png) y el texto
+continúa.
 :::
 
 HTML
-:   Docbake añade la clase `inline-image` a las imágenes en línea. No escribas
-    esta clase. El tema integrado les asigna una altura de `0.85em`.
+:   Docbake añade la clase `inline-image` a las imágenes en línea. No escribas esta
+    clase. El tema integrado les asigna una altura de `0.85em`.
 
 PDF
 :   Una imagen en línea tiene una altura de `1em`.
@@ -166,7 +171,8 @@ cierre:
 ~~~
 
 `#id`
-:   El ID de la imagen. Úsalo como destino de un enlace. Consulta la sección [Pies de imagen](#image-captions).
+:   El ID de la imagen. Úsalo como destino de un enlace. Consulta la sección [Pies
+    de imagen](#image-captions).
 
 `.class`
 :   Una clase. La salida HTML escribe las clases en el elemento `<img>` sin cambios.
@@ -175,7 +181,8 @@ cierre:
 :   El tamaño de la imagen.
 
 La salida HTML escribe cada uno de los demás atributos en el elemento `<img>`.
-Para conocer las reglas de los atributos, consulta la sección [Identificadores y atributos](links.md#labels).
+Para conocer las reglas de los atributos, consulta la sección [Identificadores y
+atributos](links.md#labels).
 
 Puedes escribir un valor con o sin comillas: `width=50%` y `width="50%"` son
 equivalentes. El comando `fmt` escribe las comillas.
@@ -213,7 +220,8 @@ La anchura cambia con la altura.
 :::related
 # Resultado
 
-![Una persona en las montañas](../../assets/illustration-small.png){height="3cm"}
+![Una persona en las
+montañas](../../assets/illustration-small.png){height="3cm"}
 :::
 
 HTML
@@ -235,24 +243,24 @@ DOCX
 Cada formato de salida interpreta los valores de `width` y `height` a su manera:
 
 HTML
-:   El valor pasa al atributo `width` del elemento `<img>`. Un navegador
-    interpreta un número como píxeles y un número con `%` como una proporción de
-    la anchura del texto. Ignora las letras de otras unidades: `width=5cm` da una
-    anchura de 5 píxeles.
+:   El valor pasa al atributo `width` del elemento `<img>`. Un navegador interpreta
+    un número como píxeles y un número con `%` como una proporción de la anchura del
+    texto. Ignora las letras de otras unidades: `width=5cm` da una anchura de 5
+    píxeles.
 
 PDF
 :   Docbake acepta `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` y `auto`. Un valor en
-    `px` se expresa en píxeles a 96 DPI: `200px` da `150pt`. Las unidades están
-    en minúsculas. Un número sin unidad o un valor con una unidad diferente
-    detiene `build -f pdf` con un error que indica el archivo y la línea.
-    `check -f pdf` encuentra los mismos errores.
+    `px` se expresa en píxeles a 96 DPI: `200px` da `150pt`. Las unidades están en
+    minúsculas. Un número sin unidad o un valor con una unidad diferente detiene
+    `build -f pdf` con un error que indica el archivo y la línea. `check -f pdf`
+    encuentra los mismos errores.
 
 DOCX
 :   Docbake acepta `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` y un número sin unidad.
-    Un número sin unidad se expresa en píxeles a 96 puntos por pulgada (DPI).
-    `em` es el tamaño de fuente del estilo `Normal`. El valor `auto` equivale a
-    no indicar el atributo. Un valor incorrecto detiene la compilación con un
-    error. La longitud máxima es de 22 pulgadas.
+    Un número sin unidad se expresa en píxeles a 96 puntos por pulgada (DPI). `em`
+    es el tamaño de fuente del estilo `Normal`. El valor `auto` equivale a no
+    indicar el atributo. Un valor incorrecto detiene la compilación con un error. La
+    longitud máxima es de 22 pulgadas.
 
 Para obtener la misma anchura física en los tres formatos de salida, escribe una
 imagen para la salida HTML y otra para las salidas PDF y DOCX:
@@ -267,7 +275,8 @@ imagen para la salida HTML y otra para las salidas PDF y DOCX:
 :::
 ~~~
 
-Consulta la sección [Bloques para determinados formatos de salida](conditional.md#if-format).
+Consulta la sección [Bloques para determinados formatos de
+salida](conditional.md#if-format).
 
 ## Pies de imagen {#image-captions}
 
@@ -305,7 +314,8 @@ Consulta [la ilustración](#illustration-caption) y [el gato](#cat).
 :::
 
 En la salida DOCX, solo funciona el enlace al ID del pie. El enlace al ID de una
-imagen sin pie es texto sin formato. Consulta la sección [Identificadores y atributos](links.md#labels).
+imagen sin pie es texto sin formato. Consulta la sección [Identificadores y
+atributos](links.md#labels).
 
 ## Tamaño predeterminado {#images-default-size}
 
@@ -323,18 +333,18 @@ este ejemplo tiene 240 x 240 píxeles y una resolución de 96 DPI:
 :::
 
 HTML
-:   La imagen tiene su tamaño en píxeles, aquí 240 píxeles. No es más ancha que
-    la columna de texto, porque el tema integrado establece `max-width: 100%`.
+:   La imagen tiene su tamaño en píxeles, aquí 240 píxeles. No es más ancha que la
+    columna de texto, porque el tema integrado establece `max-width: 100%`.
 
 PDF
-:   La imagen muestra sus píxeles a la resolución indicada por el archivo, aquí
-    6,35 cm. Si el archivo no indica ninguna resolución, Typst usa 72 DPI. Si la
-    imagen no cabe en el área de texto, Typst la reduce y conserva su relación de
-    aspecto.
+:   La imagen muestra sus píxeles a la resolución indicada por el archivo, aquí 6,35
+    cm. Si el archivo no indica ninguna resolución, Typst usa 72 DPI. Si la imagen
+    no cabe en el área de texto, Typst la reduce y conserva su relación de aspecto.
 
 DOCX
 :   La imagen muestra sus píxeles a 96 DPI, aquí 6,35 cm. Si la imagen no cabe,
-    Docbake la reduce. Consulta la sección [Tamaño de las imágenes en DOCX](#images-docx-size).
+    Docbake la reduce. Consulta la sección [Tamaño de las imágenes en
+    DOCX](#images-docx-size).
 
 Un archivo SVG que no tiene `width` ni `height` en su elemento `<svg>` no tiene
 tamaño natural. La salida HTML muestra ese archivo con toda la anchura de la
@@ -346,8 +356,8 @@ columna de texto. El archivo `cat.svg` de esta guía es un ejemplo. Establece
 La salida DOCX calcula el tamaño de cada imagen durante la compilación:
 
 - Con solo `width` o solo `height`, la imagen conserva su relación de aspecto.
-- Una imagen en línea sin ninguno de los dos atributos tiene la altura del
-  tamaño de fuente del estilo `Normal` (`1em`).
+- Una imagen en línea sin ninguno de los dos atributos tiene la altura del tamaño
+  de fuente del estilo `Normal` (`1em`).
 - Si la imagen es más ancha que la anchura disponible o más alta que el área de
   texto de la página, se reduce. La anchura y la altura disminuyen en la misma
   proporción.
@@ -371,8 +381,9 @@ capítulo «Temas personalizados».
 ## Archivos de imagen en la salida {#images-output}
 
 La salida HTML copia cada archivo de imagen al directorio `static` del
-directorio de salida. Las salidas PDF y DOCX contienen las imágenes en el archivo
-de salida. Consulta la sección [Archivos del documento y archivos del tema](../builder/formats.md#formats-html-files).
+directorio de salida. Las salidas PDF y DOCX contienen las imágenes en el
+archivo de salida. Consulta la sección [Archivos del documento y archivos del
+tema](../builder/formats.md#formats-html-files).
 
 Una página de Confluence recibe cada archivo de imagen como archivo adjunto.
 Consulta la sección [Confluence](../builder/publish.md#confluence) del capítulo
@@ -382,9 +393,9 @@ Consulta la sección [Confluence](../builder/publish.md#confluence) del capítul
 
 - [Diagramas](diagrams.md) -- imágenes a partir de código fuente de PlantUML,
   Mermaid, D2, Typst y Draw.io.
-- [Identificadores y atributos](links.md#labels) -- ID, atributos, pies y enlaces a
-  una imagen.
-- [Bloques para determinados formatos de salida](conditional.md#if-format) -- una imagen diferente para
-  cada formato de salida.
-- [Directorio base](../document.md#base-dir) -- el directorio base y las
-  reglas de las rutas.
+- [Identificadores y atributos](links.md#labels) -- ID, atributos, pies y enlaces
+  a una imagen.
+- [Bloques para determinados formatos de salida](conditional.md#if-format) -- una
+  imagen diferente para cada formato de salida.
+- [Directorio base](../document.md#base-dir) -- el directorio base y las reglas de
+  las rutas.

@@ -4,10 +4,10 @@ source: ../../en/builder/github-action.md 3672f2aa5c36a0bbc07f022c9542d5120a6752
 ---
 # GitHub Action {#github-action}
 
-El repositorio de Docbake también es una GitHub Action. Un flujo de trabajo de tu
-repositorio utiliza la acción para validar y generar un documento en integración
-continua (CI), por ejemplo, en cada push. Este capítulo ofrece flujos de trabajo
-completos y describe cada entrada de la acción.
+El repositorio de Docbake también es una GitHub Action. Un flujo de trabajo de
+tu repositorio utiliza la acción para validar y generar un documento en
+integración continua (CI), por ejemplo, en cada push. Este capítulo ofrece
+flujos de trabajo completos y describe cada entrada de la acción.
 
 La acción realiza estos pasos:
 
@@ -22,9 +22,10 @@ La acción realiza estos pasos:
 La acción solo se ejecuta en ejecutores Linux x64, por ejemplo, `ubuntu-latest`.
 En cualquier otro ejecutor, la acción se detiene con un error.
 
-Los ejemplos generan el proyecto `handbook` del capítulo [Inicio rápido](../quick-start.md).
-El proyecto es el directorio `handbook` del repositorio. Los ejemplos utilizan la
-etiqueta de versión `v0.3.1`. Sustitúyela por la etiqueta de versión que utilices.
+Los ejemplos generan el proyecto `handbook` del capítulo [Inicio
+rápido](../quick-start.md). El proyecto es el directorio `handbook` del
+repositorio. Los ejemplos utilizan la etiqueta de versión `v0.3.1`. Sustitúyela
+por la etiqueta de versión que utilices.
 
 ## Generar un archivo PDF {#github-action-pdf}
 
@@ -158,14 +159,16 @@ jobs:
 
 El paso de comprobación de la acción no utiliza el perfil `confluence`, por lo
 que el flujo de trabajo ejecuta `check -f confluence` en un paso independiente.
-Los metadatos iniciales del archivo raíz establecen la página de destino. Consulta
-la sección [Confluence](publish.md#confluence) del capítulo «Publicación».
+Los metadatos iniciales del archivo raíz establecen la página de destino.
+Consulta la sección [Confluence](publish.md#confluence) del capítulo
+«Publicación».
 
 Para Google Docs, escribe el archivo de claves de una cuenta de servicio en un
 archivo mediante un paso. Después, establece la variable
 `GOOGLE_APPLICATION_CREDENTIALS` del paso `publish gdoc` con la ruta de este
-archivo. Consulta la sección [Autenticarse con una cuenta de servicio](publish.md#publishing-gdoc-service-account)
-del capítulo «Publicación».
+archivo. Consulta la sección [Autenticarse con una cuenta de
+servicio](publish.md#publishing-gdoc-service-account) del capítulo
+«Publicación».
 
 ## Entradas {#github-action-inputs}
 
@@ -212,15 +215,15 @@ Las demás entradas tienen valores predeterminados:
 ### El paso de comprobación {#github-action-check}
 
 La acción ejecuta `check` con el perfil de la entrada `format`: `html` para
-`page` y `site`, `pdf` para `pdf` y `typst`, `docx` o `markdown`. Consulta
-la sección [Perfiles](../markdown/conditional.md#format-profiles) del capítulo
+`page` y `site`, `pdf` para `pdf` y `typst`, `docx` o `markdown`. Consulta la
+sección [Perfiles](../markdown/conditional.md#format-profiles) del capítulo
 «Contenido condicional».
 
 Mantén la entrada `check` establecida en `true`. El paso de comprobación detecta
 los enlaces rotos y los errores en los diagramas antes de que comience la
 generación. El comando `build` también hace que falle el flujo de trabajo cuando
-un diagrama no se renderiza. Consulta la sección [Generar un documento](cli.md#build)
-del capítulo «Línea de comandos».
+un diagrama no se renderiza. Consulta la sección [Generar un
+documento](cli.md#build) del capítulo «Línea de comandos».
 
 ### La versión de Docbake {#github-action-version}
 
@@ -262,21 +265,21 @@ documento:
 - Los diagramas de Mermaid no necesitan ninguna entrada para los formatos de
   salida `page`, `site`, `pdf` y `typst`. El formato de salida `docx` solo
   renderiza diagramas de Mermaid con Mermaid CLI (`mmdc`). Cuando `format` es
-  `docx`, la acción instala Mermaid CLI con `npm`. El ejecutor debe tener
-  Node.js 22.13 o posterior. Los ejecutores Ubuntu alojados por GitHub disponen
-  de Node.js. Para instalar Mermaid CLI para un paso `publish gdoc`, establece
-  `mermaid: true`. Consulta la sección [Mermaid CLI](../install.md#install-mermaid)
-  del capítulo «Instalación».
+  `docx`, la acción instala Mermaid CLI con `npm`. El ejecutor debe tener Node.js
+  22.13 o posterior. Los ejecutores Ubuntu alojados por GitHub disponen de
+  Node.js. Para instalar Mermaid CLI para un paso `publish gdoc`, establece
+  `mermaid: true`. Consulta la sección [Mermaid
+  CLI](../install.md#install-mermaid) del capítulo «Instalación».
 
-La acción instala versiones fijas de las herramientas: PlantUML 1.2026.10,
-D2 0.9.0, Typst 0.15.1, Draw.io 32.7.4 y Mermaid CLI 12.2.0.
+La acción instala versiones fijas de las herramientas: PlantUML 1.2026.10, D2
+0.9.0, Typst 0.15.1, Draw.io 32.7.4 y Mermaid CLI 12.2.0.
 
 La acción no instala fuentes. PlantUML y Mermaid miden el texto con las fuentes
-del ejecutor. Consulta la sección [Fuentes para diagramas](../install.md#diagram-fonts)
-del capítulo «Instalación».
+del ejecutor. Consulta la sección [Fuentes para
+diagramas](../install.md#diagram-fonts) del capítulo «Instalación».
 
-La acción no tiene ninguna entrada para la caché de artefactos. Cada ejecución en
-un ejecutor nuevo renderiza todos los diagramas.
+La acción no tiene ninguna entrada para la caché de artefactos. Cada ejecución
+en un ejecutor nuevo renderiza todos los diagramas.
 
 ## Más comandos de Docbake en un trabajo {#github-action-more-commands}
 
@@ -303,10 +306,11 @@ steps:
 
 ## Otros sistemas de CI {#github-action-other-ci}
 
-En otro sistema de CI, ejecuta los mismos dos comandos que la acción:
-`docbake check` y después `docbake build`. El trabajo necesita `docbake` y las
+En otro sistema de CI, ejecuta los mismos dos comandos que la acción: `docbake
+check` y después `docbake build`. El trabajo necesita `docbake` y las
 herramientas de diagramas del documento en `PATH`. Consulta la sección
-[Herramientas externas](../install.md#external-tools) del capítulo «Instalación».
+[Herramientas externas](../install.md#external-tools) del capítulo
+«Instalación».
 
 Este trabajo de GitLab CI/CD descarga el binario de la versión para Linux x64,
 compara la suma de comprobación y genera el documento en el formato de salida
@@ -332,12 +336,14 @@ docs:site:
 
 Para un archivo PDF, instala Typst en el trabajo y utiliza `check -f pdf` y
 `build -f pdf`. Para publicar en Confluence, establece la variable
-`CONFLUENCE_TOKEN` en la configuración de CI/CD y ejecuta `docbake publish confluence`.
-Para Confluence Cloud, establece también la variable `CONFLUENCE_EMAIL`.
+`CONFLUENCE_TOKEN` en la configuración de CI/CD y ejecuta `docbake publish
+confluence`. Para Confluence Cloud, establece también la variable
+`CONFLUENCE_EMAIL`.
 
 ## Temas relacionados {#github-action-related}
 
-- [Línea de comandos](cli.md) -- los comandos `check` y `build` que ejecuta la acción.
+- [Línea de comandos](cli.md) -- los comandos `check` y `build` que ejecuta la
+  acción.
 - [Publicación](publish.md) -- los comandos `publish` y las credenciales.
-- [Herramientas externas](../install.md#external-tools) -- las herramientas externas
-  para la salida PDF y para los diagramas.
+- [Herramientas externas](../install.md#external-tools) -- las herramientas
+  externas para la salida PDF y para los diagramas.

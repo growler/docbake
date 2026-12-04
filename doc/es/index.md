@@ -7,7 +7,8 @@ logo: ../assets/logo.svg
 source: ../en/index.md 849f328fc6918fdecef0973c7b0166d2b72b4618
 ---
 ::: {.warning if-format="confluence"}
-No edites esta página. Docbake genera esta página a partir de archivos fuente de Markdown.
+No edites esta página. Docbake genera esta página a partir de archivos fuente de
+Markdown.
 :::
 
 # Introducción {#introduction}
@@ -18,10 +19,10 @@ de Docbake y las etapas de una compilación. Léelo primero para encontrar los
 capítulos que necesitas.
 
 Escribes el documento una sola vez, como un conjunto de archivos de texto.
-Docbake crea a partir de estos archivos una página HTML, un sitio HTML, un archivo
-PDF o un archivo DOCX. Docbake también publica el mismo documento en Confluence
-y en Google Docs. Utiliza Docbake para escribir y mantener la documentación de
-un producto.
+Docbake crea a partir de estos archivos una página HTML, un sitio HTML, un
+archivo PDF o un archivo DOCX. Docbake también publica el mismo documento en
+Confluence y en Google Docs. Utiliza Docbake para escribir y mantener la
+documentación de un producto.
 
 ## Guía de lectura {#introduction-map}
 
@@ -31,26 +32,26 @@ esta guía para encontrar tu punto de partida.
 
 Utilizas Docbake por primera vez
 :  [Instalación](install.md) explica cómo instalar Docbake y las herramientas
-   externas. [Inicio rápido](quick-start.md) es un procedimiento de 10 minutos
-   que genera un documento pequeño. [Habilidad para agentes](agent-skill.md)
-   explica cómo instalar la habilidad que ayuda a un agente de programación a
-   escribir documentos. [Estructura del documento](document.md) explica cómo
-   dividir un documento en archivos y cómo establecer su título, versión e idioma.
+   externas. [Inicio rápido](quick-start.md) es un procedimiento de 10 minutos que
+   genera un documento pequeño. [Habilidad para agentes](agent-skill.md) explica
+   cómo instalar la habilidad que ayuda a un agente de programación a escribir
+   documentos. [Estructura del documento](document.md) explica cómo dividir un
+   documento en archivos y cómo establecer su título, versión e idioma.
 
 Escribes documentos
 :  [Resumen de Markdown](markdown.md) enumera las extensiones de sintaxis y el
-   capítulo correspondiente a cada una. Los capítulos desde [Texto](markdown/text.md)
-   hasta [Contenido condicional](markdown/conditional.md) constituyen la
-   referencia de sintaxis.
+   capítulo correspondiente a cada una. Los capítulos desde
+   [Texto](markdown/text.md) hasta [Contenido condicional](markdown/conditional.md)
+   constituyen la referencia de sintaxis.
 
 Generas y publicas documentos
 :  [Línea de comandos](builder/cli.md) describe los comandos para el trabajo
-   diario: `build`, `serve`, `watch`, `check` y `fmt`. [Formatos de salida](builder/formats.md)
-   describe el resultado de cada formato de salida. [Publicación](builder/publish.md)
-   describe Confluence y Google Docs. [Traducción](builder/translate.md) describe
-   el comando `translate`, que mantiene una copia traducida de un documento.
-   [GitHub Action](builder/github-action.md) describe las compilaciones en un
-   flujo de integración continua (CI).
+   diario: `build`, `serve`, `watch`, `check` y `fmt`. [Formatos de
+   salida](builder/formats.md) describe el resultado de cada formato de salida.
+   [Publicación](builder/publish.md) describe Confluence y Google Docs.
+   [Traducción](builder/translate.md) describe el comando `translate`, que mantiene
+   una copia traducida de un documento. [GitHub Action](builder/github-action.md)
+   describe las compilaciones en un flujo de integración continua (CI).
 
 Cambias el aspecto de los documentos
 :  [Temas](builder/themes.md) explica cómo seleccionar un tema y un conjunto de
@@ -58,9 +59,9 @@ Cambias el aspecto de los documentos
    propias plantillas y estilos.
 
 Buscas una opción o un límite concretos
-:  [Referencia de comandos](builder/reference.md) enumera todos los comandos y
-   sus opciones. [Funciones previstas](roadmap.md) enumera las funciones que no
-   están disponibles en esta versión.
+:  [Referencia de comandos](builder/reference.md) enumera todos los comandos y sus
+   opciones. [Funciones previstas](roadmap.md) enumera las funciones que no están
+   disponibles en esta versión.
 
 Un comando se detiene con un error
 :  [Línea de comandos](builder/cli.md#cli-broken-links) describe los mensajes de
@@ -69,8 +70,8 @@ Un comando se detiene con un error
 
 ## Formatos de esta guía {#introduction-guide-formats}
 
-El sitio web de Docbake ofrece esta guía para la última versión en cuatro formatos
-de salida:
+El sitio web de Docbake ofrece esta guía para la última versión en cuatro
+formatos de salida:
 
 - Sitio HTML: <https://growler.github.io/docbake/site/>
 - Una sola página HTML: <https://growler.github.io/docbake/page/>
@@ -133,9 +134,9 @@ Formato de los archivos fuente
 
 Temas
 
-:  El tema integrado tiene un modo de colores claros, un modo de colores oscuros
-   y cinco conjuntos de fuentes. Un tema personalizado sustituye las plantillas,
-   los estilos y las fuentes.
+:  El tema integrado tiene un modo de colores claros, un modo de colores oscuros y
+   cinco conjuntos de fuentes. Un tema personalizado sustituye las plantillas, los
+   estilos y las fuentes.
 
 Automatización
 
@@ -188,23 +189,24 @@ steps --> pub
 @enduml
 ~~~
 
-1. Unir los archivos. Docbake lee el [archivo raíz](document.md#document-root-file).
-   Este es el archivo que se indica con la opción `-i`. Un bloque de parámetros al
-   principio del archivo raíz, los [metadatos iniciales](document.md#document-front-matter),
-   establece el título y otros parámetros del documento. El archivo raíz indica
-   otros archivos en [bloques de inclusión](document.md#include). Docbake coloca
-   el contenido de estos archivos en lugar de cada bloque de inclusión. El
-   [contenido condicional](markdown/conditional.md) que no corresponde al formato
-   de salida seleccionado no forma parte del documento.
+1. Unir los archivos. Docbake lee el [archivo
+   raíz](document.md#document-root-file). Este es el archivo que se indica con la
+   opción `-i`. Un bloque de parámetros al principio del archivo raíz, los
+   [metadatos iniciales](document.md#document-front-matter), establece el título y
+   otros parámetros del documento. El archivo raíz indica otros archivos en
+   [bloques de inclusión](document.md#include). Docbake coloca el contenido de
+   estos archivos en lugar de cada bloque de inclusión. El [contenido
+   condicional](markdown/conditional.md) que no corresponde al formato de salida
+   seleccionado no forma parte del documento.
 
 2. Validar los enlaces. Docbake asigna un identificador (ID) a cada encabezado.
    Después busca el destino de cada enlace del documento. Un enlace que no tiene
    destino es un enlace roto.
 
 3. Renderizar los diagramas. Docbake envía el código fuente de cada diagrama a la
-   herramienta externa correspondiente, por ejemplo, PlantUML. Docbake guarda
-   cada resultado en un directorio de tu ordenador, la [caché de artefactos](builder/cli.md#cache),
-   y lo reutiliza en compilaciones posteriores.
+   herramienta externa correspondiente, por ejemplo, PlantUML. Docbake guarda cada
+   resultado en un directorio de tu ordenador, la [caché de
+   artefactos](builder/cli.md#cache), y lo reutiliza en compilaciones posteriores.
 
 4. Escribir el resultado. Docbake renderiza el documento con las plantillas y los
    estilos del [tema](builder/themes.md). Para un archivo PDF, Docbake escribe un

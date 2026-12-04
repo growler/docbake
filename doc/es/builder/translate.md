@@ -7,16 +7,16 @@ source: ../../en/builder/translate.md 102347f2486183fbdbd30b42cbc2541072aba8a6
 El comando `translate` mantiene sincronizada una copia traducida de un documento
 con su fuente. El comando lee el grafo de inclusiones del documento fuente. Para
 cada archivo fuente, busca el archivo de destino. Si falta el archivo de destino
-o si el archivo fuente ha cambiado desde la última traducción, el comando ejecuta
-un traductor. Después, Docbake comprueba el resultado y registra el hash del
-archivo fuente en el archivo de destino.
+o si el archivo fuente ha cambiado desde la última traducción, el comando
+ejecuta un traductor. Después, Docbake comprueba el resultado y registra el hash
+del archivo fuente en el archivo de destino.
 
 El traductor es uno de los siguientes:
 
 - Una API de completado de chat compatible con OpenAI. Docbake ejecuta el bucle de
   herramientas con el modelo.
-- Un agente de línea de comandos, por ejemplo Claude Code. El agente se ejecuta
-  en el directorio base y edita el archivo de destino.
+- Un agente de línea de comandos, por ejemplo Claude Code. El agente se ejecuta en
+  el directorio base y edita el archivo de destino.
 
 La configuración del traductor está en un archivo externo al documento. El
 documento solo contiene una referencia al glosario.
@@ -31,10 +31,13 @@ Ejecute los comandos en el directorio del proyecto.
 En este capítulo:
 
 - [Traducir un documento](#translate-procedure) -- el procedimiento
-- [Comando](#translate-command) -- los argumentos, las opciones y el estado de salida
-- [Correspondencia de archivos](#translate-file-mapping) -- la ruta de destino y el estado de cada archivo
+- [Comando](#translate-command) -- los argumentos, las opciones y el estado de
+  salida
+- [Correspondencia de archivos](#translate-file-mapping) -- la ruta de destino y
+  el estado de cada archivo
 - [Metadatos iniciales de los archivos de destino](#translate-front-matter)
-- [Detección de cambios](#translate-change-detection) -- el hash y la versión de referencia
+- [Detección de cambios](#translate-change-detection) -- el hash y la versión de
+  referencia
 - [Glosario](#translate-glossary) -- los términos de la traducción
 - [Configuración del traductor](#translate-config)
 - [Tarea de traducción](#translate-task) -- el texto que recibe el traductor
@@ -42,7 +45,8 @@ En este capítulo:
 - [Comprobaciones](#translate-checks) de cada archivo traducido
 - [Reparación y errores](#translate-repair)
 - [Salida de una ejecución](#translate-output)
-- [Modo de comprobación](#translate-check-mode) -- la lista de archivos que necesitan traducción
+- [Modo de comprobación](#translate-check-mode) -- la lista de archivos que
+  necesitan traducción
 
 ## Traducir un documento {#translate-procedure}
 
@@ -67,8 +71,8 @@ En este capítulo:
    $ docbake build -f page -b docs -i docs/ru/index.md -o out/ru.html
    ~~~
 
-6. Después de modificar los archivos fuente, repita el paso 3. Docbake solo
-   traduce los archivos que faltan o están desactualizados.
+6. Después de modificar los archivos fuente, repita el paso 3. Docbake solo traduce
+   los archivos que faltan o están desactualizados.
 
 Utilice un directorio base que contenga el directorio fuente y el directorio de
 destino. Así, una ruta que comienza por `/` tiene el mismo significado en el
@@ -90,14 +94,14 @@ Argumentos:
 `<TARGET-DIR>`
 :  El directorio para los archivos traducidos. Docbake lo crea si no existe.
    Docbake lo crea antes de comprobar las rutas de destino. Si la ejecución se
-   detiene después con un error, el directorio permanece. Con `--check`, Docbake
-   no lo crea.
+   detiene después con un error, el directorio permanece. Con `--check`, Docbake no
+   lo crea.
 
 Opciones:
 
 `--lang <TAG>`
-:  Obligatoria. El idioma de destino como etiqueta BCP 47, por ejemplo `ru-RU`.
-   Una etiqueta no válida es un error de la línea de comandos:
+:  Obligatoria. El idioma de destino como etiqueta BCP 47, por ejemplo `ru-RU`. Una
+   etiqueta no válida es un error de la línea de comandos:
 
    ~~~
    $ docbake translate --lang ru_RU docs/en/index.md docs/ru
@@ -110,7 +114,8 @@ Opciones:
 :  El directorio base, igual que para `build`. Docbake lo utiliza para las rutas
    que comienzan por `/`. Por defecto es el directorio de `<SOURCE-INDEX>`. Las
    herramientas del traductor API solo leen y buscan archivos en este directorio.
-   Un agente se ejecuta en este directorio. Consulte [Directorio base](../document.md#base-dir).
+   Un agente se ejecuta en este directorio. Consulte [Directorio
+   base](../document.md#base-dir).
 
 `--translator <NAME>`
 :  El nombre de un traductor en el archivo de configuración. Por defecto es el
@@ -121,19 +126,18 @@ Opciones:
    [Configuración del traductor](#translate-config).
 
 `--file <PATH>`
-:  Procesa solo este archivo fuente. Puede indicar esta opción más de una vez.
-   La ruta es relativa al directorio actual. Si la ruta no corresponde a un
-   archivo fuente del documento, Docbake se detiene con un error antes de
-   traducir ningún archivo. Docbake también se detiene cuando el archivo no
-   tiene ruta de destino.
+:  Procesa solo este archivo fuente. Puede indicar esta opción más de una vez. La
+   ruta es relativa al directorio actual. Si la ruta no corresponde a un archivo
+   fuente del documento, Docbake se detiene con un error antes de traducir ningún
+   archivo. Docbake también se detiene cuando el archivo no tiene ruta de destino.
 
 `--force`
 :  Traduce los archivos seleccionados también cuando están actualizados. También
    traduce los archivos no gestionados y les añade el campo `source`.
 
 `--full`
-:  Traduce a partir del texto fuente actual sin diferencias. El traductor recibe
-   la traducción actual solo como referencia terminológica.
+:  Traduce a partir del texto fuente actual sin diferencias. El traductor recibe la
+   traducción actual solo como referencia terminológica.
 
 `--check`
 :  No traduce. Enumera cada archivo con su estado. Consulte [Modo de
@@ -147,8 +151,8 @@ Estado de salida:
 :  Ningún archivo ha fallado.
 
 `1`
-:  Al menos un archivo ha fallado o la ejecución se ha detenido con un error.
-   Con `--check`: al menos un archivo falta o está desactualizado.
+:  Al menos un archivo ha fallado o la ejecución se ha detenido con un error. Con
+   `--check`: al menos un archivo falta o está desactualizado.
 
 `2`
 :  La línea de comandos no es válida.
@@ -160,8 +164,8 @@ las advertencias y los archivos huérfanos no cambian el estado de salida.
 
 Docbake lee el grafo de inclusiones de `<SOURCE-INDEX>`. Lee todos los bloques
 de inclusión, incluidos los que tienen un atributo `if-format` o `if-variant`.
-Cada archivo Markdown del grafo es un archivo fuente. Si el documento incluye
-un archivo más de una vez, Docbake lo procesa una sola vez, en su primera
+Cada archivo Markdown del grafo es un archivo fuente. Si el documento incluye un
+archivo más de una vez, Docbake lo procesa una sola vez, en su primera
 inclusión.
 
 La ruta de destino de un archivo fuente es su ruta relativa al directorio de
@@ -177,21 +181,21 @@ Reglas:
 - El destino de una inclusión debe estar en el directorio base. Un destino de
   inclusión fuera del directorio base detiene el comando con un error.
 - Un archivo fuente en el directorio base y fuera del directorio de
-  `<SOURCE-INDEX>` no tiene ruta de destino. Algunos ejemplos son `../common.md`
-  y `/shared/legal.md` cuando `/shared` está en el directorio base. Docbake
-  muestra una advertencia y no traduce el archivo. Los archivos de destino
-  incluyen el mismo archivo.
-- Docbake utiliza la ruta resuelta de cada archivo fuente. Un enlace simbólico
-  en el directorio fuente a un archivo fuera de este directorio no tiene ruta de
+  `<SOURCE-INDEX>` no tiene ruta de destino. Algunos ejemplos son `../common.md` y
+  `/shared/legal.md` cuando `/shared` está en el directorio base. Docbake muestra
+  una advertencia y no traduce el archivo. Los archivos de destino incluyen el
+  mismo archivo.
+- Docbake utiliza la ruta resuelta de cada archivo fuente. Un enlace simbólico en
+  el directorio fuente a un archivo fuera de este directorio no tiene ruta de
   destino. Un enlace simbólico a un archivo del directorio fuente recibe la ruta
-  de destino del archivo al que apunta. Docbake no crea el enlace en el
-  directorio de destino, por lo que el índice de destino incluye un nombre que no
-  existe. Cree el mismo enlace en el directorio de destino.
+  de destino del archivo al que apunta. Docbake no crea el enlace en el directorio
+  de destino, por lo que el índice de destino incluye un nombre que no existe.
+  Cree el mismo enlace en el directorio de destino.
 - Si la ruta de destino resuelta de un archivo fuente es un archivo fuente del
-  documento, Docbake se detiene con un error antes de escribir ningún archivo.
-  Un ejemplo es un `<TARGET-DIR>` que sea el directorio de `<SOURCE-INDEX>`. La
-  comprobación también detecta un archivo fuente a través de un enlace simbólico
-  o de una diferencia entre mayúsculas y minúsculas.
+  documento, Docbake se detiene con un error antes de escribir ningún archivo. Un
+  ejemplo es un `<TARGET-DIR>` que sea el directorio de `<SOURCE-INDEX>`. La
+  comprobación también detecta un archivo fuente a través de un enlace simbólico o
+  de una diferencia entre mayúsculas y minúsculas.
 - Docbake no copia imágenes ni otros archivos que no sean Markdown.
 - Las rutas de inclusión en los archivos de destino son las mismas que en los
   archivos fuente. El índice de destino incluye los archivos de destino.
@@ -199,8 +203,8 @@ Reglas:
   imagen relativos de un archivo fuente deben existir para el archivo de destino
   antes de la ejecución. Esta regla se aplica a todos los archivos que no son
   Markdown, por ejemplo `../assets/cat.svg`. Copie estos archivos en la misma
-  posición relativa o utilice rutas que comiencen por `/`. Consulte
-  [Comprobación de archivos enlazados](#translate-linked-files).
+  posición relativa o utilice rutas que comiencen por `/`. Consulte [Comprobación
+  de archivos enlazados](#translate-linked-files).
 
 Cada archivo fuente tiene uno de estos estados:
 
@@ -212,8 +216,8 @@ Cada archivo fuente tiene uno de estos estados:
    del archivo fuente. Docbake actualiza el archivo de destino.
 
 `current`
-:  Los dos hashes son iguales. Docbake omite el archivo. Con `--force`, Docbake
-   lo traduce.
+:  Los dos hashes son iguales. Docbake omite el archivo. Con `--force`, Docbake lo
+   traduce.
 
 `unmanaged`
 :  El archivo de destino existe y no tiene campo `source`. Docbake lo omite y
@@ -235,11 +239,11 @@ bloquearse.
 
 Un archivo huérfano es un archivo Markdown en `<TARGET-DIR>` que tiene un campo
 `source` y no es el destino de un archivo fuente. La causa es un archivo fuente
-que ha eliminado o renombrado. Después de procesar los archivos de una ejecución,
-Docbake escribe una línea `orphan: <path>` por cada archivo huérfano. La ruta es
-relativa al directorio base. Docbake no elimina los archivos huérfanos. La
-búsqueda de archivos huérfanos no sigue enlaces simbólicos. Una línea `orphan:`
-no es una advertencia.
+que ha eliminado o renombrado. Después de procesar los archivos de una
+ejecución, Docbake escribe una línea `orphan: <path>` por cada archivo huérfano.
+La ruta es relativa al directorio base. Docbake no elimina los archivos
+huérfanos. La búsqueda de archivos huérfanos no sigue enlaces simbólicos. Una
+línea `orphan:` no es una advertencia.
 
 ## Metadatos iniciales de los archivos de destino {#translate-front-matter}
 
@@ -257,8 +261,8 @@ source: ../../en/markdown/tables.md 9d5a4e0f1c2b3a4d5e6f708192a3b4c5d6e7f809
 `source`
 :  La ruta del archivo fuente, relativa al directorio del archivo de destino,
    seguida de un espacio y del hash del archivo fuente en la última traducción.
-   Docbake divide el valor por el último espacio, por lo que la ruta puede
-   contener espacios.
+   Docbake divide el valor por el último espacio, por lo que la ruta puede contener
+   espacios.
 
 Docbake escribe `lang` y `source`. El traductor solo traduce los valores de
 `title`, `subtitle` y `abstract`. Para las demás claves se aplican estas reglas:
@@ -304,8 +308,8 @@ consulte [Reparación y errores](#translate-repair).
 ## Detección de cambios {#translate-change-detection}
 
 El hash es el ID de blob de git del archivo fuente: el SHA-1 de `blob
-<length>\0<content>`, como 40 dígitos hexadecimales. Docbake lo calcula a
-partir de los bytes del archivo. No ejecuta git para ello.
+<length>\0<content>`, como 40 dígitos hexadecimales. Docbake lo calcula a partir
+de los bytes del archivo. No ejecuta git para ello.
 
 El texto fuente de la última traducción es la versión de referencia. Para
 obtenerla, Docbake ejecuta `git cat-file blob -- <hash>` en el directorio del
@@ -316,15 +320,15 @@ archivo fuente. Docbake selecciona uno de estos modos para cada archivo:
 
 `update`
 :  El hash del archivo de destino es diferente del hash del archivo fuente, el
-   repositorio git tiene la versión de referencia y no se ha indicado `--full`.
-   El traductor recibe un diff unificado entre la versión de referencia y el
-   texto fuente actual.
+   repositorio git tiene la versión de referencia y no se ha indicado `--full`. El
+   traductor recibe un diff unificado entre la versión de referencia y el texto
+   fuente actual.
 
 `full update`
 :  Todos los demás casos, por ejemplo `--full`, ausencia de una versión de
-   referencia, un archivo actualizado con `--force` o un archivo no gestionado
-   con `--force`. El traductor recibe el texto fuente actual y la traducción
-   actual, sin diff.
+   referencia, un archivo actualizado con `--force` o un archivo no gestionado con
+   `--force`. El traductor recibe el texto fuente actual y la traducción actual,
+   sin diff.
 
 No hay versión de referencia en estas condiciones. La línea `translate:` del
 archivo muestra el motivo:
@@ -341,9 +345,9 @@ Estos errores de git hacen que falle el archivo: un programa git que no puede
 iniciarse y un repositorio que `git rev-parse` no puede abrir. Una versión de
 referencia que no sea UTF-8 válido también hace que falle el archivo.
 
-Después de que una traducción supere las comprobaciones, Docbake ejecuta
-`git hash-object -w --no-filters -- <source>` en el directorio del archivo
-fuente. Este paso escribe el texto fuente en el repositorio git como un blob. La
+Después de que una traducción supere las comprobaciones, Docbake ejecuta `git
+hash-object -w --no-filters -- <source>` en el directorio del archivo fuente.
+Este paso escribe el texto fuente en el repositorio git como un blob. La
 siguiente ejecución tendrá así la versión de referencia, incluso cuando el
 archivo fuente no esté en un commit. Si este paso falla, Docbake muestra una
 advertencia y escribe el archivo de destino.
@@ -363,8 +367,8 @@ glossary: glossary.md
 ~~~
 
 La ruta es relativa al índice fuente. Una ruta que comienza por `/` es relativa
-al directorio base. El archivo debe estar en el directorio base. Un único archivo
-de glosario contiene todos los idiomas de destino.
+al directorio base. El archivo debe estar en el directorio base. Un único
+archivo de glosario contiene todos los idiomas de destino.
 
 Docbake solo lee el glosario cuando un archivo seleccionado necesita traducción.
 Un error en la clave `glossary` o en el archivo de glosario detiene la ejecución
@@ -420,15 +424,15 @@ Preámbulo
    marcado Markdown. El preámbulo es opcional.
 
 Bloque de idioma del preámbulo
-:  Un elemento de una [lista de definiciones](../markdown/lists.md#definition-lists).
-   La primera línea del elemento es una cabecera de bloque: `:` y una etiqueta de
-   idioma, o `:*` para todos los idiomas de destino. La definición contiene las
-   instrucciones para ese idioma. Puede tener más de un bloque. Escribe el
-   marcador de definición como `:` y tres espacios, como en el ejemplo. Así, un
-   bloque de código dentro de la definición tiene una sangría de ocho espacios:
-   cuatro para la definición y cuatro para el bloque de código. El traductor
-   recibe la definición del bloque seleccionado en cada tarea, después del
-   preámbulo.
+:  Un elemento de una [lista de
+   definiciones](../markdown/lists.md#definition-lists). La primera línea del
+   elemento es una cabecera de bloque: `:` y una etiqueta de idioma, o `:*` para
+   todos los idiomas de destino. La definición contiene las instrucciones para ese
+   idioma. Puede tener más de un bloque. Escribe el marcador de definición como `:`
+   y tres espacios, como en el ejemplo. Así, un bloque de código dentro de la
+   definición tiene una sangría de ocho espacios: cuatro para la definición y
+   cuatro para el bloque de código. El traductor recibe la definición del bloque
+   seleccionado en cada tarea, después del preámbulo.
 
 Encabezado de entrada
 :  Un encabezado de nivel 1 inicia una entrada. El texto del encabezado es el
@@ -442,11 +446,11 @@ Nota
    marcado Markdown. La nota es opcional.
 
 Bloque de idioma de una entrada
-:  Una cabecera de bloque en un párrafo de una línea, seguida de una línea vacía
-   y de un [bloque de código con sangría](../markdown/code.md#code-indented). La
+:  Una cabecera de bloque en un párrafo de una línea, seguida de una línea vacía y
+   de un [bloque de código con sangría](../markdown/code.md#code-indented). La
    cabecera de bloque es `:` y una etiqueta de idioma, o `:*` para todos los
-   idiomas de destino. Cada línea del bloque de código tiene una sangría de
-   cuatro espacios. Las líneas son texto plano.
+   idiomas de destino. Cada línea del bloque de código tiene una sangría de cuatro
+   espacios. Las líneas son texto plano.
 
 Las líneas de un bloque de idioma de una entrada:
 
@@ -464,8 +468,8 @@ con más de un significado. Escriba una nota en cada entrada.
 ### Selección del idioma {#translate-glossary-lang}
 
 Docbake busca un bloque en este orden: la etiqueta completa de destino, después
-la etiqueta sin su última subetiqueta en cada paso y, por último, `*`. Utiliza el
-primer bloque que encuentra. Para `ru-RU`, el orden es `:ru-RU`, `:ru`, `:*`.
+la etiqueta sin su última subetiqueta en cada paso y, por último, `*`. Utiliza
+el primer bloque que encuentra. Para `ru-RU`, el orden es `:ru-RU`, `:ru`, `:*`.
 Para `zh-Hant-TW`, el orden es `:zh-Hant-TW`, `:zh-Hant`, `:zh`, `:*`. La
 comparación no distingue entre mayúsculas y minúsculas.
 
@@ -479,8 +483,8 @@ Se aplican estas reglas:
 
 - Docbake lee el glosario con el analizador Markdown de los documentos y solo
   examina los bloques de nivel superior. Un encabezado o una cabecera de bloque
-  dentro de un bloque de código, un elemento de lista, una cita en bloque o un
-  div delimitado es texto de ese bloque.
+  dentro de un bloque de código, un elemento de lista, una cita en bloque o un div
+  delimitado es texto de ese bloque.
 - Docbake lee tanto los encabezados en la forma `#` como los que tienen una línea
   de caracteres `=` o `-` debajo del texto. Una línea de texto seguida
   inmediatamente de una línea `---` es un encabezado de nivel 2 y, por tanto, un
@@ -489,16 +493,17 @@ Se aplican estas reglas:
   encabezado en la forma `#`. Tampoco incluye un bloque `{...}` que el analizador
   Markdown interpreta como bloque de atributos del encabezado. Así, `# printf
   {args}` da el término fuente `printf`. Una barra invertida delante de `{`
-  conserva el texto `{...}` y la barra invertida en el término fuente: `# x \{args}`
-  da el término fuente `x \{args}`. Docbake no resuelve los escapes con barra
-  invertida (consulta la sección «[Coincidencia de términos](#translate-term-matching)»).
-  Por tanto, este término solo coincide con texto que tenga la misma barra invertida.
-- El glosario puede comenzar con [metadatos iniciales](../document.md#document-front-matter).
-  Docbake no utiliza sus claves. Los metadatos iniciales deben ser un mapa YAML.
-  Una primera línea que solo contiene caracteres `-` inicia los metadatos
-  iniciales. Si no hay una línea de cierre, los metadatos iniciales abarcan todo
-  el archivo. Entonces el glosario no tiene entradas o la ejecución se detiene con
-  un error de metadatos iniciales.
+  conserva el texto `{...}` y la barra invertida en el término fuente: `# x
+  \{args}` da el término fuente `x \{args}`. Docbake no resuelve los escapes con
+  barra invertida (consulta la sección «[Coincidencia de
+  términos](#translate-term-matching)»). Por tanto, este término solo coincide con
+  texto que tenga la misma barra invertida.
+- El glosario puede comenzar con [metadatos
+  iniciales](../document.md#document-front-matter). Docbake no utiliza sus claves.
+  Los metadatos iniciales deben ser un mapa YAML. Una primera línea que solo
+  contiene caracteres `-` inicia los metadatos iniciales. Si no hay una línea de
+  cierre, los metadatos iniciales abarcan todo el archivo. Entonces el glosario no
+  tiene entradas o la ejecución se detiene con un error de metadatos iniciales.
 - Una línea de un párrafo de nivel superior que comienza por `:` es una cabecera
   de bloque. El comando `fmt` ajusta las líneas de un párrafo. Puede desplazar al
   principio de una línea una palabra que comienza por `:` y tiene más caracteres,
@@ -520,15 +525,17 @@ estas condiciones:
 - Un encabezado tiene un nivel distinto de 1.
 - El término fuente está vacío o una forma está vacía.
 - Una forma del encabezado comienza o termina con `|`.
-- Un bloque de idioma tiene una etiqueta que no es una etiqueta BCP 47 válida y
-  no es `*`.
+- Un bloque de idioma tiene una etiqueta que no es una etiqueta BCP 47 válida y no
+  es `*`.
 - Una entrada o el preámbulo tiene dos bloques con la misma etiqueta. Las
   etiquetas que solo se diferencian en mayúsculas y minúsculas son la misma
   etiqueta.
 - Un párrafo de nivel superior de más de una línea tiene una línea que comienza
-  por `:`. Consulta la sección «[Reglas Markdown del glosario](#translate-glossary-markdown)».
-- Un bloque de código delimitado aparece inmediatamente después de una cabecera
-  de bloque de una entrada. El mensaje es `language block '<tag>' must be an indented code block`.
+  por `:`. Consulta la sección «[Reglas Markdown del
+  glosario](#translate-glossary-markdown)».
+- Un bloque de código delimitado aparece inmediatamente después de una cabecera de
+  bloque de una entrada. El mensaje es `language block '<tag>' must be an indented
+  code block`.
 - No hay ningún bloque de código inmediatamente después de una cabecera de bloque
   de una entrada. El mensaje es `language block '<tag>' has no lines`. Un bloque
   de código de diagrama después de una cabecera de bloque también produce este
@@ -541,8 +548,8 @@ estas condiciones:
 - Una forma prohibida está vacía, por ejemplo una línea con solo `!`.
 - Una lista de definiciones del preámbulo tiene una cabecera de bloque y también
   un término de lista de definiciones que no es una cabecera de bloque.
-- Una cabecera de bloque del preámbulo no tiene una definición propia o tiene
-  más de una definición.
+- Una cabecera de bloque del preámbulo no tiene una definición propia o tiene más
+  de una definición.
 - La definición de una cabecera de bloque del preámbulo está vacía.
 - El preámbulo tiene una cabecera de bloque en un párrafo.
 - Una entrada tiene una cabecera de bloque en una lista de definiciones.
@@ -557,20 +564,20 @@ Docbake encuentra un término en el texto con estas reglas:
   inmediatamente después. Un carácter de palabra es una letra, marca o dígito
   decimal Unicode, o un carácter conector como `_`. Por tanto, `.NET` no coincide
   en `ASP.NET`, y `term` coincide en `long-term`.
-- En texto sin espacios entre palabras, por ejemplo chino, japonés o tailandés,
-  un término solo coincide entre caracteres que no son caracteres de palabra.
+- En texto sin espacios entre palabras, por ejemplo chino, japonés o tailandés, un
+  término solo coincide entre caracteres que no son caracteres de palabra.
 - Si la forma contiene una letra mayúscula, la coincidencia distingue entre
   mayúsculas y minúsculas. En caso contrario, no las distingue.
-- Cada secuencia de caracteres de espacio en blanco en una forma coincide con
-  uno o más caracteres de espacio en blanco en el texto. Los saltos de línea y
-  los espacios de no separación son caracteres de espacio en blanco.
+- Cada secuencia de caracteres de espacio en blanco en una forma coincide con uno
+  o más caracteres de espacio en blanco en el texto. Los saltos de línea y los
+  espacios de no separación son caracteres de espacio en blanco.
 
 Docbake busca por separado en el texto de cada bloque, por ejemplo un párrafo,
 un encabezado, un párrafo de un elemento de lista, una celda de tabla o un
 término de definición. Un término no coincide a través de dos bloques. El código
 en línea, una etiqueta HTML en línea y un enlace automático dividen el texto de
-un bloque. Un término no coincide a través de ellos. Docbake busca en el texto de
-los enlaces y en el texto alternativo de las imágenes.
+un bloque. Un término no coincide a través de ellos. Docbake busca en el texto
+de los enlaces y en el texto alternativo de las imágenes.
 
 Docbake no busca en estas partes:
 
@@ -584,8 +591,8 @@ Docbake no busca en estas partes:
 - Las claves de los metadatos iniciales distintas de `title`, `subtitle` y
   `abstract`.
 
-Docbake busca en el texto tal como aparece en el archivo. No resuelve escapes con
-barra invertida (`C\#`) ni referencias de caracteres (`&nbsp;`). Las mismas
+Docbake busca en el texto tal como aparece en el archivo. No resuelve escapes
+con barra invertida (`C\#`) ni referencias de caracteres (`&nbsp;`). Las mismas
 reglas se aplican a las formas fuente y a las formas de destino.
 
 ## Configuración del traductor {#translate-config}
@@ -594,8 +601,8 @@ El archivo de configuración predeterminado es `translate.yaml` en el directorio
 `docbake` del directorio de configuración del usuario:
 
 Linux
-:  `$XDG_CONFIG_HOME/docbake/translate.yaml`. Si la variable no está definida o
-   no es una ruta absoluta, la ruta es `~/.config/docbake/translate.yaml`.
+:  `$XDG_CONFIG_HOME/docbake/translate.yaml`. Si la variable no está definida o no
+   es una ruta absoluta, la ruta es `~/.config/docbake/translate.yaml`.
 
 macOS
 :  `~/Library/Application Support/docbake/translate.yaml`
@@ -641,8 +648,7 @@ translators:
 ~~~
 
 `default`
-:  El nombre del traductor que utiliza Docbake cuando no se indica
-   `--translator`.
+:  El nombre del traductor que utiliza Docbake cuando no se indica `--translator`.
 
 `translators`
 :  Una entrada por cada traductor. El campo `type` es `api` o `agent`.
@@ -681,16 +687,16 @@ campos del traductor seleccionado:
    predeterminada. Para esos modelos, elimine el campo `temperature`.
 
 `reasoning-effort`
-:  Opcional. Una cadena que Docbake envía como `reasoning_effort` sin cambios,
-   por ejemplo `none`, `low` o `high`. El servidor examina el valor. Ausente o
-   `null`: Docbake no envía el esfuerzo de razonamiento y el servidor utiliza su
-   valor predeterminado. Algunos modelos no aceptan herramientas de función en
+:  Opcional. Una cadena que Docbake envía como `reasoning_effort` sin cambios, por
+   ejemplo `none`, `low` o `high`. El servidor examina el valor. Ausente o `null`:
+   Docbake no envía el esfuerzo de razonamiento y el servidor utiliza su valor
+   predeterminado. Algunos modelos no aceptan herramientas de función en
    `/chat/completions` con su esfuerzo de razonamiento predeterminado. El servidor
    envía entonces HTTP 400. Para esos modelos, establezca `reasoning-effort: none`.
 
 `max-turns`
-:  El número máximo de respuestas del modelo para un archivo, incluida la ronda
-   de reparación. El valor predeterminado es 60. Cada [reparación de
+:  El número máximo de respuestas del modelo para un archivo, incluida la ronda de
+   reparación. El valor predeterminado es 60. Cada [reparación de
    enlaces](#translate-link-repair) de un archivo tiene un recuento independiente.
 
 `timeout`
@@ -706,8 +712,8 @@ campos del traductor seleccionado:
 
 `command`
 :  El programa y sus argumentos, como una lista de cadenas. La lista no debe estar
-   vacía. Docbake ejecuta el programa sin intérprete de comandos. El directorio
-   de trabajo es el directorio base. Para la búsqueda del programa, consulte
+   vacía. Docbake ejecuta el programa sin intérprete de comandos. El directorio de
+   trabajo es el directorio base. Para la búsqueda del programa, consulte
    [Traductor agente](#translate-agent).
 
 `timeout`
@@ -744,16 +750,16 @@ Docbake sustituye estas formas en algunos valores de cadena del archivo de
 configuración:
 
 `$NAME`
-:  El valor de la variable de entorno `NAME`. `NAME` comienza por una letra ASCII
-   o `_` y contiene letras ASCII, dígitos ASCII y `_`. Si la variable no está
+:  El valor de la variable de entorno `NAME`. `NAME` comienza por una letra ASCII o
+   `_` y contiene letras ASCII, dígitos ASCII y `_`. Si la variable no está
    definida o su valor no es Unicode válido, Docbake se detiene con un error.
 
 `$(COMMAND)`
 :  La salida estándar de `COMMAND`, sin los saltos de línea finales. Docbake
    ejecuta `sh -c COMMAND`. En Windows, Docbake ejecuta `cmd /D /S /C "COMMAND"`.
-   El comando se ejecuta en el directorio actual de Docbake. Termina en el `)`
-   que equilibra el primer `(`. Docbake no interpreta las comillas del comando.
-   El comando utiliza el terminal de Docbake para la entrada estándar y el error
+   El comando se ejecuta en el directorio actual de Docbake. Termina en el `)` que
+   equilibra el primer `(`. Docbake no interpreta las comillas del comando. El
+   comando utiliza el terminal de Docbake para la entrada estándar y el error
    estándar, de modo que `gpg` puede solicitar una frase de contraseña. Si el
    comando termina con un estado distinto de 0 o su salida no es Unicode válido,
    Docbake se detiene con un error.
@@ -777,16 +783,16 @@ y el valor está vacío. Un valor vacío es válido. Con un `api-key` vacío, Do
 no envía ninguna cabecera `Authorization`.
 
 Docbake solo realiza la sustitución para el traductor seleccionado, una vez por
-cada ejecución, antes del primer archivo. La sustitución se aplica a estos campos,
-en este orden: `endpoint`, `model`, `api-key`, los valores de `headers` en el
-orden de bytes de los nombres de las cabeceras y los elementos de `command`. No
-se aplica a `type`, `temperature`, `reasoning-effort`, `max-turns`, `timeout` ni
-a las claves de `headers`. Docbake ejecuta cada `$(COMMAND)` una vez por cada
-aparición. El primer error detiene la sustitución, por lo que no se inicia ningún
-comando posterior. Docbake no vuelve a examinar un valor sustituido en busca de
-formas con `$`. Docbake sustituye los marcadores de posición de `command`
-después de la sustitución, por lo que también sustituye un marcador de posición
-en un valor sustituido.
+cada ejecución, antes del primer archivo. La sustitución se aplica a estos
+campos, en este orden: `endpoint`, `model`, `api-key`, los valores de `headers`
+en el orden de bytes de los nombres de las cabeceras y los elementos de
+`command`. No se aplica a `type`, `temperature`, `reasoning-effort`,
+`max-turns`, `timeout` ni a las claves de `headers`. Docbake ejecuta cada
+`$(COMMAND)` una vez por cada aparición. El primer error detiene la sustitución,
+por lo que no se inicia ningún comando posterior. Docbake no vuelve a examinar
+un valor sustituido en busca de formas con `$`. Docbake sustituye los marcadores
+de posición de `command` después de la sustitución, por lo que también sustituye
+un marcador de posición en un valor sustituido.
 
 Docbake no escribe los valores sustituidos en los mensajes de error. Un mensaje
 de error indica el archivo de configuración, el traductor, el campo y el nombre
@@ -804,19 +810,19 @@ Por tanto, escriba cada secreto como una forma `$NAME` o `$(COMMAND)`.
 Para cada archivo que debe traducirse, Docbake crea una tarea. La tarea contiene
 estas partes, en este orden:
 
-1. Las reglas. Las reglas indican al traductor que traduzca del idioma fuente al
-   de `--lang` y conserve la estructura Markdown que comparan las comprobaciones.
-   El código en línea, los destinos de enlaces, los destinos de imágenes y los
-   prefijos de leyenda `Table:`, `Figure:` y `Listing:` permanecen sin cambios.
-   Los bloques de código permanecen sin cambios, excepto las etiquetas de texto
-   de un bloque de código de diagrama y el texto de un bloque de código `markdown`.
-   En los metadatos iniciales, el traductor
-   solo traduce `title`, `subtitle` y `abstract`. Solo edita el archivo de
-   destino. El título de un [enlace por título](../markdown/links.md#links-by-title)
-   es el texto traducido del encabezado.
+1. Las reglas. Las reglas indican al traductor que traduzca del idioma fuente al de
+   `--lang` y conserve la estructura Markdown que comparan las comprobaciones. El
+   código en línea, los destinos de enlaces, los destinos de imágenes y los
+   prefijos de leyenda `Table:`, `Figure:` y `Listing:` permanecen sin cambios. Los
+   bloques de código permanecen sin cambios, excepto las etiquetas de texto de un
+   bloque de código de diagrama y el texto de un bloque de código `markdown`. En
+   los metadatos iniciales, el traductor solo traduce `title`, `subtitle` y
+   `abstract`. Solo edita el archivo de destino. El título de un [enlace por
+   título](../markdown/links.md#links-by-title) es el texto traducido del
+   encabezado.
 2. El preámbulo del glosario y su bloque de idioma para el idioma de destino.
-3. Las entradas del glosario que coinciden con el archivo fuente, para el idioma
-   de destino, con sus notas.
+3. Las entradas del glosario que coinciden con el archivo fuente, para el idioma de
+   destino, con sus notas.
 4. Las rutas del archivo fuente y del archivo de destino.
 5. El modo: creación, actualización o actualización completa.
 6. Para una actualización: el diff unificado entre la versión de referencia y el
@@ -875,7 +881,8 @@ el archivo falla.
 Docbake mantiene el texto de destino en memoria durante el bucle y la ronda de
 reparación. Solo escribe el archivo de destino después de las comprobaciones.
 
-Docbake no reintenta una solicitud. Estas condiciones hacen que falle el archivo:
+Docbake no reintenta una solicitud. Estas condiciones hacen que falle el
+archivo:
 
 - Una solicitud falla.
 - El servidor envía un estado distinto de 2xx.
@@ -894,12 +901,12 @@ mostrar texto literal del archivo de configuración, por ejemplo el host o el
 modelo. Por tanto, un secreto debe ir en una forma con `$`.
 
 Docbake envía las solicitudes a través del proxy de la primera variable con una
-URL válida, en este orden: `ALL_PROXY`, `all_proxy`, `HTTPS_PROXY`, `https_proxy`,
-`HTTP_PROXY`, `http_proxy`. Este orden también se aplica a un endpoint con
-`http://`. Docbake solo admite proxies HTTP. Si la variable seleccionada tiene
-una URL de proxy SOCKS, Docbake se conecta directamente al endpoint. `NO_PROXY`
-enumera los hosts que no utilizan el proxy. Para un endpoint local, añada su host
-a `NO_PROXY`.
+URL válida, en este orden: `ALL_PROXY`, `all_proxy`, `HTTPS_PROXY`,
+`https_proxy`, `HTTP_PROXY`, `http_proxy`. Este orden también se aplica a un
+endpoint con `http://`. Docbake solo admite proxies HTTP. Si la variable
+seleccionada tiene una URL de proxy SOCKS, Docbake se conecta directamente al
+endpoint. `NO_PROXY` enumera los hosts que no utilizan el proxy. Para un
+endpoint local, añada su host a `NO_PROXY`.
 
 ### Herramientas del traductor API {#translate-api-tools}
 
@@ -910,13 +917,13 @@ a `NO_PROXY`.
 
 `search_files(pattern, path?)`
 :  Busca con una expresión regular en los archivos con la extensión `md`, con
-   cualquier combinación de mayúsculas y minúsculas, bajo el directorio base o
-   bajo `path`. Si `path` es un archivo, Docbake busca en él con cualquier
-   extensión. El patrón utiliza la sintaxis de la crate `regex` de Rust y distingue
-   entre mayúsculas y minúsculas. Comience el patrón con `(?i)` para ignorar esa
-   distinción. El resultado tiene como máximo 200 líneas `path:line:text`, en
-   orden de ruta, seguidas de una línea de nota si hay más coincidencias. Docbake
-   corta el texto de una línea después de 500 caracteres.
+   cualquier combinación de mayúsculas y minúsculas, bajo el directorio base o bajo
+   `path`. Si `path` es un archivo, Docbake busca en él con cualquier extensión. El
+   patrón utiliza la sintaxis de la crate `regex` de Rust y distingue entre
+   mayúsculas y minúsculas. Comience el patrón con `(?i)` para ignorar esa
+   distinción. El resultado tiene como máximo 200 líneas `path:line:text`, en orden
+   de ruta, seguidas de una línea de nota si hay más coincidencias. Docbake corta
+   el texto de una línea después de 500 caracteres.
 
 `glossary_lookup(query)`
 :  Devuelve cada entrada del glosario con una forma fuente que contiene `query` y
@@ -927,9 +934,9 @@ a `NO_PROXY`.
 
 `git_diff(path, revision?)`
 :  Devuelve el diff de git del archivo `path` con respecto a `revision`. La
-   revisión predeterminada es `HEAD`. Una revisión que comienza por `-` o
-   contiene `:` produce un resultado de error. Un diff de más de 256 KiB produce
-   un resultado de error. Docbake solo ofrece esta herramienta cuando git está en
+   revisión predeterminada es `HEAD`. Una revisión que comienza por `-` o contiene
+   `:` produce un resultado de error. Un diff de más de 256 KiB produce un
+   resultado de error. Docbake solo ofrece esta herramienta cuando git está en
    `PATH` y el directorio base está en un árbol de trabajo de git.
 
 `read_target()`
@@ -945,9 +952,9 @@ a `NO_PROXY`.
 `finish(summary)`
 :  Termina el bucle después de las demás llamadas de la respuesta.
 
-Las rutas de `read_file`, `search_files` y `git_diff` son relativas al directorio
-base. Una ruta que comienza por `/` también es relativa al directorio base.
-Docbake rechaza estas rutas antes de leer el sistema de archivos:
+Las rutas de `read_file`, `search_files` y `git_diff` son relativas al
+directorio base. Una ruta que comienza por `/` también es relativa al directorio
+base. Docbake rechaza estas rutas antes de leer el sistema de archivos:
 
 - Una ruta con un prefijo de unidad o de red.
 - Una ruta con una raíz.
@@ -972,8 +979,8 @@ documentación.
 ## Traductor agente {#translate-agent}
 
 Docbake ejecuta el comando del agente una vez para la traducción y una vez más
-para una ronda de reparación. Cada ejecución es un proceso nuevo. El agente edita
-el archivo de destino.
+para una ronda de reparación. Cada ejecución es un proceso nuevo. El agente
+edita el archivo de destino.
 
 El agente se ejecuta en el directorio base. Algunos agentes solo permiten
 ediciones en su directorio de trabajo. Para esos agentes, indique un directorio
@@ -1001,9 +1008,9 @@ El texto de la tarea se envía al agente mediante un marcador de posición:
   al directorio temporal. En caso contrario, utilice `{prompt}`.
 
 - `{prompt}`: el texto completo de la tarea, con el texto fuente y el texto de
-  destino, es un argumento. El sistema operativo limita la longitud de un
-  comando. Si el sistema operativo rechaza el comando por ser demasiado largo, el
-  archivo falla con este error:
+  destino, es un argumento. El sistema operativo limita la longitud de un comando.
+  Si el sistema operativo rechaza el comando por ser demasiado largo, el archivo
+  falla con este error:
 
   ~~~text
   the agent command is too long for the operating system; use `{prompt-file}` in place of `{prompt}`
@@ -1045,9 +1052,9 @@ elemento de `command` como `command[N]` y no muestra su valor.
 Antes y después de cada ejecución del agente, Docbake registra el estado del
 directorio base:
 
-- En un árbol de trabajo de git, Docbake ejecuta `git --no-optional-locks status --porcelain -z
-  -uall -- .` en el directorio base. El estado de cada ruta son sus letras de
-  estado y su ID de blob de git.
+- En un árbol de trabajo de git, Docbake ejecuta `git --no-optional-locks status
+  --porcelain -z -uall -- .` en el directorio base. El estado de cada ruta son sus
+  letras de estado y su ID de blob de git.
 - Fuera de un árbol de trabajo de git, el estado es el ID de blob de git de cada
   archivo Markdown que encuentra el recorrido de `search_files`.
 
@@ -1071,17 +1078,17 @@ Docbake no detecta estos cambios:
 
 - Un cambio en un archivo ignorado.
 - Un cambio en un archivo fuera del directorio base.
-- Un cambio en un archivo de un submódulo que git muestra como modificado antes
-  de la ejecución.
+- Un cambio en un archivo de un submódulo que git muestra como modificado antes de
+  la ejecución.
 - Un cambio en un archivo de un repositorio en el directorio base que no es un
   submódulo.
 - Un cambio que el agente revierte antes de terminar.
 - Un cambio en un archivo que es un enlace duro al archivo de destino.
-- Un cambio que realiza un proceso hijo del agente después de que Docbake
-  registre el estado posterior a la ejecución.
+- Un cambio que realiza un proceso hijo del agente después de que Docbake registre
+  el estado posterior a la ejecución.
 - Un cambio en un archivo rastreado cuando el índice y el disco tienen diferentes
-  mayúsculas y minúsculas para el directorio base o un directorio superior. En
-  ese caso, git no enumera ningún archivo rastreado bajo el directorio base.
+  mayúsculas y minúsculas para el directorio base o un directorio superior. En ese
+  caso, git no enumera ningún archivo rastreado bajo el directorio base.
 - Fuera de un árbol de trabajo de git, un cambio en uno de estos archivos:
   - Un archivo que no es Markdown.
   - Un enlace simbólico.
@@ -1090,7 +1097,7 @@ Docbake no detecta estos cambios:
 
 Si un archivo falla después de la ejecución del agente, puede haber una
 traducción del archivo en `<target>.rejected`. Consulte [Reparación y
- errores](#translate-repair).
+errores](#translate-repair).
 
 ## Comprobaciones {#translate-checks}
 
@@ -1102,10 +1109,11 @@ Las líneas de los metadatos iniciales cuentan, por lo que los números de líne
 son los del archivo.
 
 Una comprobación produce incidencias. Una incidencia tiene la forma
-`<file>:<line>: <message>`, con la etiqueta `error:` o `warning:`. Una incidencia
-por un elemento que falta indica el archivo fuente y la línea. Una incidencia por
-un elemento añadido o modificado indica el archivo de destino y la línea. Una
-incidencia de conservación indica el archivo de destino y la línea. Ejemplo:
+`<file>:<line>: <message>`, con la etiqueta `error:` o `warning:`. Una
+incidencia por un elemento que falta indica el archivo fuente y la línea. Una
+incidencia por un elemento añadido o modificado indica el archivo de destino y
+la línea. Una incidencia de conservación indica el archivo de destino y la
+línea. Ejemplo:
 
 ~~~
 error: en/guide/setup.md:3: level 2 heading is missing in the target
@@ -1134,16 +1142,16 @@ Cada fallo es un error. El archivo fuente y el archivo de destino deben tener:
 - El mismo número y los mismos niveles de encabezados.
 - Los mismos anclajes explícitos (`{#id}`), en el mismo orden.
 - Los mismos bloques de código, en el mismo orden. Para un bloque de código de
-  diagrama, el idioma del diagrama debe ser el mismo. Para un bloque de código
-  con el idioma `markdown`, el idioma debe ser el mismo. Para un bloque de código
+  diagrama, el idioma del diagrama debe ser el mismo. Para un bloque de código con
+  el idioma `markdown`, el idioma debe ser el mismo. Para un bloque de código
   ordinario, el idioma y el contenido deben ser los mismos. Una clase `.as-code`
   eliminada o añadida es un error.
 - Los mismos fragmentos de código en línea, con el mismo número de apariciones de
   cada uno, en cualquier orden.
-- Los mismos destinos de enlaces y de imágenes, con el mismo número de
-  apariciones de cada uno, en cualquier orden.
-- Los mismos divs delimitados, con las mismas clases y valores de atributos, en
-  el mismo orden. Un bloque de inclusión debe tener las mismas rutas. Esta regla
+- Los mismos destinos de enlaces y de imágenes, con el mismo número de apariciones
+  de cada uno, en cualquier orden.
+- Los mismos divs delimitados, con las mismas clases y valores de atributos, en el
+  mismo orden. Un bloque de inclusión debe tener las mismas rutas. Esta regla
   también se aplica a los avisos.
 - El mismo número de filas y columnas en cada tabla, en el mismo orden.
 - Los mismos tipos de leyenda (tabla, figura, listado), en el mismo orden.
@@ -1155,12 +1163,13 @@ Estas reglas se aplican a las comprobaciones de estructura:
   atributos de un bloque de código, excepto `{#id}`. La comprobación de anclajes
   compara cada `{#id}`.
 - Un anclaje de destino que sea el ID automático de un encabezado o una leyenda
-  del archivo fuente no produce un error. Consulta la sección «[ID automáticos enlazados](#translate-linked-ids)».
+  del archivo fuente no produce un error. Consulta la sección «[ID automáticos
+  enlazados](#translate-linked-ids)».
 - Un prefijo de leyenda debe seguir siendo `Table:`, `Figure:` o `Listing:`. Un
   prefijo traducido produce un error.
-- Una URL sin formato debe seguir siendo un enlace. Por ejemplo, una URL entre
-  las comillas « » que el analizador no interpreta como enlace produce un error
-  sobre el destino del enlace. Una URL sin formato que se convierte en un enlace
+- Una URL sin formato debe seguir siendo un enlace. Por ejemplo, una URL entre las
+  comillas « » que el analizador no interpreta como enlace produce un error sobre
+  el destino del enlace. Una URL sin formato que se convierte en un enlace
   automático (`<https://...>`) se considera igual.
 - Una incidencia por un encabezado, bloque de código, div delimitado, tabla o
   leyenda que falta puede indicar la línea de un elemento adyacente del mismo
@@ -1171,11 +1180,11 @@ Estas reglas se aplican a las comprobaciones de estructura:
 ### Comprobación de conservación {#translate-preservation-check}
 
 Esta comprobación solo se ejecuta para una actualización. Detecta cambios en el
-texto de destino en las posiciones donde el texto fuente no cambió. Cada fallo es
-un error.
+texto de destino en las posiciones donde el texto fuente no cambió. Cada fallo
+es un error.
 
-- La comprobación compara bloques de nivel superior: por ejemplo, un párrafo,
-  una lista, una tabla o un div delimitado.
+- La comprobación compara bloques de nivel superior: por ejemplo, un párrafo, una
+  lista, una tabla o un div delimitado.
 - Un cambio en un elemento de una lista, en una fila de una tabla o en un párrafo
   de un div delimitado libera el bloque completo. El traductor puede entonces
   cambiar todo el bloque.
@@ -1186,13 +1195,12 @@ un error.
   estructura y las comprobaciones del glosario sobre el texto de destino anterior
   a la ejecución. Se liberan estos bloques:
   - Cada bloque con una incidencia de estructura, en el texto fuente o en el texto
-    de destino. Una incidencia puede estar en la línea de un elemento adyacente,
-    por lo que también puede liberarse el bloque de ese elemento.
+    de destino. Una incidencia puede estar en la línea de un elemento adyacente, por
+    lo que también puede liberarse el bloque de ese elemento.
   - Cada bloque del texto de destino con una forma prohibida de un término del
     glosario.
-  - Para un término del glosario sin ninguna forma preferida o permitida en el
-    texto de destino, cada bloque en el que el texto fuente tenga una forma del
-    término.
+  - Para un término del glosario sin ninguna forma preferida o permitida en el texto
+    de destino, cada bloque en el que el texto fuente tenga una forma del término.
 - Un cambio de los finales de línea no es un cambio. Un cambio de los espacios al
   final de una línea sí lo es.
 - La incidencia muestra el texto del bloque anterior a la ejecución.
@@ -1202,14 +1210,14 @@ un error.
 Las comprobaciones del glosario solo utilizan las entradas que se aplican al
 idioma de destino y tienen una forma fuente en el archivo fuente. Consulte
 [Selección del idioma](#translate-glossary-lang) y [Coincidencia de
- términos](#translate-term-matching).
+términos](#translate-term-matching).
 
 - Una forma prohibida de una entrada en el texto de destino es un error. Docbake
   indica un error por cada forma y por cada línea donde comienza una parte de
   texto.
-- La ausencia de traducción de un término es una advertencia. Para una entrada
-  que no debe traducirse, cuando Docbake selecciona el bloque `*` para el idioma
-  de destino, la ausencia de una forma es un error.
+- La ausencia de traducción de un término es una advertencia. Para una entrada que
+  no debe traducirse, cuando Docbake selecciona el bloque `*` para el idioma de
+  destino, la ausencia de una forma es un error.
 - Para dos entradas que tienen una forma fuente común (el mismo texto, incluidas
   las mayúsculas y minúsculas), basta con una de las traducciones.
 
@@ -1224,8 +1232,8 @@ Siga estas reglas para el glosario:
 
 - Si el texto debe mostrar una forma incorrecta, escríbala como código en línea.
   Docbake no busca en el código en línea.
-- No prohíba una palabra cuando forme parte de una forma preferida o permitida
-  del mismo bloque. Esa forma produce un error cada vez.
+- No prohíba una palabra cuando forme parte de una forma preferida o permitida del
+  mismo bloque. Esa forma produce un error cada vez.
 - La línea de una incidencia del glosario es la línea donde comienza el bloque o
   la parte de texto. Para un valor de los metadatos iniciales, la línea es la 1.
 - Después de un cambio en el glosario, vuelve a ejecutar la traducción con
@@ -1236,17 +1244,17 @@ Siga estas reglas para el glosario:
 ### ID automáticos enlazados {#translate-linked-ids}
 
 Un encabezado o una leyenda sin `{#id}` recibe un ID automático a partir de su
-texto. Un texto traducido genera un ID automático diferente. Docbake conserva
-el ID fuente de cada encabezado y leyenda al que hace referencia un enlace con
-un fragmento `#id`. El enlace puede estar en el mismo archivo o en otro archivo
-del documento fuente.
+texto. Un texto traducido genera un ID automático diferente. Docbake conserva el
+ID fuente de cada encabezado y leyenda al que hace referencia un enlace con un
+fragmento `#id`. El enlace puede estar en el mismo archivo o en otro archivo del
+documento fuente.
 
 Cuando un archivo supera las comprobaciones, Docbake busca el encabezado o la
 leyenda de destino que ocupa la misma posición entre los encabezados o las
 leyendas del archivo. Si este elemento no tiene `{#id}` y su texto genera un ID
 automático diferente, Docbake añade el ID fuente al final de su texto. Por
-ejemplo, el encabezado fuente `## Install` y el encabezado de destino
-`## Установка` dan como resultado `## Установка {#install}`.
+ejemplo, el encabezado fuente `## Install` y el encabezado de destino `##
+Установка` dan como resultado `## Установка {#install}`.
 
 Docbake no añade ningún ID en estas condiciones:
 
@@ -1265,12 +1273,13 @@ archivos que ha escrito en la ejecución. Cada ronda de reparación de enlaces
 tiene estos pasos:
 
 1. Docbake lee el documento de destino del índice de destino, como hace la
-   comprobación de enlaces. Encuentra los [enlaces por título](../markdown/links.md#links-by-title)
-   que no se resuelven y que la comprobación de enlaces indica como incidencia.
-2. Para cada archivo de la ejecución que tiene esos enlaces, en orden de
-   inclusión, Docbake escribe la línea `translate: <source> -> <target> (link repair)`
-   y ejecuta el traductor con una tarea de enlaces. Las comprobaciones, la ronda
-   de reparación y el resultado son los mismos que para una traducción. Consulte
+   comprobación de enlaces. Encuentra los [enlaces por
+   título](../markdown/links.md#links-by-title) que no se resuelven y que la
+   comprobación de enlaces indica como incidencia.
+2. Para cada archivo de la ejecución que tiene esos enlaces, en orden de inclusión,
+   Docbake escribe la línea `translate: <source> -> <target> (link repair)` y
+   ejecuta el traductor con una tarea de enlaces. Las comprobaciones, la ronda de
+   reparación y el resultado son los mismos que para una traducción. Consulte
    [Reparación y errores](#translate-repair).
 
 Docbake realiza como máximo dos rondas. Una ronda sin esos enlaces termina la
@@ -1278,11 +1287,11 @@ reparación de enlaces. La reparación de enlaces no se ejecuta cuando la
 comprobación de enlaces no puede ejecutarse.
 
 La tarea de enlaces contiene las reglas, las partes del glosario, las rutas, el
-modo, las reglas de enlaces, los problemas, el texto fuente y el texto de destino
-actual. Las reglas de enlaces indican cómo crea Docbake un ID de encabezado y
-cómo resuelve un enlace por título. Indican al traductor que cambie solo el
-título de cada enlace. Los problemas son las incidencias de la comprobación de
-enlaces y los mensajes `broken link` de estos enlaces.
+modo, las reglas de enlaces, los problemas, el texto fuente y el texto de
+destino actual. Las reglas de enlaces indican cómo crea Docbake un ID de
+encabezado y cómo resuelve un enlace por título. Indican al traductor que cambie
+solo el título de cada enlace. Los problemas son las incidencias de la
+comprobación de enlaces y los mensajes `broken link` de estos enlaces.
 
 La reparación de enlaces solo cambia los títulos de enlaces, porque las
 comprobaciones de estructura comparan los destinos de enlaces con el archivo
@@ -1293,9 +1302,9 @@ comprobación de enlaces.
   herramientas del traductor API.
 - Traductor agente: Docbake ejecuta el comando con la tarea de enlaces.
 
-Una reparación de enlaces fallida no hace que falle el archivo y el resumen no lo
-cuenta como archivo fallido. El archivo de destino conserva la traducción de la
-ejecución. Las advertencias de la reparación de enlaces se incluyen en el
+Una reparación de enlaces fallida no hace que falle el archivo y el resumen no
+lo cuenta como archivo fallido. El archivo de destino conserva la traducción de
+la ejecución. Las advertencias de la reparación de enlaces se incluyen en el
 recuento de advertencias.
 
 ### Comprobación de enlaces del documento de destino {#translate-link-check}
@@ -1303,10 +1312,10 @@ recuento de advertencias.
 Después de todos los archivos, Docbake ejecuta la comprobación de enlaces de
 `docbake check` sobre el índice de destino, `<TARGET-DIR>/<index name>`, con el
 directorio base de la ejecución. La comprobación se ejecuta para cada perfil:
-`html`, `pdf`, `docx`, `confluence` y `markdown`. Docbake escribe cada incidencia
-diferente una vez, como una línea `error: <issue>`. Para ver el resultado de un
-formato, ejecute [`docbake check`](cli.md#check) con `-f <format>` sobre el
-índice de destino.
+`html`, `pdf`, `docx`, `confluence` y `markdown`. Docbake escribe cada
+incidencia diferente una vez, como una línea `error: <issue>`. Para ver el
+resultado de un formato, ejecute [`docbake check`](cli.md#check) con `-f
+<format>` sobre el índice de destino.
 
 Los errores de enlaces y una comprobación de enlaces que no se haya ejecutado no
 cambian el estado de salida.
@@ -1378,8 +1387,8 @@ destino.
 
 Una ejecución del traductor falla en estas condiciones:
 
-- Traductor API: falla una solicitud, el servidor envía un estado distinto de
-  2xx, la respuesta no es JSON o no tiene un objeto de mensaje, o el bucle alcanza
+- Traductor API: falla una solicitud, el servidor envía un estado distinto de 2xx,
+  la respuesta no es JSON o no tiene un objeto de mensaje, o el bucle alcanza
   `max-turns`.
 - Traductor agente: el agente no se inicia, termina con un estado distinto de 0 o
   alcanza el tiempo de espera. El agente cambia un archivo distinto del archivo de
@@ -1421,18 +1430,18 @@ enlace duro al archivo de destino conserva el contenido que tenía antes de la
 escritura. El archivo nuevo tiene los permisos predeterminados. Docbake escribe
 `<target>.rejected` de la misma manera.
 
-Un agente que edita el archivo de destino directamente también cambia cada enlace
-duro al archivo de destino. Docbake no detecta este cambio y no restaura el
-enlace duro.
+Un agente que edita el archivo de destino directamente también cambia cada
+enlace duro al archivo de destino. Docbake no detecta este cambio y no restaura
+el enlace duro.
 
-Un error de E/S cuando Docbake escribe o elimina un archivo detiene la ejecución.
-Si una escritura falla, por ejemplo por un disco lleno, el archivo de destino y
-`<target>.rejected` permanecen como estaban antes de la escritura. Docbake
-elimina el archivo nuevo. Si la escritura se produjo después de una ejecución del
-agente, el archivo de destino puede contener el texto que escribió el agente.
-Docbake no terminó su trabajo sobre este texto. Examine el archivo con
-`git diff`. Después restaure la versión del archivo de destino incluida en un
-commit o ejecute `docbake translate --force --full --file <source>` para este
+Un error de E/S cuando Docbake escribe o elimina un archivo detiene la
+ejecución. Si una escritura falla, por ejemplo por un disco lleno, el archivo de
+destino y `<target>.rejected` permanecen como estaban antes de la escritura.
+Docbake elimina el archivo nuevo. Si la escritura se produjo después de una
+ejecución del agente, el archivo de destino puede contener el texto que escribió
+el agente. Docbake no terminó su trabajo sobre este texto. Examine el archivo
+con `git diff`. Después restaure la versión del archivo de destino incluida en
+un commit o ejecute `docbake translate --force --full --file <source>` para este
 archivo.
 
 Si Docbake se detiene durante una escritura, puede quedar un archivo
@@ -1458,8 +1467,8 @@ uno de estos estados:
 - Después de una interrupción de una ejecución del agente, el archivo de destino
   puede contener texto que Docbake no ha comprobado. Esto se aplica a todos los
   estados, incluido `current`. Examine el archivo con `git diff`. Después restaure
-  la versión del archivo de destino incluida en un commit o ejecute
-  `docbake translate --force --full --file <source>` para este archivo.
+  la versión del archivo de destino incluida en un commit o ejecute `docbake
+  translate --force --full --file <source>` para este archivo.
 
 El traductor API no cambia el archivo de destino en el disco. Para un traductor
 API, Docbake solo escribe el archivo de destino después de las comprobaciones.
@@ -1488,11 +1497,10 @@ Docbake escribe las líneas de una ejecución en este orden:
 3. Para cada archivo que debe traducirse, en orden de inclusión: su línea
    `translate:`, sus incidencias, sus líneas `error:` y advertencias, y su salida
    del agente.
-4. Las líneas de la reparación de enlaces, con las mismas líneas para cada
-   archivo.
+4. Las líneas de la reparación de enlaces, con las mismas líneas para cada archivo.
 5. Las líneas `orphan:`.
-6. Las líneas de la comprobación de enlaces: las líneas `broken link` y las
-   líneas `error:`, o una línea `note:`.
+6. Las líneas de la comprobación de enlaces: las líneas `broken link` y las líneas
+   `error:`, o una línea `note:`.
 7. La línea de resumen.
 
 La línea de resumen es la última línea del informe de ejecución:
@@ -1527,8 +1535,9 @@ ejecutado, el último elemento es `link errors not checked`.
 
 La suma de `translated`, `skipped` y `failed` es el número de archivos
 seleccionados. Una ejecución que se detiene con un error no escribe líneas de
-archivos huérfanos, líneas de comprobación de enlaces ni línea de resumen. Termina
-con una línea `Error: <cause>`. Pueden seguir líneas con la causa (`Caused by:`).
+archivos huérfanos, líneas de comprobación de enlaces ni línea de resumen.
+Termina con una línea `Error: <cause>`. Pueden seguir líneas con la causa
+(`Caused by:`).
 
 La primera ejecución crea los archivos de destino. El índice fuente enlaza al ID
 automático de un encabezado de `guide/setup.md`. Docbake añade este ID al
@@ -1587,26 +1596,33 @@ Error: translate --check: 1 file(s) need translation
 ~~~
 
 El modo de comprobación no lee la configuración del traductor ni escribe en el
-sistema de archivos. Si `<TARGET-DIR>` no existe, falta cada archivo seleccionado
-y no hay archivos huérfanos. Un archivo de destino que Docbake no puede leer, o
-un archivo de destino con metadatos iniciales no válidos, detiene el modo de
-comprobación con un error.
+sistema de archivos. Si `<TARGET-DIR>` no existe, falta cada archivo
+seleccionado y no hay archivos huérfanos. Un archivo de destino que Docbake no
+puede leer, o un archivo de destino con metadatos iniciales no válidos, detiene
+el modo de comprobación con un error.
 
 Utilice el modo de comprobación en CI para encontrar traducciones que no están
-actualizadas. Por ejemplo, añada este paso a un trabajo de GitHub Actions después
-de la acción de Docbake:
+actualizadas. Por ejemplo, añada este paso a un trabajo de GitHub Actions
+después de la acción de Docbake:
 
 ~~~yaml
   - run: docbake translate --check -b docs --lang ru-RU docs/en/index.md docs/ru
 ~~~
 
-Consulte [Más comandos de Docbake en un trabajo](github-action.md#github-action-more-commands).
+Consulte [Más comandos de Docbake en un
+trabajo](github-action.md#github-action-more-commands).
 
 ## Temas relacionados {#translate-related}
 
-- [Referencia de comandos](reference.md#ref-translate) -- las opciones de `translate`.
-- [Validar un documento (`check`)](cli.md#check) -- la comprobación de enlaces para un formato del documento de destino.
-- [Conjunto de idiomas](formats.md#formats-language-set) -- una página o un sitio HTML con un selector de idioma, a partir del documento fuente y sus traducciones.
-- [Estructura del documento](../document.md#document-lang) -- el parámetro de documento `lang`.
+- [Referencia de comandos](reference.md#ref-translate) -- las opciones de
+  `translate`.
+- [Validar un documento (`check`)](cli.md#check) -- la comprobación de enlaces
+  para un formato del documento de destino.
+- [Conjunto de idiomas](formats.md#formats-language-set) -- una página o un sitio
+  HTML con un selector de idioma, a partir del documento fuente y sus
+  traducciones.
+- [Estructura del documento](../document.md#document-lang) -- el parámetro de
+  documento `lang`.
 - [Estructura del documento](../document.md#base-dir) -- el directorio base.
-- [Diagramas](../markdown/diagrams.md) -- bloques de código de diagramas y la clase `.as-code`.
+- [Diagramas](../markdown/diagrams.md) -- bloques de código de diagramas y la
+  clase `.as-code`.

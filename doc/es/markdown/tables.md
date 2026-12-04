@@ -8,11 +8,11 @@ Docbake tiene tres sintaxis para tablas. Cada sintaxis admite una leyenda y cada
 formato de salida muestra las mismas filas y columnas. Este capítulo te ayuda a
 elegir una sintaxis y explica las reglas de cada una.
 
-| Contenido de la tabla                             | Sintaxis                              |
-| ------------------------------------------------- | ------------------------------------- |
-| Celdas cortas, cada fila en una línea             | [Tablas de barras](#pipe-tables)      |
+| Contenido de la tabla                             | Sintaxis                               |
+| ------------------------------------------------- | -------------------------------------- |
+| Celdas cortas, cada fila en una línea             | [Tablas de barras](#pipe-tables)       |
 | Celdas con texto largo                            | [Tablas multilínea](#multiline-tables) |
-| Celdas combinadas o más de una fila de encabezado | [Tablas de cuadrícula](#grid-tables) |
+| Celdas combinadas o más de una fila de encabezado | [Tablas de cuadrícula](#grid-tables)   |
 
 Una celda de cualquier sintaxis solo contiene marcado en línea: énfasis,
 fragmentos de código, enlaces e imágenes. Una lista, un bloque de código o un
@@ -24,7 +24,8 @@ Deja una línea en blanco antes y después de cada tabla.
 
 :::warning
 No empieces una línea de una celda con `-`, `+`, `=` o un número seguido de un
-punto. La salida PDF muestra esa línea como un elemento de lista o un encabezado.
+punto. La salida PDF muestra esa línea como un elemento de lista o un
+encabezado.
 :::
 
 ## Tablas de barras {#pipe-tables}
@@ -61,14 +62,14 @@ Estas reglas se aplican a las tablas de barras:
   celdas vacías. Si tiene demasiadas, Docbake ignora las celdas del final.
 
 Para incluir el carácter `|` en una celda, escribe `\|`. Solo la salida HTML
-elimina la barra invertida. Consulta la sección [Escapes con barra invertida](text.md#text-escapes)
-del capítulo «Texto». En una tabla multilínea, el carácter `|` es texto simple
-en todos los formatos de salida.
+elimina la barra invertida. Consulta la sección [Escapes con barra
+invertida](text.md#text-escapes) del capítulo «Texto». En una tabla multilínea,
+el carácter `|` es texto simple en todos los formatos de salida.
 
 :::warning
 No escribas `\|` en un fragmento de código de una tabla de barras. El comando
-`fmt` elimina la barra invertida. Consulta la sección `fmt` del capítulo
-[Línea de comandos](../builder/cli.md#fmt).
+`fmt` elimina la barra invertida. Consulta la sección `fmt` del capítulo [Línea
+de comandos](../builder/cli.md#fmt).
 :::
 
 ## Tablas multilínea {#multiline-tables}
@@ -76,7 +77,8 @@ No escribas `\|` en un fragmento de código de una tabla de barras. El comando
 En una tabla multilínea, el texto de una celda puede ocupar más de una línea del
 código fuente. Las líneas de guiones delimitan la tabla y sus columnas. Una
 línea en blanco separa las filas del cuerpo. La sintaxis es compatible con las
-tablas multilínea de [Pandoc](https://pandoc.org/demo/example33/8.9-tables.html).
+tablas multilínea de
+[Pandoc](https://pandoc.org/demo/example33/8.9-tables.html).
 
 ### Tabla con encabezado {#tables-multiline-header}
 
@@ -84,8 +86,8 @@ Una tabla con encabezado tiene estas partes:
 
 1. Una línea continua de guiones.
 2. Las líneas del encabezado.
-3. Una línea de columnas: un grupo de guiones por cada columna, con espacios
-   entre los grupos.
+3. Una línea de columnas: un grupo de guiones por cada columna, con espacios entre
+   los grupos.
 4. Las filas del cuerpo, con una línea en blanco entre ellas.
 5. Una línea continua de guiones.
 
@@ -106,13 +108,13 @@ Una tabla con encabezado tiene estas partes:
 # Resultado
 
 -----------------------------------------------------------------------
-   Columna   Alineación          Derecha Izquierda
-   centrada  predeterminada
+  Columna    Alineación          Derecha Izquierda
+  centrada   predeterminada
 ------------ ------------------ -------- ------------------------------
-   Primera   fila                   12.0 Un ejemplo de fila que ocupa
+  Primera    fila                   12.0 Un ejemplo de fila que ocupa
                                          más de una línea física.
 
-   Segunda   fila                    5.0 Otra fila. Observa la línea en
+  Segunda    fila                    5.0 Otra fila. Observa la línea en
                                          blanco entre las filas.
 -----------------------------------------------------------------------
 :::
@@ -156,8 +158,8 @@ grupo. Docbake puede eliminar de la salida el texto que sobrepase un límite. Si
 el texto es demasiado largo, añade guiones al grupo. La última columna es una
 excepción: el texto que sigue a su último guion permanece en la columna.
 
-Docbake cuenta una columna por cada carácter. El texto cirílico o el que contiene
-letras acentuadas se alinea tal como se ve en un editor con una fuente
+Docbake cuenta una columna por cada carácter. El texto cirílico o el que
+contiene letras acentuadas se alinea tal como se ve en un editor con una fuente
 monoespaciada.
 
 La posición del texto del encabezado dentro de su grupo de guiones establece la
@@ -350,18 +352,18 @@ derecha.
 
 - Todos los caracteres `+` y `|` de un borde de columna deben estar en la misma
   posición en cada línea.
-- Una línea en blanco termina la tabla. No dejes ninguna línea en blanco entre
-  los bordes superior e inferior.
+- Una línea en blanco termina la tabla. No dejes ninguna línea en blanco entre los
+  bordes superior e inferior.
 - Los bordes superior e inferior son necesarios.
-- Una celda que abarca varias filas no puede cruzar la línea `+===+` que separa
-  el encabezado del cuerpo.
+- Una celda que abarca varias filas no puede cruzar la línea `+===+` que separa el
+  encabezado del cuerpo.
 
 :::warning
 Una tabla de cuadrícula con un error de sintaxis se convierte en un párrafo de
 texto simple. Docbake no muestra ningún mensaje de error para la tabla. Si la
-tabla tiene una leyenda, Docbake muestra `warning: caption paragraph has no adjacent captionable block`.
-Compila el documento y revisa cada tabla de cuadrícula que añadas antes de usar
-`fmt`.
+tabla tiene una leyenda, Docbake muestra `warning: caption paragraph has no
+adjacent captionable block`. Compila el documento y revisa cada tabla de
+cuadrícula que añadas antes de usar `fmt`.
 :::
 
 ## Leyendas de tablas {#table-caption}
@@ -404,14 +406,13 @@ empezar una línea nueva en una posición concreta de una celda, utiliza uno de
 estos marcadores:
 
 Una barra invertida (`\`) al final de una línea de celda
-:   Docbake elimina la barra invertida y empieza una línea nueva. Este marcador
-    se aplica a las tablas multilínea y a las tablas de cuadrícula. Dos barras
+:   Docbake elimina la barra invertida y empieza una línea nueva. Este marcador se
+    aplica a las tablas multilínea y a las tablas de cuadrícula. Dos barras
     invertidas (`\\`) no producen un salto de línea.
 
 La etiqueta HTML en línea `<br>`, `<br/>` o `<br />`
-:   Docbake empieza una línea nueva en la etiqueta. Este marcador se aplica a
-    las tres sintaxis de tabla. La etiqueta no distingue entre mayúsculas y
-    minúsculas.
+:   Docbake empieza una línea nueva en la etiqueta. Este marcador se aplica a las
+    tres sintaxis de tabla. La etiqueta no distingue entre mayúsculas y minúsculas.
 
 ~~~markdown
 ---------------------------------------------------------
@@ -451,7 +452,8 @@ Confluence.
 :::warning
 Utiliza `<br>` solo en tablas de barras. En las tablas multilínea y de
 cuadrícula, el comando `fmt` sustituye la etiqueta y puede dividir la fila.
-Consulta la sección `fmt` del capítulo [Línea de comandos](../builder/cli.md#fmt).
+Consulta la sección `fmt` del capítulo [Línea de
+comandos](../builder/cli.md#fmt).
 :::
 
 ## Tablas en cada formato de salida {#tables-output}
@@ -467,14 +469,14 @@ HTML
 
 PDF
 :   Typst establece el ancho de las columnas a partir del contenido. El texto del
-    encabezado aparece en negrita. Las filas de encabezado se repiten en la
-    parte superior de cada página de una tabla larga.
+    encabezado aparece en negrita. Las filas de encabezado se repiten en la parte
+    superior de cada página de una tabla larga.
 
 DOCX
-:   La tabla tiene el ancho del texto. Las columnas de una tabla de barras tienen
-    el mismo ancho. Las columnas de una tabla multilínea o de cuadrícula reciben
-    anchos proporcionales a los que tienen en el código fuente. El encabezado es
-    igual que en la salida PDF.
+:   La tabla tiene el ancho del texto. Las columnas de una tabla de barras tienen el
+    mismo ancho. Las columnas de una tabla multilínea o de cuadrícula reciben anchos
+    proporcionales a los que tienen en el código fuente. El encabezado es igual que
+    en la salida PDF.
 
 Confluence
 :   Docbake no establece ningún ancho.
@@ -484,8 +486,8 @@ Markdown
 
 ## Temas relacionados {#tables-related}
 
-- [Listas de definición](lists.md#definition-lists): una alternativa a una
-  tabla de dos columnas.
+- [Listas de definición](lists.md#definition-lists): una alternativa a una tabla
+  de dos columnas.
 - [Enlaces y notas al pie](links.md): leyendas, identificadores y enlaces.
 - [Marcado en línea](text.md#text-inline-markup): el marcado en línea que puedes
   usar en una celda.

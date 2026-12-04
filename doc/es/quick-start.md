@@ -14,7 +14,8 @@ PDF](#quick-start-pdf), instala también Typst. Consulta el capítulo
 
 ## Escribir el documento {#quick-start-write}
 
-El ejemplo es un manual para un equipo. Tiene un archivo raíz y un archivo de capítulo.
+El ejemplo es un manual para un equipo. Tiene un archivo raíz y un archivo de
+capítulo.
 
 1. Crea un directorio con el nombre `handbook`.
 
@@ -66,17 +67,17 @@ Estos dos archivos muestran las partes principales de un documento de Docbake:
 - El archivo `index.md` es el archivo raíz. El bloque entre las dos líneas `---`
   son los metadatos iniciales. Define el título, el autor, la versión y el idioma
   del documento.
-- El bloque `:::include` inserta el archivo `first-day.md` en el documento en
-  esta posición. Cada línea del bloque es un encabezado con un enlace a un
-  archivo. El número de caracteres `#` define el nivel de encabezado del archivo
-  incluido. Consulta la sección [Estructura del documento](document.md#include).
+- El bloque `:::include` inserta el archivo `first-day.md` en el documento en esta
+  posición. Cada línea del bloque es un encabezado con un enlace a un archivo. El
+  número de caracteres `#` define el nivel de encabezado del archivo incluido.
+  Consulta la sección [Estructura del documento](document.md#include).
 - `{#welcome}`, `{#first-day}` y `{#tools}` son identificadores (ID). Un enlace
   utiliza un ID como destino.
 - Los enlaces apuntan a archivos de origen: `first-day.md` e `index.md#welcome`.
   Docbake los convierte en enlaces en el documento generado.
 - La línea que empieza por `Table:` es el título de la tabla.
-- El bloque `:::tip` es un aviso: un recuadro marcado para un consejo, una nota
-  o una advertencia.
+- El bloque `:::tip` es un aviso: un recuadro marcado para un consejo, una nota o
+  una advertencia.
 
 ## Generar una página HTML {#quick-start-build}
 
@@ -165,9 +166,9 @@ el comando `build` muestra los mismos mensajes y no escribe ningún archivo de
 salida.
 
 Un enlace roto a un ID del mismo archivo, por ejemplo `[table of tools](#tool)`,
-no detiene `check` ni `build`. Docbake muestra la línea `broken link` y continúa.
-Lee la salida de `check` incluso cuando muestre `check passed`. Consulta la
-sección [Enlaces y notas al pie](markdown/links.md#links-broken).
+no detiene `check` ni `build`. Docbake muestra la línea `broken link` y
+continúa. Lee la salida de `check` incluso cuando muestre `check passed`.
+Consulta la sección [Enlaces y notas al pie](markdown/links.md#links-broken).
 
 ## Generar un archivo PDF {#quick-start-pdf}
 
@@ -177,8 +178,8 @@ Ejecuta el comando `build` con el formato de salida `pdf`:
 $ docbake build -f pdf -i index.md -o out/handbook.pdf
 ~~~
 
-Docbake escribe el archivo `out/handbook.pdf`. El archivo PDF tiene estas partes,
-que la página HTML no tiene:
+Docbake escribe el archivo `out/handbook.pdf`. El archivo PDF tiene estas
+partes, que la página HTML no tiene:
 
 - Una portada con el título, el texto «Version 1.0» y el autor
 - Un índice con números de página

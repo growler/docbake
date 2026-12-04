@@ -5,10 +5,10 @@ source: ../../en/markdown/admonitions.md 3c5c98e01a0a40b1483a46592310d22deceda7a
 # Avisos {#admonitions}
 
 Un aviso es un recuadro que destaca una información del cuerpo del texto, por
-ejemplo, una nota o una advertencia. Usa un aviso cuando el lector no deba
-pasar por alto la información. Este capítulo presenta los seis tipos de aviso,
-cada uno con su propio color y título predeterminado, y las reglas para los
-títulos, el contenido y los enlaces.
+ejemplo, una nota o una advertencia. Usa un aviso cuando el lector no deba pasar
+por alto la información. Este capítulo presenta los seis tipos de aviso, cada
+uno con su propio color y título predeterminado, y las reglas para los títulos,
+el contenido y los enlaces.
 
 ## Forma básica {#admonitions-basic}
 
@@ -120,13 +120,13 @@ Resultado:
 Comprueba los enlaces antes de publicar un documento.
 :::
 
-Escribe el título como texto sin formato. En la salida HTML, el título se muestra
-sin énfasis.
+Escribe el título como texto sin formato. En la salida HTML, el título se
+muestra sin énfasis.
 
 ## Bloques en un aviso {#admonitions-content}
 
-Un aviso puede contener párrafos, listas, bloques de código, tablas y otros
-divs delimitados.
+Un aviso puede contener párrafos, listas, bloques de código, tablas y otros divs
+delimitados.
 
 ~~~~markdown
 :::note
@@ -169,8 +169,8 @@ def hello():
 :::
 
 DOCX
-:   Solo el título y los párrafos tienen el borde y el relleno del aviso.
-    Las listas, los bloques de código y las tablas conservan sus estilos habituales.
+:   Solo el título y los párrafos tienen el borde y el relleno del aviso. Las
+    listas, los bloques de código y las tablas conservan sus estilos habituales.
 
 ## Enlaces a un aviso {#admonitions-id}
 
@@ -198,18 +198,18 @@ Esta función está disponible en la versión 2.0 y posteriores.
 
 Para obtener más información, consulta la [advertencia](#compatibility-warning).
 
-Coloca el ID en el div delimitado. Un ID en el encabezado del título no tiene
-un destino en la salida y un enlace a ese ID detiene la generación de un PDF.
+Coloca el ID en el div delimitado. Un ID en el encabezado del título no tiene un
+destino en la salida y un enlace a ese ID detiene la generación de un PDF.
 
-Puedes añadir más clases y atributos entre las llaves. La salida HTML los escribe
-en el elemento `<div>` del aviso. Consulta la sección [Identificadores y
+Puedes añadir más clases y atributos entre las llaves. La salida HTML los
+escribe en el elemento `<div>` del aviso. Consulta la sección [Identificadores y
 atributos](links.md#labels) del capítulo «Enlaces y notas al pie».
 
 ## Avisos condicionales {#admonitions-conditional}
 
 Los atributos condicionales `if-format` e `if-variant` se aplican a un aviso
-porque es un div delimitado. El resultado de este ejemplo depende del formato
-de salida y de la variante, por lo que aquí no se muestra el resultado.
+porque es un div delimitado. El resultado de este ejemplo depende del formato de
+salida y de la variante, por lo que aquí no se muestra el resultado.
 
 ~~~markdown
 :::{.warning if-format="pdf" if-variant="enterprise"}
@@ -237,8 +237,8 @@ PDF
     de color sobre el texto.
 
 DOCX
-:   Un párrafo para el título y párrafos para el cuerpo con un relleno y un borde del
-    color del tipo. Cada tipo tiene dos estilos de párrafo, por ejemplo,
+:   Un párrafo para el título y párrafos para el cuerpo con un relleno y un borde
+    del color del tipo. Cada tipo tiene dos estilos de párrafo, por ejemplo,
     `AdmonitionNoteHeader` y `AdmonitionNoteBody`. Consulta la sección [Estilos
     DOCX](../builder/theme-dev.md#docx-styles) del capítulo «Temas personalizados».
 
@@ -255,5 +255,5 @@ Markdown
 - [Contenido condicional](conditional.md) -- los atributos `if-format` e
   `if-variant`.
 - [Identificadores y atributos](links.md#labels) -- identificadores y atributos.
-- [Citas en bloque](text.md#block-quotes) -- citas en bloque, para texto citado de otra
-  fuente.
+- [Citas en bloque](text.md#block-quotes) -- citas en bloque, para texto citado de
+  otra fuente.

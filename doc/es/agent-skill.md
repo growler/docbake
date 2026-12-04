@@ -19,17 +19,17 @@ Con la skill, el agente realiza estas tareas:
 
 - Añade un archivo nuevo al [bloque de inclusión](document.md#include) correcto,
   con el nivel de encabezado adecuado.
-- Asigna un ID explícito a cada encabezado al que hace referencia otro texto,
-  para que los enlaces sigan siendo válidos después de cambiar un encabezado.
+- Asigna un ID explícito a cada encabezado al que hace referencia otro texto, para
+  que los enlaces sigan siendo válidos después de cambiar un encabezado.
 - Escribe títulos, referencias cruzadas, avisos, tablas, diagramas y bloques
   condicionales con la sintaxis de Docbake.
 - Ejecuta `docbake check` para detectar enlaces rotos y errores en los diagramas,
-  y `docbake
-  fmt` para ajustar los párrafos y alinear las tablas. Consulta el capítulo
-  «[Línea de comandos](builder/cli.md)».
+  y `docbake fmt` para ajustar los párrafos y alinear las tablas. Consulta el
+  capítulo «[Línea de comandos](builder/cli.md)».
 
 La skill utiliza el formato [Agent Skills](https://agentskills.io). La skill se
-encuentra en el directorio `skills/docbake-docs/` del repositorio de código fuente.
+encuentra en el directorio `skills/docbake-docs/` del repositorio de código
+fuente.
 
 ## Instalar la skill {#agent-skill-install}
 
@@ -41,15 +41,16 @@ en Claude Code:
 /plugin install docbake-docs@docbake
 ~~~
 
-Para instalar la skill para otros agentes, como Codex, Cursor u OpenCode, utiliza
-la CLI de [skills](https://github.com/vercel-labs/skills):
+Para instalar la skill para otros agentes, como Codex, Cursor u OpenCode,
+utiliza la CLI de [skills](https://github.com/vercel-labs/skills):
 
 ~~~
 $ npx skills add growler/docbake
 ~~~
 
 Para instalar la skill manualmente, copia el directorio `skills/docbake-docs/`
-en el directorio de skills del agente, por ejemplo `~/.claude/skills/docbake-docs/`.
+en el directorio de skills del agente, por ejemplo
+`~/.claude/skills/docbake-docs/`.
 
 ## Usar la skill {#agent-skill-use}
 

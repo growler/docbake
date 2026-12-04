@@ -4,19 +4,20 @@ source: ../../en/builder/cli.md f5f2d1b85559ce8259cff01d1f1e0207f14e6a79
 ---
 # Línea de comandos {#command-line}
 
-Puedes editar, previsualizar, formatear, validar y generar documentos. Este capítulo
-describe el comando para cada una de estas tareas. Para consultar una opción,
-consulta el capítulo [Referencia de comandos](reference.md).
+Puedes editar, previsualizar, formatear, validar y generar documentos. Este
+capítulo describe el comando para cada una de estas tareas. Para consultar una
+opción, consulta el capítulo [Referencia de comandos](reference.md).
 
-Los ejemplos utilizan el proyecto `handbook` del capítulo [Inicio rápido](../quick-start.md).
-Ejecuta los comandos en el directorio `handbook`. En la salida de los ejemplos,
-`/home/jane/handbook` es la ruta de este directorio.
+Los ejemplos utilizan el proyecto `handbook` del capítulo [Inicio
+rápido](../quick-start.md). Ejecuta los comandos en el directorio `handbook`. En
+la salida de los ejemplos, `/home/jane/handbook` es la ruta de este directorio.
 
 En este capítulo:
 
 - [Forma de los comandos](#cli-command-form): los comandos y las opciones globales
-- [Generar un documento](#build), con la [Seleccionar la ruta de salida](#cli-output-path), el
-  [Establecer el directorio base](#cli-base-dir) y los [Gestionar enlaces rotos](#cli-broken-links)
+- [Generar un documento](#build), con la [Seleccionar la ruta de
+  salida](#cli-output-path), el [Establecer el directorio base](#cli-base-dir) y
+  los [Gestionar enlaces rotos](#cli-broken-links)
 - [Sobrescribir parámetros del documento](#metadata-overrides) para un comando
 - [Previsualizar un documento (`serve`)](#serve)
 - [Volver a generar tras cada cambio (`watch`)](#watch)
@@ -47,42 +48,45 @@ check -> publish
 Los comandos son:
 
 `build`
-:  Escribe el documento en un formato de salida. Consulta la sección [Generar un documento](#build).
+:  Escribe el documento en un formato de salida. Consulta la sección [Generar un
+   documento](#build).
 
 `serve`
 :  Muestra el documento en un navegador y vuelve a cargar la página tras cada
    cambio. Consulta la sección [Previsualizar un documento (`serve`)](#serve).
 
 `watch`
-:  Vuelve a generar el documento tras cada cambio. Consulta la sección [Volver a generar
-   tras cada cambio (`watch`)](#watch).
+:  Vuelve a generar el documento tras cada cambio. Consulta la sección [Volver a
+   generar tras cada cambio (`watch`)](#watch).
 
 `check`
 :  Valida los enlaces y los diagramas. Este comando no escribe archivos. Consulta
    la sección [Validar un documento (`check`)](#check).
 
 `fmt`
-:  Formatea archivos fuente Markdown. Consulta la sección [Formatear los archivos fuente (`fmt`)](#fmt).
+:  Formatea archivos fuente Markdown. Consulta la sección [Formatear los archivos
+   fuente (`fmt`)](#fmt).
 
 `meta`
-:  Imprime un parámetro del documento. Consulta la sección [Leer un parámetro del documento
-   (`meta`)](#meta).
+:  Imprime un parámetro del documento. Consulta la sección [Leer un parámetro del
+   documento (`meta`)](#meta).
 
 `publish`, `auth`
-:  Publican el documento en Confluence o Google Docs y almacenan las
-   credenciales. Consulta el capítulo [Publicación](publish.md).
+:  Publican el documento en Confluence o Google Docs y almacenan las credenciales.
+   Consulta el capítulo [Publicación](publish.md).
 
 `translate`
-:  Traduce el documento a otro idioma y mantiene la traducción sincronizada con
-   el original. Consulta el capítulo [Traducción](translate.md).
+:  Traduce el documento a otro idioma y mantiene la traducción sincronizada con el
+   original. Consulta el capítulo [Traducción](translate.md).
 
 `init-theme`
-:  Copia un tema en un directorio. Consulta la sección [Crear un tema a partir del tema integrado](theme-dev.md#custom-themes-start).
+:  Copia un tema en un directorio. Consulta la sección [Crear un tema a partir del
+   tema integrado](theme-dev.md#custom-themes-start).
 
 `dump`, `parse`
-:  Imprimen cómo lee Docbake el documento. Úsalos cuando un ID de encabezado o
-   un enlace dé un resultado incorrecto. Consulta la sección [Depuración](reference.md#debugging)
-   del capítulo «Referencia de comandos».
+:  Imprimen cómo lee Docbake el documento. Úsalos cuando un ID de encabezado o un
+   enlace dé un resultado incorrecto. Consulta la sección
+   [Depuración](reference.md#debugging) del capítulo «Referencia de comandos».
 
 ### Opciones globales {#cli-global-flags}
 
@@ -90,15 +94,18 @@ Cada comando acepta estas opciones:
 
 `-t <THEME>`, `--theme <THEME>`
 :  Selecciona el tema por nombre o por directorio. El valor predeterminado es el
-   tema integrado. Consulta la sección [Seleccionar un tema](themes.md#themes-select).
+   tema integrado. Consulta la sección [Seleccionar un
+   tema](themes.md#themes-select).
 
 `--theme-set <KEY=VALUE>`
 :  Establece un parámetro del tema. Puedes indicar esta opción más de una vez.
-   Consulta la sección [Establecer los parámetros del tema](themes.md#theme-parameters). Docbake 0.3.0 y las versiones
-   posteriores disponen de esta opción.
+   Consulta la sección [Establecer los parámetros del
+   tema](themes.md#theme-parameters). Docbake 0.3.0 y las versiones posteriores
+   disponen de esta opción.
 
 `--cache <CACHE>`
-:  Establece el directorio de la caché de artefactos. Consulta la sección [Caché de artefactos](#cache).
+:  Establece el directorio de la caché de artefactos. Consulta la sección [Caché de
+   artefactos](#cache).
 
 `--no-cache`
 :  Desactiva la caché de artefactos.
@@ -132,8 +139,8 @@ docbake 0.3.1
 ## Generar un documento {#build}
 
 El comando `build` lee el archivo raíz y escribe el documento en un formato de
-salida. El comando necesita tres opciones: `-f` (el formato de salida), `-i`
-(el archivo raíz) y `-o` (el archivo o directorio de salida).
+salida. El comando necesita tres opciones: `-f` (el formato de salida), `-i` (el
+archivo raíz) y `-o` (el archivo o directorio de salida).
 
 ~~~
 $ docbake build -f page -i index.md -o out/handbook.html
@@ -144,23 +151,25 @@ $ docbake build -f markdown -i index.md -o out/handbook.md
 $ docbake build -f typst -i index.md -o out/typst
 ~~~
 
-Consulta el capítulo [Formatos de salida](formats.md) para conocer el resultado de cada
-formato de salida. El formato de salida `pdf` necesita [Typst](../install.md#install-typst).
+Consulta el capítulo [Formatos de salida](formats.md) para conocer el resultado
+de cada formato de salida. El formato de salida `pdf` necesita
+[Typst](../install.md#install-typst).
 
 Para los formatos de salida `page` y `site`, la opción `-i` acepta más de un
-archivo raíz, uno por cada idioma. Consulta la sección [Conjunto de idiomas](formats.md#formats-language-set)
-del capítulo «Formatos de salida».
+archivo raíz, uno por cada idioma. Consulta la sección [Conjunto de
+idiomas](formats.md#formats-language-set) del capítulo «Formatos de salida».
 
-Cuando la generación se realiza correctamente, `build` no imprime ningún
-mensaje y termina con el código de salida 0. Para el formato de salida `pdf`,
-Typst puede imprimir sus propias advertencias.
+Cuando la generación se realiza correctamente, `build` no imprime ningún mensaje
+y termina con el código de salida 0. Para el formato de salida `pdf`, Typst
+puede imprimir sus propias advertencias.
 
 :::warning
 Cuando una herramienta de diagramas falla o no está instalada, `build` imprime
 en `stderr` una línea que comienza por `warning:` para cada diagrama que haya
 fallado. El comando escribe la salida con un texto en el lugar del diagrama.
 Después imprime `Error: N diagrams failed to render` y el código de salida es 1.
-Para encontrar estos errores antes de generar el documento, ejecuta [`check`](#check).
+Para encontrar estos errores antes de generar el documento, ejecuta
+[`check`](#check).
 :::
 
 La salida muestra un diagrama que ha fallado de las siguientes formas:
@@ -169,16 +178,16 @@ HTML
 :  La página muestra el mensaje de error de la herramienta de diagramas.
 
 PDF
-:  La página muestra el código fuente del diagrama como un bloque de código.
-   Para un diagrama de Draw.io, muestra la ruta del archivo.
+:  La página muestra el código fuente del diagrama como un bloque de código. Para
+   un diagrama de Draw.io, muestra la ruta del archivo.
 
 DOCX
-:  El documento muestra el texto `[Diagram rendering error: ...]` con el mensaje
-   de error.
+:  El documento muestra el texto `[Diagram rendering error: ...]` con el mensaje de
+   error.
 
 El comando `publish gdoc` imprime las advertencias y publica el documento con
-los textos de error. Su código de salida sigue siendo 0. El comando
-`publish confluence` se detiene cuando falla una herramienta de diagramas.
+los textos de error. Su código de salida sigue siendo 0. El comando `publish
+confluence` se detiene cuando falla una herramienta de diagramas.
 
 ## Seleccionar la ruta de salida {#cli-output-path}
 
@@ -201,31 +210,31 @@ Table: Resultado de la opción `-o` para el archivo raíz `index.md` {#cli-outpu
 | `docx`            | `out/handbook.docx`     | `out/index.docx` |
 | `markdown`        | `out/handbook.md`       | `out/index.md`   |
 
-Para `site`, el valor siempre es el directorio de salida.
-`-f site -o out/site` escribe `out/site/index.html` y un archivo HTML por cada
-archivo incluido. Consulta la sección [Sitio](formats.md#formats-site) del capítulo
-«Formatos de salida».
+Para `site`, el valor siempre es el directorio de salida. `-f site -o out/site`
+escribe `out/site/index.html` y un archivo HTML por cada archivo incluido.
+Consulta la sección [Sitio](formats.md#formats-site) del capítulo «Formatos de
+salida».
 
 Si hay más de un archivo raíz, el valor siempre es el directorio de salida. Cada
-idioma se coloca en un subdirectorio cuyo nombre es su código de idioma. Consulta
-la sección [Conjunto de idiomas](formats.md#formats-language-set) del capítulo
-«Formatos de salida».
+idioma se coloca en un subdirectorio cuyo nombre es su código de idioma.
+Consulta la sección [Conjunto de idiomas](formats.md#formats-language-set) del
+capítulo «Formatos de salida».
 
 Para `typst`:
 
-- Si el valor termina en `.typ`, es el nombre del archivo de salida.
-  `-f typst -o out/handbook.typ` escribe `out/handbook.typ`.
-- Si no, el valor es el directorio de salida.
-  `-f typst -o out/typst` escribe `out/typst/index.typ`.
+- Si el valor termina en `.typ`, es el nombre del archivo de salida. `-f typst -o
+  out/handbook.typ` escribe `out/handbook.typ`.
+- Si no, el valor es el directorio de salida. `-f typst -o out/typst` escribe
+  `out/typst/index.typ`.
 
 Docbake crea los directorios de la ruta de salida que no existan. Los formatos
 de salida `page`, `site` y `typst` también copian las imágenes en el directorio
-de salida. Consulta la sección [Archivos del documento y archivos del tema](formats.md#formats-html-files)
-del capítulo «Formatos de salida».
+de salida. Consulta la sección [Archivos del documento y archivos del
+tema](formats.md#formats-html-files) del capítulo «Formatos de salida».
 
 :::note
-La extensión de `-o` debe coincidir con el formato de salida. Por ejemplo,
-`-f page -o out/handbook.pdf` se detiene con un error que indica la extensión
+La extensión de `-o` debe coincidir con el formato de salida. Por ejemplo, `-f
+page -o out/handbook.pdf` se detiene con un error que indica la extensión
 `.html`.
 :::
 
@@ -239,15 +248,15 @@ directorio del archivo raíz. El código fuente de esta guía necesita la opció
 $ docbake build -f page -i doc/en/index.md -o out.html -b doc
 ~~~
 
-Consulta la sección [Directorio base](../document.md#base-dir) del capítulo «Estructura
-del documento».
+Consulta la sección [Directorio base](../document.md#base-dir) del capítulo
+«Estructura del documento».
 
 ## Gestionar enlaces rotos {#cli-broken-links}
 
 Docbake valida cada enlace y cada ruta de imagen al cargar el documento. Para
-conocer las reglas, consulta la sección [Enlaces rotos](../markdown/links.md#links-broken)
-del capítulo «Enlaces y notas al pie». Esta sección describe los mensajes y la
-opción `--broken-links`.
+conocer las reglas, consulta la sección [Enlaces
+rotos](../markdown/links.md#links-broken) del capítulo «Enlaces y notas al pie».
+Esta sección describe los mensajes y la opción `--broken-links`.
 
 En este ejemplo, `first-day.md` tiene el enlace `[Git](index.md#git)` e
 `index.md` no tiene ningún elemento con el ID `git`:
@@ -263,13 +272,13 @@ Una línea `broken link` comienza con la ruta del archivo en el directorio base 
 el número de línea. Después indica el enlace y la causa. Todos los mensajes se
 escriben en `stderr`.
 
-La opción `--broken-links` establece qué hace Docbake después de imprimir
-estas líneas:
+La opción `--broken-links` establece qué hace Docbake después de imprimir estas
+líneas:
 
 `error`
-:  Docbake se detiene y no escribe ningún archivo de salida. Crea el directorio
-   de salida si no existe. El código de salida es 1. Este valor es el
-   predeterminado para `build`, `publish confluence` y `publish gdoc`.
+:  Docbake se detiene y no escribe ningún archivo de salida. Crea el directorio de
+   salida si no existe. El código de salida es 1. Este valor es el predeterminado
+   para `build`, `publish confluence` y `publish gdoc`.
 
 `warn`
 :  Docbake continúa y escribe la salida. Este valor es el predeterminado para
@@ -279,8 +288,8 @@ El comando `check` no tiene la opción `--broken-links`. Siempre se detiene ante
 un enlace roto.
 
 Usa `warn` cuando generes un solo capítulo. Cualquier archivo Markdown puede ser
-un archivo raíz, pero sus enlaces a archivos que no estén en esta generación
-son enlaces rotos:
+un archivo raíz, pero sus enlaces a archivos que no estén en esta generación son
+enlaces rotos:
 
 ~~~
 $ docbake build -f page -i first-day.md -o out/first-day.html \
@@ -292,9 +301,9 @@ condicional oculto imprime su línea `broken link` y el comando continúa.
 
 :::warning
 Un enlace a un ID que no existe en el mismo archivo, por ejemplo
-`[text](#no-such-id)`, no detiene un comando. Docbake imprime la línea
-`broken link` y continúa, y `check` pasa la comprobación. Busca líneas
-`broken link` en la salida de `check`.
+`[text](#no-such-id)`, no detiene un comando. Docbake imprime la línea `broken
+link` y continúa, y `check` pasa la comprobación. Busca líneas `broken link` en
+la salida de `check`.
 :::
 
 ## Sobrescribir parámetros del documento {#metadata-overrides}
@@ -312,9 +321,10 @@ fuente no cambia.
 :  Combina las claves de un archivo YAML con los metadatos iniciales. Solo puedes
    indicar esta opción una vez.
 
-Los comandos `build`, `serve`, `watch`, `check`, `publish confluence` y
-`publish gdoc` aceptan estas opciones. Para conocer los parámetros del
-documento, consulta la sección [Parámetros del documento](../document.md#document-parameters).
+Los comandos `build`, `serve`, `watch`, `check`, `publish confluence` y `publish
+gdoc` aceptan estas opciones. Para conocer los parámetros del documento,
+consulta la sección [Parámetros del
+documento](../document.md#document-parameters).
 
 ### Establecer un valor {#cli-meta-set}
 
@@ -327,8 +337,8 @@ Un punto en la clave selecciona una clave en un mapa anidado, por ejemplo
 `confluence.space`. Si el mapa anidado no existe, Docbake lo crea.
 
 El valor siempre es una cadena. Sustituye al valor anterior de la clave, y el
-tipo del valor anterior no tiene efecto. Si indicas la misma clave dos veces,
-se aplica el último valor.
+tipo del valor anterior no tiene efecto. Si indicas la misma clave dos veces, se
+aplica el último valor.
 
 Si una parte de la clave es un valor que no es un mapa, el comando se detiene:
 
@@ -339,9 +349,9 @@ Error: --meta: 'title' is not an object when setting 'title.short'
 
 ### Seleccionar variantes {#cli-meta-variants}
 
-El parámetro del documento `variants` es una lista. Cada opción
-`--meta variants <NAME>` añade un nombre a esta lista. Los nombres de los
-metadatos iniciales permanecen en la lista.
+El parámetro del documento `variants` es una lista. Cada opción `--meta variants
+<NAME>` añade un nombre a esta lista. Los nombres de los metadatos iniciales
+permanecen en la lista.
 
 ~~~
 $ docbake build -f page -i index.md -o out/handbook.html \
@@ -356,7 +366,8 @@ $ docbake build -f page -i index.md -o out/handbook.html \
 ~~~
 
 El atributo `if-variant` de un [div delimitado](../markdown.md#fenced-divs) usa
-esta lista. Consulta la sección [Bloques para determinadas variantes](../markdown/conditional.md#if-variant).
+esta lista. Consulta la sección [Bloques para determinadas
+variantes](../markdown/conditional.md#if-variant).
 
 ### Eliminar una clave {#cli-meta-drop}
 
@@ -365,14 +376,15 @@ la notación con puntos. Una clave que no existe no provoca ningún error.
 
 Usa esta opción para eliminar una lista o un mapa, porque `--meta` solo puede
 establecer cadenas. Para ver un ejemplo con la lista `confluence.path`, consulta
-la sección [Publicar el documento](publish.md#publishing-confluence-run) del capítulo
-«Publicación».
+la sección [Publicar el documento](publish.md#publishing-confluence-run) del
+capítulo «Publicación».
 
 ### Combinar un archivo {#cli-meta-file}
 
 La opción `--meta-file` lee un archivo YAML que contiene un mapa. Cada clave de
-nivel superior del archivo sustituye a la clave del mismo nombre en los metadatos
-iniciales. Por ejemplo, el archivo `enterprise.yml` contiene estas líneas:
+nivel superior del archivo sustituye a la clave del mismo nombre en los
+metadatos iniciales. Por ejemplo, el archivo `enterprise.yml` contiene estas
+líneas:
 
 ~~~yaml
 title: Enterprise Handbook
@@ -418,30 +430,30 @@ Para detener el servidor, pulsa `Ctrl+C`.
 El comando tiene estas características:
 
 - Solo acepta los formatos de salida `page` y `site`.
-- El servidor escucha en `127.0.0.1`, por lo que solo tu equipo puede conectarse
-  a él.
-- El servidor selecciona un puerto libre. Para establecer el puerto, usa la
-  opción `-p` (`--port`), por ejemplo `-p 8080`.
-- Docbake vigila todos los archivos del directorio base. Si `-t` es un
-  directorio de tema, Docbake también vigila este directorio.
-- El comando escribe sus archivos en un directorio temporal. No escribe
-  archivos en el proyecto.
-- El valor predeterminado de `--broken-links` es `warn`, por lo que un enlace
-  roto no detiene la previsualización.
-- Si una generación falla mientras el servidor está en ejecución, Docbake
-  imprime una línea que comienza por `Rebuild failed:` y continúa. El navegador
-  muestra la última generación correcta.
+- El servidor escucha en `127.0.0.1`, por lo que solo tu equipo puede conectarse a
+  él.
+- El servidor selecciona un puerto libre. Para establecer el puerto, usa la opción
+  `-p` (`--port`), por ejemplo `-p 8080`.
+- Docbake vigila todos los archivos del directorio base. Si `-t` es un directorio
+  de tema, Docbake también vigila este directorio.
+- El comando escribe sus archivos en un directorio temporal. No escribe archivos
+  en el proyecto.
+- El valor predeterminado de `--broken-links` es `warn`, por lo que un enlace roto
+  no detiene la previsualización.
+- Si una generación falla mientras el servidor está en ejecución, Docbake imprime
+  una línea que comienza por `Rebuild failed:` y continúa. El navegador muestra la
+  última generación correcta.
 
 Para el formato de salida `site`, el navegador abre la dirección `/`, que es la
-página `index.html`. Esta página corresponde al archivo raíz. Consulta la sección
-[Sitio](formats.md#formats-site) del capítulo «Formatos de salida».
+página `index.html`. Esta página corresponde al archivo raíz. Consulta la
+sección [Sitio](formats.md#formats-site) del capítulo «Formatos de salida».
 
 ## Volver a generar tras cada cambio (`watch`) {#watch}
 
 El comando `watch` genera el documento y después vigila los archivos fuente.
-Después de cada cambio en un archivo, Docbake vuelve a generar el documento.
-El comando no inicia ningún servidor web. Acepta las mismas opciones y los
-mismos formatos de salida que `build`.
+Después de cada cambio en un archivo, Docbake vuelve a generar el documento. El
+comando no inicia ningún servidor web. Acepta las mismas opciones y los mismos
+formatos de salida que `build`.
 
 ~~~
 $ docbake watch -f pdf -i index.md -o ../out/handbook.pdf
@@ -479,10 +491,10 @@ check passed: 3 anchors, 3 links, 0 diagrams
 ~~~
 
 La opción `-f` de `check` acepta un perfil: uno de `html`, `pdf`, `docx`,
-`confluence`, `markdown`. `html` es el perfil de los formatos de salida `page`
-y `site`. El perfil selecciona los bloques condicionales que son visibles.
-Consulta la sección [Perfiles](../markdown/conditional.md#format-profiles) del capítulo
-«Contenido condicional».
+`confluence`, `markdown`. `html` es el perfil de los formatos de salida `page` y
+`site`. El perfil selecciona los bloques condicionales que son visibles.
+Consulta la sección [Perfiles](../markdown/conditional.md#format-profiles) del
+capítulo «Contenido condicional».
 
 Si el documento es correcto, el comando imprime una línea en `stderr` y el
 código de salida es 0. La línea indica el número de elementos con un ID
@@ -490,9 +502,9 @@ código de salida es 0. La línea indica el número de elementos con un ID
 
 Si el contenido visible tiene un error, el código de salida es 1. El comando
 primero valida los enlaces y se detiene ante un enlace roto. Consulta la sección
-[Gestionar enlaces rotos](#cli-broken-links). Después renderiza los diagramas e imprime el
-mensaje de error de cada diagrama que haya fallado. El mensaje comienza con la
-ruta del archivo que contiene el diagrama:
+[Gestionar enlaces rotos](#cli-broken-links). Después renderiza los diagramas e
+imprime el mensaje de error de cada diagrama que haya fallado. El mensaje
+comienza con la ruta del archivo que contiene el diagrama:
 
 ~~~
 $ docbake check -f html -i index.md
@@ -505,12 +517,14 @@ Error: aborting due to 1 diagram error
 El comando renderiza los diagramas de la siguiente manera:
 
 - Ejecuta PlantUML, D2, Typst y Draw.io para los diagramas de estos tipos. Si
-  alguna de estas herramientas no está instalada, el mensaje es `cannot find binary path`.
+  alguna de estas herramientas no está instalada, el mensaje es `cannot find
+  binary path`.
 - Para el perfil `docx`, renderiza un diagrama Mermaid a PNG con Mermaid CLI
   (`mmdc`), como hacen la salida DOCX y `publish gdoc`. Si `mmdc` no está
-  instalado, el mensaje es `DOCX renders Mermaid only with mmdc: cannot find binary path`.
-- Para los demás perfiles, renderiza un diagrama Mermaid con `mmdc`. Si `mmdc`
-  no está instalado, usa el renderizador integrado de Docbake.
+  instalado, el mensaje es `DOCX renders Mermaid only with mmdc: cannot find
+  binary path`.
+- Para los demás perfiles, renderiza un diagrama Mermaid con `mmdc`. Si `mmdc` no
+  está instalado, usa el renderizador integrado de Docbake.
 - No renderiza un diagrama que esté en la caché de artefactos. Para volver a
   renderizar todos los diagramas, añade `--no-cache`.
 
@@ -533,8 +547,8 @@ $ docbake fmt .
 
 El comando realiza estos cambios:
 
-- Ajusta los párrafos a 80 columnas. En un elemento de lista o una definición,
-  la sangría no forma parte de las 80 columnas.
+- Ajusta los párrafos a 80 columnas. En un elemento de lista o una definición, la
+  sangría no forma parte de las 80 columnas.
 - No ajusta un párrafo que contiene un salto de línea forzado.
 - Alinea las columnas de las tablas con barras verticales.
 - Escribe cada encabezado en la forma con caracteres `#`.
@@ -548,9 +562,9 @@ El comando realiza estos cambios:
 El comando no cambia el contenido de los bloques de código delimitados.
 
 Con la opción `--check`, el comando no escribe archivos. Imprime un diff en
-`stdout` por cada archivo que necesita un cambio y, a continuación, el código
-de salida es 1. Usa este modo en CI y en los hooks de pre-commit. En este
-ejemplo, el archivo `draft.md` no está formateado:
+`stdout` por cada archivo que necesita un cambio y, a continuación, el código de
+salida es 1. Usa este modo en CI y en los hooks de pre-commit. En este ejemplo,
+el archivo `draft.md` no está formateado:
 
 ~~~
 $ docbake fmt --check draft.md
@@ -593,35 +607,39 @@ fmt --check: all files are properly formatted
 ### Construcciones que `fmt` daña {#cli-fmt-hazards}
 
 El comando `fmt` cambia el significado de las construcciones de esta lista.
-Antes de formatear un archivo que tenga alguna de ellas, revisa el diff de
-`fmt --check`.
+Antes de formatear un archivo que tenga alguna de ellas, revisa el diff de `fmt
+--check`.
 
-- Dos o más términos para una definición. `fmt` coloca una línea vacía entre
-  los términos y el primer término se convierte en un párrafo. Consulta la sección
+- Dos o más términos para una definición. `fmt` coloca una línea vacía entre los
+  términos y el primer término se convierte en un párrafo. Consulta la sección
   [Listas de definición](../markdown/lists.md#definition-lists).
 - Un elemento de tarea en una lista ordenada. `fmt` elimina la casilla de
-  verificación. Consulta la sección [Listas de tareas](../markdown/lists.md#task-lists).
-- Una lista anidada o un segundo párrafo en un elemento de tarea. `fmt` cambia
-  la sangría y el bloque deja de formar parte del elemento.
-- Un aviso en un elemento de lista o en una cita de bloque. `fmt` cambia
-  la sangría de las líneas `:::` y añade una línea con el texto
-  `@@FMT_PRESERVE_BLANK_RUN@@`. Consulta la sección [Bloques en un elemento de lista](../markdown/lists.md#lists-blocks).
+  verificación. Consulta la sección [Listas de
+  tareas](../markdown/lists.md#task-lists).
+- Una lista anidada o un segundo párrafo en un elemento de tarea. `fmt` cambia la
+  sangría y el bloque deja de formar parte del elemento.
+- Un aviso en un elemento de lista o en una cita de bloque. `fmt` cambia la
+  sangría de las líneas `:::` y añade una línea con el texto
+  `@@FMT_PRESERVE_BLANK_RUN@@`. Consulta la sección [Bloques en un elemento de
+  lista](../markdown/lists.md#lists-blocks).
 - Una lista ordenada que comienza en `0.`. `fmt` cambia el primer número a `1.`.
 - Los caracteres `\|` en un fragmento de código de una tabla con barras
-  verticales. `fmt` elimina la barra inversa y el carácter `|` divide entonces
-  la celda. Consulta la sección [Tablas de barras](../markdown/tables.md#pipe-tables).
+  verticales. `fmt` elimina la barra inversa y el carácter `|` divide entonces la
+  celda. Consulta la sección [Tablas de
+  barras](../markdown/tables.md#pipe-tables).
 - Una etiqueta `<br>` en una tabla multilínea o una tabla de cuadrícula. `fmt`
-  sustituye la etiqueta por una barra inversa y un salto de línea. Después de
-  una etiqueta al final de una línea de celda de una tabla multilínea, `fmt`
-  añade una línea vacía y la fila se convierte en dos filas. Consulta la sección
-  [Saltos de línea forzados en celdas](../markdown/tables.md#tables-line-breaks).
-- Una tabla de cuadrícula con un error de sintaxis. Docbake la lee como un
-  párrafo y `fmt` une sus líneas. Consulta la sección [Reglas para las tablas de cuadrícula](../markdown/tables.md#tables-grid-rules).
+  sustituye la etiqueta por una barra inversa y un salto de línea. Después de una
+  etiqueta al final de una línea de celda de una tabla multilínea, `fmt` añade una
+  línea vacía y la fila se convierte en dos filas. Consulta la sección [Saltos de
+  línea forzados en celdas](../markdown/tables.md#tables-line-breaks).
+- Una tabla de cuadrícula con un error de sintaxis. Docbake la lee como un párrafo
+  y `fmt` une sus líneas. Consulta la sección [Reglas para las tablas de
+  cuadrícula](../markdown/tables.md#tables-grid-rules).
 
 Otra construcción hace que `fmt --check` falle después de `fmt`: un enlace de
 referencia completo (`[text][label]`) con un salto de línea en su texto. Una
-segunda ejecución de `fmt` deja entonces una línea de más de 80 columnas.
-Mantén el texto de un enlace de este tipo en una sola línea.
+segunda ejecución de `fmt` deja entonces una línea de más de 80 columnas. Mantén
+el texto de un enlace de este tipo en una sola línea.
 
 ## Leer un parámetro del documento (`meta`) {#meta}
 
@@ -644,9 +662,8 @@ El código de salida muestra si el archivo tiene metadatos iniciales:
 
 - 0: el archivo tiene metadatos iniciales. Si la clave existe y su valor no es
   nulo, el comando imprime el valor. Si no, el comando no imprime nada.
-- 1: el archivo no tiene metadatos iniciales, estos están vacíos o
-  no son un mapa, o Docbake no puede leer el archivo. El mensaje se escribe en
-  `stderr`.
+- 1: el archivo no tiene metadatos iniciales, estos están vacíos o no son un mapa,
+  o Docbake no puede leer el archivo. El mensaje se escribe en `stderr`.
 
 Este ejemplo coloca la versión del documento en el nombre del archivo PDF:
 
@@ -680,19 +697,19 @@ Dos opciones globales controlan la caché:
    diagrama.
 
 `--no-cache`
-:  Desactiva la caché. Docbake vuelve a renderizar cada diagrama. Si indicas
-   las dos opciones juntas, se aplica `--no-cache`.
+:  Desactiva la caché. Docbake vuelve a renderizar cada diagrama. Si indicas las
+   dos opciones juntas, se aplica `--no-cache`.
 
 ~~~
 $ docbake --cache .cache/docbake build -f page -i index.md -o out/handbook.html
 $ docbake --no-cache check -f html -i index.md
 ~~~
 
-La clave de una entrada de la caché es el código fuente del diagrama con el
-tema de diagramas aplicado. Por tanto, un cambio en el código fuente del
-diagrama genera una nueva entrada. Un cambio en un parámetro del tema genera
-una nueva entrada solo para los tipos de diagramas cuyo archivo de tema usa
-este parámetro. En el tema integrado, estos son PlantUML y Mermaid.
+La clave de una entrada de la caché es el código fuente del diagrama con el tema
+de diagramas aplicado. Por tanto, un cambio en el código fuente del diagrama
+genera una nueva entrada. Un cambio en un parámetro del tema genera una nueva
+entrada solo para los tipos de diagramas cuyo archivo de tema usa este
+parámetro. En el tema integrado, estos son PlantUML y Mermaid.
 
 La clave no incluye la versión de la herramienta de diagramas y Docbake no
 elimina entradas de la caché. Para vaciar la caché, elimina el directorio. Vacía
@@ -701,8 +718,8 @@ de diagramas.
 
 ## Temas relacionados {#command-line-related}
 
-- [Referencia de comandos](reference.md): todas las opciones, el código de
-  salida, los flujos de salida y las variables de entorno.
+- [Referencia de comandos](reference.md): todas las opciones, el código de salida,
+  los flujos de salida y las variables de entorno.
 - [Formatos de salida](formats.md): el contenido de la salida para cada formato.
 - [Publicación](publish.md): los comandos `publish` y `auth`.
 - [GitHub Action](github-action.md): `check` y `build` en un flujo de trabajo.

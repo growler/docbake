@@ -4,16 +4,17 @@ source: ../../en/builder/reference.md 085e9ce589c384c8d8f1f48cd37a436efdb8b058
 ---
 # Referencia de comandos {#command-reference}
 
-Este capítulo es de consulta. Para cada comando de `docbake`, proporciona la línea
-de uso, los argumentos y las opciones. También describe los comandos de depuración,
-el código de salida, los flujos de salida y las variables de entorno.
+Este capítulo es de consulta. Para cada comando de `docbake`, proporciona la
+línea de uso, los argumentos y las opciones. También describe los comandos de
+depuración, el código de salida, los flujos de salida y las variables de
+entorno.
 
 Para las tareas, consulta el capítulo [Línea de comandos](cli.md).
 
 Cada línea de uso de este capítulo es la que imprime la opción `-h` del comando.
 La opción `-h` imprime un texto de ayuda breve y la opción `--help` imprime un
-texto más extenso. Docbake ajusta el texto de ayuda al ancho de la terminal, hasta
-un máximo de 100 columnas. Docbake no ajusta las líneas de uso.
+texto más extenso. Docbake ajusta el texto de ayuda al ancho de la terminal,
+hasta un máximo de 100 columnas. Docbake no ajusta las líneas de uso.
 
 ## docbake {#ref-docbake}
 
@@ -41,26 +42,28 @@ Commands:
   help        Print this message or the help of the given subcommand(s)
 ~~~
 
-El comando `help` imprime la ayuda completa de un comando: `docbake help build` y
-`docbake build --help` imprimen el mismo texto.
+El comando `help` imprime la ayuda completa de un comando: `docbake help build`
+y `docbake build --help` imprimen el mismo texto.
 
-Cada comando acepta las opciones globales, antes o después del nombre del comando:
+Cada comando acepta las opciones globales, antes o después del nombre del
+comando:
 
 `-t <THEME>`, `--theme <THEME>`
 :  El nombre de un tema integrado o la ruta de un directorio de tema. Docbake busca
-   primero un tema integrado con este nombre. Un valor con `./` o con una `/`
-   final es siempre una ruta. Por defecto se usa el tema integrado, que se llama
+   primero un tema integrado con este nombre. Un valor con `./` o con una `/` final
+   es siempre una ruta. Por defecto se usa el tema integrado, que se llama
    `default` en Docbake 0.3.0 y versiones posteriores. Consulta la sección
    [Seleccionar un tema](themes.md#themes-select).
 
 `--theme-set <KEY=VALUE>`
 :  Establece un parámetro del tema. Puedes indicar esta opción más de una vez.
-   Consulta la sección [Establecer los parámetros del tema](themes.md#theme-parameters).
-   Docbake 0.3.0 y las versiones posteriores disponen de esta opción.
+   Consulta la sección [Establecer los parámetros del
+   tema](themes.md#theme-parameters). Docbake 0.3.0 y las versiones posteriores
+   disponen de esta opción.
 
 `--cache <CACHE>`
-:  El directorio de la caché de artefactos. Consulta la sección
-   [Caché de artefactos](cli.md#cache) del capítulo «Línea de comandos».
+:  El directorio de la caché de artefactos. Consulta la sección [Caché de
+   artefactos](cli.md#cache) del capítulo «Línea de comandos».
 
 `--no-cache`
 :  Desactiva la caché de artefactos.
@@ -95,16 +98,17 @@ Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT>... --output <OU
 
 `-i <INPUT>...`, `--input <INPUT>...`
 :  Obligatoria. El archivo raíz. Para `page` y `site`, puedes indicar más de un
-   archivo raíz, uno por cada idioma. Consulta la sección [Conjunto de idiomas](formats.md#formats-language-set)
-   del capítulo «Formatos de salida».
+   archivo raíz, uno por cada idioma. Consulta la sección [Conjunto de
+   idiomas](formats.md#formats-language-set) del capítulo «Formatos de salida».
 
 `-o <OUTPUT>`, `--output <OUTPUT>`
-:  Obligatoria. El archivo o directorio de salida. Consulta la sección [Seleccionar la ruta de
-   salida](cli.md#cli-output-path) del capítulo «Línea de comandos».
+:  Obligatoria. El archivo o directorio de salida. Consulta la sección [Seleccionar
+   la ruta de salida](cli.md#cli-output-path) del capítulo «Línea de comandos».
 
 `-b <BASE>`, `--base <BASE>`
-:  El directorio base. Por defecto es el directorio del archivo raíz. Consulta
-   la sección [Directorio base](../document.md#base-dir) del capítulo «Estructura del documento».
+:  El directorio base. Por defecto es el directorio del archivo raíz. Consulta la
+   sección [Directorio base](../document.md#base-dir) del capítulo «Estructura del
+   documento».
 
 `--broken-links <BROKEN_LINKS>`
 :  La acción para un enlace roto: `warn` o `error`. El valor predeterminado es
@@ -123,15 +127,15 @@ Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT>... --output <OU
 :  Combina las claves de nivel superior de un archivo YAML con los metadatos
    iniciales. Solo puedes indicar esta opción una vez.
 
-Para las tres opciones `--meta`, consulta la sección [Sobrescribir parámetros del
- documento](cli.md#metadata-overrides) del capítulo «Línea de comandos». Si hay más
-de un archivo raíz, las tres opciones se aplican a cada archivo raíz.
+Para las tres opciones `--meta`, consulta la sección [Sobrescribir parámetros
+del documento](cli.md#metadata-overrides) del capítulo «Línea de comandos». Si
+hay más de un archivo raíz, las tres opciones se aplican a cada archivo raíz.
 
 ## docbake serve {#ref-serve}
 
-Muestra el documento en un navegador y lo genera de nuevo después de cada cambio.
-Consulta la sección [Previsualizar un documento (`serve`)](cli.md#serve) del
-capítulo «Línea de comandos».
+Muestra el documento en un navegador y lo genera de nuevo después de cada
+cambio. Consulta la sección [Previsualizar un documento (`serve`)](cli.md#serve)
+del capítulo «Línea de comandos».
 
 ~~~text
 Usage: docbake serve [OPTIONS] --format <FORMAT> --input <INPUT>
@@ -150,9 +154,9 @@ El comando acepta las opciones de `build` salvo `-o`, con estas diferencias:
 
 ## docbake watch {#ref-watch}
 
-Vuelve a generar el documento después de cada cambio en un archivo fuente. Consulta
-la sección [Volver a generar tras cada cambio (`watch`)](cli.md#watch) del capítulo
-«Línea de comandos».
+Vuelve a generar el documento después de cada cambio en un archivo fuente.
+Consulta la sección [Volver a generar tras cada cambio (`watch`)](cli.md#watch)
+del capítulo «Línea de comandos».
 
 ~~~text
 Usage: docbake watch [OPTIONS] --format <FORMAT> --input <INPUT> --output <OUTPUT>
@@ -163,8 +167,9 @@ El comando acepta las opciones de `build`. El valor predeterminado de
 
 ## docbake check {#ref-check}
 
-Valida los enlaces y los diagramas del documento para un perfil. Consulta
-la sección [Validar un documento (`check`)](cli.md#check) del capítulo «Línea de comandos».
+Valida los enlaces y los diagramas del documento para un perfil. Consulta la
+sección [Validar un documento (`check`)](cli.md#check) del capítulo «Línea de
+comandos».
 
 ~~~text
 Usage: docbake check [OPTIONS] --format <FORMAT> --input <INPUT>
@@ -178,8 +183,8 @@ El comando también acepta `-i` (obligatoria), `-b`, `--meta`, `--meta-drop` y
 
 ## docbake fmt {#ref-fmt}
 
-Formatea los archivos Markdown. Consulta la sección [Formatear los archivos fuente (`fmt`)](cli.md#fmt)
-del capítulo «Línea de comandos».
+Formatea los archivos Markdown. Consulta la sección [Formatear los archivos
+fuente (`fmt`)](cli.md#fmt) del capítulo «Línea de comandos».
 
 ~~~text
 Usage: docbake fmt [OPTIONS] <PATH>
@@ -193,7 +198,8 @@ Usage: docbake fmt [OPTIONS] <PATH>
 
 ## docbake translate {#ref-translate}
 
-Traduce el documento a otro idioma. Consulta el capítulo [Traducción](translate.md).
+Traduce el documento a otro idioma. Consulta el capítulo
+[Traducción](translate.md).
 
 ~~~text
 Usage: docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
@@ -212,12 +218,12 @@ Usage: docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
 :  El directorio base. Por defecto es el directorio de `<SOURCE-INDEX>`.
 
 `--translator <NAME>`
-:  El traductor del archivo de configuración. Por defecto es el valor de la
-   clave `default`.
+:  El traductor del archivo de configuración. Por defecto es el valor de la clave
+   `default`.
 
 `--translator-config <FILE>`
-:  El archivo de configuración del traductor. Consulta la sección [Configuración del
-   traductor](translate.md#translate-config) del capítulo «Traducción».
+:  El archivo de configuración del traductor. Consulta la sección [Configuración
+   del traductor](translate.md#translate-config) del capítulo «Traducción».
 
 `--file <PATH>`
 :  Procesa solo este archivo de origen. Puedes indicar esta opción más de una vez.
@@ -230,13 +236,14 @@ Usage: docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
 :  Traduce el texto fuente completo sin calcular diferencias.
 
 `--check`
-:  Enumera el estado de cada archivo y no traduce nada. Consulta la sección [Modo de
-   comprobación](translate.md#translate-check-mode) del capítulo «Traducción».
+:  Enumera el estado de cada archivo y no traduce nada. Consulta la sección [Modo
+   de comprobación](translate.md#translate-check-mode) del capítulo «Traducción».
 
 ## docbake meta {#ref-meta}
 
-Imprime un valor de los metadatos iniciales del archivo raíz. Consulta la sección
-[Leer un parámetro del documento (`meta`)](cli.md#meta) del capítulo «Línea de comandos».
+Imprime un valor de los metadatos iniciales del archivo raíz. Consulta la
+sección [Leer un parámetro del documento (`meta`)](cli.md#meta) del capítulo
+«Línea de comandos».
 
 ~~~text
 Usage: docbake meta [OPTIONS] --input <INPUT> <KEY>
@@ -246,13 +253,14 @@ Usage: docbake meta [OPTIONS] --input <INPUT> <KEY>
 :  Obligatoria. El archivo raíz.
 
 `<KEY>`
-:  La clave del parámetro del documento. Un punto selecciona una clave en un
-   mapa anidado, por ejemplo `confluence.server`.
+:  La clave del parámetro del documento. Un punto selecciona una clave en un mapa
+   anidado, por ejemplo `confluence.server`.
 
 ## docbake init-theme {#ref-init-theme}
 
 Copia el tema seleccionado a un directorio nuevo, donde puedes modificarlo.
-Consulta la sección [Crear un tema a partir del tema integrado](theme-dev.md#custom-themes-start).
+Consulta la sección [Crear un tema a partir del tema
+integrado](theme-dev.md#custom-themes-start).
 
 ~~~text
 Usage: docbake init-theme [OPTIONS] <TARGET>
@@ -261,9 +269,9 @@ Usage: docbake init-theme [OPTIONS] <TARGET>
 `<TARGET>`
 :  El directorio que se va a crear. El directorio no debe existir.
 
-Sin `-t`, el comando copia el tema integrado. Con `--theme-set
-KEY=VALUE`, el archivo `theme.yaml` de la copia tiene este valor como valor
-predeterminado del parámetro del tema.
+Sin `-t`, el comando copia el tema integrado. Con `--theme-set KEY=VALUE`, el
+archivo `theme.yaml` de la copia tiene este valor como valor predeterminado del
+parámetro del tema.
 
 ## docbake publish {#ref-publish}
 
@@ -289,8 +297,8 @@ El comando acepta `-i` (obligatoria), `-b`, `--broken-links`, `--meta`,
 
 ### docbake publish gdoc {#ref-publish-gdoc}
 
-Publica el documento como un documento de Google Docs. Consulta la sección [Google
-Docs](publish.md#google-docs) del capítulo «Publicación».
+Publica el documento como un documento de Google Docs. Consulta la sección
+[Google Docs](publish.md#google-docs) del capítulo «Publicación».
 
 ~~~text
 Usage: docbake publish gdoc [OPTIONS] --input <INPUT>
@@ -314,7 +322,8 @@ Usage: docbake auth [OPTIONS] <COMMAND>
 ### docbake auth confluence {#ref-auth-confluence}
 
 Almacena un token de Confluence para un servidor: un token de acceso personal
-(PAT) para Confluence Server y Data Center, o un token de API para Confluence Cloud.
+(PAT) para Confluence Server y Data Center, o un token de API para Confluence
+Cloud.
 
 ~~~text
 Usage: docbake auth confluence [OPTIONS] <SERVER> [TOKEN]
@@ -322,9 +331,9 @@ Usage: docbake auth confluence [OPTIONS] <SERVER> [TOKEN]
 
 `--email <EMAIL>`
 :  El correo electrónico de la cuenta de Atlassian para Confluence Cloud. Con esta
-   opción, Docbake utiliza autenticación Basic con el correo electrónico y el token.
-   Sin esta opción, Docbake envía el token como un token Bearer y elimina el correo
-   electrónico almacenado para el servidor.
+   opción, Docbake utiliza autenticación Basic con el correo electrónico y el
+   token. Sin esta opción, Docbake envía el token como un token Bearer y elimina el
+   correo electrónico almacenado para el servidor.
 
 `<SERVER>`
 :  La URL del servidor de Confluence, por ejemplo `https://confluence.example.com`.
@@ -350,7 +359,8 @@ Usage: docbake auth gdoc [OPTIONS]
 
 ## docbake dump {#ref-dump}
 
-Imprime el grafo de inclusiones del documento. Consulta la sección [Depuración](#debugging).
+Imprime el grafo de inclusiones del documento. Consulta la sección
+[Depuración](#debugging).
 
 ~~~text
 Usage: docbake dump [OPTIONS] <PATH>
@@ -374,10 +384,12 @@ Usage: docbake parse [OPTIONS] <PATH>
 ## Depuración {#debugging}
 
 Dos comandos y una opción global muestran cómo Docbake lee un documento. Úsalos
-cuando un enlace, un ID de encabezado o un bloque produzca un resultado incorrecto.
+cuando un enlace, un ID de encabezado o un bloque produzca un resultado
+incorrecto.
 
-Los ejemplos utilizan el proyecto `handbook` del capítulo [Inicio rápido](../quick-start.md).
-En la salida, `/home/jane/handbook` es la ruta del directorio del proyecto.
+Los ejemplos utilizan el proyecto `handbook` del capítulo [Inicio
+rápido](../quick-start.md). En la salida, `/home/jane/handbook` es la ruta del
+directorio del proyecto.
 
 ### Grafo de inclusiones: dump {#ref-debugging-dump}
 
@@ -385,7 +397,8 @@ El comando `dump` imprime en `stdout` un bloque por cada archivo del documento.
 El archivo raíz es `Document[0]`. Un bloque tiene tres listas:
 
 `includes`
-:  Cada archivo incluido, con el desplazamiento de sus niveles de encabezado y su ruta.
+:  Cada archivo incluido, con el desplazamiento de sus niveles de encabezado y su
+   ruta.
 
 `headings`
 :  Cada encabezado del archivo, con su desplazamiento de nivel, su ID y su texto.
@@ -438,8 +451,8 @@ Document {
     Pos: 73
 ~~~
 
-Si una tabla o un div delimitado aparece como texto sin formato, usa este comando
-para ver cómo Docbake lee el bloque.
+Si una tabla o un div delimitado aparece como texto sin formato, usa este
+comando para ver cómo Docbake lee el bloque.
 
 Los dos comandos terminan con el código de salida 1 ante cualquier enlace roto.
 Esto incluye un enlace en un bloque condicional oculto y un enlace a un ID del
@@ -490,15 +503,16 @@ Syntax Error? (Assumed diagram type: sequence)
 
 Estos casos tienen el código de salida 0:
 
-- `publish gdoc` cuando falla una herramienta de diagramas. Consulta la sección [Generar un
-  documento](cli.md#build) del capítulo «Línea de comandos».
+- `publish gdoc` cuando falla una herramienta de diagramas. Consulta la sección
+  [Generar un documento](cli.md#build) del capítulo «Línea de comandos».
 - `check` y `build` cuando un enlace hace referencia a un ID que no existe en el
-  mismo archivo. Consulta la sección [Gestionar enlaces rotos](cli.md#cli-broken-links) del
-  capítulo «Línea de comandos».
+  mismo archivo. Consulta la sección [Gestionar enlaces
+  rotos](cli.md#cli-broken-links) del capítulo «Línea de comandos».
 - `meta` cuando la clave no existe.
 - `translate` cuando la comprobación de enlaces del documento de destino encuentra
-  errores o no se ejecuta. Consulta la sección [Comprobación de enlaces del documento de
-  destino](translate.md#translate-link-check) del capítulo «Traducción».
+  errores o no se ejecuta. Consulta la sección [Comprobación de enlaces del
+  documento de destino](translate.md#translate-link-check) del capítulo
+  «Traducción».
 
 Los comandos `serve` y `watch` se ejecutan hasta que los detienes con `Ctrl+C`.
 
@@ -516,8 +530,8 @@ Docbake escribe datos en `stdout` y mensajes en `stderr`.
    flujo también recibe los mensajes de `fmt`, `init-theme`, `auth`, `serve`,
    `watch`, `publish` y `translate`, así como la URL que imprime `publish gdoc`.
 
-Por tanto, un script puede leer el valor de `meta` desde `stdout`, pero debe leer
-la URL de `publish gdoc` desde `stderr`.
+Por tanto, un script puede leer el valor de `meta` desde `stdout`, pero debe
+leer la URL de `publish gdoc` desde `stderr`.
 
 ## Variables de entorno {#ref-environment}
 
@@ -525,11 +539,11 @@ Docbake lee estas variables de entorno:
 
 `PATH`
 :  Docbake busca en `PATH` las herramientas externas: `typst`, `plantuml`, `mmdc`,
-   `d2` y `drawio`. Consulta la sección [Herramientas externas](../install.md#external-tools)
-   del capítulo «Instalación». El comando `translate` también busca en `PATH`
-   `git`, `sh` para una expresión de la forma `$(COMMAND)` y el programa de un
-   traductor agente. Consulta la sección [Traductor agente](translate.md#translate-agent)
-   del capítulo «Traducción».
+   `d2` y `drawio`. Consulta la sección [Herramientas
+   externas](../install.md#external-tools) del capítulo «Instalación». El comando
+   `translate` también busca en `PATH` `git`, `sh` para una expresión de la forma
+   `$(COMMAND)` y el programa de un traductor agente. Consulta la sección
+   [Traductor agente](translate.md#translate-agent) del capítulo «Traducción».
 
 `COLUMNS`
 :  El ancho del texto de ayuda cuando la salida no es una terminal. El máximo es de
@@ -550,12 +564,14 @@ Docbake lee estas variables de entorno:
    gdoc`. Estas variables tienen prioridad sobre el archivo de credenciales.
 
 `GOOGLE_APPLICATION_CREDENTIALS`
-:  La ruta del archivo de clave de una cuenta de servicio de Google para `publish gdoc`.
-   Esta variable tiene prioridad sobre las credenciales de Google almacenadas.
+:  La ruta del archivo de clave de una cuenta de servicio de Google para `publish
+   gdoc`. Esta variable tiene prioridad sobre las credenciales de Google
+   almacenadas.
 
 `JAVA_TOOL_OPTIONS`
 :  Docbake pasa esta variable a PlantUML y añade la opción
-   `-Djava.awt.headless=true` a su valor. Usa esta variable para tus opciones de Java.
+   `-Djava.awt.headless=true` a su valor. Usa esta variable para tus opciones de
+   Java.
 
 `JAVA_OPTS`
 :  Docbake pasa esta variable a PlantUML sin modificarla.
@@ -566,29 +582,30 @@ Docbake lee estas variables de entorno:
    traductor. Docbake ignora cualquier variable que no sea una ruta absoluta.
 
 `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`
-:  El comando `translate` envía las solicitudes de un traductor API a través
-   del proxy de la primera variable con una URL válida, en este orden: `ALL_PROXY`,
-   `all_proxy`, `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`.
-   Docbake solo admite proxies HTTP. Si la variable seleccionada tiene una URL de
-   proxy SOCKS, Docbake se conecta directamente al endpoint. `NO_PROXY`
-   enumera los hosts que no usan el proxy. Consulta la sección [Traductor API](translate.md#translate-api)
-   del capítulo «Traducción».
+:  El comando `translate` envía las solicitudes de un traductor API a través del
+   proxy de la primera variable con una URL válida, en este orden: `ALL_PROXY`,
+   `all_proxy`, `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`. Docbake
+   solo admite proxies HTTP. Si la variable seleccionada tiene una URL de proxy
+   SOCKS, Docbake se conecta directamente al endpoint. `NO_PROXY` enumera los hosts
+   que no usan el proxy. Consulta la sección [Traductor
+   API](translate.md#translate-api) del capítulo «Traducción».
 
 Variables de la configuración del traductor
 :  El archivo de configuración del traductor puede indicar variables de entorno
    mediante expresiones de la forma `$NAME`. Docbake lee estas variables para el
-   traductor seleccionado. Consulta la sección [Sustitución de valores](translate.md#translate-substitution)
-   del capítulo «Traducción».
+   traductor seleccionado. Consulta la sección [Sustitución de
+   valores](translate.md#translate-substitution) del capítulo «Traducción».
 
 Docbake ignora las variables `CONFLUENCE_TOKEN`, `CONFLUENCE_EMAIL`,
 `DOCBAKE_GDOC_CLIENT_ID`, `DOCBAKE_GDOC_CLIENT_SECRET` o
-`GOOGLE_APPLICATION_CREDENTIALS` que estén vacías. Para el uso de estas variables,
-consulta la sección [Variables de entorno](publish.md#publishing-credentials-env)
-del capítulo «Publicación».
+`GOOGLE_APPLICATION_CREDENTIALS` que estén vacías. Para el uso de estas
+variables, consulta la sección [Variables de
+entorno](publish.md#publishing-credentials-env) del capítulo «Publicación».
 
 ## Temas relacionados {#command-reference-related}
 
 - [Línea de comandos](cli.md) -- las tareas que realizas con los comandos.
 - [Publicación](publish.md) -- los comandos `publish` y `auth`.
-- [Salida reproducible](formats.md#formats-reproducible) -- la salida reproducible,
-  la variable `SOURCE_DATE_EPOCH` y el acceso a la red de los comandos.
+- [Salida reproducible](formats.md#formats-reproducible) -- la salida
+  reproducible, la variable `SOURCE_DATE_EPOCH` y el acceso a la red de los
+  comandos.

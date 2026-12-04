@@ -75,9 +75,8 @@ Confluence
 El comando `fmt` escribe los números en secuencia en el archivo fuente, como
 hizo en el código fuente del resultado anterior.
 
-Los caracteres `.` y `)` producen el mismo resultado. Usa el mismo carácter
-para todos los elementos de una lista. Un carácter distinto inicia una lista
-nueva.
+Los caracteres `.` y `)` producen el mismo resultado. Usa el mismo carácter para
+todos los elementos de una lista. Un carácter distinto inicia una lista nueva.
 
 ## Listas anidadas {#lists-nested}
 
@@ -115,9 +114,9 @@ Un elemento de lista puede contener más de un bloque: párrafos, bloques de
 código, tablas, avisos y listas anidadas. Usa esta forma para un paso de un
 procedimiento que tenga un comando o una observación.
 
-Sangra cada bloque hasta la columna del texto del elemento: tres espacios después
-de `1.`, dos espacios después de un marcador de viñeta. Deja una línea en blanco
-antes de cada bloque.
+Sangra cada bloque hasta la columna del texto del elemento: tres espacios
+después de `1.`, dos espacios después de un marcador de viñeta. Deja una línea
+en blanco antes de cada bloque.
 
 ~~~~markdown
 1. Detén el servicio.
@@ -165,8 +164,9 @@ esta guía pasan por `fmt`.
 ~~~
 
 :::warning
-No uses el comando `fmt` en un archivo que tenga un aviso en un elemento de lista.
-Consulta la sección `fmt` del capítulo [Línea de comandos](../builder/cli.md#fmt).
+No uses el comando `fmt` en un archivo que tenga un aviso en un elemento de
+lista. Consulta la sección `fmt` del capítulo [Línea de
+comandos](../builder/cli.md#fmt).
 :::
 
 ## Listas compactas y espaciadas {#lists-loose}
@@ -174,8 +174,8 @@ Consulta la sección `fmt` del capítulo [Línea de comandos](../builder/cli.md#
 Una lista sin líneas en blanco entre sus elementos es una lista compacta. Si una
 línea en blanco separa los elementos, la lista es espaciada. Cada elemento de
 una lista espaciada es un párrafo y el resultado tiene más espacio entre los
-elementos. El ejemplo de la sección [Bloques en un elemento de lista](#lists-blocks)
-es una lista espaciada.
+elementos. El ejemplo de la sección [Bloques en un elemento de
+lista](#lists-blocks) es una lista espaciada.
 
 ## Listas de definición {#definition-lists}
 
@@ -217,17 +217,19 @@ HTML
 :   Un elemento `<dl>` con elementos `<dt>` y `<dd>`.
 
 PDF
-:   El término está en negrita. La definición tiene sangría y aparece debajo del término.
+:   El término está en negrita. La definición tiene sangría y aparece debajo del
+    término.
 
 DOCX
 :   El término tiene el estilo `DefinitionTerm`. La definición tiene el estilo
     `DefinitionBody`.
 
 Confluence
-:   Una tabla con dos columnas. El término está en negrita y aparece en la primera columna.
+:   Una tabla con dos columnas. El término está en negrita y aparece en la primera
+    columna.
 
-Una definición puede continuar en las líneas siguientes. La sangría de las líneas
-de continuación es opcional.
+Una definición puede continuar en las líneas siguientes. La sangría de las
+líneas de continuación es opcional.
 
 ~~~markdown
 `pdf`
@@ -247,8 +249,8 @@ genera el archivo PDF a partir de este marcado.
 
 Si hay una línea en blanco entre el término y la definición, la definición es un
 párrafo. Una definición de este tipo puede contener más de un párrafo, así como
-bloques de código y tablas. Sangra cada bloque hasta la columna donde comienza el
-texto de la definición.
+bloques de código y tablas. Sangra cada bloque hasta la columna donde comienza
+el texto de la definición.
 
 ~~~~markdown
 `--broken-links`
@@ -322,8 +324,9 @@ Confluence
 :   La definición aparece en la fila de cada término.
 
 :::warning
-No uses el comando `fmt` en un archivo que tenga dos términos para una definición.
-Consulta la sección `fmt` del capítulo [Línea de comandos](../builder/cli.md#fmt).
+No uses el comando `fmt` en un archivo que tenga dos términos para una
+definición. Consulta la sección `fmt` del capítulo [Línea de
+comandos](../builder/cli.md#fmt).
 :::
 
 ## Listas de tareas {#task-lists}
@@ -351,7 +354,8 @@ HTML
 
 PDF
 :   Una casilla con una marca de verificación para un elemento seleccionado. Un
-    elemento de tarea de una lista ordenada conserva su número delante de la casilla.
+    elemento de tarea de una lista ordenada conserva su número delante de la
+    casilla.
 
 DOCX
 :   El carácter `☐` o `☒` delante del texto.
@@ -361,9 +365,10 @@ Confluence
     [Confluence](../builder/publish.md#confluence) del capítulo «Publicación».
 
 :::warning
-Escribe elementos de tarea solo en una lista con viñetas y no incluyas ningún otro
-bloque en un elemento de tarea. El comando `fmt` daña las demás formas. Consulta
-la sección `fmt` del capítulo [Línea de comandos](../builder/cli.md#fmt).
+Escribe elementos de tarea solo en una lista con viñetas y no incluyas ningún
+otro bloque en un elemento de tarea. El comando `fmt` daña las demás formas.
+Consulta la sección `fmt` del capítulo [Línea de
+comandos](../builder/cli.md#fmt).
 :::
 
 ## Temas relacionados {#lists-related}
@@ -371,4 +376,5 @@ la sección `fmt` del capítulo [Línea de comandos](../builder/cli.md#fmt).
 - [Tablas](tables.md) -- datos que tienen filas y columnas.
 - [Texto](text.md#text-inline-markup) -- marcado en línea que puedes usar en los
   elementos de lista.
-- [Avisos](admonitions.md) -- notas y advertencias para un paso de un procedimiento.
+- [Avisos](admonitions.md) -- notas y advertencias para un paso de un
+  procedimiento.

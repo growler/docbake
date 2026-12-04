@@ -7,7 +7,8 @@ source: ../../en/builder/themes.md c2213280f6c64a9a363ad7d785bcd49256e06020
 Un tema establece el aspecto de la salida: el diseño de página, las fuentes, los
 colores y el estilo de los diagramas. Este capítulo explica cómo seleccionar un
 tema, cómo establecer sus parámetros y cómo se incorporan las fuentes a cada
-formato de salida. Para crear un tema propio, consulta el capítulo [Temas personalizados](theme-dev.md).
+formato de salida. Para crear un tema propio, consulta el capítulo [Temas
+personalizados](theme-dev.md).
 
 Docbake tiene un tema integrado llamado `default`. Los parámetros del tema
 modifican su aspecto. Por ejemplo, este comando genera el manual del capítulo
@@ -20,10 +21,12 @@ $ docbake --theme-set fonts=corporate build -f pdf \
 
 ## Partes de un tema {#themes-scope}
 
-Un tema es un conjunto de archivos. Cada salida utiliza una parte distinta del tema:
+Un tema es un conjunto de archivos. Cada salida utiliza una parte distinta del
+tema:
 
 HTML
-:  La plantilla de página, la hoja de estilos, las fuentes web y los modos de color.
+:  La plantilla de página, la hoja de estilos, las fuentes web y los modos de
+   color.
 
 PDF
 :  La plantilla de Typst y los archivos de fuentes. El formato de salida `typst`
@@ -87,13 +90,14 @@ HTML
    monoespaciada para el código.
 
 PDF
-:  La fuente con serifas para el cuerpo del texto, la fuente sin serifas para
-   los encabezados y el título, y la monoespaciada para el código.
+:  La fuente con serifas para el cuerpo del texto, la fuente sin serifas para los
+   encabezados y el título, y la monoespaciada para el código.
 
 DOCX
 :  Los mismos usos que en la salida HTML.
 
-Para seleccionar un conjunto de fuentes, consulta la sección [Conjuntos de fuentes](#themes-font-sets).
+Para seleccionar un conjunto de fuentes, consulta la sección [Conjuntos de
+fuentes](#themes-font-sets).
 
 ### Modos de color {#themes-color-modes}
 
@@ -113,9 +117,9 @@ Las salidas PDF y DOCX tienen un único conjunto de colores.
 ## Establecer los parámetros del tema {#theme-parameters}
 
 Un parámetro de tema es una opción con nombre de un tema. Cada parámetro tiene
-una lista de valores y un valor predeterminado. La opción global `--theme-set KEY=VALUE`
-selecciona un valor, como muestra el comando al principio de este capítulo.
-Docbake 0.3.0 y las versiones posteriores disponen de esta opción.
+una lista de valores y un valor predeterminado. La opción global `--theme-set
+KEY=VALUE` selecciona un valor, como muestra el comando al principio de este
+capítulo. Docbake 0.3.0 y las versiones posteriores disponen de esta opción.
 
 - Para establecer dos parámetros de tema, indica la opción dos veces.
 - Si indicas la misma clave dos veces, se aplica el último valor.
@@ -149,8 +153,8 @@ las ligaduras de Fira Code.
 
 ### Fuentes web {#themes-web-fonts}
 
-El parámetro de tema `web-fonts` selecciona el origen de las fuentes en la salida
-HTML. El valor predeterminado es `cdn`.
+El parámetro de tema `web-fonts` selecciona el origen de las fuentes en la
+salida HTML. El valor predeterminado es `cdn`.
 
 `cdn`
 :  La página carga las fuentes desde Google Fonts, una red de distribución de
@@ -161,9 +165,11 @@ HTML. El valor predeterminado es `cdn`.
    `assets/fonts/<set>/` dentro del directorio de salida, y la página los carga
    desde allí. Publica el directorio `assets` junto con los archivos HTML.
 
-Si el navegador no puede cargar una fuente, muestra el texto con una fuente del sistema.
+Si el navegador no puede cargar una fuente, muestra el texto con una fuente del
+sistema.
 
-Estos comandos crean un sitio HTML que tiene sus fuentes en el directorio de salida:
+Estos comandos crean un sitio HTML que tiene sus fuentes en el directorio de
+salida:
 
 ~~~
 $ docbake --theme-set fonts=neutral --theme-set web-fonts=bundled build -f site \
@@ -175,8 +181,8 @@ neutral
 ### Profundidad del índice {#themes-toc-depth}
 
 El parámetro de tema `toc-depth` establece el número de niveles de encabezado en
-el índice de la salida PDF. Los valores van de `1` a `6`. El valor predeterminado
-es `3`.
+el índice de la salida PDF. Los valores van de `1` a `6`. El valor
+predeterminado es `3`.
 
 Este comando crea un archivo PDF con dos niveles de encabezado en el índice:
 
@@ -202,10 +208,10 @@ Docbake lee las opciones `-t` y `--theme-set` en todos los comandos. Una opción
 incorrecta también detiene un comando que no utiliza el tema, por ejemplo `fmt`.
 
 :::tip
-Para conservar una selección sin la opción `--theme-set`, exporta el tema con los
-valores seleccionados como predeterminados. Consulta la sección [Exportar un tema
-con otros valores predeterminados](theme-dev.md#theme-yaml-export) del capítulo
-«Temas personalizados».
+Para conservar una selección sin la opción `--theme-set`, exporta el tema con
+los valores seleccionados como predeterminados. Consulta la sección [Exportar un
+tema con otros valores predeterminados](theme-dev.md#theme-yaml-export) del
+capítulo «Temas personalizados».
 :::
 
 ## Fuentes en cada formato de salida {#theme-fonts}
@@ -231,12 +237,12 @@ mediante la opción `--font-path`. Para el tema integrado, los escribe en un
 directorio temporal durante la generación.
 
 Typst también busca las fuentes instaladas en el ordenador. Una fuente instalada
-de la misma familia puede reemplazar los archivos del tema o complementarlos. Por
-ejemplo, una fuente PT Mono Bold instalada permite mostrar el texto del código en
-negrita con el conjunto de fuentes `academic`, que no tiene un archivo de fuente
-monoespaciada en negrita. Una fuente Fira Code instalada puede reemplazar los
-archivos Fira Code del conjunto de fuentes `contemporary`. Para ver las fuentes
-de un archivo PDF, utiliza una herramienta para PDF, por ejemplo
+de la misma familia puede reemplazar los archivos del tema o complementarlos.
+Por ejemplo, una fuente PT Mono Bold instalada permite mostrar el texto del
+código en negrita con el conjunto de fuentes `academic`, que no tiene un archivo
+de fuente monoespaciada en negrita. Una fuente Fira Code instalada puede
+reemplazar los archivos Fira Code del conjunto de fuentes `contemporary`. Para
+ver las fuentes de un archivo PDF, utiliza una herramienta para PDF, por ejemplo
 `pdffonts out/handbook.pdf`.
 
 PlantUML y Mermaid CLI miden el texto de un diagrama con las fuentes instaladas.
@@ -260,14 +266,15 @@ $ typst compile --font-path my-theme/fonts out/typst/index.typ
 
 El tema integrado no tiene logotipo. Para añadir un logotipo a un documento,
 establece el parámetro de documento `logo`. Consulta la sección
-[Logotipo](../document.md#document-logo) del capítulo «Estructura del documento».
-Para dar a un tema su propio logotipo, consulta la sección [Logotipo del tema](theme-dev.md#logo)
-del capítulo «Temas personalizados».
+[Logotipo](../document.md#document-logo) del capítulo «Estructura del
+documento». Para dar a un tema su propio logotipo, consulta la sección [Logotipo
+del tema](theme-dev.md#logo) del capítulo «Temas personalizados».
 
 ## Temas relacionados {#themes-related}
 
 - [Temas personalizados](theme-dev.md) -- tus propias plantillas, estilos y
   parámetros de tema.
-- [Formatos de salida](formats.md) -- los archivos que escribe cada formato de salida.
+- [Formatos de salida](formats.md) -- los archivos que escribe cada formato de
+  salida.
 - [Línea de comandos](cli.md) -- las opciones globales y el comando `build`.
 - [Instalación](../install.md#diagram-fonts) -- las fuentes para diagramas.

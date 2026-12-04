@@ -1108,15 +1108,15 @@ positions where the source text did not change. Each failure is an error.
   block.
 - The check does not run when the last translation and the source text of that
   time have a different number of top-level blocks.
-- The check does not protect a block that the other checks need to change.
-  Before the check, Docbake runs the structure check and the glossary checks on
-  the target text before the run. These blocks are released:
-  - Each block with a structure finding, in the source text or in the target
-    text. A finding can be at the line of an adjacent item, so the block of that
-    item can also be released.
+- The check does not protect a block that the other checks need to change. Before
+  the check, Docbake runs the structure check and the glossary checks on the
+  target text before the run. These blocks are released:
+  - Each block with a structure finding, in the source text or in the target text. A
+    finding can be at the line of an adjacent item, so the block of that item can
+    also be released.
   - Each block of the target text with a forbidden form of a glossary term.
-  - For a glossary term with no preferred or allowed form in the target text,
-    each block where the source text has a form of the term.
+  - For a glossary term with no preferred or allowed form in the target text, each
+    block where the source text has a form of the term.
 - A change of the line ends is not a change. A change of the spaces at the end of
   a line is a change.
 - The finding shows the text of the block before the run.
@@ -1152,8 +1152,8 @@ Follow these rules for the glossary:
 - The line of a glossary finding is the line where the text block or the text part
   starts. For a front matter value, the line is 1.
 - After a change of the glossary, run the translation again with `--full`. Add
-  `--force` for the files that are current. An update changes only the blocks
-  that the preservation check releases.
+  `--force` for the files that are current. An update changes only the blocks that
+  the preservation check releases.
 
 ### Linked automatic IDs {#translate-linked-ids}
 

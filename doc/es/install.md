@@ -11,8 +11,10 @@ externas necesitas para generar archivos PDF y diagramas.
 Para el capítulo [Inicio rápido](quick-start.md), necesitas Docbake y, para el
 paso de PDF, Typst:
 
-1. Instala Docbake con uno de los métodos de la sección [Instalar Docbake](#install-docbake).
-2. Realiza la prueba de la sección [Comprobar que Docbake funciona](#install-verify).
+1. Instala Docbake con uno de los métodos de la sección [Instalar
+   Docbake](#install-docbake).
+2. Realiza la prueba de la sección [Comprobar que Docbake
+   funciona](#install-verify).
 3. Instala [Typst](#install-typst).
 
 Lee las demás secciones cuando añadas diagramas a un documento. Docbake por sí
@@ -39,9 +41,9 @@ $ brew trust growler/tap
 $ brew install growler/tap/docbake
 ~~~
 
-La fórmula también instala Typst, que Docbake utiliza para generar archivos
-PDF. Para instalar las herramientas de diagramas en el mismo paso, añade una
-o varias de estas opciones:
+La fórmula también instala Typst, que Docbake utiliza para generar archivos PDF.
+Para instalar las herramientas de diagramas en el mismo paso, añade una o varias
+de estas opciones:
 
 `--with-plantuml`
 :  PlantUML
@@ -90,8 +92,8 @@ verificación:
 `docbake-windows-amd64.zip`
 :  Windows, x86-64
 
-1. Descarga el archivo correspondiente a tu plataforma y el archivo `SHA256SUMS`
-   en un mismo directorio.
+1. Descarga el archivo correspondiente a tu plataforma y el archivo `SHA256SUMS` en
+   un mismo directorio.
 
 2. Compara la suma de verificación del archivo con el valor de `SHA256SUMS`. En
    Linux, ejecuta este comando:
@@ -211,13 +213,13 @@ renderizar un diagrama. La tabla muestra cuándo necesitas cada herramienta.
 
 Table: Herramientas externas {#install-tools-table}
 
-| Herramienta | Comando    | Necesaria para                                      |
-| ----------- | ---------- | --------------------------------------------------- |
-| Typst       | `typst`    | El formato de salida `pdf` y los diagramas de Typst |
-| PlantUML    | `plantuml` | Diagramas de PlantUML. PlantUML necesita Java.      |
+| Herramienta | Comando    | Necesaria para                                       |
+| ----------- | ---------- | ---------------------------------------------------- |
+| Typst       | `typst`    | El formato de salida `pdf` y los diagramas de Typst  |
+| PlantUML    | `plantuml` | Diagramas de PlantUML. PlantUML necesita Java.       |
 | Mermaid CLI | `mmdc`     | Diagramas de Mermaid en la salida DOCX y Google Docs |
-| D2          | `d2`       | Diagramas de D2                                     |
-| Draw.io     | `drawio`   | Diagramas de Draw.io                                |
+| D2          | `d2`       | Diagramas de D2                                      |
+| Draw.io     | `drawio`   | Diagramas de Draw.io                                 |
 
 Docbake busca cada herramienta por el nombre de su comando en los directorios de
 la variable de entorno `PATH`. Docbake no tiene ninguna opción ni parámetro para
@@ -225,8 +227,8 @@ establecer una ubicación diferente.
 
 Si una herramienta no está en `PATH`, Docbake muestra uno de estos mensajes:
 
-- Para una herramienta de diagramas, el mensaje es `cannot find binary path`.
-  El mensaje no indica el nombre de la herramienta.
+- Para una herramienta de diagramas, el mensaje es `cannot find binary path`. El
+  mensaje no indica el nombre de la herramienta.
 
 - Para Typst, el comando `build -f pdf` se detiene. El mensaje de error comienza
   con esta línea:
@@ -236,9 +238,9 @@ Si una herramienta no está en `PATH`, Docbake muestra uno de estos mensajes:
   ~~~
 
 Los comandos `build` y `check` no reaccionan de la misma manera cuando una
-herramienta de diagramas no está disponible. Consulta la sección
-[Generar un documento](builder/cli.md#build) para `build` y la sección
-[Validar un documento (`check`)](builder/cli.md#check) del capítulo «Línea de comandos».
+herramienta de diagramas no está disponible. Consulta la sección [Generar un
+documento](builder/cli.md#build) para `build` y la sección [Validar un documento
+(`check`)](builder/cli.md#check) del capítulo «Línea de comandos».
 
 ### Typst {#install-typst}
 
@@ -284,7 +286,8 @@ El comando de [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli) es
 `mmdc`. La salida DOCX y el comando `publish gdoc` lo necesitan. La salida HTML
 no lo utiliza. Para la salida PDF y para una página de Confluence, `mmdc` es
 opcional, porque Docbake tiene un renderizador de Mermaid integrado. Consulta la
-sección [Mermaid](markdown/diagrams.md#mermaid-diagrams) del capítulo «Diagramas».
+sección [Mermaid](markdown/diagrams.md#mermaid-diagrams) del capítulo
+«Diagramas».
 
 Instala Mermaid CLI con un gestor de paquetes, por ejemplo `brew install
 mermaid-cli` o `npm install -g @mermaid-js/mermaid-cli`.
@@ -292,8 +295,8 @@ mermaid-cli` o `npm install -g @mermaid-js/mermaid-cli`.
 :::warning
 El comando `build -f docx` no se detiene cuando `mmdc` no está instalado.
 Ejecuta `check -f docx` antes de la generación. Este comando falla si `mmdc` no
-está en `PATH`. Consulta la sección [Validar un documento (check)](builder/cli.md#check)
-del capítulo «Línea de comandos».
+está en `PATH`. Consulta la sección [Validar un documento
+(check)](builder/cli.md#check) del capítulo «Línea de comandos».
 :::
 
 ### D2 {#install-d2}
@@ -306,15 +309,16 @@ D2](https://github.com/terrastruct/d2/releases/latest).
 ### Draw.io {#install-drawio}
 
 Docbake llama al comando `drawio` para convertir archivos de
-[Draw.io](https://www.drawio.com/). Este comando forma parte de la aplicación
-de escritorio de Draw.io. Descarga la aplicación de
+[Draw.io](https://www.drawio.com/). Este comando forma parte de la aplicación de
+escritorio de Draw.io. Descarga la aplicación de
 [get.diagrams.net](https://get.diagrams.net/) o instálala con un gestor de
 paquetes, por ejemplo `brew install --cask drawio`.
 
 La aplicación Draw.io necesita una pantalla. En un sistema Linux que no tenga
 pantalla, ejecútala mediante una pantalla virtual, por ejemplo `xvfb-run`. La
-sección [Herramientas de diagramas](builder/github-action.md#github-action-tools)
-del capítulo «GitHub Action» explica cómo lo hace la acción por ti.
+sección [Herramientas de
+diagramas](builder/github-action.md#github-action-tools) del capítulo «GitHub
+Action» explica cómo lo hace la acción por ti.
 
 ## Fuentes para diagramas {#diagram-fonts}
 
