@@ -515,8 +515,8 @@ $ docbake fmt .
 
 The command makes these changes:
 
-- It wraps paragraphs at 80 columns. In a list item or a definition, the indent is
-  not a part of the 80 columns.
+- It wraps paragraphs at 80 columns. The 80 columns include the indent and the
+  marker of a list item, a block quote, a definition, or a footnote.
 - It does not wrap a paragraph that contains a hard line break.
 - It aligns the columns of pipe tables.
 - It writes each heading in the form with `#` characters.

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/cli.md 77b2b3cd8a4d2b2e45d66057df6220f001a568e9
+source: ../../en/builder/cli.md b72e9707f4ddb290421008701927356da4e98cbe
 ---
 # Línea de comandos {#command-line}
 
@@ -547,8 +547,9 @@ $ docbake fmt .
 
 El comando realiza estos cambios:
 
-- Ajusta los párrafos a 80 columnas. En un elemento de lista o una definición, la
-  sangría no forma parte de las 80 columnas.
+- Ajusta los párrafos a 80 columnas. Las 80 columnas incluyen la sangría y el
+  marcador de un elemento de lista, una cita en bloque, una definición o una nota
+  al pie.
 - No ajusta un párrafo que contiene un salto de línea forzado.
 - Alinea las columnas de las tablas con barras verticales.
 - Escribe cada encabezado en la forma con caracteres `#`.
