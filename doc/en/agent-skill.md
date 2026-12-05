@@ -13,19 +13,19 @@ agent to keep the document correctly formatted and structured.
 
 With the skill, the agent does these tasks:
 
-- It adds a new file to the correct [include block](document.md#include), with the
-  correct heading level.
-- It gives an explicit ID to each heading that other text refers to, so that links
-  stay valid after a heading changes.
+- It adds a new file to the correct [include block](document.md#include), with
+  the correct heading level.
+- It gives an explicit ID to each heading that other text refers to, so that
+  links stay valid after a heading changes.
 - It writes captions, cross-references, admonitions, tables, diagrams, and
   conditional blocks in the Docbake syntax.
 - It runs `docbake check` to find broken links and diagram errors, and `docbake
   fmt` to wrap the paragraphs and align the tables. Refer to [Command
   line](builder/cli.md).
 - It runs `docbake translate`, sets up a translator, and finds the cause of a
-  failed file. It builds and maintains the glossary of a translation: it finds the
-  terms, writes the entries with their forms, and validates the file. Refer to
-  [Translation](builder/translate.md).
+  failed file. It builds and maintains the glossary of a translation: it finds
+  the terms, writes the entries with their forms, and validates the file. Refer
+  to [Translation](builder/translate.md).
 
 The skill uses the [Agent Skills](https://agentskills.io) format. The skill is
 in the directory `skills/docbake-docs/` of the source repository.

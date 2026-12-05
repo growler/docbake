@@ -12,34 +12,36 @@ the en directory must name the same file in the target directory.
     Translate the text of `markdown` code blocks and the result boxes of the
     examples in the same way. Write each heading as a noun phrase, for example
     «Публикация документа», not «Опубликуйте документ». A link to a chapter is
-    «глава», a link to a section is «раздел»: write «См. главу «X»» or «См. раздел
-    «X»». The Markdown attribute title of a link or an image is «заголовок ссылки»
-    or «атрибут title», never bare «заголовок», because «заголовок» is a heading.
-    Use «название» for the title of a document, a page, or a caption. A list item is
-    «элемент списка». Use «хост», not «узел», for a computer. The labels of the
-    built-in theme: Note «Примечание», Warning «Предупреждение», Important «Важно»,
-    Caution «Внимание», Tip «Совет», Related «См. также», Table «Таблица», Figure
-    «Рисунок», Listing «Листинг», Contents «Содержание», Version «Версия», On this
-    page «На этой странице», Previous «Назад», Next «Далее», Search… «Поиск…», No
-    results «Ничего не найдено».
+    «глава», a link to a section is «раздел»: write «См. главу «X»» or «См.
+    раздел «X»». The Markdown attribute title of a link or an image is
+    «заголовок ссылки» or «атрибут title», never bare «заголовок», because
+    «заголовок» is a heading. Use «название» for the title of a document, a
+    page, or a caption. A list item is «элемент списка». Use «хост», not «узел»,
+    for a computer. The labels of the built-in theme: Note «Примечание», Warning
+    «Предупреждение», Important «Важно», Caution «Внимание», Tip «Совет»,
+    Related «См. также», Table «Таблица», Figure «Рисунок», Listing «Листинг»,
+    Contents «Содержание», Version «Версия», On this page «На этой странице»,
+    Previous «Назад», Next «Далее», Search… «Поиск…», No results «Ничего не
+    найдено».
 
 :es-ES
 :   Use the Spanish of Spain. Address the reader with tú, not usted, and with
-    vosotros for more than one reader: write «Consulta», «Ejecuta», «puedes». This
-    rule replaces the rule of formal address. Use the quotation marks « », and “ ”
-    for a quotation in a quotation. Use the dash « — » for an inserted phrase. Write
-    the opening marks ¿ and ¡. Write each heading as an infinitive or a noun phrase,
-    for example «Previsualizar un documento» or «Formatos de salida», not
-    «Previsualiza un documento». A link to a chapter is «capítulo», a link to a
-    section is «sección»: write «Consulta el capítulo «X»» or «Consulta la sección
-    «X»». «Encabezado» is a heading. Use «título» for the title of a document, a
-    page, an admonition, or a caption. The Markdown attribute title of a link or an
-    image is «atributo title», never bare «título». A list item is «elemento de
-    lista». Use «host», not «nodo», for a computer. The labels of the built-in
-    theme: Note «Nota», Warning «Advertencia», Important «Importante», Caution
-    «Precaución», Tip «Consejo», Related «Temas relacionados», Table «Tabla», Figure
-    «Figura», Listing «Listado», Contents «Índice», Version «Versión», On this page
-    «En esta página», Previous «Anterior», Next «Siguiente», Search… «Buscar…», No
+    vosotros for more than one reader: write «Consulta», «Ejecuta», «puedes».
+    This rule replaces the rule of formal address. Use the quotation marks « »,
+    and “ ” for a quotation in a quotation. Use the dash « — » for an inserted
+    phrase. Write the opening marks ¿ and ¡. Write each heading as an infinitive
+    or a noun phrase, for example «Previsualizar un documento» or «Formatos de
+    salida», not «Previsualiza un documento». A link to a chapter is «capítulo»,
+    a link to a section is «sección»: write «Consulta el capítulo «X»» or
+    «Consulta la sección «X»». «Encabezado» is a heading. Use «título» for the
+    title of a document, a page, an admonition, or a caption. The Markdown
+    attribute title of a link or an image is «atributo title», never bare
+    «título». A list item is «elemento de lista». Use «host», not «nodo», for a
+    computer. The labels of the built-in theme: Note «Nota», Warning
+    «Advertencia», Important «Importante», Caution «Precaución», Tip «Consejo»,
+    Related «Temas relacionados», Table «Tabla», Figure «Figura», Listing
+    «Listado», Contents «Índice», Version «Versión», On this page «En esta
+    página», Previous «Anterior», Next «Siguiente», Search… «Buscar…», No
     results «Sin resultados».
 
 # handbook

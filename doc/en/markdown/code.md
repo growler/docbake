@@ -105,11 +105,12 @@ version: 1.0.0
 HTML
 :  Docbake highlights the code with the default syntax set of the `syntect`
    library. The style sheet of the theme sets the colors. Refer to [Syntax
-   highlighting](../builder/theme-dev.md#custom-themes-highlighting) in the chapter
-   Custom themes.
+   highlighting](../builder/theme-dev.md#custom-themes-highlighting) in the
+   chapter Custom themes.
 
 PDF
-:  Typst highlights the code. The set of languages is the set that Typst supports.
+:  Typst highlights the code. The set of languages is the set that Typst
+   supports.
 
 DOCX
 :  The code is plain text in the `CodeBlock` paragraph style. There is no
@@ -320,7 +321,8 @@ info string gives the language.
 ## Related topics {#code-related}
 
 - [Diagrams](diagrams.md) -- code blocks that become diagrams.
-- [Links and footnotes](links.md) -- links to the ID of a code block or a caption.
+- [Links and footnotes](links.md) -- links to the ID of a code block or a
+  caption.
 - [Custom themes](../builder/theme-dev.md#custom-themes-highlighting) -- the
   colors of syntax highlighting in HTML output.
 - [Text](text.md) -- inline markup and backslash escapes.

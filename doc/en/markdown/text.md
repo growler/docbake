@@ -143,8 +143,8 @@ If a heading has no explicit ID, Docbake makes an automatic ID from the heading
 text. A heading can contain inline markup. The ID comes from the text without
 the markup.
 
-- Docbake removes digits, hyphens, and underscores from the start of the text and
-  changes all letters to lowercase.
+- Docbake removes digits, hyphens, and underscores from the start of the text
+  and changes all letters to lowercase.
 - Each sequence of spaces, hyphens, and underscores becomes one hyphen.
 - All other punctuation and symbols go away, for example `.`, `&`, `«`, and `—`.
   Letters, digits, and combining marks stay, non-ASCII ones included.
@@ -178,15 +178,16 @@ effect.
 The heading stays in the text, and links to the heading work.
 
 HTML
-:  The table of contents contains all heading levels. It does not contain a heading
-   with one of the two classes.
+:  The table of contents contains all heading levels. It does not contain a
+   heading with one of the two classes.
 
 PDF
-:  The table of contents contains three heading levels. The classes have no effect:
-   the heading stays in the table of contents and has a number.
+:  The table of contents contains three heading levels. The classes have no
+   effect: the heading stays in the table of contents and has a number.
 
 DOCX
-:  The table of contents contains three heading levels. The classes have no effect.
+:  The table of contents contains three heading levels. The classes have no
+   effect.
 
 ## Backslash escapes {#text-escapes}
 
@@ -327,8 +328,8 @@ PDF
 :  The ID is a link target. The classes and the other attributes have no effect.
 
 DOCX
-:  The span is usual text, and a link to its ID is plain text. Refer to [Links in
-   DOCX output](links.md#links-docx).
+:  The span is usual text, and a link to its ID is plain text. Refer to [Links
+   in DOCX output](links.md#links-docx).
 
 Confluence
 :  The page gets an anchor with the ID at the position of the span.
@@ -366,17 +367,19 @@ text from the output.
 :::
 
 HTML
-:  The comment `<!-- raw HTML omitted -->` replaces each inline tag and each HTML
-   block. The text between inline tags stays.
+:  The comment `<!-- raw HTML omitted -->` replaces each inline tag and each
+   HTML block. The text between inline tags stays.
 
 PDF
-:  Docbake removes inline tags and HTML blocks. The text between inline tags stays.
+:  Docbake removes inline tags and HTML blocks. The text between inline tags
+   stays.
 
 DOCX
 :  The same as PDF output.
 
 Confluence
-:  Docbake removes inline tags. It sends HTML blocks to Confluence without changes.
+:  Docbake removes inline tags. It sends HTML blocks to Confluence without
+   changes.
 
 Markdown
 :  The output contains the HTML without changes.

@@ -46,17 +46,18 @@ gives the syntax.
   - [Bracketed spans](markdown/text.md#text-spans) (`[text]{#id .class}`)
 - Code
   - [Syntax highlighting](markdown/code.md#code-highlighting) in code blocks
-  - [Descriptions](markdown/code.md#extended-info-string) in the info string of a
-    code block (```` ```rust Basic function ````)
-  - [Attributes](markdown/code.md#code-block-attributes) and line numbers for code
-    blocks (```` ```rust {#id start=1} ````)
+  - [Descriptions](markdown/code.md#extended-info-string) in the info string of
+    a code block (```` ```rust Basic function ````)
+  - [Attributes](markdown/code.md#code-block-attributes) and line numbers for
+    code blocks (```` ```rust {#id start=1} ````)
 - Links
   - [Identifiers and attributes](markdown/links.md#labels) on elements (`{#id}`,
     `{.class}`)
   - [Automatic links](markdown/links.md#links-automatic) for a URL or an email
     address in the text
-  - [Links between files](markdown/links.md#document-links) (`[text](file.md#id)`)
-    and [links by title](markdown/links.md#links-by-title) (`[text](# "Title")`)
+  - [Links between files](markdown/links.md#document-links)
+    (`[text](file.md#id)`) and [links by
+    title](markdown/links.md#links-by-title) (`[text](# "Title")`)
   - [Captions](markdown/links.md#captions) for tables, code blocks, and images
     (`Table:`, `Listing:`, `Figure:`)
   - [Footnotes](markdown/links.md#footnotes) (`[^label]`)
@@ -85,8 +86,8 @@ gives the syntax.
   - [D2 diagrams](markdown/diagrams.md#d2-diagrams)
   - [Draw.io diagrams](markdown/diagrams.md#drawio-diagrams)
 - Document
-  - [Front matter](document.md#document-parameters) in YAML format with the document
-    parameters
+  - [Front matter](document.md#document-parameters) in YAML format with the
+    document parameters
   - [Include blocks](document.md#include) (`:::include`)
 
 ## Fenced divs {#fenced-divs}
@@ -126,9 +127,9 @@ The class or the attributes select the function of the fenced div:
 - The class `include` makes an [include block](document.md#include).
 - The attributes `if-format` and `if-variant` make [conditional
   content](markdown/conditional.md).
-- Any other class makes a plain block. HTML output writes it as a `<div>` element
-  with the classes, the ID, and the other attributes. PDF and DOCX output show
-  only the content of the block.
+- Any other class makes a plain block. HTML output writes it as a `<div>`
+  element with the classes, the ID, and the other attributes. PDF and DOCX
+  output show only the content of the block.
 
 For the attribute syntax, refer to [Identifiers and
 attributes](markdown/links.md#labels).
@@ -170,8 +171,8 @@ The convention has these variations:
 
 - When the result is an admonition or another fenced div, the line "Result:"
   replaces the box.
-- Some listings have no live result, because the result needs a different file or
-  a different output format. The text then gives the result in words.
+- Some listings have no live result, because the result needs a different file
+  or a different output format. The text then gives the result in words.
 - In DOCX output, the frame of the result box is only around the title and the
   paragraphs of the box.
 

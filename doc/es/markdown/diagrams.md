@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/diagrams.md 3e68a6b27772a8dabed79417ba09474a4f0c3174
+source: ../../en/markdown/diagrams.md a8596cf22792d7626f185bdd10c459abbc38195b
 ---
 # Diagramas {#diagrams}
 
@@ -105,21 +105,21 @@ algunos necesitan Mermaid CLI (`mmdc`):
 
 HTML
 :   Docbake escribe el código fuente del diagrama en la página. El navegador del
-    lector renderiza el diagrama con la biblioteca JavaScript de Mermaid. La página
-    carga la biblioteca desde jsDelivr, una red de distribución de contenidos (CDN),
-    por lo que el lector debe tener acceso a internet. La compilación no necesita
-    ninguna herramienta.
+    lector renderiza el diagrama con la biblioteca JavaScript de Mermaid. La
+    página carga la biblioteca desde jsDelivr, una red de distribución de
+    contenidos (CDN), por lo que el lector debe tener acceso a internet. La
+    compilación no necesita ninguna herramienta.
 
 PDF
-:   Docbake renderiza el diagrama como SVG durante la compilación. Si `mmdc` está en
-    `PATH`, Docbake lo utiliza. Si `mmdc` no está en `PATH` o falla, Docbake utiliza
-    su renderizador integrado.
+:   Docbake renderiza el diagrama como SVG durante la compilación. Si `mmdc`
+    está en `PATH`, Docbake lo utiliza. Si `mmdc` no está en `PATH` o falla,
+    Docbake utiliza su renderizador integrado.
 
 DOCX
 :   Docbake renderiza el diagrama como PNG con `mmdc`. No hay un renderizador
     integrado para PNG. Sin `mmdc`, el documento contiene un mensaje de error en
-    lugar del diagrama. `check -f docx` falla si `mmdc` no está en `PATH`. Lo mismo
-    se aplica a Google Docs.
+    lugar del diagrama. `check -f docx` falla si `mmdc` no está en `PATH`. Lo
+    mismo se aplica a Google Docs.
 
 Confluence
 :   Docbake renderiza el diagrama como para la salida PDF.
@@ -346,10 +346,10 @@ como para una imagen. En la salida HTML, las unidades de un diagrama son
 distintas de las de una imagen:
 
 HTML
-:   La página interpreta el valor como una longitud de hojas de estilo en cascada
-    (CSS), por ejemplo `50%`, `300px` o `8cm`. Un número sin unidad no tiene efecto.
-    `height` solo establece la altura de la caja que rodea el diagrama, y el
-    diagrama conserva su tamaño.
+:   La página interpreta el valor como una longitud de hojas de estilo en
+    cascada (CSS), por ejemplo `50%`, `300px` o `8cm`. Un número sin unidad no
+    tiene efecto. `height` solo establece la altura de la caja que rodea el
+    diagrama, y el diagrama conserva su tamaño.
 
 PDF
 :   Typst acepta `%`, `cm`, `mm`, `in`, `pt` y `em`. Para `px` o un número sin
@@ -363,16 +363,17 @@ Un diagrama sin `width` ni `height` tiene el tamaño que le asigna la herramient
 de diagramas:
 
 HTML
-:   El diagrama no es más ancho que la columna de texto. Si el diagrama tiene otro
-    atributo, por ejemplo un ID, el SVG ocupa todo el ancho de la columna de texto.
+:   El diagrama no es más ancho que la columna de texto. Si el diagrama tiene
+    otro atributo, por ejemplo un ID, el SVG ocupa todo el ancho de la columna
+    de texto.
 
 PDF
 :   El diagrama no es más ancho que el área de texto.
 
 DOCX
-:   El tamaño se obtiene de los píxeles de la imagen PNG: a 144 puntos por pulgada
-    (DPI) para Typst, a 192 DPI para D2 y a 96 DPI para los demás tipos. Se aplican
-    las reglas de la sección [Tamaño de las imágenes en
+:   El tamaño se obtiene de los píxeles de la imagen PNG: a 144 puntos por
+    pulgada (DPI) para Typst, a 192 DPI para D2 y a 96 DPI para los demás tipos.
+    Se aplican las reglas de la sección [Tamaño de las imágenes en
     DOCX](images.md#images-docx-size).
 
 ## Temas de diagramas {#diagrams-themes}
@@ -414,11 +415,11 @@ documento](../builder/cli.md#build) y [Validar un documento
 ## Temas relacionados {#diagrams-related}
 
 - [Imágenes](images.md) -- rutas, leyendas y unidades de `width` y `height`.
-- [Atributos de los bloques de código](code.md#code-block-attributes) -- atributos
-  de un bloque de código.
+- [Atributos de los bloques de código](code.md#code-block-attributes) --
+  atributos de un bloque de código.
 - [Herramientas externas](../install.md#external-tools) -- las herramientas y
   fuentes para diagramas.
-- [Temas de diagramas](../builder/theme-dev.md#diagram-themes) -- archivos de tema
-  para PlantUML, Mermaid y D2.
+- [Temas de diagramas](../builder/theme-dev.md#diagram-themes) -- archivos de
+  tema para PlantUML, Mermaid y D2.
 - [Caché de artefactos](../builder/cli.md#cache) -- la caché de artefactos y el
   comando `check`.

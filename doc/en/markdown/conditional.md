@@ -166,17 +166,17 @@ message about the link and continues.
 Docbake gives each heading its identifier (ID) before it hides blocks. This has
 two results:
 
-- You cannot use the same explicit ID in two blocks, even when no output shows the
-  two blocks together. Docbake stops with a message that starts with `duplicate
-  explicit heading id`.
-- A link from visible text to an ID in a hidden block is not an error. Put such a
-  link in a block with the same condition.
+- You cannot use the same explicit ID in two blocks, even when no output shows
+  the two blocks together. Docbake stops with a message that starts with
+  `duplicate explicit heading id`.
+- A link from visible text to an ID in a hidden block is not an error. Put such
+  a link in a block with the same condition.
 
 The output formats show these two cases as follows:
 
 HTML
-:   A visible block is a `<div>` element without the conditional attributes. A link
-    to an ID in a hidden block has no target.
+:   A visible block is a `<div>` element without the conditional attributes. A
+    link to an ID in a hidden block has no target.
 
 PDF
 :   A link to an ID in a hidden block shows as plain text.
@@ -228,19 +228,21 @@ the line number.
 :   The attribute has no value, for example `if-format=""`.
 
 ``unknown format `page` in if-format; expected one of: html pdf docx confluence markdown``
-:   The value is not a profile name. The names of output formats, such as `page` or
-    `site`, are not profile names. A comma between the names also causes this error.
+:   The value is not a profile name. The names of output formats, such as `page`
+    or `site`, are not profile names. A comma between the names also causes this
+    error.
 
 ``metadata key `variants` must be an array of strings``
 :   The `variants` document parameter is one string. Write a list: `variants:
     ["enterprise"]`.
 
 ``metadata key `variants` must contain only string values``
-:   The `variants` list contains a value that is not a string, for example a number.
+:   The `variants` list contains a value that is not a string, for example a
+    number.
 
 `--meta: 'variants' is not an array`
-:   You used `--meta variants`, and the `variants` document parameter in the front
-    matter is not a list.
+:   You used `--meta variants`, and the `variants` document parameter in the
+    front matter is not a list.
 
 ## Example: two variants from one source {#conditional-example}
 
@@ -307,11 +309,11 @@ Publishing.
 
 ## Related topics {#conditional-related}
 
-- [Admonitions](admonitions.md#admonitions-types) -- the admonition types that you
-  can use with a condition.
+- [Admonitions](admonitions.md#admonitions-types) -- the admonition types that
+  you can use with a condition.
 - [Document structure](../document.md#include) -- include blocks and the
   `variants` document parameter.
 - [Command line](../builder/cli.md#metadata-overrides) -- the `--meta`,
   `--meta-drop`, and `--meta-file` flags.
-- [Output formats](../builder/formats.md#formats-comparison) -- the output formats
-  behind each profile.
+- [Output formats](../builder/formats.md#formats-comparison) -- the output
+  formats behind each profile.

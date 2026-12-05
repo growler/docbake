@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/images.md b4539904055306643c6502420bae76d6dfe12e36
+source: ../../en/markdown/images.md 27c0fbb38a9226ca8f0d3648cde3acfa12d6afe0
 ---
 # Imágenes {#images}
 
@@ -39,12 +39,13 @@ Descripción
     HTML escribe la descripción en el atributo `alt`.
 
 Ruta
-:   La ubicación del archivo de imagen. Consulta la sección [Rutas a los archivos de
-    imagen](#images-paths).
+:   La ubicación del archivo de imagen. Consulta la sección [Rutas a los
+    archivos de imagen](#images-paths).
 
 Atributo title
-:   La salida HTML escribe el atributo title en el atributo `title` y el navegador
-    lo muestra como información emergente. Las salidas PDF y DOCX no lo usan.
+:   La salida HTML escribe el atributo title en el atributo `title` y el
+    navegador lo muestra como información emergente. Las salidas PDF y DOCX no
+    lo usan.
 
 Atributos
 :   Un identificador (ID), clases y el tamaño. Consulta la sección [Atributos de
@@ -77,15 +78,15 @@ Las salidas HTML, PDF y DOCX muestran archivos PNG, JPEG y SVG:
 :::
 
 HTML
-:   La página muestra el archivo SVG. Una imagen con fondo transparente deja ver el
-    fondo de la página. En modo oscuro, el gato negro de este ejemplo aparece sobre
-    una página oscura.
+:   La página muestra el archivo SVG. Una imagen con fondo transparente deja ver
+    el fondo de la página. En modo oscuro, el gato negro de este ejemplo aparece
+    sobre una página oscura.
 
 DOCX
-:   Docbake convierte el archivo SVG en una imagen PNG. La imagen PNG tiene un píxel
-    por cada unidad SVG. La imagen PNG no muestra el texto del archivo SVG. Si la
-    conversión falla, la descripción (aquí «Un gato») aparece en lugar de la imagen
-    y la compilación emite una advertencia.
+:   Docbake convierte el archivo SVG en una imagen PNG. La imagen PNG tiene un
+    píxel por cada unidad SVG. La imagen PNG no muestra el texto del archivo
+    SVG. Si la conversión falla, la descripción (aquí «Un gato») aparece en
+    lugar de la imagen y la compilación emite una advertencia.
 
 Para un archivo SVG con texto en un documento que compiles como DOCX, usa un
 archivo PNG o JPEG. Para proporcionar a cada formato de salida su propio
@@ -129,8 +130,8 @@ La posición de la imagen en el párrafo determina cómo la muestra Docbake:
 
 - Una imagen que es el único contenido de un párrafo es una imagen de bloque.
   Docbake la muestra como un bloque independiente.
-- Una imagen en un párrafo con texto es una imagen en línea. Tiene la altura de la
-  línea de texto.
+- Una imagen en un párrafo con texto es una imagen en línea. Tiene la altura de
+  la línea de texto.
 
 ~~~markdown
 ![Una persona en las montañas](../../assets/illustration-small.png){width="25%"}
@@ -148,14 +149,15 @@ continúa.
 :::
 
 HTML
-:   Docbake añade la clase `inline-image` a las imágenes en línea. No escribas esta
-    clase. El tema integrado les asigna una altura de `0.85em`.
+:   Docbake añade la clase `inline-image` a las imágenes en línea. No escribas
+    esta clase. El tema integrado les asigna una altura de `0.85em`.
 
 PDF
 :   Una imagen en línea tiene una altura de `1em`.
 
 DOCX
-:   Una imagen en línea tiene la altura del tamaño de fuente del estilo `Normal`.
+:   Una imagen en línea tiene la altura del tamaño de fuente del estilo
+    `Normal`.
 
 No establezcas `width` ni `height` en una imagen en línea. En la salida HTML, el
 tema conserva la altura de la línea de texto, por lo que un valor de `width`
@@ -171,11 +173,12 @@ cierre:
 ~~~
 
 `#id`
-:   El ID de la imagen. Úsalo como destino de un enlace. Consulta la sección [Pies
-    de imagen](#image-captions).
+:   El ID de la imagen. Úsalo como destino de un enlace. Consulta la sección
+    [Pies de imagen](#image-captions).
 
 `.class`
-:   Una clase. La salida HTML escribe las clases en el elemento `<img>` sin cambios.
+:   Una clase. La salida HTML escribe las clases en el elemento `<img>` sin
+    cambios.
 
 `width`, `height`
 :   El tamaño de la imagen.
@@ -230,9 +233,9 @@ HTML
     Cuando se usan `width` y `height` juntos, solo tiene efecto la anchura.
 
 PDF
-:   Cuando se usan `width` y `height` juntos, la imagen llena el área definida por
-    ambos valores. Conserva su relación de aspecto y Typst recorta las partes que
-    quedan fuera de esa área.
+:   Cuando se usan `width` y `height` juntos, la imagen llena el área definida
+    por ambos valores. Conserva su relación de aspecto y Typst recorta las
+    partes que quedan fuera de esa área.
 
 DOCX
 :   Cuando se usan `width` y `height` juntos, la imagen recibe ambos valores. Su
@@ -243,24 +246,24 @@ DOCX
 Cada formato de salida interpreta los valores de `width` y `height` a su manera:
 
 HTML
-:   El valor pasa al atributo `width` del elemento `<img>`. Un navegador interpreta
-    un número como píxeles y un número con `%` como una proporción de la anchura del
-    texto. Ignora las letras de otras unidades: `width=5cm` da una anchura de 5
-    píxeles.
+:   El valor pasa al atributo `width` del elemento `<img>`. Un navegador
+    interpreta un número como píxeles y un número con `%` como una proporción de
+    la anchura del texto. Ignora las letras de otras unidades: `width=5cm` da
+    una anchura de 5 píxeles.
 
 PDF
 :   Docbake acepta `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` y `auto`. Un valor en
-    `px` se expresa en píxeles a 96 DPI: `200px` da `150pt`. Las unidades están en
-    minúsculas. Un número sin unidad o un valor con una unidad diferente detiene
-    `build -f pdf` con un error que indica el archivo y la línea. `check -f pdf`
-    encuentra los mismos errores.
+    `px` se expresa en píxeles a 96 DPI: `200px` da `150pt`. Las unidades están
+    en minúsculas. Un número sin unidad o un valor con una unidad diferente
+    detiene `build -f pdf` con un error que indica el archivo y la línea. `check
+    -f pdf` encuentra los mismos errores.
 
 DOCX
-:   Docbake acepta `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` y un número sin unidad.
-    Un número sin unidad se expresa en píxeles a 96 puntos por pulgada (DPI). `em`
-    es el tamaño de fuente del estilo `Normal`. El valor `auto` equivale a no
-    indicar el atributo. Un valor incorrecto detiene la compilación con un error. La
-    longitud máxima es de 22 pulgadas.
+:   Docbake acepta `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` y un número sin
+    unidad. Un número sin unidad se expresa en píxeles a 96 puntos por pulgada
+    (DPI). `em` es el tamaño de fuente del estilo `Normal`. El valor `auto`
+    equivale a no indicar el atributo. Un valor incorrecto detiene la
+    compilación con un error. La longitud máxima es de 22 pulgadas.
 
 Para obtener la misma anchura física en los tres formatos de salida, escribe una
 imagen para la salida HTML y otra para las salidas PDF y DOCX:
@@ -333,13 +336,14 @@ este ejemplo tiene 240 x 240 píxeles y una resolución de 96 DPI:
 :::
 
 HTML
-:   La imagen tiene su tamaño en píxeles, aquí 240 píxeles. No es más ancha que la
-    columna de texto, porque el tema integrado establece `max-width: 100%`.
+:   La imagen tiene su tamaño en píxeles, aquí 240 píxeles. No es más ancha que
+    la columna de texto, porque el tema integrado establece `max-width: 100%`.
 
 PDF
-:   La imagen muestra sus píxeles a la resolución indicada por el archivo, aquí 6,35
-    cm. Si el archivo no indica ninguna resolución, Typst usa 72 DPI. Si la imagen
-    no cabe en el área de texto, Typst la reduce y conserva su relación de aspecto.
+:   La imagen muestra sus píxeles a la resolución indicada por el archivo, aquí
+    6,35 cm. Si el archivo no indica ninguna resolución, Typst usa 72 DPI. Si la
+    imagen no cabe en el área de texto, Typst la reduce y conserva su relación
+    de aspecto.
 
 DOCX
 :   La imagen muestra sus píxeles a 96 DPI, aquí 6,35 cm. Si la imagen no cabe,
@@ -356,8 +360,8 @@ columna de texto. El archivo `cat.svg` de esta guía es un ejemplo. Establece
 La salida DOCX calcula el tamaño de cada imagen durante la compilación:
 
 - Con solo `width` o solo `height`, la imagen conserva su relación de aspecto.
-- Una imagen en línea sin ninguno de los dos atributos tiene la altura del tamaño
-  de fuente del estilo `Normal` (`1em`).
+- Una imagen en línea sin ninguno de los dos atributos tiene la altura del
+  tamaño de fuente del estilo `Normal` (`1em`).
 - Si la imagen es más ancha que la anchura disponible o más alta que el área de
   texto de la página, se reduce. La anchura y la altura disminuyen en la misma
   proporción.
@@ -368,8 +372,8 @@ depende del párrafo que contiene la imagen:
 
 - En un elemento de lista, es la anchura del texto de la página menos la sangría
   del nivel de la lista.
-- En una celda de tabla, es la anchura de la celda menos sus márgenes izquierdo y
-  derecho.
+- En una celda de tabla, es la anchura de la celda menos sus márgenes izquierdo
+  y derecho.
 - En otros párrafos, es la anchura del texto de la página menos la sangría
   izquierda del estilo del párrafo.
 
@@ -393,9 +397,9 @@ Consulta la sección [Confluence](../builder/publish.md#confluence) del capítul
 
 - [Diagramas](diagrams.md) -- imágenes a partir de código fuente de PlantUML,
   Mermaid, D2, Typst y Draw.io.
-- [Identificadores y atributos](links.md#labels) -- ID, atributos, pies y enlaces
-  a una imagen.
-- [Bloques para determinados formatos de salida](conditional.md#if-format) -- una
-  imagen diferente para cada formato de salida.
-- [Directorio base](../document.md#base-dir) -- el directorio base y las reglas de
-  las rutas.
+- [Identificadores y atributos](links.md#labels) -- ID, atributos, pies y
+  enlaces a una imagen.
+- [Bloques para determinados formatos de salida](conditional.md#if-format) --
+  una imagen diferente para cada formato de salida.
+- [Directorio base](../document.md#base-dir) -- el directorio base y las reglas
+  de las rutas.

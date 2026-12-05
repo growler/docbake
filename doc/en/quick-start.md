@@ -66,10 +66,10 @@ These two files show the primary parts of a Docbake document:
   position. Each line in the block is a heading with a link to one file. The
   number of `#` characters sets the heading level of the included file. Refer to
   [Document structure](document.md#include).
-- `{#welcome}`, `{#first-day}`, and `{#tools}` are identifiers (IDs). A link uses
-  an ID as its target.
-- The links point to source files: `first-day.md` and `index.md#welcome`. Docbake
-  changes them into links in the built document.
+- `{#welcome}`, `{#first-day}`, and `{#tools}` are identifiers (IDs). A link
+  uses an ID as its target.
+- The links point to source files: `first-day.md` and `index.md#welcome`.
+  Docbake changes them into links in the built document.
 - The line that starts with `Table:` is the caption of the table.
 - The `:::tip` block is an admonition: a marked box for a tip, a note, or a
   warning.
@@ -149,9 +149,9 @@ pipeline.
    Error: aborting due to 1 visible broken target
    ~~~
 
-   The first line gives the file, the line number, and the cause. The second line
-   gives the target of the same link. The last line gives the number of broken
-   links. The exit status is 1.
+   The first line gives the file, the line number, and the cause. The second
+   line gives the target of the same link. The last line gives the number of
+   broken links. The exit status is 1.
 
 3. Change the link back to `index.md#welcome`.
 
@@ -178,8 +178,8 @@ the HTML page does not have:
 - A table of contents with page numbers
 - Numbered headings: "1. Welcome" and "2. First day"
 - A numbered caption: "Table 1: Tools of the team"
-- The title at the top of each page after the title page, and the version and the
-  page number at the bottom
+- The title at the top of each page after the title page, and the version and
+  the page number at the bottom
 
 The source files are the same for the two output formats.
 

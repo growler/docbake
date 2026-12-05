@@ -3,20 +3,20 @@
 ## Global flags
 
 `-t/--theme <name-or-dir>`
-:  Built-in theme name (`default`) or a theme directory. The default is `default`.
-   Docbake 0.3.0 and later use the name `default`.
+:  Built-in theme name (`default`) or a theme directory. The default is
+   `default`. Docbake 0.3.0 and later use the name `default`.
 
 `--theme-set KEY=VALUE`
-:  Select a value of a theme parameter from the theme `theme.yaml`. Repeatable. The
-   built-in theme has the parameters `fonts` (`academic` (default), `corporate`,
-   `versatile`, `contemporary`, `neutral`), `web-fonts` (`cdn` (default),
-   `bundled`) and `toc-depth` (`1` to `6`, default `3`: heading levels in the PDF
-   table of contents). An unknown key or value is an error. Docbake 0.3.0 and later
-   have this flag.
+:  Select a value of a theme parameter from the theme `theme.yaml`. Repeatable.
+   The built-in theme has the parameters `fonts` (`academic` (default),
+   `corporate`, `versatile`, `contemporary`, `neutral`), `web-fonts` (`cdn`
+   (default), `bundled`) and `toc-depth` (`1` to `6`, default `3`: heading
+   levels in the PDF table of contents). An unknown key or value is an error.
+   Docbake 0.3.0 and later have this flag.
 
 `--cache <dir>`
-:  Directory for rendered diagrams. The default is the user cache directory of the
-   platform.
+:  Directory for rendered diagrams. The default is the user cache directory of
+   the platform.
 
 `--no-cache`
 :  Turn off the diagram cache.
@@ -153,16 +153,16 @@ compact JSON.
 
 `--meta KEY VALUE`
 :  Override one value. Repeatable. The key supports dotted notation for nested
-   objects, and missing intermediate objects are created. For `variants`, each flag
-   adds one value to the array from the front matter.
+   objects, and missing intermediate objects are created. For `variants`, each
+   flag adds one value to the array from the front matter.
 
 `--meta-drop KEY`
-:  Remove a key before `--meta` is applied. This is the only way to remove an array
-   or a nested object.
+:  Remove a key before `--meta` is applied. This is the only way to remove an
+   array or a nested object.
 
 `--meta-file path.yml`
-:  Merge a YAML file with the front matter at the top level of keys. The merge is
-   shallow, so a `confluence` key in the file replaces the whole `confluence`
+:  Merge a YAML file with the front matter at the top level of keys. The merge
+   is shallow, so a `confluence` key in the file replaces the whole `confluence`
    object from the front matter.
 
 Order of application: front matter, then `--meta-file`, then `--meta-drop`, then

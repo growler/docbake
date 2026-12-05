@@ -18,8 +18,8 @@ Table: Diagram types {#diagrams-types}
 Each output gets the diagram in a form that it can show:
 
 HTML
-:   Docbake puts each diagram into the page as inline SVG. Mermaid is the exception:
-    the browser renders it.
+:   Docbake puts each diagram into the page as inline SVG. Mermaid is the
+    exception: the browser renders it.
 
 PDF
 :   Each diagram is a vector image: SVG, or PDF for Draw.io. Typst source goes
@@ -101,19 +101,19 @@ need the Mermaid CLI (`mmdc`):
 HTML
 :   Docbake writes the diagram source into the page. The browser of the reader
     renders the diagram with the Mermaid JavaScript library. The page loads the
-    library from jsDelivr, a content delivery network (CDN), so the reader must have
-    access to the internet. The build needs no tool.
+    library from jsDelivr, a content delivery network (CDN), so the reader must
+    have access to the internet. The build needs no tool.
 
 PDF
 :   Docbake renders the diagram to SVG at build time. If `mmdc` is in `PATH`,
-    Docbake uses it. If `mmdc` is not in `PATH` or fails, Docbake uses its built-in
-    renderer.
+    Docbake uses it. If `mmdc` is not in `PATH` or fails, Docbake uses its
+    built-in renderer.
 
 DOCX
-:   Docbake renders the diagram to PNG with `mmdc`. There is no built-in renderer
-    for PNG. Without `mmdc`, the document contains an error message in place of the
-    diagram. `check -f docx` fails if `mmdc` is not in `PATH`. The same applies to
-    Google Docs.
+:   Docbake renders the diagram to PNG with `mmdc`. There is no built-in
+    renderer for PNG. Without `mmdc`, the document contains an error message in
+    place of the diagram. `check -f docx` fails if `mmdc` is not in `PATH`. The
+    same applies to Google Docs.
 
 Confluence
 :   Docbake renders the diagram as for PDF output.
@@ -218,14 +218,15 @@ Figure: Typst diagram example {#typst-example}
 :::
 
 HTML
-:   Docbake compiles the source to SVG with `typst compile`. It puts the line `#set
-    page(width: auto, height: auto, margin: 0pt)` before the source. As a result,
-    the SVG has the size of the content and no margins.
+:   Docbake compiles the source to SVG with `typst compile`. It puts the line
+    `#set page(width: auto, height: auto, margin: 0pt)` before the source. As a
+    result, the SVG has the size of the content and no margins.
 
 PDF
-:   Docbake puts the source directly into the Typst source of the document, so the
-    diagram uses the fonts and the text settings of the document. Each diagram has
-    its own scope: the names of one diagram do not change another diagram.
+:   Docbake puts the source directly into the Typst source of the document, so
+    the diagram uses the fonts and the text settings of the document. Each
+    diagram has its own scope: the names of one diagram do not change another
+    diagram.
 
 DOCX
 :   Docbake compiles the source to PNG, as for HTML output.
@@ -342,22 +343,23 @@ PDF
     without a unit, `build -f pdf` stops with an error from Typst.
 
 DOCX
-:   Docbake accepts the units of images. Refer to [Units](images.md#images-units) in
-    the chapter Images.
+:   Docbake accepts the units of images. Refer to
+    [Units](images.md#images-units) in the chapter Images.
 
 A diagram without `width` and `height` has the size that the diagram tool gives:
 
 HTML
 :   The diagram is not wider than the text column. If the diagram has another
-    attribute, for example an ID, the SVG fills the full width of the text column.
+    attribute, for example an ID, the SVG fills the full width of the text
+    column.
 
 PDF
 :   The diagram is not wider than the text area.
 
 DOCX
-:   The size comes from the pixels of the PNG image: at 144 dots per inch (DPI) for
-    Typst, at 192 DPI for D2, and at 96 DPI for the other types. The rules of [Image
-    size in DOCX](images.md#images-docx-size) apply.
+:   The size comes from the pixels of the PNG image: at 144 dots per inch (DPI)
+    for Typst, at 192 DPI for D2, and at 96 DPI for the other types. The rules
+    of [Image size in DOCX](images.md#images-docx-size) apply.
 
 ## Diagram themes {#diagrams-themes}
 

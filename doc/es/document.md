@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/document.md 545a370def2fbb88265456af67417ca64499702d
+source: ../en/document.md 993d0b7b9e6324e4f4435aa17c513d1c47fddb18
 ---
 # Estructura del documento {#document-structure}
 
@@ -37,8 +37,8 @@ handbook/
 
 El archivo raíz es el archivo que pasas a la opción `-i`. Cumple dos funciones:
 
-- Sus metadatos iniciales establecen los parámetros del documento, por ejemplo, el
-  título.
+- Sus metadatos iniciales establecen los parámetros del documento, por ejemplo,
+  el título.
 - Su texto y sus bloques de inclusión establecen el orden de los capítulos.
 
 Cualquier archivo Markdown puede ser un archivo raíz, por lo que puedes compilar
@@ -104,8 +104,9 @@ Estas son las reglas principales:
 - Una ruta relativa parte del directorio del archivo que contiene el bloque. Una
   ruta que empieza por `/` parte del [directorio base](#base-dir).
 - Un bloque de inclusión es un [div delimitado](markdown.md#fenced-divs): un
-  bloque entre dos líneas que empiezan por `:::`. Debe estar en el nivel superior
-  del archivo. No puede estar en una lista, en un aviso ni en otro div delimitado.
+  bloque entre dos líneas que empiezan por `:::`. Debe estar en el nivel
+  superior del archivo. No puede estar en una lista, en un aviso ni en otro div
+  delimitado.
 - Docbake elimina los metadatos iniciales de los archivos incluidos.
 
 ### Desplazamiento del nivel de encabezado {#document-level-shift}
@@ -150,9 +151,9 @@ Los archivos incluidos:
 - Si el archivo de una entrada no existe, la compilación se detiene con el error
   `failed to resolve` y la ruta completa que Docbake ha buscado. El mensaje no
   indica el archivo que contiene el bloque de inclusión.
-- Un archivo incluido puede tener sus propios bloques de inclusión. Si un archivo
-  se incluye a sí mismo, directamente o a través de otros archivos, la compilación
-  se detiene con el error `include cycle detected`.
+- Un archivo incluido puede tener sus propios bloques de inclusión. Si un
+  archivo se incluye a sí mismo, directamente o a través de otros archivos, la
+  compilación se detiene con el error `include cycle detected`.
 - Puedes incluir un archivo dos o más veces si sus encabezados no tienen ID
   explícitos. Docbake añade `-1`, `-2` a los ID automáticos de las copias. Un ID
   explícito repetido detiene la compilación.
@@ -162,8 +163,8 @@ El documento combinado:
 - Un enlace a un archivo fuente se convierte en un enlace al encabezado
   correspondiente en la salida. Consulta el capítulo [Enlaces y notas al
   pie](markdown/links.md#document-links).
-- En el formato de salida `site`, cada archivo incluido se convierte en una página
-  HTML. Consulta el capítulo [Formatos de
+- En el formato de salida `site`, cada archivo incluido se convierte en una
+  página HTML. Consulta el capítulo [Formatos de
   salida](builder/formats.md#formats-site).
 
 ## Directorio base {#base-dir}
@@ -173,8 +174,8 @@ funciones:
 
 - Una ruta que empieza por `/` parte del directorio base. Esta regla se aplica a
   los bloques de inclusión, los enlaces, las imágenes y el parámetro `logo`.
-- Todos los archivos del documento deben estar en el directorio base. Una ruta que
-  salga del directorio base produce un error: `escapes the project root`.
+- Todos los archivos del documento deben estar en el directorio base. Una ruta
+  que salga del directorio base produce un error: `escapes the project root`.
 
 Si no estableces el directorio base, se utiliza el directorio del archivo raíz.
 En el manual, este es el directorio `handbook`. La ruta `/assets/logo.svg` en el
@@ -205,8 +206,8 @@ El directorio base tiene otros dos efectos:
 - Los comandos [`serve`](builder/cli.md#serve) y [`watch`](builder/cli.md#watch)
   vuelven a compilar el documento cuando cambia un archivo del directorio base.
 - La salida HTML copia las imágenes en el directorio `static` de la salida. Cada
-  imagen conserva su ruta desde el directorio base. Consulta el capítulo [Formatos
-  de salida](builder/formats.md#formats-html-files).
+  imagen conserva su ruta desde el directorio base. Consulta el capítulo
+  [Formatos de salida](builder/formats.md#formats-html-files).
 
 :::tip
 Utiliza rutas relativas en los enlaces y las imágenes. Así puedes mover un
@@ -236,9 +237,9 @@ logo:     assets/logo.svg
 
 Se aplican estas reglas:
 
-- La primera línea de guiones debe ser la primera línea del archivo. Si hay texto
-  o una línea vacía antes, Docbake interpreta el bloque como texto del documento y
-  no establece ningún parámetro del documento.
+- La primera línea de guiones debe ser la primera línea del archivo. Si hay
+  texto o una línea vacía antes, Docbake interpreta el bloque como texto del
+  documento y no establece ningún parámetro del documento.
 - Docbake solo utiliza los metadatos iniciales del archivo raíz.
 - Los metadatos iniciales deben ser un mapa YAML (líneas de la forma `key:
   value`). Si no lo son, la compilación se detiene con el error `invalid YAML
@@ -261,27 +262,27 @@ Cinco parámetros describen el documento: `title`, `subtitle`, `author`,
 `version` y `date`. El tema integrado los muestra en estos lugares:
 
 HTML
-:  El encabezado de la página muestra `title` y `subtitle`. En el formato de salida
-   `page`, también muestra `author` y `date`. La pestaña del navegador muestra
-   `title`. La salida HTML no muestra `version`.
+:  El encabezado de la página muestra `title` y `subtitle`. En el formato de
+   salida `page`, también muestra `author` y `date`. La pestaña del navegador
+   muestra `title`. La salida HTML no muestra `version`.
 
 PDF
-:  La portada muestra los cinco valores. El encabezado de página muestra `title` y
-   el pie de página muestra `version`. Las propiedades del archivo contienen
+:  La portada muestra los cinco valores. El encabezado de página muestra `title`
+   y el pie de página muestra `version`. Las propiedades del archivo contienen
    `title` y `author`.
 
 DOCX
-:  La portada muestra los cinco valores. El encabezado de página muestra `title` y
-   el pie de página muestra `version`. Las propiedades del archivo contienen
+:  La portada muestra los cinco valores. El encabezado de página muestra `title`
+   y el pie de página muestra `version`. Las propiedades del archivo contienen
    `title`.
 
 Markdown
 :  El archivo de salida no tiene metadatos iniciales.
 
 `title`
-:  El título del documento. Docbake también lo utiliza como nombre del documento de
-   Google Docs. Si no se establece `confluence.path`, `title` es el título de la
-   página de Confluence.
+:  El título del documento. Docbake también lo utiliza como nombre del documento
+   de Google Docs. Si no se establece `confluence.path`, `title` es el título de
+   la página de Confluence.
 
 `subtitle`
 :  Una segunda línea debajo del título.
@@ -312,8 +313,8 @@ Una comilla doble detiene la compilación del PDF.
 
 `lang`
 :  La etiqueta de idioma del documento, por ejemplo `en-US` o `ru-RU`. El valor
-   predeterminado es `en`. El estándar de Internet [RFC 5646] especifica el formato
-   de la etiqueta.
+   predeterminado es `en`. El estándar de Internet [RFC 5646] especifica el
+   formato de la etiqueta.
 
 Una etiqueta no válida detiene la compilación con el error `invalid language
 tag`. El formato de salida `markdown` y el comando `publish confluence` no
@@ -365,8 +366,8 @@ HTML
 :  El encabezado de la página muestra el logotipo.
 
 PDF
-:  El logotipo aparece en la portada y en el encabezado de las páginas posteriores
-   a la portada.
+:  El logotipo aparece en la portada y en el encabezado de las páginas
+   posteriores a la portada.
 
 DOCX
 :  El logotipo aparece en las mismas posiciones que en la salida PDF. Docbake
@@ -375,9 +376,10 @@ DOCX
 ### Enlace al PDF {#document-pdf}
 
 `pdf`
-:  La ruta a un archivo PDF del documento, por ejemplo `pdf: ../guide.pdf`. El tema
-   integrado muestra entonces un botón de PDF en el encabezado de la página, a la
-   izquierda del botón del modo de color. El botón abre el archivo PDF.
+:  La ruta a un archivo PDF del documento, por ejemplo `pdf: ../guide.pdf`. El
+   tema integrado muestra entonces un botón de PDF en el encabezado de la
+   página, a la izquierda del botón del modo de color. El botón abre el archivo
+   PDF.
 
 El valor puede ser uno de los siguientes:
 
@@ -395,8 +397,8 @@ Se aplican estas reglas:
 - Cada página de la salida `site` recibe el enlace relativo correcto al archivo
   PDF.
 - Una ruta que empieza por `http://`, `https://` o `/` permanece sin cambios.
-- Docbake no copia ni examina el archivo PDF. Coloca tú mismo el archivo PDF en la
-  ruta indicada.
+- Docbake no copia ni examina el archivo PDF. Coloca tú mismo el archivo PDF en
+  la ruta indicada.
 - Solo los formatos de salida `page` y `site` utilizan este parámetro.
 
 El enlace al PDF forma parte de la presentación. Puedes establecerlo para una
@@ -426,12 +428,12 @@ condicional](markdown/conditional.md#if-variant).
 Dos parámetros indican al comando `publish` dónde colocar el documento.
 
 `confluence`
-:  La página de destino en Confluence, con las claves `server`, `space` y `path`.
-   Consulta el capítulo [Publicación](builder/publish.md#confluence).
+:  La página de destino en Confluence, con las claves `server`, `space` y
+   `path`. Consulta el capítulo [Publicación](builder/publish.md#confluence).
 
 `google-docs`
-:  El documento de destino en Google Docs, con las claves `id` y `folder`. Consulta
-   el capítulo [Publicación](builder/publish.md#google-docs).
+:  El documento de destino en Google Docs, con las claves `id` y `folder`.
+   Consulta el capítulo [Publicación](builder/publish.md#google-docs).
 
 ### Otras claves {#document-other-keys}
 
@@ -444,8 +446,8 @@ Dos parámetros indican al comando `publish` dónde colocar el documento.
 :  El encabezado del resumen. El valor predeterminado es «Abstract».
 
 `glossary`
-:  La ruta del archivo de glosario para el comando `translate`. La compilación no
-   utiliza esta clave. Consulta el capítulo
+:  La ruta del archivo de glosario para el comando `translate`. La compilación
+   no utiliza esta clave. Consulta el capítulo
    [Traducción](builder/translate.md#translate-glossary).
 
 Puedes añadir tus propias claves a los metadatos iniciales. Docbake proporciona

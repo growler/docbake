@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/github-action.md 72f7e1ab07d7180feccad2621c15d087ed0ec468
+source: ../../en/builder/github-action.md a7692f436deab87f8d4aa447e5b47a396f9b8443
 ---
 # GitHub Action {#github-action}
 
@@ -12,8 +12,8 @@ flujos de trabajo completos y describe cada entrada de la acción.
 La acción realiza estos pasos:
 
 1. Comprueba que el ejecutor sea Linux x64.
-2. Descarga el binario de la versión de Docbake y compara su suma de comprobación
-   SHA-256 con el archivo `SHA256SUMS` de la versión.
+2. Descarga el binario de la versión de Docbake y compara su suma de
+   comprobación SHA-256 con el archivo `SHA256SUMS` de la versión.
 3. Instala las herramientas de diagramas que selecciones.
 4. Ejecuta `docbake check`. Este paso falla si hay enlaces rotos o diagramas que
    las herramientas no pueden renderizar.
@@ -178,8 +178,8 @@ Son necesarias tres entradas:
 :  El archivo raíz.
 
 `output`
-:  El archivo o directorio de salida. Consulta la sección [Seleccionar la ruta de
-   salida](cli.md#cli-output-path) del capítulo «Línea de comandos».
+:  El archivo o directorio de salida. Consulta la sección [Seleccionar la ruta
+   de salida](cli.md#cli-output-path) del capítulo «Línea de comandos».
 
 `format`
 :  El formato de salida: `page`, `site`, `pdf`, `typst`, `markdown` o `docx`.
@@ -187,13 +187,14 @@ Son necesarias tres entradas:
 Las demás entradas tienen valores predeterminados:
 
 `base`
-:  El directorio base. El valor predeterminado es el directorio del archivo raíz.
-   Consulta la sección [Directorio base](../document.md#base-dir) del capítulo
-   «Estructura del documento».
+:  El directorio base. El valor predeterminado es el directorio del archivo
+   raíz. Consulta la sección [Directorio base](../document.md#base-dir) del
+   capítulo «Estructura del documento».
 
 `theme`
 :  Un nombre de tema o un directorio de tema. El valor predeterminado es el tema
-   integrado. Consulta la sección [Seleccionar un tema](themes.md#themes-select).
+   integrado. Consulta la sección [Seleccionar un
+   tema](themes.md#themes-select).
 
 `check`
 :  Cuando el valor es `true`, la acción ejecuta `docbake check` antes de la
@@ -209,8 +210,9 @@ Las demás entradas tienen valores predeterminados:
 
 `plantuml`, `d2`, `typst`, `drawio`, `mermaid`
 :  Cuando el valor es `true`, la acción instala esta herramienta. El valor
-   predeterminado es `false`. Cuando `format` es `pdf`, la acción siempre instala
-   Typst. Cuando `format` es `docx`, la acción siempre instala Mermaid CLI.
+   predeterminado es `false`. Cuando `format` es `pdf`, la acción siempre
+   instala Typst. Cuando `format` es `docx`, la acción siempre instala Mermaid
+   CLI.
 
 ### El paso de comprobación {#github-action-check}
 
@@ -256,8 +258,8 @@ descargado, establece la entrada `binary`.
 Selecciona las herramientas para los tipos de diagramas que contiene el
 documento:
 
-- Los diagramas de PlantUML necesitan `plantuml: true`. PlantUML necesita Java en
-  el ejecutor. Los ejecutores Ubuntu alojados por GitHub disponen de Java.
+- Los diagramas de PlantUML necesitan `plantuml: true`. PlantUML necesita Java
+  en el ejecutor. Los ejecutores Ubuntu alojados por GitHub disponen de Java.
 - Los diagramas de D2 necesitan `d2: true`.
 - Los diagramas de Typst necesitan `typst: true` o el formato de salida `pdf`.
 - Los diagramas de Draw.io necesitan `drawio: true`. La acción instala Draw.io y
@@ -265,9 +267,9 @@ documento:
 - Los diagramas de Mermaid no necesitan ninguna entrada para los formatos de
   salida `page`, `site`, `pdf` y `typst`. El formato de salida `docx` solo
   renderiza diagramas de Mermaid con Mermaid CLI (`mmdc`). Cuando `format` es
-  `docx`, la acción instala Mermaid CLI con `npm`. El ejecutor debe tener Node.js
-  22.13 o posterior. Los ejecutores Ubuntu alojados por GitHub disponen de
-  Node.js. Para instalar Mermaid CLI para un paso `publish gdoc`, establece
+  `docx`, la acción instala Mermaid CLI con `npm`. El ejecutor debe tener
+  Node.js 22.13 o posterior. Los ejecutores Ubuntu alojados por GitHub disponen
+  de Node.js. Para instalar Mermaid CLI para un paso `publish gdoc`, establece
   `mermaid: true`. Consulta la sección [Mermaid
   CLI](../install.md#install-mermaid) del capítulo «Instalación».
 

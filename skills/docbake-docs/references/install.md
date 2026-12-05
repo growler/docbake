@@ -49,8 +49,8 @@ approves:
 2. The working directory is a checkout of the docbake source, and Rust 1.91 or
    later is installed. Use `cargo run -- <command>` with no install, or
    [Cargo](#cargo) with `--path .`.
-3. `brew` is on `PATH` (macOS, or Linux x86-64). Use [Homebrew](#homebrew). It also
-   installs Typst.
+3. `brew` is on `PATH` (macOS, or Linux x86-64). Use [Homebrew](#homebrew). It
+   also installs Typst.
 4. `nix` is on `PATH`. Use [Nix](#nix). The package also supplies Typst, D2,
    PlantUML, and the Mermaid CLI.
 5. Rust 1.91 or later is installed. Use [Cargo](#cargo).
@@ -151,8 +151,8 @@ for each platform and the file `SHA256SUMS` with the checksums:
 
    On Windows, extract the ZIP file with the tools of Windows.
 
-4. Move the executable file into a directory that is in `PATH`. Ask the user which
-   directory to use.
+4. Move the executable file into a directory that is in `PATH`. Ask the user
+   which directory to use.
 
 The archive contains only docbake. Install the external tools separately.
 
@@ -260,7 +260,8 @@ Docbake calls Typst (<https://typst.app/>) for two tasks:
 
 - To compile the PDF file of the `pdf` output format.
 - To render a Typst diagram for HTML output, DOCX output, and a Confluence page.
-  In PDF output, the Typst source of the diagram goes directly into the document.
+  In PDF output, the Typst source of the diagram goes directly into the
+  document.
 
 The `typst` output format writes only the Typst source file. It does not call
 Typst.

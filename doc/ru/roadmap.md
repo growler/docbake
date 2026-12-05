@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../en/roadmap.md 4b9f75f88e3a5d4e3b4fb9a0d66813491de148db
+source: ../en/roadmap.md b2d23b5800e50a55e04ec15b490af29490bd3ed9
 ---
 # Планируемые возможности {#roadmap}
 
@@ -35,13 +35,14 @@ source: ../en/roadmap.md 4b9f75f88e3a5d4e3b4fb9a0d66813491de148db
 Следующие разделы описывают ограничения, которые не входят в планируемые
 возможности:
 
-- Глава «Изображения», раздел [Форматы файлов](markdown/images.md#images-formats)
-  — текст в изображениях SVG при выводе в DOCX
+- Глава «Изображения», раздел [Форматы
+  файлов](markdown/images.md#images-formats) — текст в изображениях SVG при
+  выводе в DOCX
 - Глава «Текст», раздел [Экранирование обратной косой
-  чертой](markdown/text.md#text-escapes) — экранирование обратной косой чертой при
-  выводе в PDF и DOCX
-- Глава «Текст», раздел [Строчный HTML](markdown/text.md#inline-html) — теги HTML
-  в исходных файлах
+  чертой](markdown/text.md#text-escapes) — экранирование обратной косой чертой
+  при выводе в PDF и DOCX
+- Глава «Текст», раздел [Строчный HTML](markdown/text.md#inline-html) — теги
+  HTML в исходных файлах
 - Глава «Диаграммы», раздел [Mermaid](markdown/diagrams.md#mermaid-diagrams) —
   диаграммы Mermaid при выводе в HTML
 - Глава [GitHub Action](builder/github-action.md) — поддерживаемые исполнители

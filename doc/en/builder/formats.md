@@ -8,8 +8,8 @@ differences between the outputs, and the conditions for a reproducible build.
 
 Select the output format by the use of the document:
 
-- A reader opens one file in a browser and uses the search: `page`. Refer to [HTML
-  page and site](#html).
+- A reader opens one file in a browser and uses the search: `page`. Refer to
+  [HTML page and site](#html).
 - A web server shows one page for each source file: `site`. Refer to [HTML page
   and site](#html).
 - A reader prints the document or gets it as one file: `pdf`. Refer to
@@ -93,10 +93,10 @@ Docbake makes the pages with these rules:
   page each. The root file gets a page also when it contains only an include
   block.
 - The page of the root file is `index.html`. If an included file also gives
-  `index.html`, for example `index.md` next to the root file, the root file keeps
-  its name and the included file gives `index.html`.
-- The path of each other page is the path of its source file from the directory of
-  the root file. The extension is `.html`.
+  `index.html`, for example `index.md` next to the root file, the root file
+  keeps its name and the included file gives `index.html`.
+- The path of each other page is the path of its source file from the directory
+  of the root file. The extension is `.html`.
 - A source file that is not below the directory of the root file gets its path
   from the base directory.
 - The headings of a page keep the levels that they have in the source file.
@@ -105,13 +105,14 @@ Docbake makes the pages with these rules:
 
 Each page has these navigation elements:
 
-- A sidebar with the tree of all pages. The title of a page is its first heading.
-  A root page without headings shows the `title` field of the front matter. A
-  different page without headings shows its file name.
+- A sidebar with the tree of all pages. The title of a page is its first
+  heading. A root page without headings shows the `title` field of the front
+  matter. A different page without headings shows its file name.
 - Links to the previous page and to the next page.
 - For a page below another page, the path from the top of the tree.
-- A list of the headings of the page, with the title "On this page". The built-in
-  theme shows this list only in a window that is wider than 1280 pixels.
+- A list of the headings of the page, with the title "On this page". The
+  built-in theme shows this list only in a window that is wider than 1280
+  pixels.
 
 The heading level in the [include block](../document.md#include) sets the
 position of a page in the tree. A file that you include with `##` goes below the
@@ -169,8 +170,8 @@ the codes of the other languages. Click a code to open the same page in that
 language:
 
 - If the other language has a page with the same path, the browser opens this
-  page. The browser stays at the same section of the page, because the `translate`
-  command keeps the heading IDs.
+  page. The browser stays at the same section of the page, because the
+  `translate` command keeps the heading IDs.
 - If not, the browser opens the first page of the other language.
 
 The `<head>` element of each page has a `<link rel="alternate" hreflang="...">`
@@ -187,13 +188,13 @@ The `page` and `site` output formats can write two directories. For `site`, they
 are in the output directory. For `page`, they are next to the HTML file.
 
 `static`
-:  The files of the document: the images, the logo, and the other local files that
-   the visible text links to. Each file keeps its path from the [base
+:  The files of the document: the images, the logo, and the other local files
+   that the visible text links to. Each file keeps its path from the [base
    directory](../document.md#base-dir).
 
 `assets`
-:  The files of the theme: the `assets` directory of a custom theme, and the files
-   that the selected theme parameters need. The built-in theme writes this
+:  The files of the theme: the `assets` directory of a custom theme, and the
+   files that the selected theme parameters need. The built-in theme writes this
    directory only for `--theme-set web-fonts=bundled`. It then contains the font
    files in `assets/fonts`.
 
@@ -270,9 +271,11 @@ A PDF build has these steps:
 2. Docbake puts this markup into the `template.typ` template of the theme. The
    result is the full `.typ` file. Refer to [PDF
    template](theme-dev.md#pdf-template) in the chapter Custom themes.
-3. Docbake writes the `.typ` file and the document files to a temporary directory.
-4. Docbake runs `typst compile` and gives the fonts of the theme to Typst. Refer to
-   [Fonts in each output format](themes.md#theme-fonts) in the chapter Themes.
+3. Docbake writes the `.typ` file and the document files to a temporary
+   directory.
+4. Docbake runs `typst compile` and gives the fonts of the theme to Typst. Refer
+   to [Fonts in each output format](themes.md#theme-fonts) in the chapter
+   Themes.
 5. Typst writes the PDF file to the output path.
 
 If the `typst` command is not in `PATH`, the build stops with this message:
@@ -330,22 +333,22 @@ The DOCX file has these properties:
 Styles
 :  Each element has a named style, for example `Title`, `Heading1`, `Caption`,
    `CodeBlock`, `Quote`, or `DataTable` for tables. To change the page size, the
-   fonts, and the colors, refer to [DOCX styles](theme-dev.md#docx-styles) in the
-   chapter Custom themes.
+   fonts, and the colors, refer to [DOCX styles](theme-dev.md#docx-styles) in
+   the chapter Custom themes.
 
 Table of contents
-:  The table of contents is a field of the word processor. The file tells Word to
-   update the fields when it opens the file. Word then asks to update the fields
-   and shows the correct page numbers. Until the fields update, each entry shows
-   the page number 1.
+:  The table of contents is a field of the word processor. The file tells Word
+   to update the fields when it opens the file. Word then asks to update the
+   fields and shows the correct page numbers. Until the fields update, each
+   entry shows the page number 1.
 
 Diagrams and images
 :  Docbake renders each diagram to PNG and converts an SVG logo or image to PNG.
    For the limits, refer to [Images](../markdown/images.md#images-formats).
 
 Fonts
-:  The file refers to fonts by name and contains no font files. Refer to [Fonts in
-   each output format](themes.md#theme-fonts) in the chapter Themes.
+:  The file refers to fonts by name and contains no font files. Refer to [Fonts
+   in each output format](themes.md#theme-fonts) in the chapter Themes.
 
 Document properties
 :  The title of the document, and a custom property `Version`.
@@ -377,8 +380,8 @@ the output file, this link is `[welcome page](#welcome)`.
 
 Other parts of the text stay as they are in the source:
 
-- Docbake does not render diagrams. A diagram code block stays a code block, and a
-  link to a diagram file stays an image link. So this output format needs no
+- Docbake does not render diagrams. A diagram code block stays a code block, and
+  a link to a diagram file stays an image link. So this output format needs no
   diagram tools.
 - Docbake does not copy image files.
 - Inline HTML stays in the text.
@@ -403,16 +406,16 @@ HTML
    numbers. The table of contents has all heading levels.
 
 PDF
-:  The document starts with a title page and a table of contents with three heading
-   levels. The `toc-depth` theme parameter sets the number of levels. Headings have
-   numbers, for example `1.2.1.` The page header shows the logo and the title. The
-   page footer shows the version and the page number.
+:  The document starts with a title page and a table of contents with three
+   heading levels. The `toc-depth` theme parameter sets the number of levels.
+   Headings have numbers, for example `1.2.1.` The page header shows the logo
+   and the title. The page footer shows the version and the page number.
 
 DOCX
-:  The document starts with a title page and a table of contents with three heading
-   levels. Headings have no numbers. The page header and the page footer are the
-   same as in PDF output. A document without the `title` parameter has no title
-   page.
+:  The document starts with a title page and a table of contents with three
+   heading levels. Headings have no numbers. The page header and the page footer
+   are the same as in PDF output. A document without the `title` parameter has
+   no title page.
 
 Confluence
 :  The page starts with the table of contents macro of Confluence. Refer to
@@ -429,8 +432,8 @@ not set is missing on the title page.
 For the differences of one element, refer to these sections:
 
 - [Captions](../markdown/links.md#captions) -- position and numbers.
-- [Footnotes](../markdown/links.md#footnotes) -- end of the document or bottom of
-  the page.
+- [Footnotes](../markdown/links.md#footnotes) -- end of the document or bottom
+  of the page.
 - [Inline HTML](../markdown/text.md#inline-html) -- HTML tags in each output.
 - [Links in the document](../markdown/links.md#document-links) -- links that
   become plain text.

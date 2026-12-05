@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../en/markdown.md 9e71aebe489d24f1476d9e713a6c9344e942d503
+source: ../en/markdown.md 9c643f3de9577e7e4f0e77a7d20b54b73e8823fc
 ---
 # Обзор Markdown {#markdown}
 
@@ -28,8 +28,8 @@ source: ../en/markdown.md 9e71aebe489d24f1476d9e713a6c9344e942d503
 - [Формы ссылок](markdown/links.md#links-forms)
 - [Маркированные списки](markdown/lists.md#bullet-lists) и [нумерованные
   списки](markdown/lists.md#ordered-lists)
-- [Блоки в элементе списка](markdown/lists.md#lists-blocks), например блок кода в
-  шаге процедуры
+- [Блоки в элементе списка](markdown/lists.md#lists-blocks), например блок кода
+  в шаге процедуры
 - [Синтаксис изображений](markdown/images.md#images-syntax)
 
 Docbake удаляет HTML-теги, которые вы записали в исходном файле. Это относится к
@@ -53,17 +53,18 @@ Docbake добавляет к CommonMark следующие расширения
     .class}`)
 - Код
   - [Подсветка синтаксиса](markdown/code.md#code-highlighting) в блоках кода
-  - [Описания](markdown/code.md#extended-info-string) в информационной строке блока
-    кода (```` ```rust Basic function ````)
+  - [Описания](markdown/code.md#extended-info-string) в информационной строке
+    блока кода (```` ```rust Basic function ````)
   - [Атрибуты](markdown/code.md#code-block-attributes) и номера строк для блоков
     кода (```` ```rust {#id start=1} ````)
 - Ссылки
   - [Идентификаторы и атрибуты](markdown/links.md#labels) элементов (`{#id}`,
     `{.class}`)
-  - [Автоматические ссылки](markdown/links.md#links-automatic) для URL или адреса
-    электронной почты в тексте
-  - [Ссылки между файлами](markdown/links.md#document-links) (`[text](file.md#id)`)
-    и [ссылки по заголовку](markdown/links.md#links-by-title) (`[text](# "Title")`)
+  - [Автоматические ссылки](markdown/links.md#links-automatic) для URL или
+    адреса электронной почты в тексте
+  - [Ссылки между файлами](markdown/links.md#document-links)
+    (`[text](file.md#id)`) и [ссылки по
+    заголовку](markdown/links.md#links-by-title) (`[text](# "Title")`)
   - [Подписи](markdown/links.md#captions) для таблиц, блоков кода и изображений
     (`Table:`, `Listing:`, `Figure:`)
   - [Сноски](markdown/links.md#footnotes) (`[^label]`)
@@ -74,12 +75,12 @@ Docbake добавляет к CommonMark следующие расширения
   - [Таблицы с вертикальными чертами](markdown/tables.md#pipe-tables)
   - [Многострочные таблицы](markdown/tables.md#multiline-tables)
   - [Таблицы с сеткой](markdown/tables.md#grid-tables)
-  - [Принудительные разрывы строк в ячейках](markdown/tables.md#tables-line-breaks)
-    (`<br>`)
+  - [Принудительные разрывы строк в
+    ячейках](markdown/tables.md#tables-line-breaks) (`<br>`)
 - Блоки
   - [Ограждённые блоки div](#fenced-divs) (`:::name`)
-  - [Блоки примечаний](markdown/admonitions.md) (`:::note`, `:::tip`, `:::warning`,
-    `:::caution`, `:::important`, `:::related`)
+  - [Блоки примечаний](markdown/admonitions.md) (`:::note`, `:::tip`,
+    `:::warning`, `:::caution`, `:::important`, `:::related`)
   - [Блоки для указанных форматов вывода](markdown/conditional.md#if-format)
     (`:::{if-format="html"}`)
   - [Блоки для указанных вариантов](markdown/conditional.md#if-variant)
@@ -93,8 +94,8 @@ Docbake добавляет к CommonMark следующие расширения
   - [Диаграммы D2](markdown/diagrams.md#d2-diagrams)
   - [Диаграммы Draw.io](markdown/diagrams.md#drawio-diagrams)
 - Документ
-  - [Блок метаданных](document.md#document-parameters) (front matter) в формате YAML
-    с параметрами документа
+  - [Блок метаданных](document.md#document-parameters) (front matter) в формате
+    YAML с параметрами документа
   - [Блоки включения](document.md#include) (`:::include`)
 
 ## Ограждённые блоки div {#fenced-divs}
@@ -139,8 +140,8 @@ Docbake добавляет к CommonMark следующие расширения
 - Атрибуты `if-format` и `if-variant` создают условное содержимое. См. главу
   [Условное содержимое](markdown/conditional.md).
 - Любой другой класс создаёт обычный блок. При выводе в HTML блок становится
-  элементом `<div>` с классами, идентификатором и другими атрибутами. При выводе в
-  PDF и DOCX отображается только содержимое блока.
+  элементом `<div>` с классами, идентификатором и другими атрибутами. При выводе
+  в PDF и DOCX отображается только содержимое блока.
 
 О синтаксисе атрибутов см. раздел [Идентификаторы и
 атрибуты](markdown/links.md#labels).
@@ -156,8 +157,8 @@ Docbake добавляет к CommonMark следующие расширения
 В главах о синтаксисе каждый пример состоит из двух частей:
 
 1. Листинг с исходным текстом Markdown.
-2. Рамка с названием «Результат». Рамка содержит ту же разметку, и Docbake собирает
-   её вместе с документом.
+2. Рамка с названием «Результат». Рамка содержит ту же разметку, и Docbake
+   собирает её вместе с документом.
 
 Рамка с результатом показывает фактический вывод Docbake в том формате вывода, в
 котором вы читаете документ. Пример в таком оформлении:

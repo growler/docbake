@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/markdown.md 9e71aebe489d24f1476d9e713a6c9344e942d503
+source: ../en/markdown.md 9c643f3de9577e7e4f0e77a7d20b54b73e8823fc
 ---
 # Descripción general de Markdown {#markdown}
 
@@ -17,7 +17,8 @@ Markdown tiene muchos dialectos. Docbake utiliza la especificación
 presentan la sintaxis básica:
 
 - [Párrafos y saltos de línea](markdown/text.md#text-paragraphs)
-- [Cursiva, negrita y otro marcado en línea](markdown/text.md#text-inline-markup)
+- [Cursiva, negrita y otro marcado en
+  línea](markdown/text.md#text-inline-markup)
 - [Encabezados](markdown/text.md#headings)
 - [Caracteres literales y escapes con barra
   invertida](markdown/text.md#text-escapes)
@@ -28,8 +29,8 @@ presentan la sintaxis básica:
 - [Enlaces](markdown/links.md#links-forms)
 - [Listas con viñetas](markdown/lists.md#bullet-lists) y [listas
   ordenadas](markdown/lists.md#ordered-lists)
-- [Bloques en un elemento de lista](markdown/lists.md#lists-blocks), por ejemplo,
-  un bloque de código en un paso de un procedimiento
+- [Bloques en un elemento de lista](markdown/lists.md#lists-blocks), por
+  ejemplo, un bloque de código en un paso de un procedimiento
 - [Imágenes](markdown/images.md#images-syntax)
 
 Docbake elimina las etiquetas HTML que escribes en un archivo fuente. Esto se
@@ -48,24 +49,27 @@ presenta la sintaxis.
 
 - Texto
   - [Texto tachado](markdown/text.md#text-inline-markup) (`~~text~~`)
-  - [Atributos de encabezado](markdown/text.md#headings) (`# Title {#id .class}`)
-  - [Fragmentos entre corchetes](markdown/text.md#text-spans) (`[text]{#id .class}`)
+  - [Atributos de encabezado](markdown/text.md#headings) (`# Title {#id
+    .class}`)
+  - [Fragmentos entre corchetes](markdown/text.md#text-spans) (`[text]{#id
+    .class}`)
 - Código
-  - [Resaltado de sintaxis](markdown/code.md#code-highlighting) en bloques de código
+  - [Resaltado de sintaxis](markdown/code.md#code-highlighting) en bloques de
+    código
   - [Descripciones](markdown/code.md#extended-info-string) en la cadena de
     información de un bloque de código (```` ```rust Basic function ````)
   - [Atributos](markdown/code.md#code-block-attributes) y números de línea para
     bloques de código (```` ```rust {#id start=1} ````)
 - Enlaces
-  - [Identificadores y atributos](markdown/links.md#labels) en elementos (`{#id}`,
-    `{.class}`)
+  - [Identificadores y atributos](markdown/links.md#labels) en elementos
+    (`{#id}`, `{.class}`)
   - [Enlaces automáticos](markdown/links.md#links-automatic) para una URL o una
     dirección de correo electrónico en el texto
   - [Enlaces entre archivos](markdown/links.md#document-links)
-    (`[text](file.md#id)`) y [enlaces por título](markdown/links.md#links-by-title)
-    (`[text](# "Title")`)
-  - [Títulos](markdown/links.md#captions) para tablas, bloques de código e imágenes
-    (`Table:`, `Listing:`, `Figure:`)
+    (`[text](file.md#id)`) y [enlaces por
+    título](markdown/links.md#links-by-title) (`[text](# "Title")`)
+  - [Títulos](markdown/links.md#captions) para tablas, bloques de código e
+    imágenes (`Table:`, `Listing:`, `Figure:`)
   - [Notas a pie de página](markdown/links.md#footnotes) (`[^label]`)
 - Listas
   - [Listas de definiciones](markdown/lists.md#definition-lists)
@@ -79,10 +83,11 @@ presenta la sintaxis.
   - [Divs delimitados](#fenced-divs) (`:::name`)
   - [Avisos](markdown/admonitions.md) (`:::note`, `:::tip`, `:::warning`,
     `:::caution`, `:::important`, `:::related`)
-  - [Bloques para formatos de salida específicos](markdown/conditional.md#if-format)
-    (`:::{if-format="html"}`)
+  - [Bloques para formatos de salida
+    específicos](markdown/conditional.md#if-format) (`:::{if-format="html"}`)
   - [Bloques para variantes específicas del
-    documento](markdown/conditional.md#if-variant) (`:::{if-variant="enterprise"}`)
+    documento](markdown/conditional.md#if-variant)
+    (`:::{if-variant="enterprise"}`)
 - Imágenes y diagramas
   - [Atributos de imagen](markdown/images.md#image-attributes)
     (`![Alt](a.png){width=50%}`)
@@ -92,8 +97,8 @@ presenta la sintaxis.
   - [Diagramas D2](markdown/diagrams.md#d2-diagrams)
   - [Diagramas Draw.io](markdown/diagrams.md#drawio-diagrams)
 - Documento
-  - [Metadatos iniciales](document.md#document-parameters) en formato YAML con los
-    parámetros del documento
+  - [Metadatos iniciales](document.md#document-parameters) en formato YAML con
+    los parámetros del documento
   - [Bloques de inclusión](document.md#include) (`:::include`)
 
 ## Divs delimitados {#fenced-divs}
@@ -136,8 +141,8 @@ La clase o los atributos determinan la función del div delimitado:
 - Los atributos `if-format` e `if-variant` crean [contenido
   condicional](markdown/conditional.md).
 - Cualquier otra clase crea un bloque normal. La salida HTML lo escribe como un
-  elemento `<div>` con las clases, el ID y los demás atributos. Las salidas PDF y
-  DOCX muestran solo el contenido del bloque.
+  elemento `<div>` con las clases, el ID y los demás atributos. Las salidas PDF
+  y DOCX muestran solo el contenido del bloque.
 
 Para la sintaxis de los atributos, consulta la sección [Identificadores y
 atributos](markdown/links.md#labels).
@@ -153,8 +158,8 @@ generación.
 Los capítulos de sintaxis muestran cada ejemplo en dos partes:
 
 1. Un listado con el código fuente Markdown.
-2. Un recuadro con el título «Resultado». El recuadro contiene el mismo marcado y
-   Docbake lo genera junto con el documento.
+2. Un recuadro con el título «Resultado». El recuadro contiene el mismo marcado
+   y Docbake lo genera junto con el documento.
 
 El recuadro de resultado muestra la salida real de Docbake para el formato de
 salida que estás leyendo. Este es un ejemplo de esta convención:
@@ -182,8 +187,8 @@ La convención tiene estas variaciones:
 - Algunos listados no tienen un resultado generado, porque el resultado necesita
   otro archivo u otro formato de salida. En ese caso, el texto describe el
   resultado con palabras.
-- En la salida DOCX, el marco del recuadro de resultado solo rodea el título y los
-  párrafos del recuadro.
+- En la salida DOCX, el marco del recuadro de resultado solo rodea el título y
+  los párrafos del recuadro.
 
 Si una función difiere entre los formatos de salida, una lista después del
 resultado indica la diferencia para las salidas HTML, PDF, DOCX, Confluence y

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/agent-skill.md ce94bef982d8ea8587cec6e15cdc754b2a4b928b
+source: ../en/agent-skill.md 0b36454dd2de12021ada8c2c3215d4228438118c
 ---
 # Skill del agente {#agent-skill}
 
@@ -19,17 +19,17 @@ Con la skill, el agente realiza estas tareas:
 
 - Añade un archivo nuevo al [bloque de inclusión](document.md#include) correcto,
   con el nivel de encabezado adecuado.
-- Asigna un ID explícito a cada encabezado al que hace referencia otro texto, para
-  que los enlaces sigan siendo válidos después de cambiar un encabezado.
+- Asigna un ID explícito a cada encabezado al que hace referencia otro texto,
+  para que los enlaces sigan siendo válidos después de cambiar un encabezado.
 - Escribe títulos, referencias cruzadas, avisos, tablas, diagramas y bloques
   condicionales con la sintaxis de Docbake.
-- Ejecuta `docbake check` para detectar enlaces rotos y errores en los diagramas,
-  y `docbake fmt` para ajustar los párrafos y alinear las tablas. Consulta el
-  capítulo «[Línea de comandos](builder/cli.md)».
+- Ejecuta `docbake check` para detectar enlaces rotos y errores en los
+  diagramas, y `docbake fmt` para ajustar los párrafos y alinear las tablas.
+  Consulta el capítulo «[Línea de comandos](builder/cli.md)».
 - Ejecuta `docbake translate`, configura un traductor y encuentra la causa del
   fallo de un archivo. Crea y mantiene el glosario de una traducción: encuentra
-  los términos, escribe las entradas con sus formas y valida el archivo. Consulta
-  el capítulo «[Traducción](builder/translate.md)».
+  los términos, escribe las entradas con sus formas y valida el archivo.
+  Consulta el capítulo «[Traducción](builder/translate.md)».
 
 La skill utiliza el formato [Agent Skills](https://agentskills.io). La skill se
 encuentra en el directorio `skills/docbake-docs/` del repositorio de código

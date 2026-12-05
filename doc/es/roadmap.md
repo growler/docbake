@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/roadmap.md 4b9f75f88e3a5d4e3b4fb9a0d66813491de148db
+source: ../en/roadmap.md b2d23b5800e50a55e04ec15b490af29490bd3ed9
 ---
 # Funcionalidades previstas {#roadmap}
 
@@ -39,8 +39,8 @@ Estos capítulos describen limitaciones cuya resolución no está prevista:
   imágenes SVG en la salida DOCX
 - [Escapes con barra invertida](markdown/text.md#text-escapes) -- escapes con
   barra invertida en las salidas PDF y DOCX
-- [HTML en línea](markdown/text.md#inline-html) -- etiquetas HTML en los archivos
-  fuente
+- [HTML en línea](markdown/text.md#inline-html) -- etiquetas HTML en los
+  archivos fuente
 - [Mermaid](markdown/diagrams.md#mermaid-diagrams) -- diagramas Mermaid en la
   salida HTML
 - [GitHub Action](builder/github-action.md) -- los ejecutores compatibles

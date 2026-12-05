@@ -9,14 +9,14 @@ To use a theme, refer to [Themes](themes.md).
 
 In this chapter:
 
-- [Make a theme from the built-in theme](#custom-themes-start) -- the procedure to
-  export a theme and to change a color.
+- [Make a theme from the built-in theme](#custom-themes-start) -- the procedure
+  to export a theme and to change a color.
 - [Theme directory](#theme-dir) -- the files of a theme.
 - [Theme parameters file](#theme-yaml) and [Add a font
   set](#custom-themes-font-set) -- your own theme parameters and fonts.
 - [Templates](#templates), [CSS and syntax highlighting](#custom-themes-css),
-  [Static assets](#custom-themes-assets), and [Theme logo](#logo) -- HTML and PDF
-  output.
+  [Static assets](#custom-themes-assets), and [Theme logo](#logo) -- HTML and
+  PDF output.
 - [DOCX styles](#docx-styles) -- DOCX output.
 - [Diagram themes](#diagram-themes) -- PlantUML, Mermaid, and D2 diagrams.
 
@@ -37,12 +37,14 @@ accent color of the theme.
 
 2. Edit the exported files. Three files set the accent color:
 
-   - In `style.css`, change `--c-accent`, `--c-accent-hover`, and `--c-accent-bg`
-     (HTML output). The file defines them twice: in the `:root` rule for light mode
-     and in the `:root[data-theme="dark"]` rule for dark mode.
-   - In `template.typ`, change the `hfcolor` variable (PDF output). It is the color
-     of the page header, the page footer, the level 1 headings, and the line on the
-     title page. The link color is a separate `rgb` value in the `#show link` rule.
+   - In `style.css`, change `--c-accent`, `--c-accent-hover`, and
+     `--c-accent-bg` (HTML output). The file defines them twice: in the `:root`
+     rule for light mode and in the `:root[data-theme="dark"]` rule for dark
+     mode.
+   - In `template.typ`, change the `hfcolor` variable (PDF output). It is the
+     color of the page header, the page footer, the level 1 headings, and the
+     line on the title page. The link color is a separate `rgb` value in the
+     `#show link` rule.
    - In `docx.yaml`, change `accent` in the `colors` section (DOCX output).
 
 3. Build the document with the `-t` flag.
@@ -268,12 +270,13 @@ pt-BR:
 
 For each label, Docbake uses the first value that it finds in this order:
 
-1. The `labels.yaml` file of the theme, with the full language tag of the document,
-   for example `pt-BR`.
+1. The `labels.yaml` file of the theme, with the full language tag of the
+   document, for example `pt-BR`.
 2. The `labels.yaml` file of the theme, with the primary language subtag, for
    example `pt`.
 3. The `labels.yaml` file of the built-in theme, with the full language tag.
-4. The `labels.yaml` file of the built-in theme, with the primary language subtag.
+4. The `labels.yaml` file of the built-in theme, with the primary language
+   subtag.
 5. The `labels.yaml` file of the built-in theme, with the language `en`.
 
 Docbake compares the language tags without case. A theme file can give only some
@@ -322,8 +325,8 @@ example adds a font set with the name `company`.
 
    The number is the weight: 400 for regular and 700 for bold.
 
-3. In `theme.yaml`, add a value with the name of the directory to the `fonts` theme
-   parameter. To make it the default font set, change the `default:` line.
+3. In `theme.yaml`, add a value with the name of the directory to the `fonts`
+   theme parameter. To make it the default font set, change the `default:` line.
 
    ~~~yaml
      fonts:
@@ -352,15 +355,16 @@ The fields of the value have these functions:
 :  `true` shows code with ligatures in HTML output.
 
 `google`
-:  The font family query for Google Fonts, for the `cdn` value of `web-fonts`. If
-   the fonts are not on Google Fonts, set the default of `web-fonts` to `bundled`.
+:  The font family query for Google Fonts, for the `cdn` value of `web-fonts`.
+   If the fonts are not on Google Fonts, set the default of `web-fonts` to
+   `bundled`.
 
 Each output gets the font set in a different way:
 
 HTML
 :  With `web-fonts=bundled`, Docbake copies `fonts/company/` to
-   `assets/fonts/company/`. The page loads the sans files and the mono files by the
-   file names of step 2.
+   `assets/fonts/company/`. The page loads the sans files and the mono files by
+   the file names of step 2.
 
 PDF
 :  Typst reads all font files below `fonts/` and finds each font by its family
@@ -381,8 +385,8 @@ available variables.
 These rules apply to all templates:
 
 - Each document parameter of the root file is a variable, for example `title` or
-  `version`. The values include the changes from the `--meta`, `--meta-drop`, and
-  `--meta-file` flags.
+  `version`. The values include the changes from the `--meta`, `--meta-drop`,
+  and `--meta-file` flags.
 - If a template prints a variable that Docbake did not set, the build stops with
   an error. For an optional value, use a condition such as `{% if title %}`, or
   the `default` filter.
@@ -465,8 +469,8 @@ each variable only when the front matter has the related document parameter.
 :  The values of these document parameters.
 
 `author`
-:  The authors as one string. If the `author` document parameter is a list, Docbake
-   joins the names with a comma and a space.
+:  The authors as one string. If the `author` document parameter is a list,
+   Docbake joins the names with a comma and a space.
 
 `authors`
 :  A list with one item, the author. Docbake sets it only when the `author`
@@ -477,53 +481,55 @@ each variable only when the front matter has the related document parameter.
    value, so it can contain HTML.
 
 `abstract_title`
-:  The value of the `abstract_title` document parameter. The built-in theme shows
-   `Abstract` when the document does not set it.
+:  The value of the `abstract_title` document parameter. The built-in theme
+   shows `Abstract` when the document does not set it.
 
 `lang`
 :  The document language, for example `en-US`. If the front matter has no `lang`
    document parameter, the value is `en`.
 
 `pdf`
-:  The value of the `pdf` document parameter: a path, or a mapping from a language
-   code to a path. Refer to [PDF link](../document.md#document-pdf).
+:  The value of the `pdf` document parameter: a path, or a mapping from a
+   language code to a path. Refer to [PDF link](../document.md#document-pdf).
 
 `front_matter`
-:  A mapping with all document parameters. Use it for your own document parameters
-   and for the ones that have the name of a variable in the next list.
+:  A mapping with all document parameters. Use it for your own document
+   parameters and for the ones that have the name of a variable in the next
+   list.
 
 Docbake sets the variables below. Each of them replaces a document parameter
 with the same name.
 
 `body`
-:  The HTML code of the document body. In `template-multipage.html`, it is the body
-   of the current page.
+:  The HTML code of the document body. In `template-multipage.html`, it is the
+   body of the current page.
 
 `toc`
-:  The table of contents. In `template.html`, it is a full `<ul>` element with all
-   headings of the document.
+:  The table of contents. In `template.html`, it is a full `<ul>` element with
+   all headings of the document.
 
 `style`
 :  The content of the `style.css` file of the theme. If the theme has no
-   `style.css` file, Docbake does not set the variable. The expression `{{ style |
-   safe }}` then prints nothing and causes no error.
+   `style.css` file, Docbake does not set the variable. The expression `{{ style
+   | safe }}` then prints nothing and causes no error.
 
 `search_index`
-:  A JSON array for the search function. Each item has the fields `title`, `href`,
-   `body`, and `snippet`. The `href` field is relative to the output root.
+:  A JSON array for the search function. Each item has the fields `title`,
+   `href`, `body`, and `snippet`. The `href` field is relative to the output
+   root.
 
 `asset_prefix`
 :  The relative path from the current page to the output root. It is an empty
-   string in `template.html`. In `template-multipage.html`, Docbake calculates it
-   for each page, for example `../`.
+   string in `template.html`. In `template-multipage.html`, Docbake calculates
+   it for each page, for example `../`.
 
 `logo`
 :  The path to the logo, relative to the output root. Docbake does not set it if
    the document has no logo. Refer to [Theme logo](#logo).
 
 `theme`
-:  The theme parameters, for example `theme.fonts.sans`. Refer to [Theme parameters
-   file](#theme-yaml).
+:  The theme parameters, for example `theme.fonts.sans`. Refer to [Theme
+   parameters file](#theme-yaml).
 
 `labels`
 :  The labels of the document language, for example `labels.search`. Refer to
@@ -531,24 +537,26 @@ with the same name.
 
 `live_update`
 :  A `<script>` element that loads the page again after each build. Only the
-   `serve` command sets it. In all other commands it is an empty string. Print it
-   directly before the `</body>` tag.
+   `serve` command sets it. In all other commands it is an empty string. Print
+   it directly before the `</body>` tag.
 
 `lang_code`
-:  The language code of the document, for example `es` for `es-ES`. Docbake sets it
-   only when it builds a [language set](formats.md#formats-language-set).
+:  The language code of the document, for example `es` for `es-ES`. Docbake sets
+   it only when it builds a [language set](formats.md#formats-language-set).
 
 `languages`
 :  A list of mappings, one for each language of the [language
-   set](formats.md#formats-language-set), in the order of the root files. Docbake
-   sets it only when it builds a language set. Each mapping has these keys:
+   set](formats.md#formats-language-set), in the order of the root files.
+   Docbake sets it only when it builds a language set. Each mapping has these
+   keys:
 
    - `code` -- the language code, for example `es`.
-   - `tag` -- the `lang` document parameter of that language, for example `es-ES`.
+   - `tag` -- the `lang` document parameter of that language, for example
+     `es-ES`.
    - `label` -- the language code in capital letters, for example `ES`.
    - `href` -- the relative link from the current page to the same page in that
-     language. If that language has no page with the same path, the link goes to its
-     first page.
+     language. If that language has no page with the same path, the link goes to
+     its first page.
    - `current` -- `true` for the language of the current page.
    - `exact` -- `true` if that language has a page with the same path.
 
@@ -562,24 +570,25 @@ with the same name.
    element around them. The item of the current page has the class `current`.
 
 `toc_expanded`
-:  The tree of all pages as a `<ul>` element. Below each page, it has the headings
-   of this page.
+:  The tree of all pages as a `<ul>` element. Below each page, it has the
+   headings of this page.
 
 `toc_page`
-:  The headings of the current page as a `<ul>` element, without the page title. It
-   is an empty string if the page has no other headings.
+:  The headings of the current page as a `<ul>` element, without the page title.
+   It is an empty string if the page has no other headings.
 
 `root_href`
 :  The relative link from the current page to the first page of the site.
 
 `breadcrumbs`
 :  A list of mappings with the keys `href` and `title`: the parent pages of the
-   current page, then the current page. The `href` value of the last item is empty.
+   current page, then the current page. The `href` value of the last item is
+   empty.
 
 `prev`, `next`, `up`
 :  The previous page, the next page, and the parent page. Each is a mapping with
-   the keys `href` and `title`. Docbake does not set a variable if there is no such
-   page.
+   the keys `href` and `title`. Docbake does not set a variable if there is no
+   such page.
 
 ### PDF template {#pdf-template}
 
@@ -595,8 +604,8 @@ parameters). It also gets these variables:
 :  The document body as Typst markup.
 
 `lang`
-:  The part of the `lang` document parameter before the first hyphen, for example
-   `en` for `en-US`. The default is `en`.
+:  The part of the `lang` document parameter before the first hyphen, for
+   example `en` for `en-US`. The default is `en`.
 
 `region`
 :  The part of the `lang` document parameter after the first hyphen, for example
@@ -606,8 +615,8 @@ parameters). It also gets these variables:
 :  An empty string.
 
 `logo`
-:  The path to the logo, relative to the directory of the Typst file. Docbake does
-   not set it if the document has no logo. Refer to [Theme logo](#logo).
+:  The path to the logo, relative to the directory of the Typst file. Docbake
+   does not set it if the document has no logo. Refer to [Theme logo](#logo).
 
 `theme`
 :  The theme parameters, for example `theme.fonts.serif`. Refer to [Theme
@@ -724,8 +733,8 @@ The HTML code in the `body` variable uses these classes:
   line is a `<span>` element with the class `code-line`.
 - `inline-image` on an image in a line of text.
 - `mermaid` on the `<pre>` element of a Mermaid diagram.
-- `footnotes` on the `<div>` element with the footnotes, `footnote-ref` on a link
-  to a footnote, and `footnote-backref` on the link back to the text.
+- `footnotes` on the `<div>` element with the footnotes, `footnote-ref` on a
+  link to a footnote, and `footnote-backref` on the link back to the text.
 
 ### Syntax highlighting {#custom-themes-highlighting}
 
@@ -811,13 +820,13 @@ escape for `\` and `"` in a YAML string with double quotes.
 ### Sections of the file {#docx-styles-sections}
 
 `page`
-:  The paper size and the page margins. `size` is `a4` or `letter`. `margins` has
-   the keys `top`, `bottom`, `left`, `right`, `header`, and `footer`. The `header`
-   and `footer` values are distances from the page edge.
+:  The paper size and the page margins. `size` is `a4` or `letter`. `margins`
+   has the keys `top`, `bottom`, `left`, `right`, `header`, and `footer`. The
+   `header` and `footer` values are distances from the page edge.
 
 `logo`
-:  The height of the logo on the title page (`title_height`) and in the page header
-   (`header_height`). The width keeps the aspect ratio of the image.
+:  The height of the logo on the title page (`title_height`) and in the page
+   header (`header_height`). The width keeps the aspect ratio of the image.
 
 `fonts`
 :  A mapping from a font role to a font name. The role `body` is necessary. The
@@ -825,23 +834,23 @@ escape for `\` and `"` in a YAML string with double quotes.
    font with the name of a role.
 
 `colors`
-:  A mapping from a color name to a color value. The other sections can use these
-   names.
+:  A mapping from a color name to a color value. The other sections can use
+   these names.
 
 `table`
-:  The cell margins (`cell_margins`), the border of the cells (`border`), and the
-   fill color of the header row (`header`).
+:  The cell margins (`cell_margins`), the border of the cells (`border`), and
+   the fill color of the header row (`header`).
 
 `lists`
-:  The indent for each list level (`indent`) and the hanging indent of the marker
-   (`hanging`). `BulletList` has the bullet characters of the six list levels.
-   `OrderedList` has the number formats of the six list levels: `decimal`,
-   `lower_letter`, `upper_letter`, `lower_roman`, or `upper_roman`. `TaskList` has
-   the characters for a checked box and an unchecked box.
+:  The indent for each list level (`indent`) and the hanging indent of the
+   marker (`hanging`). `BulletList` has the bullet characters of the six list
+   levels. `OrderedList` has the number formats of the six list levels:
+   `decimal`, `lower_letter`, `upper_letter`, `lower_roman`, or `upper_roman`.
+   `TaskList` has the characters for a checked box and an unchecked box.
 
 `styles`
-:  The paragraph styles and the character styles. Each key is the ID of a style in
-   the DOCX file.
+:  The paragraph styles and the character styles. Each key is the ID of a style
+   in the DOCX file.
 
 These rules apply to the values:
 
@@ -925,11 +934,11 @@ style of its paragraph:
 
 - `ImageBlock` -- an image alone in a paragraph, and a diagram.
 - `Normal` -- an image in a line of text.
-- `Quote`, `DefinitionBody`, or the body style of the admonition -- an image in a
-  block quote, in a definition, or in an admonition. The nearest of these blocks
-  around the image sets the style.
-- `Heading1` to `Heading6`, `DefinitionTerm`, `Caption` -- an image in a heading,
-  in a term, or in a caption.
+- `Quote`, `DefinitionBody`, or the body style of the admonition -- an image in
+  a block quote, in a definition, or in an admonition. The nearest of these
+  blocks around the image sets the style.
+- `Heading1` to `Heading6`, `DefinitionTerm`, `Caption` -- an image in a
+  heading, in a term, or in a caption.
 
 In a list item, the width is the text width minus the indent of the list level.
 A diagram and an image with a caption in a list item use the `ImageBlock` width.

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/links.md 947d2d52f24c572f47c4346fa7b259edf5e8c6e6
+source: ../../en/markdown/links.md b9c6aef169d22409869e96f6a9a83a026e1f4a1b
 ---
 # Enlaces y notas al pie {#links}
 
@@ -17,7 +17,8 @@ En este capítulo:
   elementos, enlaces por título y enlaces rotos.
 - [Identificadores y atributos](#labels) -- los elementos que pueden ser el
   destino de un enlace.
-- [Leyendas](#captions) -- títulos e ID para tablas, bloques de código e imágenes.
+- [Leyendas](#captions) -- títulos e ID para tablas, bloques de código e
+  imágenes.
 - [Notas al pie](#footnotes) -- notas al final de la página o del documento.
 
 ## Formas de enlaces {#links-forms}
@@ -83,11 +84,11 @@ Envía tus preguntas a someone@example.com.
 La página del proyecto: <https://example.com/docbake>
 :::
 
-- Una URL sin marcas se convierte en un enlace si empieza por `www.`, `http://` o
-  `https://`.
+- Una URL sin marcas se convierte en un enlace si empieza por `www.`, `http://`
+  o `https://`.
 - Una dirección de correo electrónico sin marcas se convierte en un enlace.
-- Una URL entre corchetes angulares se convierte en un enlace. Esta es la forma de
-  CommonMark.
+- Una URL entre corchetes angulares se convierte en un enlace. Esta es la forma
+  de CommonMark.
 
 La salida PDF muestra los corchetes angulares como parte del texto del enlace.
 Para un documento que compiles a PDF, escribe la URL sin los corchetes
@@ -125,13 +126,13 @@ CommonMark][spec].
 
 - La forma `[label]` utiliza la etiqueta como texto del enlace. La forma
   `[text][label]` tiene su propio texto de enlace.
-- Una definición contiene la etiqueta del enlace entre corchetes, dos puntos y el
-  destino. Después del destino puede aparecer un atributo title entre comillas
-  dobles o entre paréntesis.
+- Una definición contiene la etiqueta del enlace entre corchetes, dos puntos y
+  el destino. Después del destino puede aparecer un atributo title entre
+  comillas dobles o entre paréntesis.
 - Una definición puede estar antes o después del enlace, pero debe estar en el
   mismo archivo. Pon todas las definiciones al final del archivo.
-- Si una etiqueta de enlace no tiene definición, la salida muestra los corchetes y
-  la etiqueta como texto.
+- Si una etiqueta de enlace no tiene definición, la salida muestra los corchetes
+  y la etiqueta como texto.
 
 ## Enlaces en el documento {#document-links}
 
@@ -171,8 +172,8 @@ Los destinos de este ejemplo son secciones de esta guía.
 
 Una ruta en un enlace puede ser relativa o absoluta:
 
-- Docbake busca una ruta relativa a partir del directorio del archivo que contiene
-  el enlace.
+- Docbake busca una ruta relativa a partir del directorio del archivo que
+  contiene el enlace.
 - Una ruta absoluta empieza por `/`. Docbake la busca a partir del directorio
   base[^vscode]. Consulta la sección [Directorio base](../document.md#base-dir).
 
@@ -184,9 +185,10 @@ Usa rutas relativas para los enlaces de una parte de un documento. Así podrás
 incluir esa parte en otro documento y los enlaces seguirán funcionando.
 
 [^vscode]:
-    Visual Studio Code también busca un enlace que empieza por `/` a partir de la
-    carpeta del espacio de trabajo. Si el directorio base es la carpeta del espacio
-    de trabajo, los enlaces funcionan tanto en el editor como en la compilación.
+    Visual Studio Code también busca un enlace que empieza por `/` a partir de
+    la carpeta del espacio de trabajo. Si el directorio base es la carpeta del
+    espacio de trabajo, los enlaces funcionan tanto en el editor como en la
+    compilación.
 
 ### Enlaces por título {#links-by-title}
 
@@ -214,10 +216,10 @@ Docbake convierte el atributo title en un ID con las reglas de los
 [identificadores de encabezado](text.md#text-heading-ids). Después busca este ID
 en el archivo.
 
-- Las mayúsculas, las minúsculas y la puntuación del atributo title no afectan al
-  resultado.
-- El enlace encuentra un encabezado que tiene un ID automático. Para un encabezado
-  con un ID explícito, escribe el ID en el enlace.
+- Las mayúsculas, las minúsculas y la puntuación del atributo title no afectan
+  al resultado.
+- El enlace encuentra un encabezado que tiene un ID automático. Para un
+  encabezado con un ID explícito, escribe el ID en el enlace.
 - El enlace también encuentra una leyenda o una descripción de bloque de código
   con el mismo texto.
 
@@ -238,7 +240,8 @@ el número de línea.
 Estos enlaces detienen la compilación:
 
 - Un enlace a otro archivo, cuando el ID no está en ese archivo.
-- Un enlace por título a otro archivo, cuando ese archivo no tiene ese encabezado.
+- Un enlace por título a otro archivo, cuando ese archivo no tiene ese
+  encabezado.
 - Un enlace a un archivo que no existe.
 - Un enlace a un archivo Markdown que no forma parte del documento.
 
@@ -336,8 +339,8 @@ personalizado](../builder/theme-dev.md#custom-themes-css).
 
 Algunos atributos tienen una función en Docbake:
 
-- La clase `.unlisted` de un encabezado. Consulta la sección [Encabezados y tabla
-  de contenidos](text.md#text-toc).
+- La clase `.unlisted` de un encabezado. Consulta la sección [Encabezados y
+  tabla de contenidos](text.md#text-toc).
 - El atributo `start` y la clase `.as-code` de un bloque de código. Consulta la
   sección [Atributos de los bloques de código](code.md#code-block-attributes).
 - Los atributos `width` y `height` de una imagen. Consulta la sección [Atributos
@@ -353,8 +356,8 @@ párrafo independiente que empieza con uno de estos tres prefijos:
 
 - `Table:` para una tabla. Consulta la sección [Leyendas de
   tablas](tables.md#table-caption).
-- `Listing:` para un bloque de código. Consulta la sección [Leyendas de bloques de
-  código](code.md#code-block-caption).
+- `Listing:` para un bloque de código. Consulta la sección [Leyendas de bloques
+  de código](code.md#code-block-caption).
 - `Figure:` para una imagen o un diagrama. Consulta la sección [Pies de
   imagen](images.md#image-captions).
 
@@ -382,23 +385,24 @@ Table: Puertos de la pasarela {#ports-of-the-gateway}
 La [tabla de puertos](#ports-of-the-gateway) enumera los dos puertos.
 :::
 
-- Pon la leyenda inmediatamente antes del bloque, con una línea vacía entre ambos.
+- Pon la leyenda inmediatamente antes del bloque, con una línea vacía entre
+  ambos.
 - Docbake asocia una leyenda al bloque situado inmediatamente después. Si ese
   bloque no puede tener una leyenda, Docbake la asocia al bloque situado
   inmediatamente antes. Las tablas, los bloques de código, las imágenes, los
   diagramas y los divs delimitados pueden tener una leyenda.
 - Si no hay ningún bloque de ese tipo junto a la leyenda, esta es un párrafo
   normal. Docbake muestra un aviso con el texto `no adjacent captionable block`.
-- Docbake crea el ID a partir del texto de la leyenda con las reglas de la sección
-  [Identificadores de encabezado](text.md#text-heading-ids). En el ejemplo, el ID
-  es `ports-of-the-gateway`.
+- Docbake crea el ID a partir del texto de la leyenda con las reglas de la
+  sección [Identificadores de encabezado](text.md#text-heading-ids). En el
+  ejemplo, el ID es `ports-of-the-gateway`.
 - Para establecer el ID, escribe `{#id}` al final de la leyenda, por ejemplo
   `Table: Ports of the gateway {#gateway-ports}`.
 - Un [enlace por título](#links-by-title) encuentra una leyenda que tiene un ID
   automático: `[table](# "Ports of the gateway")`.
 - Los prefijos `table:`, `listing:` y `figure:` en minúsculas también funcionan.
-- Usa el prefijo que corresponda al tipo de bloque. Si no coinciden, la salida PDF
-  toma la palabra anterior al número del bloque y la salida DOCX la toma del
+- Usa el prefijo que corresponda al tipo de bloque. Si no coinciden, la salida
+  PDF toma la palabra anterior al número del bloque y la salida DOCX la toma del
   prefijo.
 
 HTML
@@ -411,8 +415,8 @@ PDF
    listados tienen secuencias de numeración independientes.
 
 DOCX
-:  La leyenda está encima del bloque, con una palabra y un número como en la salida
-   PDF.
+:  La leyenda está encima del bloque, con una palabra y un número como en la
+   salida PDF.
 
 Confluence
 :  El texto de la leyenda es un párrafo en cursiva debajo del bloque. No tiene
@@ -447,29 +451,30 @@ referencias[^long].
 [^order]: Una nota al pie con un párrafo.
 
 [^long]:
-    Una nota al pie con dos párrafos. El primer párrafo empieza en una línea nueva.
+    Una nota al pie con dos párrafos. El primer párrafo empieza en una línea
+    nueva.
 
     Cada línea de los dos párrafos tiene una sangría de cuatro espacios.
 :::
 
-- La etiqueta de una nota al pie es solo un nombre en el código fuente. La salida
-  muestra un número en la posición de la referencia.
+- La etiqueta de una nota al pie es solo un nombre en el código fuente. La
+  salida muestra un número en la posición de la referencia.
 - Una definición puede tener más de un párrafo. Aplica una sangría de cuatro
-  espacios a cada párrafo después del primero. El primer párrafo puede empezar en
-  una línea nueva con la misma sangría.
+  espacios a cada párrafo después del primero. El primer párrafo puede empezar
+  en una línea nueva con la misma sangría.
 - La definición puede estar antes o después de la referencia, pero debe estar en
-  el mismo archivo. Cada archivo tiene su propio conjunto de etiquetas de notas al
-  pie.
+  el mismo archivo. Cada archivo tiene su propio conjunto de etiquetas de notas
+  al pie.
 - Si una etiqueta de nota al pie no tiene definición en el archivo, la salida
   muestra la referencia como texto. La salida no muestra una definición que no
   tenga ninguna referencia.
 
 HTML
 :  En el formato de salida `page`, todas las notas al pie están al final del
-   documento, en una única secuencia de numeración. En el formato de salida `site`,
-   las notas al pie de cada página están al final de esa página. Los números
-   empiezan por 1 en cada página. Cada nota al pie tiene un enlace de vuelta a su
-   referencia.
+   documento, en una única secuencia de numeración. En el formato de salida
+   `site`, las notas al pie de cada página están al final de esa página. Los
+   números empiezan por 1 en cada página. Cada nota al pie tiene un enlace de
+   vuelta a su referencia.
 
 PDF
 :  Cada nota al pie está en la parte inferior de la página que contiene su
@@ -492,7 +497,8 @@ crea una nota al pie independiente con su propio número.
 
 ## Temas relacionados {#links-related}
 
-- [Encabezados](text.md#headings) -- encabezados y reglas para los ID automáticos.
+- [Encabezados](text.md#headings) -- encabezados y reglas para los ID
+  automáticos.
 - [Cadena de información ampliada](code.md#extended-info-string) -- el ID de un
   bloque de código.
 - [Imágenes](images.md) -- enlaces a archivos de imagen y leyendas de figuras.

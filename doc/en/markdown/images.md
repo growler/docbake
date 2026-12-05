@@ -14,7 +14,8 @@ In this chapter:
 - [Block images and inline images](#images-inline)
 - [Image attributes](#image-attributes): width, height, and units
 - [Image captions](#image-captions) and links to an image
-- [Default size](#images-default-size) and [Image size in DOCX](#images-docx-size)
+- [Default size](#images-default-size) and [Image size in
+  DOCX](#images-docx-size)
 
 ## Image syntax {#images-syntax}
 
@@ -27,15 +28,16 @@ does not show the text in SVG files. Refer to [File formats](#images-formats).
 ~~~
 
 Description
-:   The text that replaces the image when the image is not available. HTML output
-    writes the description to the `alt` attribute.
+:   The text that replaces the image when the image is not available. HTML
+    output writes the description to the `alt` attribute.
 
 Path
-:   The location of the image file. Refer to [Paths to image files](#images-paths).
+:   The location of the image file. Refer to [Paths to image
+    files](#images-paths).
 
 Title
-:   HTML output writes the title to the `title` attribute, and a browser shows it as
-    a tooltip. PDF and DOCX output do not use the title.
+:   HTML output writes the title to the `title` attribute, and a browser shows
+    it as a tooltip. PDF and DOCX output do not use the title.
 
 Attributes
 :   An identifier (ID), classes, and the size. Refer to [Image
@@ -68,14 +70,15 @@ HTML, PDF, and DOCX output show PNG, JPEG, and SVG files:
 :::
 
 HTML
-:   The page shows the SVG file. An image with a transparent background shows the
-    page background. In dark mode, the black cat of this example is on a dark page.
+:   The page shows the SVG file. An image with a transparent background shows
+    the page background. In dark mode, the black cat of this example is on a
+    dark page.
 
 DOCX
-:   Docbake converts the SVG file to a PNG image. The PNG image has one pixel for
-    each SVG unit. The PNG image does not show the text of the SVG file. If the
-    conversion fails, the description (here "A cat") appears in place of the image,
-    and the build prints a warning.
+:   Docbake converts the SVG file to a PNG image. The PNG image has one pixel
+    for each SVG unit. The PNG image does not show the text of the SVG file. If
+    the conversion fails, the description (here "A cat") appears in place of the
+    image, and the build prints a warning.
 
 For an SVG file with text in a document that you build as DOCX, use a PNG or
 JPEG file. To give each output format its own file, refer to [Conditional
@@ -116,8 +119,8 @@ If a path contains spaces, put it in angle brackets:
 
 The position of the image in the paragraph sets how Docbake shows it:
 
-- An image that is the only content of a paragraph is a block image. Docbake shows
-  it as a separate block.
+- An image that is the only content of a paragraph is a block image. Docbake
+  shows it as a separate block.
 - An image in a paragraph with text is an inline image. It has the height of the
   text line.
 
@@ -163,7 +166,8 @@ parenthesis:
     captions](#image-captions).
 
 `.class`
-:   A class. HTML output writes the classes to the `<img>` element without changes.
+:   A class. HTML output writes the classes to the `<img>` element without
+    changes.
 
 `width`, `height`
 :   The size of the image.
@@ -210,39 +214,42 @@ width changes with the height.
 :::
 
 HTML
-:   The page does not use the height, because the built-in theme sets `height: auto`
-    for images. The image in the box above has its own size. With `width` and
-    `height` together, only the width has an effect.
+:   The page does not use the height, because the built-in theme sets `height:
+    auto` for images. The image in the box above has its own size. With `width`
+    and `height` together, only the width has an effect.
 
 PDF
-:   With `width` and `height` together, the image fills the area of the two values.
-    It keeps its aspect ratio, and Typst cuts the parts that are not in this area.
+:   With `width` and `height` together, the image fills the area of the two
+    values. It keeps its aspect ratio, and Typst cuts the parts that are not in
+    this area.
 
 DOCX
-:   With `width` and `height` together, the image gets the two values. Its aspect
-    ratio changes.
+:   With `width` and `height` together, the image gets the two values. Its
+    aspect ratio changes.
 
 ### Units {#images-units}
 
 Each output format reads the value of `width` and `height` in its own way:
 
 HTML
-:   The value goes to the `width` attribute of the `<img>` element. A browser reads
-    a number as pixels, and a number with `%` as a part of the text width. It
-    ignores the letters of other units: `width=5cm` gives a width of 5 pixels.
+:   The value goes to the `width` attribute of the `<img>` element. A browser
+    reads a number as pixels, and a number with `%` as a part of the text width.
+    It ignores the letters of other units: `width=5cm` gives a width of 5
+    pixels.
 
 PDF
 :   Docbake accepts `%`, `cm`, `mm`, `in`, `pt`, `em`, `px`, and `auto`. A `px`
-    value is in pixels at 96 DPI: `200px` gives `150pt`. The units are lowercase. A
-    number without a unit or a value with a different unit stops `build -f pdf` with
-    an error that gives the file and the line. `check -f pdf` finds the same errors.
+    value is in pixels at 96 DPI: `200px` gives `150pt`. The units are
+    lowercase. A number without a unit or a value with a different unit stops
+    `build -f pdf` with an error that gives the file and the line. `check -f
+    pdf` finds the same errors.
 
 DOCX
-:   Docbake accepts `%`, `cm`, `mm`, `in`, `pt`, `em`, `px`, and a number without a
-    unit. A number without a unit is in pixels at 96 dots per inch (DPI). `em` is
-    the font size of the `Normal` style. The value `auto` is the same as no
-    attribute. A value that is not correct stops the build with an error. The
-    largest length is 22 inches.
+:   Docbake accepts `%`, `cm`, `mm`, `in`, `pt`, `em`, `px`, and a number
+    without a unit. A number without a unit is in pixels at 96 dots per inch
+    (DPI). `em` is the font size of the `Normal` style. The value `auto` is the
+    same as no attribute. A value that is not correct stops the build with an
+    error. The largest length is 22 inches.
 
 For a physical width that is the same in the three output formats, write one
 image for HTML output and one for PDF and DOCX output:
@@ -313,13 +320,13 @@ example has 240 x 240 pixels and a resolution of 96 DPI:
 :::
 
 HTML
-:   The image has its size in pixels, here 240 pixels. It is not wider than the text
-    column, because the built-in theme sets `max-width: 100%`.
+:   The image has its size in pixels, here 240 pixels. It is not wider than the
+    text column, because the built-in theme sets `max-width: 100%`.
 
 PDF
-:   The image has its pixels at the resolution that the file gives, here 6.35 cm. If
-    the file gives no resolution, Typst uses 72 DPI. If the image does not fit in
-    the text area, Typst makes it smaller and keeps its aspect ratio.
+:   The image has its pixels at the resolution that the file gives, here 6.35
+    cm. If the file gives no resolution, Typst uses 72 DPI. If the image does
+    not fit in the text area, Typst makes it smaller and keeps its aspect ratio.
 
 DOCX
 :   The image has its pixels at 96 DPI, here 6.35 cm. If the image does not fit,
@@ -366,8 +373,8 @@ A Confluence page gets each image file as an attachment. Refer to
 
 ## Related topics {#images-related}
 
-- [Diagrams](diagrams.md) -- images from PlantUML, Mermaid, D2, Typst, and Draw.io
-  source.
+- [Diagrams](diagrams.md) -- images from PlantUML, Mermaid, D2, Typst, and
+  Draw.io source.
 - [Links and footnotes](links.md#labels) -- IDs, attributes, captions, and links
   to an image.
 - [Conditional content](conditional.md#if-format) -- a different image for each

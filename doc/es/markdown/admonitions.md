@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/admonitions.md cf77eb480799c3935568167c3dabe6dfac50b894
+source: ../../en/markdown/admonitions.md 69aba8a07e1930fe47fb9e8e7adafaf347d3ad20
 ---
 # Avisos {#admonitions}
 
@@ -228,25 +228,26 @@ condicionales](conditional.md#conditional-elements).
 ## Avisos en cada formato de salida {#admonitions-output}
 
 HTML
-:   Un elemento `<div>` con las clases `admonition` y el nombre del tipo. El título
-    es un elemento `<p class="admonition-title">`. La hoja de estilo del tema
-    determina el color, el icono y el título predeterminado. El tipo `related` tiene
-    un borde neutro y ningún icono.
+:   Un elemento `<div>` con las clases `admonition` y el nombre del tipo. El
+    título es un elemento `<p class="admonition-title">`. La hoja de estilo del
+    tema determina el color, el icono y el título predeterminado. El tipo
+    `related` tiene un borde neutro y ningún icono.
 
 PDF
-:   Un recuadro con una barra de color en el lado izquierdo y el título en una línea
-    de color sobre el texto.
+:   Un recuadro con una barra de color en el lado izquierdo y el título en una
+    línea de color sobre el texto.
 
 DOCX
-:   Un párrafo para el título y párrafos para el cuerpo con un relleno y un borde
-    del color del tipo. Cada tipo tiene dos estilos de párrafo, por ejemplo,
-    `AdmonitionNoteHeader` y `AdmonitionNoteBody`. Consulta la sección [Estilos
-    DOCX](../builder/theme-dev.md#docx-styles) del capítulo «Temas personalizados».
+:   Un párrafo para el título y párrafos para el cuerpo con un relleno y un
+    borde del color del tipo. Cada tipo tiene dos estilos de párrafo, por
+    ejemplo, `AdmonitionNoteHeader` y `AdmonitionNoteBody`. Consulta la sección
+    [Estilos DOCX](../builder/theme-dev.md#docx-styles) del capítulo «Temas
+    personalizados».
 
 Confluence
 :   Una macro de Confluence: Note, Tip, Warning (para `warning`, `caution` e
-    `important`) o Info (para `related`). La macro muestra un título solo cuando el
-    aviso establece uno.
+    `important`) o Info (para `related`). La macro muestra un título solo cuando
+    el aviso establece uno.
 
 Markdown
 :   Un div delimitado con la misma clase y el mismo contenido.
@@ -256,5 +257,5 @@ Markdown
 - [Contenido condicional](conditional.md) -- los atributos `if-format` e
   `if-variant`.
 - [Identificadores y atributos](links.md#labels) -- identificadores y atributos.
-- [Citas en bloque](text.md#block-quotes) -- citas en bloque, para texto citado de
-  otra fuente.
+- [Citas en bloque](text.md#block-quotes) -- citas en bloque, para texto citado
+  de otra fuente.

@@ -163,8 +163,8 @@ def hello():
 :::
 
 DOCX
-:   Only the title and the paragraphs have the frame and the fill of the admonition.
-    Lists, code blocks, and tables keep their usual styles.
+:   Only the title and the paragraphs have the frame and the fill of the
+    admonition. Lists, code blocks, and tables keep their usual styles.
 
 ## Links to an admonition {#admonitions-id}
 
@@ -221,19 +221,19 @@ blocks](conditional.md#conditional-elements).
 ## Admonitions in each output format {#admonitions-output}
 
 HTML
-:   A `<div>` element with the classes `admonition` and the type name. The title is
-    a `<p class="admonition-title">` element. The style sheet of the theme sets the
-    color, the icon, and the default title. The `related` type has a neutral frame
-    and no icon.
+:   A `<div>` element with the classes `admonition` and the type name. The title
+    is a `<p class="admonition-title">` element. The style sheet of the theme
+    sets the color, the icon, and the default title. The `related` type has a
+    neutral frame and no icon.
 
 PDF
-:   A box with a colored bar on the left side and the title in a colored line above
-    the text.
+:   A box with a colored bar on the left side and the title in a colored line
+    above the text.
 
 DOCX
-:   A title paragraph and body paragraphs with a fill and a border in the color of
-    the type. Each type has two paragraph styles, for example `AdmonitionNoteHeader`
-    and `AdmonitionNoteBody`. Refer to [DOCX
+:   A title paragraph and body paragraphs with a fill and a border in the color
+    of the type. Each type has two paragraph styles, for example
+    `AdmonitionNoteHeader` and `AdmonitionNoteBody`. Refer to [DOCX
     styles](../builder/theme-dev.md#docx-styles) in the chapter Custom themes.
 
 Confluence

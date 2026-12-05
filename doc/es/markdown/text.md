@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/text.md 58c682ef9b33a7733df4ef3e529b7d32feb46363
+source: ../../en/markdown/text.md 39a9d168a602acec2803ae1a893e151ca9daf568
 ---
 # Texto {#text}
 
@@ -113,8 +113,8 @@ número de caracteres `#` determina el nivel del encabezado.
 - Una línea con más de seis caracteres `#` es un párrafo normal.
 - No escribas números de sección en el texto del encabezado. La salida PDF añade
   un número a cada encabezado.
-- Un bloque de inclusión puede desplazar los encabezados de un archivo incluido a
-  un nivel inferior. Consulta la sección [Inclusión de
+- Un bloque de inclusión puede desplazar los encabezados de un archivo incluido
+  a un nivel inferior. Consulta la sección [Inclusión de
   archivos](../document.md#include).
 
 Docbake también interpreta los encabezados de CommonMark que tienen una línea de
@@ -189,16 +189,17 @@ tienen el mismo efecto.
 El encabezado permanece en el texto y los enlaces a él funcionan.
 
 HTML
-:  La tabla de contenidos incluye todos los niveles de encabezado. No incluye los
-   encabezados que tengan una de las dos clases.
+:  La tabla de contenidos incluye todos los niveles de encabezado. No incluye
+   los encabezados que tengan una de las dos clases.
 
 PDF
-:  La tabla de contenidos incluye tres niveles de encabezado. Las clases no tienen
-   efecto: el encabezado permanece en la tabla de contenidos y tiene un número.
+:  La tabla de contenidos incluye tres niveles de encabezado. Las clases no
+   tienen efecto: el encabezado permanece en la tabla de contenidos y tiene un
+   número.
 
 DOCX
-:  La tabla de contenidos incluye tres niveles de encabezado. Las clases no tienen
-   efecto.
+:  La tabla de contenidos incluye tres niveles de encabezado. Las clases no
+   tienen efecto.
 
 ## Escapes con barra invertida {#text-escapes}
 
@@ -224,8 +225,8 @@ página de Confluence muestran la barra invertida.
 Estos métodos muestran un carácter literal en todos los formatos de salida:
 
 - Pon el texto en un fragmento de código: `` `2*3*4` ``.
-- Pon un espacio a cada lado del carácter: `2 * 3 * 4`. Los caracteres de marcado
-  entre dos espacios no tienen función de marcado.
+- Pon un espacio a cada lado del carácter: `2 * 3 * 4`. Los caracteres de
+  marcado entre dos espacios no tienen función de marcado.
 
 Las referencias a caracteres HTML, por ejemplo `&copy;`, tienen la misma
 limitación que los escapes con barra invertida. Una barra invertida delante de
@@ -283,8 +284,8 @@ marcado:
 :::
 
 DOCX
-:  Una cita en bloque anidada tiene la misma sangría que la cita en bloque que la
-   contiene.
+:  Una cita en bloque anidada tiene la misma sangría que la cita en bloque que
+   la contiene.
 
 ## Separaciones temáticas {#text-thematic-breaks}
 
@@ -336,17 +337,17 @@ Consulta el [límite de tamaño](#text-span-example).
 
 HTML
 :  El fragmento se convierte en un elemento `<span>` con el ID, las clases y los
-   demás atributos. Un fragmento con una clase, por ejemplo `[text]{.highlight}`,
-   obtiene su estilo de la hoja de estilo (`style.css`) de un [tema
-   personalizado](../builder/theme-dev.md#custom-themes-css).
+   demás atributos. Un fragmento con una clase, por ejemplo
+   `[text]{.highlight}`, obtiene su estilo de la hoja de estilo (`style.css`) de
+   un [tema personalizado](../builder/theme-dev.md#custom-themes-css).
 
 PDF
 :  El ID es un destino de enlace. Las clases y los demás atributos no tienen
    efecto.
 
 DOCX
-:  El fragmento es texto normal y un enlace a su ID es texto sin formato. Consulta
-   la sección [Enlaces en la salida DOCX](links.md#links-docx).
+:  El fragmento es texto normal y un enlace a su ID es texto sin formato.
+   Consulta la sección [Enlaces en la salida DOCX](links.md#links-docx).
 
 Confluence
 :  La página recibe un ancla con el ID en la posición del fragmento.
@@ -385,8 +386,8 @@ texto de la salida.
 :::
 
 HTML
-:  El comentario `<!-- raw HTML omitted -->` sustituye a cada etiqueta en línea y a
-   cada bloque HTML. El texto entre las etiquetas en línea se conserva.
+:  El comentario `<!-- raw HTML omitted -->` sustituye a cada etiqueta en línea
+   y a cada bloque HTML. El texto entre las etiquetas en línea se conserva.
 
 PDF
 :  Docbake elimina las etiquetas en línea y los bloques HTML. El texto entre las
@@ -396,8 +397,8 @@ DOCX
 :  Igual que la salida PDF.
 
 Confluence
-:  Docbake elimina las etiquetas en línea. Envía los bloques HTML a Confluence sin
-   cambios.
+:  Docbake elimina las etiquetas en línea. Envía los bloques HTML a Confluence
+   sin cambios.
 
 Markdown
 :  La salida contiene el HTML sin cambios.
@@ -411,8 +412,10 @@ comentario no se muestra en el documento.
 
 ## Temas relacionados {#text-related}
 
-- [Bloques de código](code.md) -- fragmentos de código y bloques de código fuente.
-- [Enlaces y notas al pie](links.md) -- enlaces a encabezados y a otros elementos.
+- [Bloques de código](code.md) -- fragmentos de código y bloques de código
+  fuente.
+- [Enlaces y notas al pie](links.md) -- enlaces a encabezados y a otros
+  elementos.
 - [Listas](lists.md) -- listas con viñetas, listas ordenadas y listas de
   definición.
 - [Estructura del documento](../document.md#include) -- niveles de encabezado de

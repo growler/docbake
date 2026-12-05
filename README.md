@@ -12,7 +12,8 @@ documentation for the latest release is available in these formats:
 - HTML site: <https://growler.github.io/docbake/site/>
 - Single HTML page: <https://growler.github.io/docbake/page/>
 - PDF: <https://growler.github.io/docbake/pdf/>
-- DOCX: <https://growler.github.io/docbake/docx/> (the browser downloads the file)
+- DOCX: <https://growler.github.io/docbake/docx/> (the browser downloads the
+  file)
 
 ## Features
 
@@ -176,10 +177,11 @@ Before you use `docbake auth gdoc`, do these steps:
 
 1. In Google Cloud, create an OAuth client of the type "Desktop app".
 
-2. Give the client ID and the client secret to docbake. Use one of these methods:
+2. Give the client ID and the client secret to docbake. Use one of these
+   methods:
 
-   - Set the `DOCBAKE_GDOC_CLIENT_ID` and `DOCBAKE_GDOC_CLIENT_SECRET` environment
-     variables.
+   - Set the `DOCBAKE_GDOC_CLIENT_ID` and `DOCBAKE_GDOC_CLIENT_SECRET`
+     environment variables.
    - Add the `client_id` and `client_secret` keys to the `gdoc` section of the
      credentials file `<config-dir>/docbake/credentials.json`.
 

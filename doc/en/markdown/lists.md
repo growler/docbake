@@ -211,8 +211,8 @@ PDF
 :   The term is bold. The definition has an indent and is below the term.
 
 DOCX
-:   The term has the `DefinitionTerm` style. The definition has the `DefinitionBody`
-    style.
+:   The term has the `DefinitionTerm` style. The definition has the
+    `DefinitionBody` style.
 
 Confluence
 :   A table with two columns. The term is bold and is in the first column.
@@ -230,8 +230,8 @@ command makes the PDF file from this markup.
 # Result
 
 `pdf`
-:   A PDF file. Docbake writes Typst markup, and the external `typst` command makes
-    the PDF file from this markup.
+:   A PDF file. Docbake writes Typst markup, and the external `typst` command
+    makes the PDF file from this markup.
 :::
 
 ### Definitions with more than one block {#lists-definitions-blocks}
@@ -346,8 +346,8 @@ DOCX
 :   The `☐` or `☒` character before the text.
 
 Confluence
-:   A Confluence task list. Refer to [Confluence](../builder/publish.md#confluence)
-    in the chapter Publishing.
+:   A Confluence task list. Refer to
+    [Confluence](../builder/publish.md#confluence) in the chapter Publishing.
 
 :::warning
 Write task items only in a bullet list, and put no other block in a task item.

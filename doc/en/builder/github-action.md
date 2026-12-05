@@ -8,8 +8,8 @@ each input of the action.
 The action does these steps:
 
 1. It makes sure that the runner is Linux x64.
-2. It downloads the Docbake release binary and compares its SHA-256 checksum with
-   the `SHA256SUMS` file of the release.
+2. It downloads the Docbake release binary and compares its SHA-256 checksum
+   with the `SHA256SUMS` file of the release.
 3. It installs the diagram tools that you select.
 4. It runs `docbake check`. This step fails on broken links and on diagrams that
    the tools cannot render.
@@ -180,25 +180,25 @@ The other inputs have defaults:
    [Base directory](../document.md#base-dir) in the chapter Document structure.
 
 `theme`
-:  A theme name or a theme directory. The default is the built-in theme. Refer to
-   [Themes](themes.md#themes-select).
+:  A theme name or a theme directory. The default is the built-in theme. Refer
+   to [Themes](themes.md#themes-select).
 
 `check`
-:  When the value is `true`, the action runs `docbake check` before the build. The
-   default is `true`.
+:  When the value is `true`, the action runs `docbake check` before the build.
+   The default is `true`.
 
 `version`
-:  The release tag of Docbake to download, for example `v0.4.0`. The default is the
-   tag in the `uses:` line.
+:  The release tag of Docbake to download, for example `v0.4.0`. The default is
+   the tag in the `uses:` line.
 
 `binary`
 :  The path of a `docbake` binary on the runner. When you set this input, the
    action does not download Docbake.
 
 `plantuml`, `d2`, `typst`, `drawio`, `mermaid`
-:  When the value is `true`, the action installs this tool. The default is `false`.
-   When `format` is `pdf`, the action always installs Typst. When `format` is
-   `docx`, the action always installs the Mermaid CLI.
+:  When the value is `true`, the action installs this tool. The default is
+   `false`. When `format` is `pdf`, the action always installs Typst. When
+   `format` is `docx`, the action always installs the Mermaid CLI.
 
 ### The check step {#github-action-check}
 
@@ -246,15 +246,15 @@ Select the tools for the diagram types that the document contains:
   GitHub-hosted Ubuntu runners have Java.
 - D2 diagrams need `d2: true`.
 - Typst diagrams need `typst: true`, or the `pdf` output format.
-- Draw.io diagrams need `drawio: true`. The action installs Draw.io and Xvfb with
-  `sudo apt-get`, and Draw.io runs in a virtual display.
-- Mermaid diagrams need no input for the output formats `page`, `site`, `pdf`, and
-  `typst`. The `docx` output format renders Mermaid diagrams only with the Mermaid
-  CLI (`mmdc`). When `format` is `docx`, the action installs the Mermaid CLI with
-  `npm`. The runner must have Node.js 22.13 or later. GitHub-hosted Ubuntu runners
-  have Node.js. To install it for a `publish gdoc` step, set `mermaid: true`.
-  Refer to [Mermaid CLI](../install.md#install-mermaid) in the chapter
-  Installation.
+- Draw.io diagrams need `drawio: true`. The action installs Draw.io and Xvfb
+  with `sudo apt-get`, and Draw.io runs in a virtual display.
+- Mermaid diagrams need no input for the output formats `page`, `site`, `pdf`,
+  and `typst`. The `docx` output format renders Mermaid diagrams only with the
+  Mermaid CLI (`mmdc`). When `format` is `docx`, the action installs the Mermaid
+  CLI with `npm`. The runner must have Node.js 22.13 or later. GitHub-hosted
+  Ubuntu runners have Node.js. To install it for a `publish gdoc` step, set
+  `mermaid: true`. Refer to [Mermaid CLI](../install.md#install-mermaid) in the
+  chapter Installation.
 
 The action installs fixed versions of the tools: PlantUML 1.2026.10, D2 0.9.0,
 Typst 0.15.1, Draw.io 32.7.4, and Mermaid CLI 12.2.0.
@@ -324,7 +324,8 @@ the `CONFLUENCE_EMAIL` variable.
 
 ## Related topics {#github-action-related}
 
-- [Command line](cli.md) -- the `check` and `build` commands that the action runs.
+- [Command line](cli.md) -- the `check` and `build` commands that the action
+  runs.
 - [Publishing](publish.md) -- the `publish` commands and the credentials.
 - [Installation](../install.md#external-tools) -- the external tools for PDF
   output and for diagrams.

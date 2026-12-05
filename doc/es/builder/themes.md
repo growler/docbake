@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/themes.md c2213280f6c64a9a363ad7d785bcd49256e06020
+source: ../../en/builder/themes.md 1731a68b4cf85f74a62fd0c622d55f6919335c89
 ---
 # Temas {#themes}
 
@@ -90,8 +90,8 @@ HTML
    monoespaciada para el código.
 
 PDF
-:  La fuente con serifas para el cuerpo del texto, la fuente sin serifas para los
-   encabezados y el título, y la monoespaciada para el código.
+:  La fuente con serifas para el cuerpo del texto, la fuente sin serifas para
+   los encabezados y el título, y la monoespaciada para el código.
 
 DOCX
 :  Los mismos usos que en la salida HTML.
@@ -103,10 +103,11 @@ fuentes](#themes-font-sets).
 
 La salida HTML del tema integrado tiene un modo claro y un modo oscuro:
 
-- En la primera visita, la página utiliza el modo de color del sistema operativo.
+- En la primera visita, la página utiliza el modo de color del sistema
+  operativo.
 - El botón de la cabecera de la página cambia el modo de color.
-- El navegador guarda la última selección en su almacenamiento local, con la clave
-  `docbake-theme`.
+- El navegador guarda la última selección en su almacenamiento local, con la
+  clave `docbake-theme`.
 
 Los diagramas tienen los colores de una página clara. En el modo oscuro, cada
 diagrama permanece sobre un panel claro. Los diagramas de Draw.io son una
@@ -123,7 +124,8 @@ capítulo. Docbake 0.3.0 y las versiones posteriores disponen de esta opción.
 
 - Para establecer dos parámetros de tema, indica la opción dos veces.
 - Si indicas la misma clave dos veces, se aplica el último valor.
-- Un parámetro de tema sin una opción `--theme-set` tiene su valor predeterminado.
+- Un parámetro de tema sin una opción `--theme-set` tiene su valor
+  predeterminado.
 
 El tema integrado tiene tres parámetros de tema: `fonts`, `web-fonts` y
 `toc-depth`. Un tema personalizado puede tener otros parámetros o ninguno.
@@ -220,8 +222,8 @@ El conjunto de fuentes es el mismo en todas las salidas, pero cada una obtiene
 los archivos de fuentes de una manera diferente:
 
 HTML
-:  El parámetro de tema `web-fonts` selecciona el origen de las fuentes. Consulta
-   la sección [Fuentes web](#themes-web-fonts).
+:  El parámetro de tema `web-fonts` selecciona el origen de las fuentes.
+   Consulta la sección [Fuentes web](#themes-web-fonts).
 
 PDF
 :  La salida PDF incrusta las fuentes en el archivo PDF. El lector no necesita
@@ -230,7 +232,8 @@ PDF
 DOCX
 :  La salida DOCX y `publish gdoc` no incrustan las fuentes. El archivo hace
    referencia a las fuentes por su nombre. Si una fuente no está instalada en el
-   ordenador del lector, el procesador de textos muestra el texto con otra fuente.
+   ordenador del lector, el procesador de textos muestra el texto con otra
+   fuente.
 
 Para la salida PDF, Docbake proporciona a Typst los archivos de fuentes del tema
 mediante la opción `--font-path`. Para el tema integrado, los escribe en un

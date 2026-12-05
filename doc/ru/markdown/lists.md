@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/markdown/lists.md 86592b9ae003188607e541f472391c680839299c
+source: ../../en/markdown/lists.md 3989b78028b24b13e07c0ff9f18cec40b62c1b06
 ---
 # Списки {#lists}
 
@@ -221,8 +221,8 @@ PDF
     отступом.
 
 DOCX
-:   К термину применяется стиль `DefinitionTerm`. К определению применяется стиль
-    `DefinitionBody`.
+:   К термину применяется стиль `DefinitionTerm`. К определению применяется
+    стиль `DefinitionBody`.
 
 Confluence
 :   Таблица с двумя столбцами. Термин выделен полужирным шрифтом и находится в
@@ -241,8 +241,8 @@ Confluence
 # Результат
 
 `pdf`
-:   Файл PDF. Docbake записывает разметку Typst, а внешняя команда `typst` создаёт
-    из неё файл PDF.
+:   Файл PDF. Docbake записывает разметку Typst, а внешняя команда `typst`
+    создаёт из неё файл PDF.
 :::
 
 ### Определения с несколькими блоками {#lists-definitions-blocks}

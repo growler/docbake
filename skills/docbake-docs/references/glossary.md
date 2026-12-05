@@ -66,14 +66,14 @@ The product name.
 ```
 
 Preamble
-:  The text before the first entry heading and before the first preamble language
-   block. Instructions for all languages. Optional.
+:  The text before the first entry heading and before the first preamble
+   language block. Instructions for all languages. Optional.
 
 Preamble language block
 :  A definition list item. The term is `:` and a language tag, or `:*`. The
-   definition starts with `:` and three spaces and holds the instructions for that
-   language. It can have several paragraphs. A code block inside it needs eight
-   spaces of indent (four for the definition, four for the code block).
+   definition starts with `:` and three spaces and holds the instructions for
+   that language. It can have several paragraphs. A code block inside it needs
+   eight spaces of indent (four for the definition, four for the code block).
 
 Entry heading
 :  A level 1 heading. The text is the source term. Further source forms follow,
@@ -81,13 +81,13 @@ Entry heading
    markup in it. A heading of any other level is an error.
 
 Note
-:  The blocks between the entry heading and the first language block. Context for
-   the translator, with Markdown markup. Optional.
+:  The blocks between the entry heading and the first language block. Context
+   for the translator, with Markdown markup. Optional.
 
 Entry language block
 :  A paragraph of one line with `:` and a tag (or `:*`), an empty line, then an
-   indented code block with four spaces before each line. No empty line inside the
-   block.
+   indented code block with four spaces before each line. No empty line inside
+   the block.
 
 Lines of an entry language block:
 
@@ -115,9 +115,9 @@ file with the same rules:
 - A space in a form matches any run of whitespace, line breaks included.
 - No stemming and no inflection. Each word form that the text can use must be a
   listed form.
-- Docbake searches each text block separately: a paragraph, a heading, a list item
-  paragraph, a table cell, a definition term. Inline code, autolinks, and inline
-  HTML split the text. A term does not match across them.
+- Docbake searches each text block separately: a paragraph, a heading, a list
+  item paragraph, a table cell, a definition term. Inline code, autolinks, and
+  inline HTML split the text. A term does not match across them.
 - Docbake does not search code blocks, inline code, link targets, link and image
   titles, caption prefixes, or front matter keys other than `title`, `subtitle`,
   and `abstract`. It searches link text and image alternative text.
@@ -126,67 +126,70 @@ file with the same rules:
 
 ## How the glossary reaches the translator
 
-- Each task gets the preamble and the preamble block of the target language. Keep
-  the preamble short: it costs tokens in every file.
+- Each task gets the preamble and the preamble block of the target language.
+  Keep the preamble short: it costs tokens in every file.
 - Each task gets only the entries that apply to the target language and whose
-  source form occurs in that source file, with their notes. A large glossary costs
-  nothing in files that do not use its terms.
+  source form occurs in that source file, with their notes. A large glossary
+  costs nothing in files that do not use its terms.
 - The API translator also has the `glossary_lookup` tool.
-- After the translation, the glossary checks run. A forbidden form is an error. A
-  missing translation is a warning. Both start the repair round, so each finding
-  costs one more translator turn.
-- For a do-not-translate entry selected through `:*`, a missing form is an error.
+- After the translation, the glossary checks run. A forbidden form is an error.
+  A missing translation is a warning. Both start the repair round, so each
+  finding costs one more translator turn.
+- For a do-not-translate entry selected through `:*`, a missing form is an
+  error.
 - When two entries share a source form, one of the translations is sufficient.
 
 ## Build a glossary
 
 Follow these steps for a new glossary, or for a glossary of a new language.
 
-1. Read the source document. Start at the source index and follow the `:::include`
-   blocks. Note the subject, the audience, and the register.
+1. Read the source document. Start at the source index and follow the
+   `:::include` blocks. Note the subject, the audience, and the register.
 
 2. Collect candidate terms. A term earns an entry when the translator can get it
    wrong or can translate it in more than one way. Look for:
 
    - Product names, tool names, and brand names that must stay in English.
-   - Labels that the software or the theme shows in English, for example "On this
-     page" in the docbake theme.
+   - Labels that the software or the theme shows in English, for example "On
+     this page" in the docbake theme.
    - Defined terms of the subject, for example "front matter", "fenced div",
      "variant".
-   - Words with two meanings in the document, for example "render" of a diagram and
-     "render" of a template.
-   - Words with a usual translation that is wrong in this context (false friends),
-     for example "inline" translated as "built-in".
-   - Chapter titles that other chapters name in prose, for example "Quick start".
+   - Words with two meanings in the document, for example "render" of a diagram
+     and "render" of a template.
+   - Words with a usual translation that is wrong in this context (false
+     friends), for example "inline" translated as "built-in".
+   - Chapter titles that other chapters name in prose, for example "Quick
+     start".
 
    Do not add common words with one obvious translation. Each entry adds text to
    the tasks and adds checks.
 
-3. Collect the existing translations. If target files exist, search them for each
-   candidate with `rg`. Note each translation in use. The most frequent correct one
-   is usually the preferred form; the others become forbidden forms. If a style
-   guide or a terminology database exists, follow it.
+3. Collect the existing translations. If target files exist, search them for
+   each candidate with `rg`. Note each translation in use. The most frequent
+   correct one is usually the preferred form; the others become forbidden forms.
+   If a style guide or a terminology database exists, follow it.
 
 4. Choose the preferred translations. When the choice is not clear from the
-   existing text or a style guide, ask the user. Terminology is a decision of the
-   document owner. Do not invent it silently.
+   existing text or a style guide, ask the user. Terminology is a decision of
+   the document owner. Do not invent it silently.
 
-5. Write the preamble. Put rules for all languages first: register, product names,
-   labels that stay in English, the rule that link text to a heading equals the
-   translated heading. Put one language block per language: quotation marks and
-   dashes, letters such as «ё», the form of headings, the words for "chapter" and
-   "section", words to avoid.
+5. Write the preamble. Put rules for all languages first: register, product
+   names, labels that stay in English, the rule that link text to a heading
+   equals the translated heading. Put one language block per language: quotation
+   marks and dashes, letters such as «ё», the form of headings, the words for
+   "chapter" and "section", words to avoid.
 
 6. Write the entries. For each term:
 
-   - List the source forms in the heading: singular, plural, and other forms that the
-     source uses (`render | renders | rendered | rendering`).
-   - Write a note when the term has a narrow meaning, or when a similar target word
-     means something else.
-   - List the preferred form first, then each inflected form that the target language
-     needs. Docbake does not inflect. A missing inflected form makes a correct
-     translation give a warning.
-   - Add the known wrong translations as forbidden forms, in each inflected form.
+   - List the source forms in the heading: singular, plural, and other forms
+     that the source uses (`render | renders | rendered | rendering`).
+   - Write a note when the term has a narrow meaning, or when a similar target
+     word means something else.
+   - List the preferred form first, then each inflected form that the target
+     language needs. Docbake does not inflect. A missing inflected form makes a
+     correct translation give a warning.
+   - Add the known wrong translations as forbidden forms, in each inflected
+     form.
 
 7. Format and validate. Run `docbake fmt` on the glossary, then validate it as
    described in "Validate the glossary".
@@ -194,11 +197,12 @@ Follow these steps for a new glossary, or for a glossary of a new language.
 8. Translate a small file and read the glossary findings. Fix the glossary, not
    only the translation:
 
-   - `translation of the glossary term X is missing` with a correct text: add the
-     inflected form that the translator used as an allowed form.
+   - `translation of the glossary term X is missing` with a correct text: add
+     the inflected form that the translator used as an allowed form.
    - The same warning with a wrong word: add that word as a forbidden form.
-   - A forbidden form error on correct text: the forbidden form is part of an allowed
-     form, or the forbidden form is too short. Make it longer or remove it.
+   - A forbidden form error on correct text: the forbidden form is part of an
+     allowed form, or the forbidden form is too short. Make it longer or remove
+     it.
 
 9. Translate the document. After a glossary change, translate the affected files
    again (see "Maintain the glossary").
@@ -206,8 +210,8 @@ Follow these steps for a new glossary, or for a glossary of a new language.
 ## Entry patterns
 
 Do-not-translate name
-:  Use a `:*` block with the source term. Add forbidden forms for local names that
-   translators use.
+:  Use a `:*` block with the source term. Add forbidden forms for local names
+   that translators use.
 
    ```markdown
    # Google Docs
@@ -241,8 +245,8 @@ Term with inflected forms
    ```
 
 Term with two meanings
-:  Write two entries with the same heading and a note in each. The note tells the
-   translator which meaning applies.
+:  Write two entries with the same heading and a note in each. The note tells
+   the translator which meaning applies.
 
    ```markdown
    # render | renders | rendered | rendering
@@ -277,24 +281,24 @@ Label in English for one language, translated for another
 
 - `docbake fmt` wraps paragraphs. It can move a word that starts with `:`, for
   example `:::include`, to the start of a line. The next run then stops with `a
-  block header must be a paragraph of one line`. Write such a word as inline code
-  in the preamble and in notes.
-- A text line directly above a `---` line is a level 2 heading, which is an error.
-  Put an empty line before a `---` line.
+  block header must be a paragraph of one line`. Write such a word as inline
+  code in the preamble and in notes.
+- A text line directly above a `---` line is a level 2 heading, which is an
+  error. Put an empty line before a `---` line.
 - A heading with `{...}` at its end loses that text: Docbake reads it as an
   attribute block. `# printf {args}` gives the source term `printf`.
 - A fenced code block, a fenced div, or an HTML comment with no closing line in
   the preamble takes the rest of the file. Then the glossary has no entries and
   Docbake gives no error.
-- A language block of an entry must be an indented code block. A fenced code block
-  gives `language block '<tag>' must be an indented code block`.
+- A language block of an entry must be an indented code block. A fenced code
+  block gives `language block '<tag>' must be an indented code block`.
 - Do not forbid a word that is part of a preferred or allowed form of the same
   block. Each correct use then gives an error.
 - A lowercase target form ignores case, a capitalized target form does not. To
   accept a capitalized heading and a lowercase use in a sentence, write the form
   in lowercase, or list both forms.
-- A form in a `:*` block applies to every target language. Use `:*` only for names
-  that are the same in all languages.
+- A form in a `:*` block applies to every target language. Use `:*` only for
+  names that are the same in all languages.
 
 ## Validate the glossary
 

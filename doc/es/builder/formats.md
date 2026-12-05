@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/formats.md d6ec61a93dd42bc6d7a12ee5ba0d3a0f540ec2ae
+source: ../../en/builder/formats.md a29bcc7ee054bd4822877acc7511a265fdefd83e
 ---
 # Formatos de salida {#output-formats}
 
@@ -15,8 +15,8 @@ Selecciona el formato de salida según el uso del documento:
 
 - Un lector abre un archivo en un navegador y utiliza la búsqueda: `page`.
   Consulta la sección [Página y sitio HTML](#html).
-- Un servidor web muestra una página por cada archivo fuente: `site`. Consulta la
-  sección [Página y sitio HTML](#html).
+- Un servidor web muestra una página por cada archivo fuente: `site`. Consulta
+  la sección [Página y sitio HTML](#html).
 - Un lector imprime el documento o lo obtiene como un solo archivo: `pdf`.
   Consulta la sección [PDF](#pdf).
 - Un revisor edita el documento en un procesador de textos: `docx`. Consulta la
@@ -108,8 +108,8 @@ Docbake crea las páginas con estas reglas:
   raíz conserva su nombre y el archivo incluido da lugar a `index.html`.
 - La ruta de cada una de las demás páginas es la ruta de su archivo fuente desde
   el directorio del archivo raíz. La extensión es `.html`.
-- Un archivo fuente que no está dentro del directorio del archivo raíz obtiene su
-  ruta a partir del directorio base.
+- Un archivo fuente que no está dentro del directorio del archivo raíz obtiene
+  su ruta a partir del directorio base.
 - Los encabezados de una página conservan los niveles que tienen en el archivo
   fuente.
 - Un enlace a otro archivo fuente se convierte en un enlace a la página de ese
@@ -119,16 +119,16 @@ Docbake crea las páginas con estas reglas:
 
 Cada página tiene estos elementos de navegación:
 
-- Una barra lateral con el árbol de todas las páginas. El título de una página es
-  su primer encabezado. Una página raíz sin encabezados muestra el campo `title`
-  de los metadatos iniciales. Otra página sin encabezados muestra su nombre de
-  archivo.
+- Una barra lateral con el árbol de todas las páginas. El título de una página
+  es su primer encabezado. Una página raíz sin encabezados muestra el campo
+  `title` de los metadatos iniciales. Otra página sin encabezados muestra su
+  nombre de archivo.
 - Enlaces a la página anterior y a la página siguiente.
 - Para una página situada debajo de otra, la ruta desde la parte superior del
   árbol.
 - Una lista de los encabezados de la página, con el título «En esta página». El
-  tema integrado solo muestra esta lista en una ventana de más de 1280 píxeles de
-  ancho.
+  tema integrado solo muestra esta lista en una ventana de más de 1280 píxeles
+  de ancho.
 
 El nivel del encabezado en el [bloque de inclusión](../document.md#include)
 determina la posición de una página en el árbol. Un archivo que incluyes con
@@ -209,14 +209,14 @@ HTML.
 
 `static`
 :  Los archivos del documento: las imágenes, el logotipo y los demás archivos
-   locales a los que enlaza el texto visible. Cada archivo conserva su ruta desde
-   el [directorio base](../document.md#base-dir).
+   locales a los que enlaza el texto visible. Cada archivo conserva su ruta
+   desde el [directorio base](../document.md#base-dir).
 
 `assets`
 :  Los archivos del tema: el directorio `assets` de un tema personalizado y los
-   archivos que necesitan los parámetros del tema seleccionado. El tema integrado
-   solo genera este directorio con `--theme-set web-fonts=bundled`. En ese caso,
-   contiene los archivos de fuentes en `assets/fonts`.
+   archivos que necesitan los parámetros del tema seleccionado. El tema
+   integrado solo genera este directorio con `--theme-set web-fonts=bundled`. En
+   ese caso, contiene los archivos de fuentes en `assets/fonts`.
 
 Por ejemplo, el manual recibe la imagen `images/office.png` y el logotipo
 `assets/logo.svg`. La generación de `site` produce entonces estos archivos:
@@ -293,11 +293,11 @@ Una generación de PDF tiene estos pasos:
 2. Docbake inserta este marcado en la plantilla `template.typ` del tema. El
    resultado es el archivo `.typ` completo. Consulta la sección [Plantilla de
    PDF](theme-dev.md#pdf-template) del capítulo «Temas personalizados».
-3. Docbake escribe el archivo `.typ` y los archivos del documento en un directorio
-   temporal.
+3. Docbake escribe el archivo `.typ` y los archivos del documento en un
+   directorio temporal.
 4. Docbake ejecuta `typst compile` y proporciona las fuentes del tema a Typst.
-   Consulta la sección [Fuentes en cada formato de salida](themes.md#theme-fonts)
-   del capítulo «Temas».
+   Consulta la sección [Fuentes en cada formato de
+   salida](themes.md#theme-fonts) del capítulo «Temas».
 5. Typst escribe el archivo PDF en la ruta de salida.
 
 Si el comando `typst` no está en `PATH`, la generación se detiene con este
@@ -333,8 +333,8 @@ salida. El directorio de salida puede contener más archivos:
   tiene un directorio `assets`. Consulta la sección [Recursos
   estáticos](theme-dev.md#custom-themes-assets) del capítulo «Temas
   personalizados».
-- Cada diagrama de Draw.io es un archivo PDF junto al archivo `.typ`, por ejemplo
-  `drawio-0.pdf`.
+- Cada diagrama de Draw.io es un archivo PDF junto al archivo `.typ`, por
+  ejemplo `drawio-0.pdf`.
 
 Para crear el archivo PDF, ejecuta `typst compile out/typst/index.typ`. El
 directorio de salida no contiene las fuentes del tema. Para proporcionárselas a
@@ -359,15 +359,15 @@ El archivo DOCX tiene estas propiedades:
 
 Estilos
 :  Cada elemento tiene un estilo con nombre, por ejemplo `Title`, `Heading1`,
-   `Caption`, `CodeBlock`, `Quote` o `DataTable` para las tablas. Para cambiar el
-   tamaño de página, las fuentes y los colores, consulta la sección [Estilos
+   `Caption`, `CodeBlock`, `Quote` o `DataTable` para las tablas. Para cambiar
+   el tamaño de página, las fuentes y los colores, consulta la sección [Estilos
    DOCX](theme-dev.md#docx-styles) del capítulo «Temas personalizados».
 
 Índice
 :  El índice es un campo del procesador de textos. El archivo indica a Word que
-   actualice los campos cuando lo abra. Word pide entonces actualizar los campos y
-   muestra los números de página correctos. Hasta que se actualicen los campos,
-   cada entrada muestra el número de página 1.
+   actualice los campos cuando lo abra. Word pide entonces actualizar los campos
+   y muestra los números de página correctos. Hasta que se actualicen los
+   campos, cada entrada muestra el número de página 1.
 
 Diagramas e imágenes
 :  Docbake renderiza cada diagrama en PNG y convierte a PNG los logotipos o
@@ -375,8 +375,8 @@ Diagramas e imágenes
    [Imágenes](../markdown/images.md#images-formats).
 
 Fuentes
-:  El archivo hace referencia a las fuentes por su nombre y no contiene archivos de
-   fuentes. Consulta la sección [Fuentes en cada formato de
+:  El archivo hace referencia a las fuentes por su nombre y no contiene archivos
+   de fuentes. Consulta la sección [Fuentes en cada formato de
    salida](themes.md#theme-fonts) del capítulo «Temas».
 
 Propiedades del documento
@@ -411,13 +411,14 @@ En el archivo de salida, este enlace es `[welcome page](#welcome)`.
 
 Otras partes del texto permanecen como en el original:
 
-- Docbake no renderiza los diagramas. Un bloque de código de diagrama sigue siendo
-  un bloque de código y un enlace a un archivo de diagrama sigue siendo un enlace
-  de imagen. Por tanto, este formato de salida no necesita herramientas de
-  diagramas.
+- Docbake no renderiza los diagramas. Un bloque de código de diagrama sigue
+  siendo un bloque de código y un enlace a un archivo de diagrama sigue siendo
+  un enlace de imagen. Por tanto, este formato de salida no necesita
+  herramientas de diagramas.
 - Docbake no copia los archivos de imagen.
 - El HTML en línea permanece en el texto.
-- Un bloque condicional visible conserva sus atributos `if-format` e `if-variant`.
+- Un bloque condicional visible conserva sus atributos `if-format` e
+  `if-variant`.
 - Una nota al pie conserva su etiqueta.
 
 :::note
@@ -433,21 +434,21 @@ justo después del ejemplo. Esta lista recoge las diferencias que afectan al
 documento completo:
 
 HTML
-:  La cabecera de la página muestra el título. No hay portada. Los encabezados no
-   tienen números. El índice incluye todos los niveles de encabezado.
+:  La cabecera de la página muestra el título. No hay portada. Los encabezados
+   no tienen números. El índice incluye todos los niveles de encabezado.
 
 PDF
 :  El documento comienza con una portada y un índice con tres niveles de
    encabezado. El parámetro del tema `toc-depth` establece el número de niveles.
-   Los encabezados tienen números, por ejemplo `1.2.1.`. La cabecera de la página
-   muestra el logotipo y el título. El pie de página muestra la versión y el número
-   de página.
+   Los encabezados tienen números, por ejemplo `1.2.1.`. La cabecera de la
+   página muestra el logotipo y el título. El pie de página muestra la versión y
+   el número de página.
 
 DOCX
 :  El documento comienza con una portada y un índice con tres niveles de
    encabezado. Los encabezados no tienen números. La cabecera y el pie de página
-   son iguales que en la salida PDF. Un documento sin el parámetro `title` no tiene
-   portada.
+   son iguales que en la salida PDF. Un documento sin el parámetro `title` no
+   tiene portada.
 
 Confluence
 :  La página comienza con la macro de índice de Confluence. Consulta la sección
@@ -466,13 +467,14 @@ Para las diferencias de un elemento concreto, consulta estas secciones:
 - [Leyendas](../markdown/links.md#captions): posición y números.
 - [Notas al pie](../markdown/links.md#footnotes): final del documento o pie de
   página.
-- [HTML en línea](../markdown/text.md#inline-html): etiquetas HTML en cada salida.
+- [HTML en línea](../markdown/text.md#inline-html): etiquetas HTML en cada
+  salida.
 - [Enlaces en el documento](../markdown/links.md#document-links): enlaces que se
   convierten en texto sin formato.
 - [Imágenes](../markdown/images.md#images-formats): texto en archivos de imagen
   SVG en la salida DOCX.
-- [Mermaid en HTML, PDF y DOCX](../markdown/diagrams.md#mermaid-pdf): el motor de
-  renderizado de cada salida.
+- [Mermaid en HTML, PDF y DOCX](../markdown/diagrams.md#mermaid-pdf): el motor
+  de renderizado de cada salida.
 
 ## Salida reproducible {#formats-reproducible}
 
@@ -503,8 +505,8 @@ Un archivo PDF, un archivo DOCX y un archivo Markdown no necesitan conexión de
 red cuando un lector los abre. Una página HTML del tema integrado carga estos
 recursos en el navegador del lector:
 
-- Las fuentes, desde Google Fonts. Con `--theme-set web-fonts=bundled`, la página
-  utiliza los archivos de fuentes de `assets/fonts`.
+- Las fuentes, desde Google Fonts. Con `--theme-set web-fonts=bundled`, la
+  página utiliza los archivos de fuentes de `assets/fonts`.
 - La biblioteca Fuse.js para la búsqueda, versión 6.6.2, desde la red de
   distribución de contenidos (CDN) jsDelivr.
 - La biblioteca Mermaid, versión 12.4.0, desde la misma CDN, solo en una página

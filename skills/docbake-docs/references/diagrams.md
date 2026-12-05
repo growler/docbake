@@ -67,14 +67,14 @@ graph LR
 The `width` and `height` attributes set the diagram size. Each output format
 accepts different units:
 
-- HTML writes the values to the CSS `width` and `height` of the element around the
-  diagram.
+- HTML writes the values to the CSS `width` and `height` of the element around
+  the diagram.
 - PDF accepts `%`, `cm`, `mm`, `in`, `pt` and `em`. Typst rejects `px` and a
   number without a unit.
-- DOCX accepts the units of images: `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` and a
-  number without a unit (pixels at 96 DPI). A width in `%` is a part of the text
-  width. A height in `%` is a part of the text height. An invalid value stops the
-  build.
+- DOCX accepts the units of images: `%`, `cm`, `mm`, `in`, `pt`, `em`, `px` and
+  a number without a unit (pixels at 96 DPI). A width in `%` is a part of the
+  text width. A height in `%` is a part of the text height. An invalid value
+  stops the build.
 
 Only `%` works in all formats. Use `width` in `%`.
 

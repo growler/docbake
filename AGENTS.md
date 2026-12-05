@@ -12,27 +12,27 @@ Typst), or publish the compiled document to Confluence or Google Docs.
 
 - **Entrypoint**: `src/main.rs` → `docbake::run()` (in `src/lib.rs`)
 - **CLI** (`src/cli.rs`): subcommands `build`, `dump`, `meta`, `parse`, `serve`,
-  `watch`, `check`, `fmt`, `translate`, `init-theme`, `publish`, `auth`. Uses clap
-  derive.
-- **Core** (`src/lib.rs`): orchestration — `run()`, `build_command()`, output path
-  resolution.
+  `watch`, `check`, `fmt`, `translate`, `init-theme`, `publish`, `auth`. Uses
+  clap derive.
+- **Core** (`src/lib.rs`): orchestration — `run()`, `build_command()`, output
+  path resolution.
 - **Graph** (`src/graph/`): document graph construction from `:::include`
   fenced-div directives, heading ID assignment, link rewriting, footnote
   collection. All tests live in `src/graph/mod.rs`.
 - **HTML renderer** (`src/render_html.rs`): single-page HTML via `rushdown` HTML
   renderer + Tera templates.
 - **HTML multi-page** (`src/render_html_multi.rs`): multi-page HTML output.
-- **Language set** (`src/languages.rs`): `build -f page|site` with several
-  `-i` roots. `build_language_set_command` (`src/lib.rs`) plans each root
-  (language code = primary subtag of `lang`, lowercase; a repeated code is an
-  error), builds each into `<out>/<code>/`, and writes `<out>/index.html`, a
-  redirect to the first language. Templates get `lang_code` and `languages`
-  (`{code, tag, label, href, current, exact}`); `exact` is false when the
-  other language has no page with the same path (`href` then goes to its root
-  page). `serve` and `watch` take one root only.
-- **Typst/PDF renderer** (`src/render_typst.rs`): emits `.typ` markup, then shells
-  out to external `typst compile` to produce PDF. **`typst` must be installed on
-  PATH.**
+- **Language set** (`src/languages.rs`): `build -f page|site` with several `-i`
+  roots. `build_language_set_command` (`src/lib.rs`) plans each root (language
+  code = primary subtag of `lang`, lowercase; a repeated code is an error),
+  builds each into `<out>/<code>/`, and writes `<out>/index.html`, a redirect to
+  the first language. Templates get `lang_code` and `languages` (`{code, tag,
+  label, href, current, exact}`); `exact` is false when the other language has
+  no page with the same path (`href` then goes to its root page). `serve` and
+  `watch` take one root only.
+- **Typst/PDF renderer** (`src/render_typst.rs`): emits `.typ` markup, then
+  shells out to external `typst compile` to produce PDF. **`typst` must be
+  installed on PATH.**
 - **DOCX renderer** (`src/docx/`): DOCX for `build -f docx` and `publish gdoc`,
   uses `docx-rs`. `mod.rs` holds `DocxRenderer` and `render`; one file for each
   element group (blocks, inline, tables, admonitions, media, title page, header
@@ -41,19 +41,19 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   Convention-based file names.
 - **Labels** (`src/labels.rs`): the words that docbake adds to the output
   (admonition default titles, caption words, `version`, `contents`, HTML
-  template text). `Theme::labels(lang)` resolves them from `labels.yaml` of
-  the theme and of the embedded default theme; `lib.rs`, `serve.rs` and
-  `publish.rs` resolve once per build from `document_lang` and pass `Labels`
-  to the renderers and to `build_template_context` (Tera `labels`).
+  template text). `Theme::labels(lang)` resolves them from `labels.yaml` of the
+  theme and of the embedded default theme; `lib.rs`, `serve.rs` and `publish.rs`
+  resolve once per build from `document_lang` and pass `Labels` to the renderers
+  and to `build_template_context` (Tera `labels`).
 - **Build helpers** (`src/build.rs`): markdown parser construction, template
   context building, asset copying, Typst compilation.
 - **Translation** (`src/translate/`): the `translate` command. `mod.rs` holds
   `run` and the pipeline of one file; `state.rs` (file states, selection,
   orphans), `front_matter.rs`, `blob.rs` (git blobs, baseline), `glossary.rs`,
   `config.rs` (translator configuration), `task.rs` (task text), `api.rs` (tool
-  loop of an OpenAI-compatible API), `agent.rs` (agent process, directory state),
-  `verify.rs` (checks of a target file), `pin.rs` (explicit IDs that keep
-  the linked automatic IDs of headings and captions).
+  loop of an OpenAI-compatible API), `agent.rs` (agent process, directory
+  state), `verify.rs` (checks of a target file), `pin.rs` (explicit IDs that
+  keep the linked automatic IDs of headings and captions).
 
 ## Markdown Engine
 
@@ -98,37 +98,37 @@ cargo run -- translate -b doc --lang ru-RU --check doc/en/index.md doc/ru
 Global: `--debug-dump`, `-t/--theme <dir>`, `--theme-set KEY=VALUE`
 (repeatable), `--cache <dir>`, `--no-cache`
 
-Build: `-f/--format <page|site|pdf|typst|markdown|docx>`,
-`-i/--input <file.md>...` (several roots: language set, `page`/`site` only),
-`-o/--output <target>`, `-b/--base <dir>`
+Build: `-f/--format <page|site|pdf|typst|markdown|docx>`, `-i/--input
+<file.md>...` (several roots: language set, `page`/`site` only), `-o/--output
+<target>`, `-b/--base <dir>`
 
-Translate: `--lang <TAG>` (required; the clap parser rejects a tag that is
-not valid, status 2), `-b/--base <dir>`, `--translator <name>`,
-`--translator-config <file>`, `--file <path>` (repeatable), `--force`,
-`--full`, `--check`; arguments `<SOURCE-INDEX> <TARGET-DIR>`. Without
-`--translator-config`, the file is `docbake/translate.yaml` in
-`dirs::config_dir()`. User documentation is in `doc/en/builder/translate.md`.
+Translate: `--lang <TAG>` (required; the clap parser rejects a tag that is not
+valid, status 2), `-b/--base <dir>`, `--translator <name>`, `--translator-config
+<file>`, `--file <path>` (repeatable), `--force`, `--full`, `--check`; arguments
+`<SOURCE-INDEX> <TARGET-DIR>`. Without `--translator-config`, the file is
+`docbake/translate.yaml` in `dirs::config_dir()`. User documentation is in
+`doc/en/builder/translate.md`.
 
-Lint and test with Rust defaults: `cargo fmt --check`,
-`cargo clippy --all-targets -- -D warnings`, `cargo test`.
+Lint and test with Rust defaults: `cargo fmt --check`, `cargo clippy
+--all-targets -- -D warnings`, `cargo test`.
 
 ## CI/CD
 
 GitHub Actions workflows are in `.github/workflows/`:
 
-- `ci.yml` runs on each push to `main` and on each pull request. It runs fmt
-  and clippy (warnings are errors), tests on Linux and macOS, `cargo check` with
-  the MSRV toolchain, and a build for each release target. The `action` job
-  runs the local action (`uses: ./`) with a debug build to make the PDF of
+- `ci.yml` runs on each push to `main` and on each pull request. It runs fmt and
+  clippy (warnings are errors), tests on Linux and macOS, `cargo check` with the
+  MSRV toolchain, and a build for each release target. The `action` job runs the
+  local action (`uses: ./`) with a debug build to make the PDF of
   `doc/en/index.md`.
 - `release.yml` runs when a `vX.Y.Z` tag is pushed. It checks that the tag
   matches the `Cargo.toml` version, builds release binaries on native runners
   (`x86_64-unknown-linux-musl`, `aarch64-apple-darwin`, `x86_64-apple-darwin`,
   `x86_64-pc-windows-msvc`), creates a GitHub release with the archives and
   `SHA256SUMS`, and publishes the crate to crates.io. The crates.io job uses the
-  `crates-io` environment and the `CARGO_REGISTRY_TOKEN` secret. The
-  `homebrew` job runs `.github/homebrew/formula.sh <version> SHA256SUMS` to
-  write `Formula/docbake.rb` and pushes it to the tap repository
+  `crates-io` environment and the `CARGO_REGISTRY_TOKEN` secret. The `homebrew`
+  job runs `.github/homebrew/formula.sh <version> SHA256SUMS` to write
+  `Formula/docbake.rb` and pushes it to the tap repository
   `growler/homebrew-tap` (`brew install growler/tap/docbake`). It uses the
   `HOMEBREW_TAP_KEY` secret. This secret is the private half of a deploy key
   with write access on the tap repository.
@@ -143,10 +143,9 @@ GitHub Actions workflows are in `.github/workflows/`:
   the site and page to its PDF. The DOCX file is
   `docx/docbake-user-guide-<ver>.docx`, with `<ver>` from `Cargo.toml`.
   `pdf/index.html`, `docx/index.html`, and the root `index.html` are redirects
-  to the English PDF, the DOCX file, and `site/`. It deploys the result to GitHub
-  Pages at <https://growler.github.io/docbake/>. Pages source is "GitHub
-  Actions", and the `github-pages` environment allows deployment from `v*`
-  tags.
+  to the English PDF, the DOCX file, and `site/`. It deploys the result to
+  GitHub Pages at <https://growler.github.io/docbake/>. Pages source is "GitHub
+  Actions", and the `github-pages` environment allows deployment from `v*` tags.
 
 `action.yml` in the repository root is a composite GitHub Action for other
 repositories (`uses: growler/docbake@vX.Y.Z`). It runs only on Linux x64. It
@@ -154,17 +153,17 @@ downloads `docbake-linux-amd64.tar.gz` for the tag in `github.action_ref` (or
 the `version` input) and verifies it against `SHA256SUMS`; the `binary` input
 skips the download. It installs the opt-in diagram tools (PlantUML, D2, Typst,
 Draw.io through `xvfb-run`, and the Mermaid CLI through `npm`; Typst is always
-installed for `pdf`, the Mermaid CLI for `docx`), runs
-`docbake check`, then `docbake build`. `docbake build` prints a warning for
-each diagram that fails, writes the output, and exits 1. Diagram tool versions
-are pinned in the
-`env` of the "Install diagram tools" step. User documentation is in
+installed for `pdf`, the Mermaid CLI for `docx`), runs `docbake check`, then
+`docbake build`. `docbake build` prints a warning for each diagram that fails,
+writes the output, and exits 1. Diagram tool versions are pinned in the `env` of
+the "Install diagram tools" step. User documentation is in
 `doc/en/builder/github-action.md`.
 
 ## Constraints
 
 - **MSRV: Rust 1.91** (set in `Cargo.toml`).
-- PDF output requires the `typst` binary on PATH — it is invoked as a subprocess.
+- PDF output requires the `typst` binary on PATH — it is invoked as a
+  subprocess.
 - Document content is in English (`doc/en/`). The tool itself is
   language-agnostic.
 - `doc/` is user-facing documentation for document writers on how to use this
@@ -190,52 +189,49 @@ theme-dir/
   fonts/                     # Font files, given to Typst with --font-path
 ```
 
-Embedded themes are bundled from `themes/` via `include_dir`.
-Current built-in: `default`.
-Use `init-theme` to export a selected theme for customisation.
+Embedded themes are bundled from `themes/` via `include_dir`. Current built-in:
+`default`. Use `init-theme` to export a selected theme for customisation.
 
-`theme.yaml` has `parameters: {<key>: {default, values}}`. `values` is a list
-of names or a map name -> fields. `Theme::parameters()` builds the `theme`
-namespace of the Tera context: `theme.<key>` is the fields of the selected
-value plus `name`. Dashed keys need `theme["web-fonts"]` in Tera. The
-`assets` field of a value lists theme-relative paths (rendered with Tera
-against `theme`); HTML outputs (page/site/serve/watch) copy them to
-`assets/<path>` (`Theme::copy_parameter_assets_to`). `--theme-set` errors on a
-malformed pair, an unknown key or value, or a theme without `theme.yaml`.
-`docx.yaml` is rendered with Tera against `theme` before parsing; a custom
-theme without `docx.yaml` uses the default theme file rendered with the
-default theme's parameter defaults. `theme.puml`, `theme.mmd` and `theme.d2`
-are also rendered with Tera against `theme` (whole file, comments included),
-then comment-only lines are stripped (`'`, `#`, `%%` except `%%{`
-directives). The diagram cache key is the themed source, so a different
-`--theme-set` gives new cache entries. `init-theme` exports files
-unrendered; with `--theme-set` it rewrites only the `default:` line of each
-given parameter in the exported `theme.yaml` (`set_parameter_defaults`; a
-parameter in flow style is an error).
+`theme.yaml` has `parameters: {<key>: {default, values}}`. `values` is a list of
+names or a map name -> fields. `Theme::parameters()` builds the `theme`
+namespace of the Tera context: `theme.<key>` is the fields of the selected value
+plus `name`. Dashed keys need `theme["web-fonts"]` in Tera. The `assets` field
+of a value lists theme-relative paths (rendered with Tera against `theme`); HTML
+outputs (page/site/serve/watch) copy them to `assets/<path>`
+(`Theme::copy_parameter_assets_to`). `--theme-set` errors on a malformed pair,
+an unknown key or value, or a theme without `theme.yaml`. `docx.yaml` is
+rendered with Tera against `theme` before parsing; a custom theme without
+`docx.yaml` uses the default theme file rendered with the default theme's
+parameter defaults. `theme.puml`, `theme.mmd` and `theme.d2` are also rendered
+with Tera against `theme` (whole file, comments included), then comment-only
+lines are stripped (`'`, `#`, `%%` except `%%{` directives). The diagram cache
+key is the themed source, so a different `--theme-set` gives new cache entries.
+`init-theme` exports files unrendered; with `--theme-set` it rewrites only the
+`default:` line of each given parameter in the exported `theme.yaml`
+(`set_parameter_defaults`; a parameter in flow style is an error).
 
 `labels.yaml` maps a language tag to label keys (the fields of
 `labels::Labels`). For each key the lookup order is: theme full tag, theme
 primary subtag, default full tag, default primary subtag, default `en`; tags
-compare without case. A theme without the file uses the default file. An
-unknown key, an empty value, or an invalid tag is an error; a language that
-neither file has prints a warning. The HTML renderer writes
-`<p class="admonition-title">` with the label for an admonition without a
-heading.
+compare without case. A theme without the file uses the default file. An unknown
+key, an empty value, or an invalid tag is an error; a language that neither file
+has prints a warning. The HTML renderer writes `<p class="admonition-title">`
+with the label for an admonition without a heading.
 
-The `default` theme has the parameters `fonts` (`academic` (default):
-PT Serif/Sans/Mono; `corporate`: IBM Plex; `versatile`: Source Serif 4,
-Source Sans 3, Source Code Pro; `contemporary`: Literata, Inter, Fira Code;
-`neutral`: Noto Serif, Noto Sans, Noto Sans Mono) and `web-fonts` (`cdn`
-(default): Google Fonts link; `bundled`: copies `fonts/<set>/` to
-`assets/fonts/<set>/` and emits `@font-face` rules). Font files are static TTF
-named `<role>-<weight>-<style>.ttf` in `themes/default/fonts/<set>/` with one
+The `default` theme has the parameters `fonts` (`academic` (default): PT
+Serif/Sans/Mono; `corporate`: IBM Plex; `versatile`: Source Serif 4, Source Sans
+3, Source Code Pro; `contemporary`: Literata, Inter, Fira Code; `neutral`: Noto
+Serif, Noto Sans, Noto Sans Mono) and `web-fonts` (`cdn` (default): Google Fonts
+link; `bundled`: copies `fonts/<set>/` to `assets/fonts/<set>/` and emits
+`@font-face` rules). Font files are static TTF named
+`<role>-<weight>-<style>.ttf` in `themes/default/fonts/<set>/` with one
 `LICENSE-<family>.txt` per family. Roles: PDF body serif, headings sans; HTML
 and DOCX body sans; code mono. PDF builds pass `--font-path` (the embedded
 `fonts/` tree is written to a temp dir; a custom theme uses `<theme>/fonts`).
-`-f typst` does not write the theme fonts. DOCX does not embed fonts.
-Typst also searches the system fonts (no `--ignore-system-fonts`), so an
-installed font of the same family can replace or add to the bundled files.
-PlantUML and Mermaid measure text with the installed system fonts.
+`-f typst` does not write the theme fonts. DOCX does not embed fonts. Typst also
+searches the system fonts (no `--ignore-system-fonts`), so an installed font of
+the same family can replace or add to the bundled files. PlantUML and Mermaid
+measure text with the installed system fonts.
 
 Template context variables are documented in comments at the top of each default
 template file.
@@ -249,8 +245,8 @@ input). A relative path is relative to the output root and gets `asset_prefix`;
 check the file. Tera 2 syntax: `is map`, `is starting_with(pat="...")`.
 
 Artifact cache (rendered diagrams) uses platform-standard user cache directory
-by default (`~/.cache/docbake` on Linux, `~/Library/Caches/docbake` on
-macOS); override with `--cache <dir>` or disable with `--no-cache`.
+by default (`~/.cache/docbake` on Linux, `~/Library/Caches/docbake` on macOS);
+override with `--cache <dir>` or disable with `--no-cache`.
 
 ## Testing
 
@@ -261,9 +257,8 @@ definition lists, captions, and diagram transforms.
 
 ## Cross-Compilation
 
-The project uses `cargo-zigbuild` to cross-compile for
-distribution. After every major change, **all four targets must compile
-successfully**:
+The project uses `cargo-zigbuild` to cross-compile for distribution. After every
+major change, **all four targets must compile successfully**:
 
 ```bash
 cargo build --release                                              # macOS aarch64 (native)
@@ -280,12 +275,11 @@ an `x86_64-w64-mingw32-dlltool` symlink to `cargo-zigbuild` on PATH. The
 
 ## Nix Package
 
-`flake.nix` exports `overlays.default`, which adds `docbake` to nixpkgs.
-The derivation is in `nix/package.nix`. It uses `rustPlatform` from the
-consumer's nixpkgs and wraps the binary so that `typst`, `d2`, `plantuml`, and
-`mmdc` are on PATH. Tools on the user's PATH take priority. `drawio` is not
-included. `packages.<system>.default` builds the same derivation for
-`nix build`.
+`flake.nix` exports `overlays.default`, which adds `docbake` to nixpkgs. The
+derivation is in `nix/package.nix`. It uses `rustPlatform` from the consumer's
+nixpkgs and wraps the binary so that `typst`, `d2`, `plantuml`, and `mmdc` are
+on PATH. Tools on the user's PATH take priority. `drawio` is not included.
+`packages.<system>.default` builds the same derivation for `nix build`.
 
 ## Release Process
 
@@ -299,8 +293,8 @@ Release a new package version:
    *future* relative to the build clock used to break reproducibility (see
    below).
 2. **Build**: `make debian-package`. Output lands in `target/`
-   (`docbake_X.Y.Z_amd64.deb` plus the `-dbgsym` companion); `cargo build`
-   also refreshes `Cargo.lock`. The build is byte-for-byte reproducible —
+   (`docbake_X.Y.Z_amd64.deb` plus the `-dbgsym` companion); `cargo build` also
+   refreshes `Cargo.lock`. The build is byte-for-byte reproducible —
    `override_dh_builddeb` in `debian/rules` pins every staged file's mtime to
    `SOURCE_DATE_EPOCH` before packing, so the hash is stable across runs
    regardless of how the changelog date compares to the build clock (dpkg-deb's
@@ -344,7 +338,7 @@ its place. No filler, no boilerplate — just distilled, essential context that
 compounds in value over time as the git history becomes the project's
 institutional memory.
 
-To keep commit messages readable, first write it as markdown file, and then run 
+To keep commit messages readable, first write it as markdown file, and then run
 cargo run -- fmt <message.md>.
 
 ### Structure

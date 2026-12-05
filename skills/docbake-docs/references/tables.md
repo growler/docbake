@@ -198,9 +198,9 @@ Inside any table cell (pipe, multiline, or grid), two markers force a hard line
 break. The break becomes `<br>` in HTML and `\ \n` in Typst and PDF.
 
 Backslash at the end of a cell line
-:  When the last non-space character of the line is `\`, the parser removes it and
-   inserts a hard break. A double backslash `\\` stays literal, as in ordinary
-   Markdown.
+:  When the last non-space character of the line is `\`, the parser removes it
+   and inserts a hard break. A double backslash `\\` stays literal, as in
+   ordinary Markdown.
 
 Inline HTML `<br>`, `<br/>`, `<br />`
 :  Recognised anywhere in the cell. The match is case insensitive.

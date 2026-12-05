@@ -30,15 +30,15 @@ point.
 You use Docbake for the first time
 :  [Installation](install.md) tells you how to install Docbake and the external
    tools. [Quick start](quick-start.md) is a 10-minute procedure that builds a
-   small document. [Agent skill](agent-skill.md) tells you how to install the skill
-   that helps a coding agent write documents. [Document structure](document.md)
-   tells you how to divide a document into files and how to set its title, version,
-   and language.
+   small document. [Agent skill](agent-skill.md) tells you how to install the
+   skill that helps a coding agent write documents. [Document
+   structure](document.md) tells you how to divide a document into files and how
+   to set its title, version, and language.
 
 You write documents
-:  [Markdown overview](markdown.md) lists the syntax extensions and the chapter for
-   each extension. The chapters from [Text](markdown/text.md) to [Conditional
-   content](markdown/conditional.md) are the syntax reference.
+:  [Markdown overview](markdown.md) lists the syntax extensions and the chapter
+   for each extension. The chapters from [Text](markdown/text.md) to
+   [Conditional content](markdown/conditional.md) are the syntax reference.
 
 You build and publish documents
 :  [Command line](builder/cli.md) describes the commands for the daily work:
@@ -46,23 +46,24 @@ You build and publish documents
    formats](builder/formats.md) describes the result of each output format.
    [Publishing](builder/publish.md) describes Confluence and Google Docs.
    [Translation](builder/translate.md) describes the `translate` command, which
-   keeps a translated copy of a document. [GitHub Action](builder/github-action.md)
-   describes builds in a continuous integration (CI) pipeline.
+   keeps a translated copy of a document. [GitHub
+   Action](builder/github-action.md) describes builds in a continuous
+   integration (CI) pipeline.
 
 You change the look of documents
 :  [Themes](builder/themes.md) tells you how to select a theme and a font set.
-   [Custom themes](builder/theme-dev.md) tells you how to make your own templates
-   and styles.
+   [Custom themes](builder/theme-dev.md) tells you how to make your own
+   templates and styles.
 
 You look for one flag or one limit
 :  [Command reference](builder/reference.md) lists each command and each flag.
-   [Planned features](roadmap.md) lists the features that are not available in this
-   version.
+   [Planned features](roadmap.md) lists the features that are not available in
+   this version.
 
 A command stops with an error
 :  [Command line](builder/cli.md#cli-broken-links) describes the messages for
-   broken links. [Installation](install.md#external-tools) describes the messages
-   for a tool that is not installed.
+   broken links. [Installation](install.md#external-tools) describes the
+   messages for a tool that is not installed.
 
 ## Formats of this guide {#introduction-guide-formats}
 
@@ -72,8 +73,8 @@ formats:
 - HTML site: <https://growler.github.io/docbake/site/>
 - Single HTML page: <https://growler.github.io/docbake/page/>
 - PDF file: <https://growler.github.io/docbake/pdf/>
-- DOCX file: <https://growler.github.io/docbake/docx/>. The browser downloads the
-  file.
+- DOCX file: <https://growler.github.io/docbake/docx/>. The browser downloads
+  the file.
 
 ## Features {#introduction-features}
 
@@ -83,8 +84,8 @@ One source for all output formats
 
    - `page` -- one HTML page with a table of contents and a search field
    - `site` -- an HTML site with one page for each source file
-   - `pdf` -- a PDF file. Docbake makes it with Typst, a separate program that you
-     install.
+   - `pdf` -- a PDF file. Docbake makes it with Typst, a separate program that
+     you install.
    - `typst` -- the Typst source of the PDF file
    - `docx` -- a DOCX file for Microsoft Word
    - `markdown` -- one Markdown file that contains the full document
@@ -96,9 +97,9 @@ Publishing
 
 Translation
 
-:  The `translate` command translates the source files with an AI model or a coding
-   agent. It checks the structure of each result and translates again only the
-   files that changed.
+:  The `translate` command translates the source files with an AI model or a
+   coding agent. It checks the structure of each result and translates again
+   only the files that changed.
 
 Markdown with extensions
 
@@ -123,8 +124,8 @@ Preview
 
 Source formatting
 
-:  The `fmt` command wraps the paragraphs of the Markdown files at 80 columns and
-   aligns the tables.
+:  The `fmt` command wraps the paragraphs of the Markdown files at 80 columns
+   and aligns the tables.
 
 Themes
 
@@ -182,27 +183,27 @@ steps --> pub
 @enduml
 ~~~
 
-1. Join the files. Docbake reads the [root file](document.md#document-root-file).
-   This is the file that you give with the `-i` flag. A block of parameters at the
-   start of the root file, the [front matter](document.md#document-front-matter),
-   sets the title and other document parameters. The root file names other files in
-   [include blocks](document.md#include). Docbake puts the contents of these files
-   in the place of each include block. [Conditional
-   content](markdown/conditional.md) that is not for the selected output format is
-   not part of the document.
+1. Join the files. Docbake reads the [root
+   file](document.md#document-root-file). This is the file that you give with
+   the `-i` flag. A block of parameters at the start of the root file, the
+   [front matter](document.md#document-front-matter), sets the title and other
+   document parameters. The root file names other files in [include
+   blocks](document.md#include). Docbake puts the contents of these files in the
+   place of each include block. [Conditional content](markdown/conditional.md)
+   that is not for the selected output format is not part of the document.
 
 2. Validate the links. Docbake gives an identifier (ID) to each heading. Then it
    finds the target of each link in the document. A link that has no target is a
    broken link.
 
 3. Render the diagrams. Docbake sends the source of each diagram to the related
-   external tool, for example PlantUML. Docbake keeps each result in a directory on
-   your computer, the [artifact cache](builder/cli.md#cache), and uses it again in
-   later builds.
+   external tool, for example PlantUML. Docbake keeps each result in a directory
+   on your computer, the [artifact cache](builder/cli.md#cache), and uses it
+   again in later builds.
 
-4. Write the output. Docbake renders the document with the templates and the styles
-   of the [theme](builder/themes.md). For a PDF file, Docbake writes a Typst file
-   and calls Typst to compile it.
+4. Write the output. Docbake renders the document with the templates and the
+   styles of the [theme](builder/themes.md). For a PDF file, Docbake writes a
+   Typst file and calls Typst to compile it.
 
 :::include
 # [Installation](install.md)

@@ -11,8 +11,8 @@ Run the commands in the `handbook` directory. In the output of the examples,
 In this chapter:
 
 - [Command form](#cli-command-form) -- the commands and the global flags
-- [Build a document](#build), with the [output path](#cli-output-path), the [base
-  directory](#cli-base-dir), and [broken links](#cli-broken-links)
+- [Build a document](#build), with the [output path](#cli-output-path), the
+  [base directory](#cli-base-dir), and [broken links](#cli-broken-links)
 - [Override document parameters](#metadata-overrides) for one command
 - [Preview a document (`serve`)](#serve)
 - [Build again after each change (`watch`)](#watch)
@@ -43,7 +43,8 @@ check -> publish
 The commands are:
 
 `build`
-:  Writes the document in one output format. Refer to [Build a document](#build).
+:  Writes the document in one output format. Refer to [Build a
+   document](#build).
 
 `serve`
 :  Shows the document in a browser and loads the page again after each change.
@@ -58,7 +59,8 @@ The commands are:
    [Validate a document (`check`)](#check).
 
 `fmt`
-:  Formats Markdown source files. Refer to [Format the source files (`fmt`)](#fmt).
+:  Formats Markdown source files. Refer to [Format the source files
+   (`fmt`)](#fmt).
 
 `meta`
 :  Prints one document parameter. Refer to [Read a document parameter
@@ -69,17 +71,17 @@ The commands are:
    Refer to [Publishing](publish.md).
 
 `translate`
-:  Translates the document into another language and keeps the translation in sync
-   with the source. Refer to [Translation](translate.md).
+:  Translates the document into another language and keeps the translation in
+   sync with the source. Refer to [Translation](translate.md).
 
 `init-theme`
 :  Copies a theme to a directory. Refer to [Custom
    themes](theme-dev.md#custom-themes-start).
 
 `dump`, `parse`
-:  Print how Docbake reads the document. Use them when a heading ID or a link gives
-   an incorrect result. Refer to [Debugging](reference.md#debugging) in the chapter
-   Command reference.
+:  Print how Docbake reads the document. Use them when a heading ID or a link
+   gives an incorrect result. Refer to [Debugging](reference.md#debugging) in
+   the chapter Command reference.
 
 ### Global flags {#cli-global-flags}
 
@@ -182,8 +184,8 @@ the output format.
 
 For `page`, `pdf`, `docx`, and `markdown`:
 
-- If the value ends with `.html`, `.pdf`, `.md`, or `.docx`, the value is the name
-  of the output file.
+- If the value ends with `.html`, `.pdf`, `.md`, or `.docx`, the value is the
+  name of the output file.
 - If not, the value is the output directory. The file gets the name of the root
   file and the extension of the output format.
 
@@ -257,13 +259,13 @@ line number. Then it gives the link and the cause. All messages go to `stderr`.
 The `--broken-links` flag sets what Docbake does after it prints these lines:
 
 `error`
-:  Docbake stops and writes no output file. It creates the output directory if the
-   directory does not exist. The exit status is 1. This value is the default for
-   `build`, `publish confluence`, and `publish gdoc`.
+:  Docbake stops and writes no output file. It creates the output directory if
+   the directory does not exist. The exit status is 1. This value is the default
+   for `build`, `publish confluence`, and `publish gdoc`.
 
 `warn`
-:  Docbake continues and writes the output. This value is the default for `serve`
-   and `watch`.
+:  Docbake continues and writes the output. This value is the default for
+   `serve` and `watch`.
 
 The `check` command has no `--broken-links` flag. It always stops on a broken
 link.
@@ -487,11 +489,12 @@ Error: aborting due to 1 diagram error
 
 The command renders the diagrams as follows:
 
-- It runs PlantUML, D2, Typst, and Draw.io for the diagrams of these types. If one
-  of these tools is not installed, the message is `cannot find binary path`.
-- For the `docx` profile, it renders a Mermaid diagram to PNG with the Mermaid CLI
-  (`mmdc`), as DOCX output and `publish gdoc` do. If `mmdc` is not installed, the
-  message is `DOCX renders Mermaid only with mmdc: cannot find binary path`.
+- It runs PlantUML, D2, Typst, and Draw.io for the diagrams of these types. If
+  one of these tools is not installed, the message is `cannot find binary path`.
+- For the `docx` profile, it renders a Mermaid diagram to PNG with the Mermaid
+  CLI (`mmdc`), as DOCX output and `publish gdoc` do. If `mmdc` is not
+  installed, the message is `DOCX renders Mermaid only with mmdc: cannot find
+  binary path`.
 - For the other profiles, it renders a Mermaid diagram with `mmdc`. If `mmdc` is
   not installed, it uses the built-in renderer of Docbake.
 - It does not render a diagram that is in the artifact cache. To render all
@@ -521,7 +524,8 @@ The command makes these changes:
 - It aligns the columns of pipe tables.
 - It writes each heading in the form with `#` characters.
 - It gives sequential numbers to the items of an ordered list.
-- It removes spaces at the end of lines. The two spaces of a hard line break stay.
+- It removes spaces at the end of lines. The two spaces of a hard line break
+  stay.
 - It keeps at most one empty line between blocks, and no empty line between the
   front matter and the first block.
 - It ends the file with one line break.
@@ -587,13 +591,13 @@ format a file that has one of them, look at the diff of `fmt --check`.
   the `:::` lines and adds a line with the text `@@FMT_PRESERVE_BLANK_RUN@@`.
   Refer to [Lists](../markdown/lists.md#lists-blocks).
 - An ordered list that starts at `0.`. `fmt` changes the first number to `1.`.
-- The characters `\|` in a code span of a pipe table. `fmt` removes the backslash,
-  and the `|` character then divides the cell. Refer to
+- The characters `\|` in a code span of a pipe table. `fmt` removes the
+  backslash, and the `|` character then divides the cell. Refer to
   [Tables](../markdown/tables.md#pipe-tables).
-- A `<br>` tag in a multiline table or a grid table. `fmt` replaces the tag with a
-  backslash and a line break. After a tag at the end of a cell line of a multiline
-  table, `fmt` adds an empty line, and the row becomes two rows. Refer to
-  [Tables](../markdown/tables.md#tables-line-breaks).
+- A `<br>` tag in a multiline table or a grid table. `fmt` replaces the tag with
+  a backslash and a line break. After a tag at the end of a cell line of a
+  multiline table, `fmt` adds an empty line, and the row becomes two rows. Refer
+  to [Tables](../markdown/tables.md#tables-line-breaks).
 - A grid table with a syntax error. Docbake reads it as a paragraph, and `fmt`
   joins its lines. Refer to [Tables](../markdown/tables.md#tables-grid-rules).
 
@@ -620,8 +624,8 @@ Notation).
 
 The exit status shows if the file has front matter:
 
-- 0 -- the file has front matter. If the key exists and its value is not null, the
-  command prints the value. If not, the command prints nothing.
+- 0 -- the file has front matter. If the key exists and its value is not null,
+  the command prints the value. If not, the command prints nothing.
 - 1 -- the file has no front matter, the front matter is empty or is not a
   mapping, or Docbake cannot read the file. The message goes to `stderr`.
 
@@ -652,8 +656,8 @@ The default cache directory depends on the operating system:
 Two global flags control the cache:
 
 `--cache <CACHE>`
-:  Uses another directory. Docbake creates the directory when it stores the first
-   diagram.
+:  Uses another directory. Docbake creates the directory when it stores the
+   first diagram.
 
 `--no-cache`
 :  Disables the cache. Docbake renders each diagram again. If you give the two

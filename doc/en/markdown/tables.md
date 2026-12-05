@@ -52,8 +52,8 @@ These rules apply to a pipe table:
 - Each row uses one line of the source.
 - The `|` characters at the start and at the end of a row are optional.
 - You do not have to align the `|` characters. The `fmt` command aligns them.
-- If a body row has too few cells, Docbake adds empty cells. If a body row has too
-  many cells, Docbake ignores the cells at the end.
+- If a body row has too few cells, Docbake adds empty cells. If a body row has
+  too many cells, Docbake ignores the cells at the end.
 
 To put the `|` character in a cell, write `\|`. Only HTML output removes the
 backslash. Refer to [Backslash escapes](text.md#text-escapes) in the chapter
@@ -444,8 +444,8 @@ All output formats keep the header rows, the column alignment, the column spans,
 and the row spans. The widths and the header are different:
 
 HTML
-:   The table has the width of the text. The browser sets the column widths from the
-    content. The built-in theme shows the header text in uppercase letters.
+:   The table has the width of the text. The browser sets the column widths from
+    the content. The built-in theme shows the header text in uppercase letters.
 
 PDF
 :   Typst sets the column widths from the content. The header text is bold. The

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/conditional.md 1580c037f3d8ff5d46531742e868b37720c90516
+source: ../../en/markdown/conditional.md 2d3f4c42d5256f703788cec72829d0950d6abd28
 ---
 # Contenido condicional {#conditional-content}
 
@@ -181,8 +181,8 @@ bloques. Esto tiene dos consecuencias:
 - No puedes usar el mismo ID explícito en dos bloques, aunque ninguna salida
   muestre los dos bloques juntos. Docbake se detiene con un mensaje que empieza
   por `duplicate explicit heading id`.
-- Un enlace desde texto visible a un ID en un bloque oculto no es un error. Coloca
-  ese enlace en un bloque con la misma condición.
+- Un enlace desde texto visible a un ID en un bloque oculto no es un error.
+  Coloca ese enlace en un bloque con la misma condición.
 
 Los formatos de salida muestran estos dos casos de la siguiente manera:
 
@@ -243,9 +243,9 @@ del archivo ni el número de línea.
 :   El atributo no tiene valor, por ejemplo `if-format=""`.
 
 ``unknown format `page` in if-format; expected one of: html pdf docx confluence markdown``
-:   El valor no es un nombre de perfil. Los nombres de los formatos de salida, como
-    `page` o `site`, no son nombres de perfil. Una coma entre los nombres también
-    provoca este error.
+:   El valor no es un nombre de perfil. Los nombres de los formatos de salida,
+    como `page` o `site`, no son nombres de perfil. Una coma entre los nombres
+    también provoca este error.
 
 ``metadata key `variants` must be an array of strings``
 :   El parámetro de documento `variants` es una sola cadena. Escribe una lista:
@@ -325,10 +325,10 @@ confluence` lo coloca encima del índice. Consulta la sección [Aviso antes del
 
 ## Temas relacionados {#conditional-related}
 
-- [Avisos](admonitions.md#admonitions-types) -- los tipos de aviso que puedes usar
-  con una condición.
-- [Estructura del documento](../document.md#include) -- los bloques de inclusión y
-  el parámetro de documento `variants`.
+- [Avisos](admonitions.md#admonitions-types) -- los tipos de aviso que puedes
+  usar con una condición.
+- [Estructura del documento](../document.md#include) -- los bloques de inclusión
+  y el parámetro de documento `variants`.
 - [Línea de comandos](../builder/cli.md#metadata-overrides) -- las opciones
   `--meta`, `--meta-drop` y `--meta-file`.
 - [Formatos de salida](../builder/formats.md#formats-comparison) -- los formatos

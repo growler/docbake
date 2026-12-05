@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/install.md d0468d01bc691df183b2c629e57da61db6bc5448
+source: ../en/install.md 807e4ac313dd492ef39ff762b10f89729e36664e
 ---
 # Instalación {#installation}
 
@@ -92,8 +92,8 @@ verificación:
 `docbake-windows-amd64.zip`
 :  Windows, x86-64
 
-1. Descarga el archivo correspondiente a tu plataforma y el archivo `SHA256SUMS` en
-   un mismo directorio.
+1. Descarga el archivo correspondiente a tu plataforma y el archivo `SHA256SUMS`
+   en un mismo directorio.
 
 2. Compara la suma de verificación del archivo con el valor de `SHA256SUMS`. En
    Linux, ejecuta este comando:
@@ -113,8 +113,8 @@ verificación:
 
    En Windows, extrae el archivo ZIP con las herramientas de Windows.
 
-4. Mueve el archivo ejecutable a un directorio que esté en la variable de entorno
-   `PATH`.
+4. Mueve el archivo ejecutable a un directorio que esté en la variable de
+   entorno `PATH`.
 
 ### Nix {#install-nix}
 

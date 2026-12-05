@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/lists.md 86592b9ae003188607e541f472391c680839299c
+source: ../../en/markdown/lists.md 3989b78028b24b13e07c0ff9f18cec40b62c1b06
 ---
 # Listas {#lists}
 
@@ -70,7 +70,8 @@ que escribas para ellos no tienen efecto.
 :::
 
 Confluence
-:   La lista comienza en 1. Una página de Confluence no conserva el número inicial.
+:   La lista comienza en 1. Una página de Confluence no conserva el número
+    inicial.
 
 El comando `fmt` escribe los números en secuencia en el archivo fuente, como
 hizo en el código fuente del resultado anterior.
@@ -188,7 +189,8 @@ estas reglas:
 
 - Los dos puntos deben ser el primer carácter de la línea.
 - Debe haber un espacio o un tabulador después de los dos puntos.
-- Debe haber una línea en blanco antes de cada término que siga a una definición.
+- Debe haber una línea en blanco antes de cada término que siga a una
+  definición.
 
 ### Definiciones compactas {#lists-definitions-compact}
 
@@ -225,8 +227,8 @@ DOCX
     `DefinitionBody`.
 
 Confluence
-:   Una tabla con dos columnas. El término está en negrita y aparece en la primera
-    columna.
+:   Una tabla con dos columnas. El término está en negrita y aparece en la
+    primera columna.
 
 Una definición puede continuar en las líneas siguientes. La sangría de las
 líneas de continuación es opcional.

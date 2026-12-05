@@ -10,7 +10,8 @@ In this chapter:
 - [Link forms](#links-forms) -- the syntax of a link.
 - [Links in the document](#document-links) -- links to sections, files, and
   elements, links by title, and broken links.
-- [Identifiers and attributes](#labels) -- the elements that can be a link target.
+- [Identifiers and attributes](#labels) -- the elements that can be a link
+  target.
 - [Captions](#captions) -- titles and IDs for tables, code blocks, and images.
 - [Footnotes](#footnotes) -- notes at the end of the page or the document.
 
@@ -118,8 +119,8 @@ specification][spec].
   title in double quotation marks or in parentheses can come after the target.
 - A definition can be before or after the link, but it must be in the same file.
   Put all definitions at the end of the file.
-- If a link label has no definition, the output shows the square brackets and the
-  link label as text.
+- If a link label has no definition, the output shows the square brackets and
+  the link label as text.
 
 ## Links in the document {#document-links}
 
@@ -282,8 +283,8 @@ divs](../markdown.md#fenced-divs).
   `-2`, and so on).
 - An automatic ID changes when the text of the element changes. Give an explicit
   ID to each element that other files link to.
-- Use lowercase letters, digits, and hyphens of the ASCII character set (the basic
-  Latin characters) in an explicit ID. These characters work in all output
+- Use lowercase letters, digits, and hyphens of the ASCII character set (the
+  basic Latin characters) in an explicit ID. These characters work in all output
   formats.
 
 ### Attributes {#links-attributes}
@@ -357,9 +358,10 @@ The [table of ports](#ports-of-the-gateway) lists the two ports.
 :::
 
 - Put the caption directly before the block, with an empty line between them.
-- Docbake attaches a caption to the block directly after it. If that block cannot
-  have a caption, Docbake attaches the caption to the block directly before it.
-  Tables, code blocks, images, diagrams, and fenced divs can have a caption.
+- Docbake attaches a caption to the block directly after it. If that block
+  cannot have a caption, Docbake attaches the caption to the block directly
+  before it. Tables, code blocks, images, diagrams, and fenced divs can have a
+  caption.
 - If no such block is next to the caption, the caption is a usual paragraph.
   Docbake prints a warning with the text `no adjacent captionable block`.
 - Docbake makes the ID from the caption text with the rules for [heading
@@ -369,18 +371,19 @@ The [table of ports](#ports-of-the-gateway) lists the two ports.
   Ports of the gateway {#gateway-ports}`.
 - A [link by title](#links-by-title) finds a caption that has an automatic ID:
   `[table](# "Ports of the gateway")`.
-- The prefixes `table:`, `listing:`, and `figure:` in lowercase letters also work.
-- Use the prefix that agrees with the type of the block. If the two disagree, PDF
-  output takes the word before the number from the block and DOCX output takes it
-  from the prefix.
+- The prefixes `table:`, `listing:`, and `figure:` in lowercase letters also
+  work.
+- Use the prefix that agrees with the type of the block. If the two disagree,
+  PDF output takes the word before the number from the block and DOCX output
+  takes it from the prefix.
 
 HTML
 :  The caption text is above the block. It has no number.
 
 PDF
-:  A table caption and a figure caption are below the block. A listing caption is
-   above the block. Each caption has a word and a number, for example "Table 1:
-   Ports of the gateway". Tables, figures, and listings have separate number
+:  A table caption and a figure caption are below the block. A listing caption
+   is above the block. Each caption has a word and a number, for example "Table
+   1: Ports of the gateway". Tables, figures, and listings have separate number
    sequences.
 
 DOCX
@@ -427,16 +430,17 @@ Docbake numbers the footnotes[^order] in the sequence of the references[^long].
 - A definition can have more than one paragraph. Indent each paragraph after the
   first with four spaces. The first paragraph can start on a new line with the
   same indent.
-- The definition can be before or after the reference, but it must be in the same
-  file. Each file has its own set of footnote labels.
+- The definition can be before or after the reference, but it must be in the
+  same file. Each file has its own set of footnote labels.
 - If a footnote label has no definition in the file, the output shows the
-  reference as text. The output does not show a definition that has no reference.
+  reference as text. The output does not show a definition that has no
+  reference.
 
 HTML
 :  In the `page` output format, all footnotes are at the end of the document, in
-   one number sequence. In the `site` output format, the footnotes of each page are
-   at the end of that page. The numbers start from 1 on each page. Each footnote
-   has a link back to its reference.
+   one number sequence. In the `site` output format, the footnotes of each page
+   are at the end of that page. The numbers start from 1 on each page. Each
+   footnote has a link back to its reference.
 
 PDF
 :  Each footnote is at the bottom of the page that contains its reference. The

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/tables.md a694e1486876373e9996929e96a5472923ffd1b2
+source: ../../en/markdown/tables.md 3f143955c55b017cd4adacf4a76879e16448a1a6
 ---
 # Tablas {#tables}
 
@@ -86,8 +86,8 @@ Una tabla con encabezado tiene estas partes:
 
 1. Una línea continua de guiones.
 2. Las líneas del encabezado.
-3. Una línea de columnas: un grupo de guiones por cada columna, con espacios entre
-   los grupos.
+3. Una línea de columnas: un grupo de guiones por cada columna, con espacios
+   entre los grupos.
 4. Las filas del cuerpo, con una línea en blanco entre ellas.
 5. Una línea continua de guiones.
 
@@ -352,11 +352,11 @@ derecha.
 
 - Todos los caracteres `+` y `|` de un borde de columna deben estar en la misma
   posición en cada línea.
-- Una línea en blanco termina la tabla. No dejes ninguna línea en blanco entre los
-  bordes superior e inferior.
+- Una línea en blanco termina la tabla. No dejes ninguna línea en blanco entre
+  los bordes superior e inferior.
 - Los bordes superior e inferior son necesarios.
-- Una celda que abarca varias filas no puede cruzar la línea `+===+` que separa el
-  encabezado del cuerpo.
+- Una celda que abarca varias filas no puede cruzar la línea `+===+` que separa
+  el encabezado del cuerpo.
 
 :::warning
 Una tabla de cuadrícula con un error de sintaxis se convierte en un párrafo de
@@ -406,13 +406,14 @@ empezar una línea nueva en una posición concreta de una celda, utiliza uno de
 estos marcadores:
 
 Una barra invertida (`\`) al final de una línea de celda
-:   Docbake elimina la barra invertida y empieza una línea nueva. Este marcador se
-    aplica a las tablas multilínea y a las tablas de cuadrícula. Dos barras
+:   Docbake elimina la barra invertida y empieza una línea nueva. Este marcador
+    se aplica a las tablas multilínea y a las tablas de cuadrícula. Dos barras
     invertidas (`\\`) no producen un salto de línea.
 
 La etiqueta HTML en línea `<br>`, `<br/>` o `<br />`
-:   Docbake empieza una línea nueva en la etiqueta. Este marcador se aplica a las
-    tres sintaxis de tabla. La etiqueta no distingue entre mayúsculas y minúsculas.
+:   Docbake empieza una línea nueva en la etiqueta. Este marcador se aplica a
+    las tres sintaxis de tabla. La etiqueta no distingue entre mayúsculas y
+    minúsculas.
 
 ~~~markdown
 ---------------------------------------------------------
@@ -468,15 +469,15 @@ HTML
     encabezado en mayúsculas.
 
 PDF
-:   Typst establece el ancho de las columnas a partir del contenido. El texto del
-    encabezado aparece en negrita. Las filas de encabezado se repiten en la parte
-    superior de cada página de una tabla larga.
+:   Typst establece el ancho de las columnas a partir del contenido. El texto
+    del encabezado aparece en negrita. Las filas de encabezado se repiten en la
+    parte superior de cada página de una tabla larga.
 
 DOCX
-:   La tabla tiene el ancho del texto. Las columnas de una tabla de barras tienen el
-    mismo ancho. Las columnas de una tabla multilínea o de cuadrícula reciben anchos
-    proporcionales a los que tienen en el código fuente. El encabezado es igual que
-    en la salida PDF.
+:   La tabla tiene el ancho del texto. Las columnas de una tabla de barras
+    tienen el mismo ancho. Las columnas de una tabla multilínea o de cuadrícula
+    reciben anchos proporcionales a los que tienen en el código fuente. El
+    encabezado es igual que en la salida PDF.
 
 Confluence
 :   Docbake no establece ningún ancho.

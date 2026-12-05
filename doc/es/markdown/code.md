@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/code.md 0f855838cd645f62f90475d798d779b8b02ac6fc
+source: ../../en/markdown/code.md 4ad2ccc130a0728040100af3784ddc42b9534ac8
 ---
 # Bloques de código {#code-blocks}
 
@@ -113,8 +113,8 @@ version: 1.0.0
 
 HTML
 :  Docbake resalta el código con el conjunto de sintaxis predeterminado de la
-   biblioteca `syntect`. La hoja de estilo del tema establece los colores. Consulta
-   la sección [Resaltado de
+   biblioteca `syntect`. La hoja de estilo del tema establece los colores.
+   Consulta la sección [Resaltado de
    sintaxis](../builder/theme-dev.md#custom-themes-highlighting) del capítulo
    «Temas personalizados».
 
@@ -174,11 +174,12 @@ Consulta el [ejemplo de función básica](#basic-function).
 
 - La salida no muestra la descripción.
 - La primera palabra de la cadena de información es siempre el nombre del
-  lenguaje. Para un bloque sin resaltado, escribe `text` antes de la descripción.
+  lenguaje. Para un bloque sin resaltado, escribe `text` antes de la
+  descripción.
 - Un bloque de código sin descripción y sin ID explícito no tiene ID.
-- En la salida DOCX, un enlace al ID de un bloque de código es texto sin formato.
-  Añade una [leyenda](#code-block-caption) y enlaza al ID de la leyenda. Consulta
-  la sección [Enlaces en la salida DOCX](links.md#links-docx).
+- En la salida DOCX, un enlace al ID de un bloque de código es texto sin
+  formato. Añade una [leyenda](#code-block-caption) y enlaza al ID de la
+  leyenda. Consulta la sección [Enlaces en la salida DOCX](links.md#links-docx).
 
 ## Atributos de los bloques de código {#code-block-attributes}
 
@@ -336,8 +337,8 @@ límites del código y la cadena de información indica el lenguaje.
 ## Temas relacionados {#code-related}
 
 - [Diagramas](diagrams.md) -- bloques de código que se convierten en diagramas.
-- [Enlaces y notas al pie](links.md) -- enlaces al ID de un bloque de código o de
-  una leyenda.
+- [Enlaces y notas al pie](links.md) -- enlaces al ID de un bloque de código o
+  de una leyenda.
 - [Temas personalizados](../builder/theme-dev.md#custom-themes-highlighting) --
   los colores del resaltado de sintaxis en la salida HTML.
 - [Texto](text.md) -- marcado en línea y escapes con barra invertida.

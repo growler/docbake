@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/theme-dev.md 9f8532d189faccddcd1c8331811dccfdae3dd375
+source: ../../en/builder/theme-dev.md 1b6cc30d863a53f7c156bf1c69725e2e32c9fd1f
 ---
 # Temas personalizados {#custom-themes}
 
@@ -17,7 +17,8 @@ En este capítulo:
   procedimiento para exportar un tema y cambiar un color.
 - [Directorio del tema](#theme-dir) -- los archivos de un tema.
 - [Archivo de parámetros del tema](#theme-yaml) y [Añadir un conjunto de
-  fuentes](#custom-themes-font-set) -- tus propios parámetros del tema y fuentes.
+  fuentes](#custom-themes-font-set) -- tus propios parámetros del tema y
+  fuentes.
 - [Plantillas](#templates), [CSS y resaltado de sintaxis](#custom-themes-css),
   [Recursos estáticos](#custom-themes-assets) y [Logotipo del tema](#logo) --
   salida HTML y PDF.
@@ -43,12 +44,12 @@ del tema.
 2. Edita los archivos exportados. Tres archivos establecen el color de acento:
 
    - En `style.css`, cambia `--c-accent`, `--c-accent-hover` y `--c-accent-bg`
-     (salida HTML). El archivo los define dos veces: en la regla `:root` para el modo
-     claro y en la regla `:root[data-theme="dark"]` para el modo oscuro.
-   - En `template.typ`, cambia la variable `hfcolor` (salida PDF). Es el color de la
-     cabecera y del pie de página, de los encabezados de nivel 1 y de la línea de la
-     portada. El color de los enlaces es un valor `rgb` independiente en la regla
-     `#show link`.
+     (salida HTML). El archivo los define dos veces: en la regla `:root` para el
+     modo claro y en la regla `:root[data-theme="dark"]` para el modo oscuro.
+   - En `template.typ`, cambia la variable `hfcolor` (salida PDF). Es el color
+     de la cabecera y del pie de página, de los encabezados de nivel 1 y de la
+     línea de la portada. El color de los enlaces es un valor `rgb`
+     independiente en la regla `#show link`.
    - En `docx.yaml`, cambia `accent` en la sección `colors` (salida DOCX).
 
 3. Genera el documento con la opción `-t`.
@@ -282,9 +283,10 @@ Para cada etiqueta, Docbake usa el primer valor que encuentra en este orden:
 
 1. El archivo `labels.yaml` del tema, con la etiqueta de idioma completa del
    documento, por ejemplo `pt-BR`.
-2. El archivo `labels.yaml` del tema, con la subetiqueta de idioma principal, por
-   ejemplo `pt`.
-3. El archivo `labels.yaml` del tema integrado, con la etiqueta de idioma completa.
+2. El archivo `labels.yaml` del tema, con la subetiqueta de idioma principal,
+   por ejemplo `pt`.
+3. El archivo `labels.yaml` del tema integrado, con la etiqueta de idioma
+   completa.
 4. El archivo `labels.yaml` del tema integrado, con la subetiqueta de idioma
    principal.
 5. El archivo `labels.yaml` del tema integrado, con el idioma `en`.
@@ -340,9 +342,9 @@ un tema exportado. El ejemplo añade un conjunto de fuentes llamado `company`.
 
    El número es el grosor: 400 para normal y 700 para negrita.
 
-3. En `theme.yaml`, añade al parámetro del tema `fonts` un valor con el nombre del
-   directorio. Para que sea el conjunto de fuentes predeterminado, cambia la línea
-   `default:`.
+3. En `theme.yaml`, añade al parámetro del tema `fonts` un valor con el nombre
+   del directorio. Para que sea el conjunto de fuentes predeterminado, cambia la
+   línea `default:`.
 
    ~~~yaml
      fonts:
@@ -366,7 +368,8 @@ Los campos del valor tienen estas funciones:
    fuentes.
 
 `mono_weights`
-:  Los grosores de los archivos de fuente monoespaciada que carga la salida HTML.
+:  Los grosores de los archivos de fuente monoespaciada que carga la salida
+   HTML.
 
 `ligatures`
 :  `true` muestra el código con ligaduras en la salida HTML.
@@ -380,8 +383,8 @@ Cada salida obtiene el conjunto de fuentes de una forma distinta:
 
 HTML
 :  Con `web-fonts=bundled`, Docbake copia `fonts/company/` a
-   `assets/fonts/company/`. La página carga los archivos de las fuentes sin serifas
-   y monoespaciadas mediante los nombres de archivo del paso 2.
+   `assets/fonts/company/`. La página carga los archivos de las fuentes sin
+   serifas y monoespaciadas mediante los nombres de archivo del paso 2.
 
 PDF
 :  Typst lee todos los archivos de fuentes bajo `fonts/` y encuentra cada fuente
@@ -403,8 +406,8 @@ que enumera las variables disponibles.
 Estas reglas se aplican a todas las plantillas:
 
 - Cada parámetro del documento del archivo raíz es una variable, por ejemplo
-  `title` o `version`. Los valores incluyen los cambios de las opciones `--meta`,
-  `--meta-drop` y `--meta-file`.
+  `title` o `version`. Los valores incluyen los cambios de las opciones
+  `--meta`, `--meta-drop` y `--meta-file`.
 - Si una plantilla imprime una variable que Docbake no ha establecido, la
   generación se detiene con un error. Para un valor opcional, usa una condición
   como `{% if title %}` o el filtro `default`.
@@ -488,20 +491,20 @@ parámetro del documento correspondiente.
 :  Los valores de estos parámetros del documento.
 
 `author`
-:  Los autores como una sola cadena. Si el parámetro del documento `author` es una
-   lista, Docbake une los nombres con una coma y un espacio.
+:  Los autores como una sola cadena. Si el parámetro del documento `author` es
+   una lista, Docbake une los nombres con una coma y un espacio.
 
 `authors`
 :  Una lista con un elemento, el autor. Docbake solo la establece cuando el
    parámetro del documento `author` es una cadena.
 
 `abstract`
-:  El valor del parámetro del documento `abstract`. Docbake no cambia este valor,
-   por lo que puede contener HTML.
+:  El valor del parámetro del documento `abstract`. Docbake no cambia este
+   valor, por lo que puede contener HTML.
 
 `abstract_title`
-:  El valor del parámetro del documento `abstract_title`. El tema integrado muestra
-   `Abstract` cuando el documento no lo establece.
+:  El valor del parámetro del documento `abstract_title`. El tema integrado
+   muestra `Abstract` cuando el documento no lo establece.
 
 `lang`
 :  El idioma del documento, por ejemplo `en-US`. Si los metadatos iniciales no
@@ -514,8 +517,8 @@ parámetro del documento correspondiente.
 
 `front_matter`
 :  Un mapa con todos los parámetros del documento. Úsalo para tus propios
-   parámetros del documento y para los que tienen el nombre de una variable de la
-   lista siguiente.
+   parámetros del documento y para los que tienen el nombre de una variable de
+   la lista siguiente.
 
 Docbake establece las variables siguientes. Cada una sustituye a un parámetro
 del documento con el mismo nombre.
@@ -539,44 +542,46 @@ del documento con el mismo nombre.
    salida.
 
 `asset_prefix`
-:  La ruta relativa desde la página actual hasta la raíz de salida. Es una cadena
-   vacía en `template.html`. En `template-multipage.html`, Docbake la calcula para
-   cada página, por ejemplo `../`.
+:  La ruta relativa desde la página actual hasta la raíz de salida. Es una
+   cadena vacía en `template.html`. En `template-multipage.html`, Docbake la
+   calcula para cada página, por ejemplo `../`.
 
 `logo`
-:  La ruta al logotipo, relativa a la raíz de salida. Docbake no la establece si el
-   documento no tiene logotipo. Consulta la sección [Logotipo del tema](#logo).
+:  La ruta al logotipo, relativa a la raíz de salida. Docbake no la establece si
+   el documento no tiene logotipo. Consulta la sección [Logotipo del
+   tema](#logo).
 
 `theme`
 :  Los parámetros del tema, por ejemplo `theme.fonts.sans`. Consulta la sección
    [Archivo de parámetros del tema](#theme-yaml).
 
 `labels`
-:  Las etiquetas del idioma del documento, por ejemplo `labels.search`. Consulta la
-   sección [Etiquetas](#theme-labels).
+:  Las etiquetas del idioma del documento, por ejemplo `labels.search`. Consulta
+   la sección [Etiquetas](#theme-labels).
 
 `live_update`
-:  Un elemento `<script>` que vuelve a cargar la página después de cada generación.
-   Solo lo establece el comando `serve`. En todos los demás comandos es una cadena
-   vacía. Imprímelo justo antes de la etiqueta `</body>`.
+:  Un elemento `<script>` que vuelve a cargar la página después de cada
+   generación. Solo lo establece el comando `serve`. En todos los demás comandos
+   es una cadena vacía. Imprímelo justo antes de la etiqueta `</body>`.
 
 `lang_code`
-:  El código de idioma del documento, por ejemplo `es` para `es-ES`. Docbake solo
-   lo establece cuando genera un [conjunto de
+:  El código de idioma del documento, por ejemplo `es` para `es-ES`. Docbake
+   solo lo establece cuando genera un [conjunto de
    idiomas](formats.md#formats-language-set).
 
 `languages`
 :  Una lista de mapas, uno por cada idioma del [conjunto de
    idiomas](formats.md#formats-language-set), en el orden de los archivos raíz.
-   Docbake solo la establece cuando genera un conjunto de idiomas. Cada mapa tiene
-   estas claves:
+   Docbake solo la establece cuando genera un conjunto de idiomas. Cada mapa
+   tiene estas claves:
 
    - `code` -- el código de idioma, por ejemplo `es`.
-   - `tag` -- el parámetro del documento `lang` de ese idioma, por ejemplo `es-ES`.
+   - `tag` -- el parámetro del documento `lang` de ese idioma, por ejemplo
+     `es-ES`.
    - `label` -- el código de idioma en mayúsculas, por ejemplo `ES`.
-   - `href` -- el enlace relativo desde la página actual hasta la misma página en ese
-     idioma. Si ese idioma no tiene una página con la misma ruta, el enlace lleva a
-     su primera página.
+   - `href` -- el enlace relativo desde la página actual hasta la misma página
+     en ese idioma. Si ese idioma no tiene una página con la misma ruta, el
+     enlace lleva a su primera página.
    - `current` -- `true` para el idioma de la página actual.
    - `exact` -- `true` si ese idioma tiene una página con la misma ruta.
 
@@ -595,16 +600,16 @@ del documento con el mismo nombre.
    contiene los encabezados de esa página.
 
 `toc_page`
-:  Los encabezados de la página actual como un elemento `<ul>`, sin el título de la
-   página. Es una cadena vacía si la página no tiene otros encabezados.
+:  Los encabezados de la página actual como un elemento `<ul>`, sin el título de
+   la página. Es una cadena vacía si la página no tiene otros encabezados.
 
 `root_href`
 :  El enlace relativo desde la página actual hasta la primera página del sitio.
 
 `breadcrumbs`
-:  Una lista de mapas con las claves `href` y `title`: las páginas superiores de la
-   página actual y, después, la página actual. El valor `href` del último elemento
-   está vacío.
+:  Una lista de mapas con las claves `href` y `title`: las páginas superiores de
+   la página actual y, después, la página actual. El valor `href` del último
+   elemento está vacío.
 
 `prev`, `next`, `up`
 :  La página anterior, la página siguiente y la página superior. Cada una es un
@@ -637,16 +642,16 @@ propios parámetros del documento). También recibe estas variables:
 
 `logo`
 :  La ruta al logotipo, relativa al directorio del archivo Typst. Docbake no la
-   establece si el documento no tiene logotipo. Consulta la sección [Logotipo del
-   tema](#logo).
+   establece si el documento no tiene logotipo. Consulta la sección [Logotipo
+   del tema](#logo).
 
 `theme`
 :  Los parámetros del tema, por ejemplo `theme.fonts.serif`. Consulta la sección
    [Archivo de parámetros del tema](#theme-yaml).
 
 `labels`
-:  Las etiquetas del idioma del documento, por ejemplo `labels.contents`. Consulta
-   la sección [Etiquetas](#theme-labels).
+:  Las etiquetas del idioma del documento, por ejemplo `labels.contents`.
+   Consulta la sección [Etiquetas](#theme-labels).
 
 El cuerpo del documento llama a funciones que la plantilla debe definir. Si el
 documento usa un elemento y la plantilla no define su función, `typst compile`
@@ -745,8 +750,8 @@ atributo `data-theme` del elemento `<html>` en `light` o `dark`. La regla
 El código HTML de la variable `body` usa estas clases:
 
 - `admonition` y el tipo de aviso, por ejemplo `admonition note`, en el elemento
-  `<div>` de un aviso. El título de un aviso tiene la clase `admonition-title`. Un
-  aviso sin encabezado recibe el título predeterminado de su tipo.
+  `<div>` de un aviso. El título de un aviso tiene la clase `admonition-title`.
+  Un aviso sin encabezado recibe el título predeterminado de su tipo.
 - `listing` en el elemento `<figure>` de un bloque de código con título.
 - `table-wrap` en el elemento `<div>` que rodea cada tabla. El tema integrado
   permite desplazar horizontalmente una tabla ancha en este elemento.
@@ -848,33 +853,33 @@ El tema integrado también tiene filtros `replace` en estas líneas. Estos escap
 `page`
 :  El tamaño del papel y los márgenes de página. `size` es `a4` o `letter`.
    `margins` tiene las claves `top`, `bottom`, `left`, `right`, `header` y
-   `footer`. Los valores de `header` y `footer` son distancias desde el borde de la
-   página.
+   `footer`. Los valores de `header` y `footer` son distancias desde el borde de
+   la página.
 
 `logo`
-:  La altura del logotipo en la portada (`title_height`) y en la cabecera de página
-   (`header_height`). El ancho mantiene la proporción de la imagen.
+:  La altura del logotipo en la portada (`title_height`) y en la cabecera de
+   página (`header_height`). El ancho mantiene la proporción de la imagen.
 
 `fonts`
 :  Un mapa de funciones de fuente a nombres de fuente. La función `body` es
-   necesaria. El tema integrado tiene las funciones `body`, `heading` y `mono`. Un
-   estilo selecciona una fuente mediante el nombre de una función.
+   necesaria. El tema integrado tiene las funciones `body`, `heading` y `mono`.
+   Un estilo selecciona una fuente mediante el nombre de una función.
 
 `colors`
-:  Un mapa de nombres de color a valores de color. Las demás secciones pueden usar
-   estos nombres.
+:  Un mapa de nombres de color a valores de color. Las demás secciones pueden
+   usar estos nombres.
 
 `table`
-:  Los márgenes de las celdas (`cell_margins`), el borde de las celdas (`border`) y
-   el color de relleno de la fila de encabezado (`header`).
+:  Los márgenes de las celdas (`cell_margins`), el borde de las celdas
+   (`border`) y el color de relleno de la fila de encabezado (`header`).
 
 `lists`
-:  La sangría de cada nivel de lista (`indent`) y la sangría francesa del marcador
-   (`hanging`). `BulletList` contiene los caracteres de viñeta de los seis niveles
-   de lista. `OrderedList` contiene los formatos de numeración de los seis niveles
-   de lista: `decimal`, `lower_letter`, `upper_letter`, `lower_roman` o
-   `upper_roman`. `TaskList` contiene los caracteres para una casilla marcada y una
-   sin marcar.
+:  La sangría de cada nivel de lista (`indent`) y la sangría francesa del
+   marcador (`hanging`). `BulletList` contiene los caracteres de viñeta de los
+   seis niveles de lista. `OrderedList` contiene los formatos de numeración de
+   los seis niveles de lista: `decimal`, `lower_letter`, `upper_letter`,
+   `lower_roman` o `upper_roman`. `TaskList` contiene los caracteres para una
+   casilla marcada y una sin marcar.
 
 `styles`
 :  Los estilos de párrafo y de carácter. Cada clave es el ID de un estilo del
@@ -885,8 +890,8 @@ Estas reglas se aplican a los valores:
 - Una longitud tiene una unidad: `pt`, `cm`, `mm`, `in` o `tw` (twips, 1 pt = 20
   tw).
 - El tamaño de fuente, el ancho de borde y el espacio del borde usan `pt`.
-- `line` sin unidad es un múltiplo de la altura de línea sencilla. `line` con una
-  unidad es una altura de línea exacta.
+- `line` sin unidad es un múltiplo de la altura de línea sencilla. `line` con
+  una unidad es una altura de línea exacta.
 - Un color es un nombre de `colors` o seis dígitos hexadecimales (`RRGGBB`). Pon
   entre comillas un valor que solo tenga dígitos, por ejemplo `"333333"`.
 
@@ -897,8 +902,8 @@ Un estilo tiene estas propiedades. Todas son opcionales.
 - `based_on` -- el ID del estilo superior. El estilo recibe las propiedades del
   estilo superior que no establece por sí mismo.
 - `font` -- una función de fuente de `fonts`.
-- `size`, `bold`, `italic`, `underline`, `superscript`, `color` -- el formato del
-  texto.
+- `size`, `bold`, `italic`, `underline`, `superscript`, `color` -- el formato
+  del texto.
 - `align` -- `left`, `center`, `right` o `justify`.
 - `before`, `after`, `line` -- el espacio antes y después del párrafo y el
   interlineado.
@@ -966,8 +971,8 @@ Una imagen recibe el estilo de su párrafo:
 - `ImageBlock` -- una imagen sola en un párrafo y un diagrama.
 - `Normal` -- una imagen en una línea de texto.
 - `Quote`, `DefinitionBody` o el estilo de cuerpo del aviso -- una imagen en una
-  cita en bloque, en una definición o en un aviso. El más cercano de estos bloques
-  que rodea la imagen establece el estilo.
+  cita en bloque, en una definición o en un aviso. El más cercano de estos
+  bloques que rodea la imagen establece el estilo.
 - De `Heading1` a `Heading6`, `DefinitionTerm`, `Caption` -- una imagen en un
   encabezado, en un término o en un título.
 
@@ -1052,13 +1057,13 @@ tema.
 
 ## Temas relacionados {#custom-themes-related}
 
-- [Temas](themes.md) -- selección de temas, parámetros del tema y fuentes en cada
-  formato de salida.
+- [Temas](themes.md) -- selección de temas, parámetros del tema y fuentes en
+  cada formato de salida.
 - [Formatos de salida](formats.md) -- los archivos que escribe cada formato de
   salida.
 - [Diagramas](../markdown/diagrams.md) -- los tipos de diagramas y sus
   herramientas.
-- [Estructura del documento](../document.md#document-parameters) -- los parámetros
-  del documento que reciben las plantillas como variables.
+- [Estructura del documento](../document.md#document-parameters) -- los
+  parámetros del documento que reciben las plantillas como variables.
 - [Referencia de comandos](reference.md#ref-init-theme) -- el texto de ayuda del
   comando `init-theme`.

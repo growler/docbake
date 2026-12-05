@@ -43,18 +43,19 @@ The `help` command prints the full help of a command: `docbake help build` and
 Each command accepts the global flags, before or after the command name:
 
 `-t <THEME>`, `--theme <THEME>`
-:  The name of a built-in theme or the path of a theme directory. Docbake looks for
-   a built-in theme with this name first. A value with `./` or a trailing `/` is
-   always a path. The default is the built-in theme, which has the name `default`
-   in Docbake 0.3.0 and later. Refer to [Themes](themes.md#themes-select).
+:  The name of a built-in theme or the path of a theme directory. Docbake looks
+   for a built-in theme with this name first. A value with `./` or a trailing
+   `/` is always a path. The default is the built-in theme, which has the name
+   `default` in Docbake 0.3.0 and later. Refer to
+   [Themes](themes.md#themes-select).
 
 `--theme-set <KEY=VALUE>`
 :  Sets one theme parameter. You can give this flag more than once. Refer to
    [Themes](themes.md#theme-parameters). Docbake 0.3.0 and later have this flag.
 
 `--cache <CACHE>`
-:  The directory of the artifact cache. Refer to [Artifact cache](cli.md#cache) in
-   the chapter Command line.
+:  The directory of the artifact cache. Refer to [Artifact cache](cli.md#cache)
+   in the chapter Command line.
 
 `--no-cache`
 :  Disables the artifact cache.
@@ -88,25 +89,26 @@ Usage: docbake build [OPTIONS] --format <FORMAT> --input <INPUT>... --output <OU
    `site`, and `docx-gdoc` for `docx`.
 
 `-i <INPUT>...`, `--input <INPUT>...`
-:  Necessary. The root file. For `page` and `site`, you can give more than one root
-   file, one for each language. Refer to [Language
+:  Necessary. The root file. For `page` and `site`, you can give more than one
+   root file, one for each language. Refer to [Language
    set](formats.md#formats-language-set) in the chapter Output formats.
 
 `-o <OUTPUT>`, `--output <OUTPUT>`
-:  Necessary. The output file or the output directory. Refer to [Select the output
-   path](cli.md#cli-output-path) in the chapter Command line.
+:  Necessary. The output file or the output directory. Refer to [Select the
+   output path](cli.md#cli-output-path) in the chapter Command line.
 
 `-b <BASE>`, `--base <BASE>`
 :  The base directory. The default is the directory of the root file. Refer to
    [Base directory](../document.md#base-dir) in the chapter Document structure.
 
 `--broken-links <BROKEN_LINKS>`
-:  The action for a broken link: `warn` or `error`. The default is `error`. Refer
-   to [Handle broken links](cli.md#cli-broken-links) in the chapter Command line.
+:  The action for a broken link: `warn` or `error`. The default is `error`.
+   Refer to [Handle broken links](cli.md#cli-broken-links) in the chapter
+   Command line.
 
 `--meta <KEY> <VALUE>`
-:  Sets a document parameter. The key accepts dot notation. You can give this flag
-   more than once.
+:  Sets a document parameter. The key accepts dot notation. You can give this
+   flag more than once.
 
 `--meta-drop <KEY>`
 :  Removes a document parameter before Docbake applies `--meta`. The key accepts
@@ -213,8 +215,8 @@ Usage: docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
    configuration](translate.md#translate-config) in the chapter Translation.
 
 `--file <PATH>`
-:  Process only this source file. You can give this flag more than once. The path
-   is relative to the current directory.
+:  Process only this source file. You can give this flag more than once. The
+   path is relative to the current directory.
 
 `--force`
 :  Translate also the current files and the unmanaged files.
@@ -239,8 +241,8 @@ Usage: docbake meta [OPTIONS] --input <INPUT> <KEY>
 :  Necessary. The root file.
 
 `<KEY>`
-:  The key of the document parameter. A dot selects a key in a nested mapping, for
-   example `confluence.server`.
+:  The key of the document parameter. A dot selects a key in a nested mapping,
+   for example `confluence.server`.
 
 ## docbake init-theme {#ref-init-theme}
 
@@ -292,8 +294,8 @@ Usage: docbake publish gdoc [OPTIONS] --input <INPUT>
 The command accepts the flags of `publish confluence` and one more flag:
 
 `--write-id`
-:  After the command creates a document, it writes the ID of the document into the
-   front matter of the root file.
+:  After the command creates a document, it writes the ID of the document into
+   the front matter of the root file.
 
 ## docbake auth {#ref-auth}
 
@@ -314,19 +316,19 @@ Usage: docbake auth confluence [OPTIONS] <SERVER> [TOKEN]
 ~~~
 
 `--email <EMAIL>`
-:  The email of the Atlassian account for Confluence Cloud. With this flag, Docbake
-   uses Basic authentication with the email and the token. Without this flag,
-   Docbake sends the token as a Bearer token and removes the stored email for the
-   server.
+:  The email of the Atlassian account for Confluence Cloud. With this flag,
+   Docbake uses Basic authentication with the email and the token. Without this
+   flag, Docbake sends the token as a Bearer token and removes the stored email
+   for the server.
 
 `<SERVER>`
-:  The URL of the Confluence server, for example `https://confluence.example.com`.
-   For Confluence Cloud, use the site URL with `/wiki`, for example
-   `https://example.atlassian.net/wiki`.
+:  The URL of the Confluence server, for example
+   `https://confluence.example.com`. For Confluence Cloud, use the site URL with
+   `/wiki`, for example `https://example.atlassian.net/wiki`.
 
 `[TOKEN]`
-:  The token. Without this argument, the command reads the token from `stdin`. If
-   `stdin` is a terminal, the command shows a prompt.
+:  The token. Without this argument, the command reads the token from `stdin`.
+   If `stdin` is a terminal, the command shows a prompt.
 
 ### docbake auth gdoc {#ref-auth-gdoc}
 
@@ -338,8 +340,8 @@ Usage: docbake auth gdoc [OPTIONS]
 
 `--service-account <SERVICE_ACCOUNT>`
 :  The path of the JSON key file of a Google service account. The command stores
-   the key and opens no browser. Without this flag, the command opens a browser for
-   the Google consent page.
+   the key and opens no browser. Without this flag, the command opens a browser
+   for the Google consent page.
 
 ## docbake dump {#ref-dump}
 
@@ -384,8 +386,8 @@ The root file is `Document[0]`. A block has three lists:
 :  Each heading of the file, with its level shift, its ID, and its text.
 
 `rewrites`
-:  Each link and each image of the file, with the target that Docbake writes to the
-   output.
+:  Each link and each image of the file, with the target that Docbake writes to
+   the output.
 
 ~~~
 $ docbake dump index.md
@@ -467,11 +469,11 @@ Syntax Error? (Assumed diagram type: sequence)
 :  The command was successful.
 
 `1`
-:  The command found an error. Docbake prints a line that starts with `Error:` to
-   `stderr`. Examples are a broken link, a diagram error in `check` or `build`, a
-   file that `fmt --check` must change, and a root file without front matter in
-   `meta`. More examples are a file that `translate` failed to translate, and a
-   file that `translate --check` shows as missing or stale.
+:  The command found an error. Docbake prints a line that starts with `Error:`
+   to `stderr`. Examples are a broken link, a diagram error in `check` or
+   `build`, a file that `fmt --check` must change, and a root file without front
+   matter in `meta`. More examples are a file that `translate` failed to
+   translate, and a file that `translate --check` shows as missing or stale.
 
 `2`
 :  The command line is incorrect. Examples are a flag that does not exist, a
@@ -482,12 +484,12 @@ These cases have the exit status 0:
 
 - `publish gdoc` when a diagram tool fails. Refer to [Build a
   document](cli.md#build) in the chapter Command line.
-- `check` and `build` when a link refers to an ID that does not exist in the same
-  file. Refer to [Handle broken links](cli.md#cli-broken-links) in the chapter
-  Command line.
+- `check` and `build` when a link refers to an ID that does not exist in the
+  same file. Refer to [Handle broken links](cli.md#cli-broken-links) in the
+  chapter Command line.
 - `meta` when the key does not exist.
-- `translate` when the link check of the target document finds errors or does not
-  run. Refer to [Link check of the target
+- `translate` when the link check of the target document finds errors or does
+  not run. Refer to [Link check of the target
   document](translate.md#translate-link-check) in the chapter Translation.
 
 The commands `serve` and `watch` run until you stop them with `Ctrl+C`.
@@ -497,14 +499,14 @@ The commands `serve` and `watch` run until you stop them with `Ctrl+C`.
 Docbake writes data to `stdout` and messages to `stderr`.
 
 `stdout`
-:  The value that `meta` prints, the output of `dump` and `parse`, the diff of `fmt
-   --check`, and the list of `translate --check`.
+:  The value that `meta` prints, the output of `dump` and `parse`, the diff of
+   `fmt --check`, and the list of `translate --check`.
 
 `stderr`
-:  All other text: the `check passed` line, the `broken link` lines, the `warning:`
-   lines, the `Error:` lines, and the `--debug-dump` messages. This stream also
-   gets the messages of `fmt`, `init-theme`, `auth`, `serve`, `watch`, `publish`,
-   and `translate`, and the URL that `publish gdoc` prints.
+:  All other text: the `check passed` line, the `broken link` lines, the
+   `warning:` lines, the `Error:` lines, and the `--debug-dump` messages. This
+   stream also gets the messages of `fmt`, `init-theme`, `auth`, `serve`,
+   `watch`, `publish`, and `translate`, and the URL that `publish gdoc` prints.
 
 So a script can read the value of `meta` from `stdout`, but it must read the URL
 of `publish gdoc` from `stderr`.
@@ -515,24 +517,24 @@ Docbake reads these environment variables:
 
 `PATH`
 :  Docbake looks in `PATH` for the external tools: `typst`, `plantuml`, `mmdc`,
-   `d2`, and `drawio`. Refer to [External tools](../install.md#external-tools) in
-   the chapter Installation. The `translate` command also looks in `PATH` for
+   `d2`, and `drawio`. Refer to [External tools](../install.md#external-tools)
+   in the chapter Installation. The `translate` command also looks in `PATH` for
    `git`, for `sh` for a `$(COMMAND)` form, and for the program of an agent
    translator. Refer to [Agent translator](translate.md#translate-agent) in the
    chapter Translation.
 
 `COLUMNS`
-:  The width of the help text when the output is not a terminal. The maximum is 100
-   columns. If the variable is not set, the width is 100 columns.
+:  The width of the help text when the output is not a terminal. The maximum is
+   100 columns. If the variable is not set, the width is 100 columns.
 
 `CONFLUENCE_TOKEN`
-:  The Confluence token for `publish confluence`. This variable has priority over
-   the token that `auth confluence` stores.
+:  The Confluence token for `publish confluence`. This variable has priority
+   over the token that `auth confluence` stores.
 
 `CONFLUENCE_EMAIL`
-:  The email of the Atlassian account for `publish confluence` to Confluence Cloud.
-   When Docbake has an email, it uses Basic authentication. This variable has
-   priority over the email that `auth confluence --email` stores.
+:  The email of the Atlassian account for `publish confluence` to Confluence
+   Cloud. When Docbake has an email, it uses Basic authentication. This variable
+   has priority over the email that `auth confluence --email` stores.
 
 `DOCBAKE_GDOC_CLIENT_ID`, `DOCBAKE_GDOC_CLIENT_SECRET`
 :  The ID and the secret of the Google OAuth client for `auth gdoc` and `publish
@@ -551,18 +553,18 @@ Docbake reads these environment variables:
 :  Docbake gives this variable to PlantUML without a change.
 
 `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`
-:  On Linux, these variables set the parent directory of the artifact cache, of the
-   credentials file, and of the translator configuration file. Docbake ignores a
-   variable that is not an absolute path.
+:  On Linux, these variables set the parent directory of the artifact cache, of
+   the credentials file, and of the translator configuration file. Docbake
+   ignores a variable that is not an absolute path.
 
 `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`
 :  The `translate` command sends the requests of an API translator through the
    proxy of the first variable with a valid URL, in this order: `ALL_PROXY`,
-   `all_proxy`, `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`. Docbake
-   supports only HTTP proxies. If the selected variable has a SOCKS proxy URL,
-   Docbake connects directly to the endpoint. `NO_PROXY` lists the hosts that do
-   not use the proxy. Refer to [API translator](translate.md#translate-api) in the
-   chapter Translation.
+   `all_proxy`, `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`.
+   Docbake supports only HTTP proxies. If the selected variable has a SOCKS
+   proxy URL, Docbake connects directly to the endpoint. `NO_PROXY` lists the
+   hosts that do not use the proxy. Refer to [API
+   translator](translate.md#translate-api) in the chapter Translation.
 
 Variables of the translator configuration
 :  The translator configuration file can name environment variables in `$NAME`

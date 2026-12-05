@@ -182,15 +182,15 @@ For a numbering definition, the entry gives its key. The style types are:
   paragraph refers to it through `w:numPr/w:numId`. The `w:numId` selects a
   `w:num`, and the `w:num` gives the `w:abstractNumId` of the definition. The
   definition has no `w:name`. The renderer identifies it by a fixed
-  `w:abstractNumId`. The key names the definition in the renderer and in the theme
-  file `docx.yaml`.
+  `w:abstractNumId`. The key names the definition in the renderer and in the
+  theme file `docx.yaml`.
 
 Rules for style IDs:
 
 - A built-in Word style keeps its Word style ID and its English built-in name
   (`w:name`). Example: ID `Heading1`, name `heading 1`.
-- A custom style has an ASCII PascalCase ID with no spaces. Its name has the same
-  words with spaces. Example: ID `CodeBlock`, name `Code Block`.
+- A custom style has an ASCII PascalCase ID with no spaces. Its name has the
+  same words with spaces. Example: ID `CodeBlock`, name `Code Block`.
 
 Some semantic names have no DOCX style. Their entry gives the DOCX property that
 the renderer uses.
@@ -226,8 +226,8 @@ No semantic name refers to them.
 
 `toc`
 
-:  `TOC1` to `TOC9` -- paragraph styles, based on `Normal`. The number in the ID is
-   the heading level of the entry.
+:  `TOC1` to `TOC9` -- paragraph styles, based on `Normal`. The number in the ID
+   is the heading level of the entry.
 
 `page.header`
 
@@ -246,13 +246,13 @@ No semantic name refers to them.
 `heading_h5`
 `heading_h6`
 
-:  `Heading1` to `Heading6` -- paragraph styles, based on `Normal`. The number in
-   the ID is the heading level.
+:  `Heading1` to `Heading6` -- paragraph styles, based on `Normal`. The number
+   in the ID is the heading level.
 
 `text`
 
-:  `Normal` -- paragraph style. All other paragraph styles derive from it through
-   `w:basedOn`, directly or through another style.
+:  `Normal` -- paragraph style. All other paragraph styles derive from it
+   through `w:basedOn`, directly or through another style.
 
 `blockquote`
 
@@ -298,15 +298,15 @@ No semantic name refers to them.
 `list.level5`
 `list.level6`
 
-:  No style. Each name is a level (`w:ilvl`) of the numbering definition. Level N
-   is `w:ilvl` N-1: `list.level1` is `w:ilvl` 0, `list.level6` is `w:ilvl` 5.
+:  No style. Each name is a level (`w:ilvl`) of the numbering definition. Level
+   N is `w:ilvl` N-1: `list.level1` is `w:ilvl` 0, `list.level6` is `w:ilvl` 5.
 
 `list.task.checked`
 `list.task.unchecked`
 
 :  `TaskList` -- numbering definition with bullet-free levels. Each task item
-   paragraph uses `ListParagraph`. A checked or unchecked box character is at the
-   start of the item.
+   paragraph uses `ListParagraph`. A checked or unchecked box character is at
+   the start of the item.
 
 `list.definition.term`
 
@@ -334,25 +334,25 @@ No semantic name refers to them.
 
 `table.block`
 
-:  `DataTable` -- table style, based on `TableNormal`. Its `firstRow` conditional
-   format sets the fill of the header row.
+:  `DataTable` -- table style, based on `TableNormal`. Its `firstRow`
+   conditional format sets the fill of the header row.
 
 `table.header`
 
-:  `TableHeader` -- paragraph style, based on `TableCell`. The paragraphs in header
-   cells use it. It sets the bold text. It gets the alignment from `TableCell` and
-   the spacing from `Normal`.
+:  `TableHeader` -- paragraph style, based on `TableCell`. The paragraphs in
+   header cells use it. It sets the bold text. It gets the alignment from
+   `TableCell` and the spacing from `Normal`.
 
 `table.cell`
 
-:  `TableCell` -- paragraph style, based on `Normal`. The paragraphs in body cells
-   use it.
+:  `TableCell` -- paragraph style, based on `Normal`. The paragraphs in body
+   cells use it.
 
 `image.block`
 
-:  `ImageBlock` -- paragraph style, based on `Normal`. The paragraph contains only
-   the image. In a block quote, an admonition or a definition, the paragraph has
-   the paragraph style of that block.
+:  `ImageBlock` -- paragraph style, based on `Normal`. The paragraph contains
+   only the image. In a block quote, an admonition or a definition, the
+   paragraph has the paragraph style of that block.
 
 `image.inline`
 
@@ -362,11 +362,11 @@ No semantic name refers to them.
 `image.size`
 
 :  No style. The `width` and `height` attributes set the extent (`wp:extent`) of
-   the drawing of an image or a diagram. The extent fits in the text height of the
-   page and in the width of the paragraph. The width of a paragraph is the text
-   width minus the left indent of its paragraph style. In a list item paragraph, it
-   is the text width minus the indent of the list level. In a table cell, it is the
-   cell width minus the cell margins.
+   the drawing of an image or a diagram. The extent fits in the text height of
+   the page and in the width of the paragraph. The width of a paragraph is the
+   text width minus the left indent of its paragraph style. In a list item
+   paragraph, it is the text width minus the indent of the list level. In a
+   table cell, it is the cell width minus the cell margins.
 
 `diagram`
 `diagram.mermaid`
@@ -375,34 +375,35 @@ No semantic name refers to them.
 `diagram.drawio`
 `diagram.d2`
 
-:  `ImageBlock` -- paragraph style, based on `Normal`. The diagram is a PNG image
-   in its own paragraph. In a block quote, an admonition or a definition, the
-   paragraph has the paragraph style of that block.
+:  `ImageBlock` -- paragraph style, based on `Normal`. The diagram is a PNG
+   image in its own paragraph. In a block quote, an admonition or a definition,
+   the paragraph has the paragraph style of that block.
 
-   `DiagramError` -- paragraph style, based on `Normal`. If the diagram tool cannot
-   make the image, a paragraph with this style shows the error text.
+   `DiagramError` -- paragraph style, based on `Normal`. If the diagram tool
+   cannot make the image, a paragraph with this style shows the error text.
 
 `diagram.as_code`
 
-:  `CodeBlock` -- paragraph style, based on `Normal`. The diagram source shows as a
-   code block.
+:  `CodeBlock` -- paragraph style, based on `Normal`. The diagram source shows
+   as a code block.
 
 ### Admonitions
 
 `admonition`
 
-:  No style. An admonition is one header paragraph and a frame below it. The frame
-   is a table with one cell. It holds the full body: paragraphs, lists, code blocks
-   and tables. The frame has the border and the fill of the body style of the
-   admonition type. The bottom border of the header paragraph is the top of the
-   frame, and the header paragraph has no space after it. Body paragraphs in the
-   frame use the body style with no paragraph border. A list, a code block or a
-   table in the frame uses its own style. A table in the frame is a nested table.
+:  No style. An admonition is one header paragraph and a frame below it. The
+   frame is a table with one cell. It holds the full body: paragraphs, lists,
+   code blocks and tables. The frame has the border and the fill of the body
+   style of the admonition type. The bottom border of the header paragraph is
+   the top of the frame, and the header paragraph has no space after it. Body
+   paragraphs in the frame use the body style with no paragraph border. A list,
+   a code block or a table in the frame uses its own style. A table in the frame
+   is a nested table.
 
 `admonition.header`
 
-:  `AdmonitionHeader` -- paragraph style, based on `Normal`. It is the base of the
-   header style of each admonition type.
+:  `AdmonitionHeader` -- paragraph style, based on `Normal`. It is the base of
+   the header style of each admonition type.
 
 `admonition.body`
 
@@ -416,10 +417,10 @@ No semantic name refers to them.
 `admonition.important`
 `admonition.related`
 
-:  `Admonition<Type>Header` and `Admonition<Type>Body` -- paragraph styles, based
-   on `AdmonitionHeader` and `AdmonitionBody`. `<Type>` is `Note`, `Tip`,
-   `Warning`, `Caution`, `Important` or `Related`. Example: `AdmonitionNoteHeader`
-   and `AdmonitionNoteBody`.
+:  `Admonition<Type>Header` and `Admonition<Type>Body` -- paragraph styles,
+   based on `AdmonitionHeader` and `AdmonitionBody`. `<Type>` is `Note`, `Tip`,
+   `Warning`, `Caution`, `Important` or `Related`. Example:
+   `AdmonitionNoteHeader` and `AdmonitionNoteBody`.
 
 ### Links And Footnotes
 
@@ -431,8 +432,8 @@ No semantic name refers to them.
 `footnote.reference`
 
 :  `FootnoteReference` -- character style, based on `DefaultParagraphFont`,
-   superscript. The footnote reference in the text and the footnote number in the
-   footnote text use it.
+   superscript. The footnote reference in the text and the footnote number in
+   the footnote text use it.
 
 `footnote.body`
 

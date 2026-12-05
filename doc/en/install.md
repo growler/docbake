@@ -220,8 +220,8 @@ If a tool is not in `PATH`, Docbake shows one of these messages:
 - For a diagram tool, the message is `cannot find binary path`. The message does
   not give the name of this tool.
 
-- For Typst, the `build -f pdf` command stops. The error message starts with this
-  line:
+- For Typst, the `build -f pdf` command stops. The error message starts with
+  this line:
 
   ~~~
   Error: failed to start `typst compile`
@@ -238,7 +238,8 @@ Docbake calls [Typst](https://typst.app/) in these cases:
 
 - To compile the PDF file of the `pdf` output format.
 - To render a Typst diagram for HTML output, DOCX output, and a Confluence page.
-  In PDF output, the Typst source of the diagram goes directly into the document.
+  In PDF output, the Typst source of the diagram goes directly into the
+  document.
 
 The `typst` output format writes only the Typst source file. It does not call
 Typst.

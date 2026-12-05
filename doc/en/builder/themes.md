@@ -22,12 +22,12 @@ HTML
 :  The page template, the style sheet, the web fonts, and the color modes.
 
 PDF
-:  The Typst template and the font files. The `typst` output format uses the same
-   template.
+:  The Typst template and the font files. The `typst` output format uses the
+   same template.
 
 DOCX
-:  The page size, the margins, the fonts, the colors, and the paragraph styles. The
-   `publish gdoc` command uses the same settings.
+:  The page size, the margins, the fonts, the colors, and the paragraph styles.
+   The `publish gdoc` command uses the same settings.
 
 Confluence
 :  Only the style of the diagrams.
@@ -81,8 +81,8 @@ HTML
 :  The sans font for body text and headings, and the mono font for code.
 
 PDF
-:  The serif font for body text, the sans font for headings and the title, and the
-   mono font for code.
+:  The serif font for body text, the sans font for headings and the title, and
+   the mono font for code.
 
 DOCX
 :  The same roles as in HTML output.
@@ -150,9 +150,9 @@ The default value is `cdn`.
    The browser of the reader must have access to the internet.
 
 `bundled`
-:  Docbake copies the font files of the selected font set to `assets/fonts/<set>/`
-   in the output directory, and the page loads them from there. Publish the
-   `assets` directory together with the HTML files.
+:  Docbake copies the font files of the selected font set to
+   `assets/fonts/<set>/` in the output directory, and the page loads them from
+   there. Publish the `assets` directory together with the HTML files.
 
 If the browser cannot load a font, it shows the text with a system font.
 
@@ -205,8 +205,8 @@ The font set is the same in all outputs, but each output gets the font files in
 a different way:
 
 HTML
-:  The `web-fonts` theme parameter selects the source of the fonts. Refer to [Web
-   fonts](#themes-web-fonts).
+:  The `web-fonts` theme parameter selects the source of the fonts. Refer to
+   [Web fonts](#themes-web-fonts).
 
 PDF
 :  PDF output embeds the fonts in the PDF file. The reader needs no installed

@@ -36,8 +36,8 @@ docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
    `--check`.
 
 `--lang <TAG>`
-:  Necessary. A BCP 47 tag, for example `ru-RU`. A tag that is not valid (`ru_RU`)
-   is a command line error with exit status 2.
+:  Necessary. A BCP 47 tag, for example `ru-RU`. A tag that is not valid
+   (`ru_RU`) is a command line error with exit status 2.
 
 `-b/--base <DIR>`
 :  The base directory, as for `build`. The default is the directory of
@@ -52,20 +52,21 @@ docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
 `--translator-config <FILE>`
 :  The configuration file. The default is `docbake/translate.yaml` in the user
    configuration directory: `~/.config/docbake/` on Linux (or
-   `$XDG_CONFIG_HOME/docbake/`), `~/Library/Application Support/docbake/` on macOS,
-   `%APPDATA%\docbake\` on Windows.
+   `$XDG_CONFIG_HOME/docbake/`), `~/Library/Application Support/docbake/` on
+   macOS, `%APPDATA%\docbake\` on Windows.
 
 `--file <PATH>`
-:  Process only this source file. Repeatable. The path is relative to the current
-   directory. A path that is not a source file of the document is an error.
+:  Process only this source file. Repeatable. The path is relative to the
+   current directory. A path that is not a source file of the document is an
+   error.
 
 `--force`
 :  Translate the selected files also when they are current. Also translate
    unmanaged files and add the `source` field to them.
 
 `--full`
-:  Translate from the current source text with no diff. The current translation is
-   only a terminology reference.
+:  Translate from the current source text with no diff. The current translation
+   is only a terminology reference.
 
 `--check`
 :  Do not translate. List each file with its state.
@@ -110,11 +111,11 @@ time is processed one time.
   translate it. The target files include the same shared file.
 - Include paths stay the same in the target files.
 - Docbake does not copy images or other files that are not Markdown, and it does
-  not change links. Each file that a relative link or image of a source file names
-  must exist at the same relative position from the target file before the run.
-  Otherwise the file fails before the translator starts. Copy the files, or use
-  paths that start with `/` (they resolve through the base directory). A link to a
-  `.md` file is not in this check.
+  not change links. Each file that a relative link or image of a source file
+  names must exist at the same relative position from the target file before the
+  run. Otherwise the file fails before the translator starts. Copy the files, or
+  use paths that start with `/` (they resolve through the base directory). A
+  link to a `.md` file is not in this check.
 - A target path that resolves to a source file is an error, for example a
   `<TARGET-DIR>` that is the source directory.
 
@@ -124,8 +125,8 @@ States:
 :  No target file. Docbake creates it.
 
 `stale`
-:  The hash in the `source` field of the target file differs from the hash of the
-   source file. Docbake updates the target file.
+:  The hash in the `source` field of the target file differs from the hash of
+   the source file. Docbake updates the target file.
 
 `current`
 :  The hashes are equal. Docbake skips the file unless `--force` is set.
@@ -168,9 +169,9 @@ and stores it with `git hash-object -w` after each successful translation.
 :  The target file does not exist.
 
 `update`
-:  The baseline exists and `--full` is not set. The translator gets a unified diff
-   from the baseline to the current source and changes only the matching target
-   text. The preservation check rejects changes elsewhere.
+:  The baseline exists and `--full` is not set. The translator gets a unified
+   diff from the baseline to the current source and changes only the matching
+   target text. The preservation check rejects changes elsewhere.
 
 `full update`
 :  All other cases: `--full`, no baseline, `--force` on a current or unmanaged
@@ -210,17 +211,18 @@ API translator fields
 
 Agent translator fields
 :  `command` (a list, run with no shell, in the base directory) and `timeout` in
-   seconds (default 1800). Placeholders in `command`: `{prompt}` (the task text as
-   one argument), `{prompt-file}` (a temporary file with the task text; use it when
-   the operating system rejects a long command, and always for a Windows `.cmd` or
-   `.bat` agent), `{target}`, `{base}`.
+   seconds (default 1800). Placeholders in `command`: `{prompt}` (the task text
+   as one argument), `{prompt-file}` (a temporary file with the task text; use
+   it when the operating system rejects a long command, and always for a Windows
+   `.cmd` or `.bat` agent), `{target}`, `{base}`.
 
 Value substitution
-:  `$NAME` (environment variable), `$(COMMAND)` (output of `sh -c COMMAND`), `$$`
-   (a literal `$`). Any other `$` is an error, so a shell variable in a `sh -c`
-   item is `$$1`. Substitution applies to `endpoint`, `model`, `api-key`, `headers`
-   values, and `command` items. Put each secret in a `$` form: Docbake hides
-   substituted values in error messages, but can quote literal text of the file.
+:  `$NAME` (environment variable), `$(COMMAND)` (output of `sh -c COMMAND`),
+   `$$` (a literal `$`). Any other `$` is an error, so a shell variable in a `sh
+   -c` item is `$$1`. Substitution applies to `endpoint`, `model`, `api-key`,
+   `headers` values, and `command` items. Put each secret in a `$` form: Docbake
+   hides substituted values in error messages, but can quote literal text of the
+   file.
 
 The schema is strict: an unknown key, a YAML duplicate key, or a number where a
 string is expected (quote numeric `command` items) is an error. Docbake reads
@@ -239,23 +241,24 @@ Docbake checks each translator result. A finding is `error: <file>:<line>:
 <message>` or `warning: ...`.
 
 Structure checks (errors)
-:  Same number and levels of headings; same explicit `{#id}` anchors in order; same
-   code blocks in order (identical content for ordinary code blocks; the same
-   language for diagram and `markdown` code blocks, whose text the translator
-   translates); same inline code spans and link and image targets (count of each,
-   any order); same fenced divs with the same classes and attributes, and the same
-   include paths; same table rows and columns; same caption kinds in order. A
-   caption prefix (`Table:`, `Figure:`, `Listing:`) must stay in English.
+:  Same number and levels of headings; same explicit `{#id}` anchors in order;
+   same code blocks in order (identical content for ordinary code blocks; the
+   same language for diagram and `markdown` code blocks, whose text the
+   translator translates); same inline code spans and link and image targets
+   (count of each, any order); same fenced divs with the same classes and
+   attributes, and the same include paths; same table rows and columns; same
+   caption kinds in order. A caption prefix (`Table:`, `Figure:`, `Listing:`)
+   must stay in English.
 
 Preservation check (errors, update mode only)
-:  Top-level blocks whose source did not change must stay unchanged in the target.
-   A changed list item, table row, or paragraph of a fenced div releases the whole
-   block.
+:  Top-level blocks whose source did not change must stay unchanged in the
+   target. A changed list item, table row, or paragraph of a fenced div releases
+   the whole block.
 
 Glossary checks
-:  A forbidden form in the target is an error. A missing translation of a term is a
-   warning. For a do-not-translate entry selected through its `*` block, a missing
-   form is an error. Read `references/glossary.md`.
+:  A forbidden form in the target is an error. A missing translation of a term
+   is a warning. For a do-not-translate entry selected through its `*` block, a
+   missing form is an error. Read `references/glossary.md`.
 
 Linked automatic IDs
 :  When a link with `#id` points at the automatic ID of a heading or caption,

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/publish.md 9649888998ae9586452f4cc8599367bcb75d5fb3
+source: ../../en/builder/publish.md 2f4b2588be5daf9b7d5b2b24a6b782389dc0a3fd
 ---
 # Publicación {#publishing}
 
@@ -34,8 +34,8 @@ Confluence Server y Data Center 7.x
    `https://confluence.example.com`.
 
 Confluence Cloud
-:  Docbake utiliza la autenticación Basic con el correo electrónico de tu cuenta de
-   Atlassian y un token de API. La URL del servidor es la URL de tu sitio con
+:  Docbake utiliza la autenticación Basic con el correo electrónico de tu cuenta
+   de Atlassian y un token de API. La URL del servidor es la URL de tu sitio con
    `/wiki` al final, por ejemplo `https://example.atlassian.net/wiki`.
 
 La URL del servidor debe empezar por `https://`.
@@ -60,8 +60,8 @@ confluence:
 
 `space`
 :  La clave del espacio de Confluence. Esta clave es obligatoria. La clave de un
-   espacio personal empieza por `~`. Escribe el valor entre comillas, por ejemplo
-   `"~jdoe"`.
+   espacio personal empieza por `~`. Escribe el valor entre comillas, por
+   ejemplo `"~jdoe"`.
 
 `path`
 :  La ubicación y el título de la página. El valor es una cadena o una lista de
@@ -74,16 +74,16 @@ La clave `path` sigue estas reglas:
   espacio hacia abajo.
 - Si `path` es una cadena, es el título de la página y la página está en la raíz
   del espacio.
-- Si no hay `path`, el título de la página es el parámetro de documento `title` y
-  la página está en la raíz del espacio.
+- Si no hay `path`, el título de la página es el parámetro de documento `title`
+  y la página está en la raíz del espacio.
 - Un elemento principal es el título de una página o un ID de página con el
   formato `id:12345678`. El último elemento siempre es un título.
 - Docbake busca la primera página principal por su título en todo el espacio.
   Busca cada página siguiente de la ruta entre las páginas secundarias de la
   página anterior.
 - Docbake compara los títulos de las páginas sin distinguir entre mayúsculas y
-  minúsculas, como hace Confluence. Por ejemplo, el título `User Guide` encuentra
-  la página `user guide`.
+  minúsculas, como hace Confluence. Por ejemplo, el título `User Guide`
+  encuentra la página `user guide`.
 - Todas las páginas principales deben existir. Docbake no las crea.
 
 Si falta el parámetro `confluence`, `server`, `space`, el título de la página,
@@ -100,18 +100,19 @@ Set the `confluence` object in front matter or use --meta.
 
 1. Obtén un token:
 
-   - Para Confluence Server o Data Center, obtén un token de acceso personal para tu
-     cuenta de Confluence.
+   - Para Confluence Server o Data Center, obtén un token de acceso personal
+     para tu cuenta de Confluence.
    - Para Confluence Cloud, crea un token de API para tu cuenta de Atlassian en
      <https://id.atlassian.com/manage-profile/security/api-tokens>.
 
 2. Proporciona el token a Docbake de una de estas dos formas:
 
    - Establece la variable de entorno `CONFLUENCE_TOKEN`.
-   - Guarda el token en el archivo de credenciales con el comando `auth confluence`.
+   - Guarda el token en el archivo de credenciales con el comando `auth
+     confluence`.
 
-3. Para Confluence Cloud, proporciona también el correo electrónico de tu cuenta de
-   Atlassian de una de estas dos formas:
+3. Para Confluence Cloud, proporciona también el correo electrónico de tu cuenta
+   de Atlassian de una de estas dos formas:
 
    - Establece la variable de entorno `CONFLUENCE_EMAIL`.
    - Pasa la opción `--email` al comando `auth confluence`.
@@ -161,16 +162,17 @@ $ docbake publish confluence -i index.md
 El comando `check` detecta enlaces rotos y errores en los diagramas antes de
 publicar. A continuación, el comando `publish confluence` realiza estos pasos:
 
-1. Compila el documento con el [perfil](../markdown/conditional.md#format-profiles)
-   `confluence` y renderiza todos los diagramas. Si un enlace está roto o falla una
-   herramienta de diagramas, el comando se detiene.
+1. Compila el documento con el
+   [perfil](../markdown/conditional.md#format-profiles) `confluence` y renderiza
+   todos los diagramas. Si un enlace está roto o falla una herramienta de
+   diagramas, el comando se detiene.
 2. Busca las páginas principales.
 3. Busca una página con el título de `path`. Si hay páginas principales, busca
-   entre las páginas secundarias de la última página principal. Si no hay páginas
-   principales, busca en todo el espacio.
+   entre las páginas secundarias de la última página principal. Si no hay
+   páginas principales, busca en todo el espacio.
 4. Si la página no existe, la crea y sube todos los archivos adjuntos.
-5. Si la página existe, la actualiza. La página recibe el título de `path`, con las
-   mismas mayúsculas y minúsculas que en `path`.
+5. Si la página existe, la actualiza. La página recibe el título de `path`, con
+   las mismas mayúsculas y minúsculas que en `path`.
 
 Puedes cambiar cualquier clave del parámetro `confluence` en la línea de
 comandos. Por ejemplo, para publicar en otro espacio, elimina la lista `path` y
@@ -225,19 +227,21 @@ Confluence. Estas reglas se aplican a toda la página:
 :  Docbake añade la macro de índice de Confluence al principio de la página.
 
 Imágenes
-:  Docbake sube cada imagen local como archivo adjunto con su nombre de archivo. Si
-   dos imágenes de distintos directorios tienen el mismo nombre, se añade un número
-   al segundo nombre, por ejemplo `logo-1.png`. Una imagen con una URL sigue siendo
-   un enlace a esa URL.
+:  Docbake sube cada imagen local como archivo adjunto con su nombre de archivo.
+   Si dos imágenes de distintos directorios tienen el mismo nombre, se añade un
+   número al segundo nombre, por ejemplo `logo-1.png`. Una imagen con una URL
+   sigue siendo un enlace a esa URL.
 
 Diagramas
 :  Docbake renderiza cada diagrama como SVG y lo sube como archivo adjunto. Los
-   nombres son `diagram-0.svg`, `diagram-1.svg`, etc., en el orden del documento.
+   nombres son `diagram-0.svg`, `diagram-1.svg`, etc., en el orden del
+   documento.
 
 Anchura de imagen
-:  Sin un atributo `width`, una imagen SVG o un diagrama tiene su propia anchura,
-   pero no más de 800 píxeles. Un `width` en porcentaje es una parte de este valor.
-   Una imagen SVG en una línea de texto tiene una anchura de 16 píxeles.
+:  Sin un atributo `width`, una imagen SVG o un diagrama tiene su propia
+   anchura, pero no más de 800 píxeles. Un `width` en porcentaje es una parte de
+   este valor. Una imagen SVG en una línea de texto tiene una anchura de 16
+   píxeles.
 
 ### Advertencia antes del índice {#publishing-confluence-warning}
 
@@ -288,12 +292,12 @@ google-docs:
 ~~~
 
 `id`
-:  El documento que se va a actualizar. El comando sustituye todo el contenido de
-   este documento. Sin `id`, el comando crea un documento nuevo.
+:  El documento que se va a actualizar. El comando sustituye todo el contenido
+   de este documento. Sin `id`, el comando crea un documento nuevo.
 
 `folder`
-:  La carpeta de Google Drive para un documento nuevo. El comando solo utiliza esta
-   clave cuando crea un documento.
+:  La carpeta de Google Drive para un documento nuevo. El comando solo utiliza
+   esta clave cuando crea un documento.
 
 Cada valor es una URL del navegador o solo el ID.
 
@@ -310,8 +314,8 @@ equipo.
 1. En la consola de Google Cloud, crea un cliente OAuth de tipo «Aplicación de
    escritorio».
 
-2. Proporciona el ID de cliente y el secreto de cliente a Docbake de una de estas
-   dos formas:
+2. Proporciona el ID de cliente y el secreto de cliente a Docbake de una de
+   estas dos formas:
 
    - Establece las variables de entorno `DOCBAKE_GDOC_CLIENT_ID` y
      `DOCBAKE_GDOC_CLIENT_SECRET`.
@@ -345,7 +349,8 @@ Puedes proporcionárselo a Docbake de una de estas dos formas:
 
 - Establece la variable de entorno `GOOGLE_APPLICATION_CREDENTIALS` con la ruta
   del archivo de claves.
-- Guarda la clave en el archivo de credenciales con la opción `--service-account`:
+- Guarda la clave en el archivo de credenciales con la opción
+  `--service-account`:
 
 ~~~
 $ docbake auth gdoc --service-account key.json
@@ -389,8 +394,8 @@ El comando `auth` escribe el archivo de credenciales. La ruta del archivo
 depende del sistema operativo:
 
 Linux
-:  `$XDG_CONFIG_HOME/docbake/credentials.json`. Si la variable no está establecida,
-   la ruta es `~/.config/docbake/credentials.json`.
+:  `$XDG_CONFIG_HOME/docbake/credentials.json`. Si la variable no está
+   establecida, la ruta es `~/.config/docbake/credentials.json`.
 
 macOS
 :  `~/Library/Application Support/docbake/credentials.json`
@@ -423,12 +428,12 @@ valor es una cadena:
 ~~~
 
 `confluence`
-:  Un token para cada URL de servidor. El comando `auth confluence` escribe estas
-   claves.
+:  Un token para cada URL de servidor. El comando `auth confluence` escribe
+   estas claves.
 
 `confluence_email`
-:  Un correo electrónico de cuenta para cada URL de servidor de Confluence Cloud.
-   El comando `auth confluence --email` escribe estas claves.
+:  Un correo electrónico de cuenta para cada URL de servidor de Confluence
+   Cloud. El comando `auth confluence --email` escribe estas claves.
 
 `gdoc.client_id`, `gdoc.client_secret`
 :  El cliente OAuth. Estas claves se escriben manualmente.
@@ -450,20 +455,21 @@ credencial, elimina su clave del archivo.
 ### Variables de entorno {#publishing-credentials-env}
 
 `CONFLUENCE_TOKEN`
-:  El token de Confluence. Docbake lo utiliza para cualquier servidor e ignora los
-   tokens guardados.
+:  El token de Confluence. Docbake lo utiliza para cualquier servidor e ignora
+   los tokens guardados.
 
 `CONFLUENCE_EMAIL`
-:  El correo electrónico de la cuenta de Atlassian para Confluence Cloud. Docbake
-   lo utiliza para cualquier servidor e ignora los correos electrónicos guardados.
-   Cuando se establece esta variable, Docbake utiliza la autenticación Basic.
+:  El correo electrónico de la cuenta de Atlassian para Confluence Cloud.
+   Docbake lo utiliza para cualquier servidor e ignora los correos electrónicos
+   guardados. Cuando se establece esta variable, Docbake utiliza la
+   autenticación Basic.
 
 `GOOGLE_APPLICATION_CREDENTIALS`
 :  La ruta del archivo de claves de una cuenta de servicio para Google Docs.
 
 `DOCBAKE_GDOC_CLIENT_ID`, `DOCBAKE_GDOC_CLIENT_SECRET`
-:  El cliente OAuth para Google Docs. Cada variable tiene prioridad sobre su clave
-   en el archivo de credenciales.
+:  El cliente OAuth para Google Docs. Cada variable tiene prioridad sobre su
+   clave en el archivo de credenciales.
 
 Para Google Docs, Docbake utiliza la primera credencial que encuentra en este
 orden:
@@ -476,11 +482,11 @@ orden:
 
 - [Formatos de salida](formats.md#docx) -- el documento DOCX que sube `publish
   gdoc`.
-- [Contenido condicional](../markdown/conditional.md#if-format) -- texto solo para
-  el perfil `confluence` o el perfil `docx`.
+- [Contenido condicional](../markdown/conditional.md#if-format) -- texto solo
+  para el perfil `confluence` o el perfil `docx`.
 - [Línea de comandos](cli.md#metadata-overrides) -- las opciones `--meta`,
   `--meta-drop` y `--meta-file`.
-- [Referencia de comandos](reference.md#ref-streams) -- los flujos de salida y el
-  estado de salida de cada comando.
-- [GitHub Action](github-action.md) -- el comando `publish` en un flujo de trabajo
-  de CI.
+- [Referencia de comandos](reference.md#ref-streams) -- los flujos de salida y
+  el estado de salida de cada comando.
+- [GitHub Action](github-action.md) -- el comando `publish` en un flujo de
+  trabajo de CI.

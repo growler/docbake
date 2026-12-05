@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/quick-start.md 500214febce3416ff290e27a3b0f1cfbd05bd203
+source: ../en/quick-start.md c656a24c7f4e834b2035856e29c234248014c2e7
 ---
 # Inicio rápido {#quick-start}
 
@@ -65,19 +65,19 @@ capítulo.
 Estos dos archivos muestran las partes principales de un documento de Docbake:
 
 - El archivo `index.md` es el archivo raíz. El bloque entre las dos líneas `---`
-  son los metadatos iniciales. Define el título, el autor, la versión y el idioma
-  del documento.
-- El bloque `:::include` inserta el archivo `first-day.md` en el documento en esta
-  posición. Cada línea del bloque es un encabezado con un enlace a un archivo. El
-  número de caracteres `#` define el nivel de encabezado del archivo incluido.
-  Consulta la sección [Estructura del documento](document.md#include).
+  son los metadatos iniciales. Define el título, el autor, la versión y el
+  idioma del documento.
+- El bloque `:::include` inserta el archivo `first-day.md` en el documento en
+  esta posición. Cada línea del bloque es un encabezado con un enlace a un
+  archivo. El número de caracteres `#` define el nivel de encabezado del archivo
+  incluido. Consulta la sección [Estructura del documento](document.md#include).
 - `{#welcome}`, `{#first-day}` y `{#tools}` son identificadores (ID). Un enlace
   utiliza un ID como destino.
 - Los enlaces apuntan a archivos de origen: `first-day.md` e `index.md#welcome`.
   Docbake los convierte en enlaces en el documento generado.
 - La línea que empieza por `Table:` es el título de la tabla.
-- El bloque `:::tip` es un aviso: un recuadro marcado para un consejo, una nota o
-  una advertencia.
+- El bloque `:::tip` es un aviso: un recuadro marcado para un consejo, una nota
+  o una advertencia.
 
 ## Generar una página HTML {#quick-start-build}
 
@@ -117,8 +117,8 @@ documento en tu navegador.
    La opción `-p` establece el puerto. Si no indicas esta opción, Docbake
    selecciona un puerto libre.
 
-2. Cambia algún texto en el archivo `first-day.md` y guarda el archivo. El comando
-   muestra estas líneas y el navegador muestra el nuevo texto:
+2. Cambia algún texto en el archivo `first-day.md` y guarda el archivo. El
+   comando muestra estas líneas y el navegador muestra el nuevo texto:
 
    ~~~
    File change detected, rebuilding…
@@ -196,8 +196,8 @@ Los archivos de origen son los mismos para los dos formatos de salida.
   del documento](document.md).
 - Para aprender la sintaxis de tablas, avisos, diagramas y más, empieza por el
   capítulo [Introducción a Markdown](markdown.md).
-- Para generar un sitio HTML o un archivo DOCX, consulta el capítulo [Formatos de
-  salida](builder/formats.md).
+- Para generar un sitio HTML o un archivo DOCX, consulta el capítulo [Formatos
+  de salida](builder/formats.md).
 - Para conocer todas las opciones de `build`, `serve` y `check`, consulta el
   capítulo [Línea de comandos](builder/cli.md).
 - Para publicar el documento en Confluence o Google Docs, consulta el capítulo

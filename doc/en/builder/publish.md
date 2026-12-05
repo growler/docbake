@@ -24,13 +24,13 @@ Docbake uses the HTTP interface (REST API) of Confluence at `<server>/rest/api`.
 It supports these two types of Confluence:
 
 Confluence Server and Data Center 7.x
-:  Docbake sends a personal access token (PAT) as a Bearer token. The server URL is
-   the root URL of Confluence, for example `https://confluence.example.com`.
+:  Docbake sends a personal access token (PAT) as a Bearer token. The server URL
+   is the root URL of Confluence, for example `https://confluence.example.com`.
 
 Confluence Cloud
-:  Docbake uses Basic authentication with the email of your Atlassian account and
-   an API token. The server URL is the URL of your site with `/wiki` at the end,
-   for example `https://example.atlassian.net/wiki`.
+:  Docbake uses Basic authentication with the email of your Atlassian account
+   and an API token. The server URL is the URL of your site with `/wiki` at the
+   end, for example `https://example.atlassian.net/wiki`.
 
 The server URL must start with `https://`.
 
@@ -49,8 +49,8 @@ confluence:
 ~~~
 
 `server`
-:  The URL of the Confluence server. This key is necessary. For Confluence Cloud,
-   add `/wiki` to the URL of the site.
+:  The URL of the Confluence server. This key is necessary. For Confluence
+   Cloud, add `/wiki` to the URL of the site.
 
 `space`
 :  The key of the Confluence space. This key is necessary. The key of a personal
@@ -62,18 +62,18 @@ confluence:
 
 The `path` key has these rules:
 
-- If `path` is a list, the last item is the title of the page. The items before it
-  are the parent pages, from the top of the space down.
-- If `path` is a string, it is the title of the page, and the page is at the root
-  of the space.
-- If there is no `path`, the title of the page is the `title` document parameter,
-  and the page is at the root of the space.
-- A parent item is a page title, or a page ID in the form `id:12345678`. The last
-  item is always a title.
+- If `path` is a list, the last item is the title of the page. The items before
+  it are the parent pages, from the top of the space down.
+- If `path` is a string, it is the title of the page, and the page is at the
+  root of the space.
+- If there is no `path`, the title of the page is the `title` document
+  parameter, and the page is at the root of the space.
+- A parent item is a page title, or a page ID in the form `id:12345678`. The
+  last item is always a title.
 - Docbake finds the first parent page by its title in the full space. It finds
   each next page of the path in the child pages of the page before it.
-- Docbake compares page titles without case, as Confluence does. For example, the
-  title `User Guide` finds the page `user guide`.
+- Docbake compares page titles without case, as Confluence does. For example,
+  the title `User Guide` finds the page `user guide`.
 - All parent pages must exist. Docbake does not create them.
 
 If the `confluence` parameter, `server`, `space`, the page title, a parent page,
@@ -150,8 +150,8 @@ The `check` command finds broken links and diagram errors before you publish.
 The `publish confluence` command then does these steps:
 
 1. It builds the document with the `confluence`
-   [profile](../markdown/conditional.md#format-profiles) and renders all diagrams.
-   If a link is broken or a diagram tool fails, the command stops.
+   [profile](../markdown/conditional.md#format-profiles) and renders all
+   diagrams. If a link is broken or a diagram tool fails, the command stops.
 2. It finds the parent pages.
 3. It searches for a page with the title from `path`. With parent pages, it
    searches in the child pages of the last parent page. Without parent pages, it
@@ -178,8 +178,9 @@ that the new space does not have.
 
 Docbake sends only the parts that are different from the last publication:
 
-- Docbake keeps a hash of the page text in the page property `docbake-body-hash`.
-  If the hash is the same, Docbake does not write a new version of the page.
+- Docbake keeps a hash of the page text in the page property
+  `docbake-body-hash`. If the hash is the same, Docbake does not write a new
+  version of the page.
 - Docbake keeps a hash of each attachment in the comment of the attachment. It
   uploads only the attachments that are new or different.
 - If nothing is different, the command prints `No changes detected` and stops.
@@ -207,21 +208,23 @@ syntax chapter gives the Confluence form of its element. These rules apply to
 the full page:
 
 Table of contents
-:  Docbake adds the table of contents macro of Confluence at the start of the page.
+:  Docbake adds the table of contents macro of Confluence at the start of the
+   page.
 
 Images
 :  Docbake uploads each local image as an attachment with its file name. If two
    images from different directories have the same name, the second name gets a
-   number, for example `logo-1.png`. An image with a URL stays a link to that URL.
+   number, for example `logo-1.png`. An image with a URL stays a link to that
+   URL.
 
 Diagrams
-:  Docbake renders each diagram to SVG and uploads it as an attachment. The names
-   are `diagram-0.svg`, `diagram-1.svg`, and so on, in document order.
+:  Docbake renders each diagram to SVG and uploads it as an attachment. The
+   names are `diagram-0.svg`, `diagram-1.svg`, and so on, in document order.
 
 Image width
 :  Without a `width` attribute, an SVG image or a diagram has its own width, but
-   not more than 800 pixels. A `width` in percent is a part of this value. An SVG
-   image in a line of text has a width of 16 pixels.
+   not more than 800 pixels. A `width` in percent is a part of this value. An
+   SVG image in a line of text has a width of 16 pixels.
 
 ### Warning before the table of contents {#publishing-confluence-warning}
 
@@ -270,12 +273,12 @@ google-docs:
 ~~~
 
 `id`
-:  The document to update. The command replaces the full content of this document.
-   Without `id`, the command creates a new document.
+:  The document to update. The command replaces the full content of this
+   document. Without `id`, the command creates a new document.
 
 `folder`
-:  The Google Drive folder for a new document. The command uses this key only when
-   it creates a document.
+:  The Google Drive folder for a new document. The command uses this key only
+   when it creates a document.
 
 Each value is a URL from the browser or only the ID.
 
@@ -288,7 +291,8 @@ extension.
 This procedure uses OAuth2, the protocol that gives an application access to a
 Google account. It needs a browser. Do it once on your computer.
 
-1. In the Google Cloud console, create an OAuth client of the type "Desktop app".
+1. In the Google Cloud console, create an OAuth client of the type "Desktop
+   app".
 
 2. Give the client ID and the client secret to Docbake in one of these two ways:
 
@@ -321,8 +325,8 @@ A Google service account needs no browser. Use it for continuous integration
 (CI). You need the JSON key file of the account. You can give it to Docbake in
 one of these two ways:
 
-- Set the `GOOGLE_APPLICATION_CREDENTIALS` environment variable to the path of the
-  key file.
+- Set the `GOOGLE_APPLICATION_CREDENTIALS` environment variable to the path of
+  the key file.
 - Store the key in the credentials file with the `--service-account` flag:
 
 ~~~
@@ -400,7 +404,8 @@ is a string:
 ~~~
 
 `confluence`
-:  One token for each server URL. The `auth confluence` command writes these keys.
+:  One token for each server URL. The `auth confluence` command writes these
+   keys.
 
 `confluence_email`
 :  One account email for each Confluence Cloud server URL. The `auth confluence
@@ -410,12 +415,12 @@ is a string:
 :  The OAuth client. You write these keys manually.
 
 `gdoc.service_account`
-:  The service account key. The `auth gdoc --service-account` command writes this
-   key.
+:  The service account key. The `auth gdoc --service-account` command writes
+   this key.
 
 `gdoc.oauth`
-:  The refresh token and the last access token. The `auth gdoc` command writes this
-   key, and the `publish gdoc` command updates it.
+:  The refresh token and the last access token. The `auth gdoc` command writes
+   this key, and the `publish gdoc` command updates it.
 
 On Linux and macOS, Docbake sets the permissions of the file to `0600`. Only the
 owner of the file can read it.
@@ -430,16 +435,16 @@ its key from the file.
    tokens.
 
 `CONFLUENCE_EMAIL`
-:  The email of the Atlassian account for Confluence Cloud. Docbake uses it for any
-   server and ignores the stored emails. When this variable is set, Docbake uses
-   Basic authentication.
+:  The email of the Atlassian account for Confluence Cloud. Docbake uses it for
+   any server and ignores the stored emails. When this variable is set, Docbake
+   uses Basic authentication.
 
 `GOOGLE_APPLICATION_CREDENTIALS`
 :  The path of the key file of a service account for Google Docs.
 
 `DOCBAKE_GDOC_CLIENT_ID`, `DOCBAKE_GDOC_CLIENT_SECRET`
-:  The OAuth client for Google Docs. Each variable has priority over its key in the
-   credentials file.
+:  The OAuth client for Google Docs. Each variable has priority over its key in
+   the credentials file.
 
 For Google Docs, Docbake uses the first credential that it finds in this order:
 
@@ -451,10 +456,10 @@ For Google Docs, Docbake uses the first credential that it finds in this order:
 
 - [Output formats](formats.md#docx) -- the DOCX document that `publish gdoc`
   uploads.
-- [Conditional content](../markdown/conditional.md#if-format) -- text only for the
-  `confluence` profile or the `docx` profile.
+- [Conditional content](../markdown/conditional.md#if-format) -- text only for
+  the `confluence` profile or the `docx` profile.
 - [Command line](cli.md#metadata-overrides) -- the `--meta`, `--meta-drop`, and
   `--meta-file` flags.
-- [Command reference](reference.md#ref-streams) -- the output streams and the exit
-  status of each command.
+- [Command reference](reference.md#ref-streams) -- the output streams and the
+  exit status of each command.
 - [GitHub Action](github-action.md) -- the `publish` command in a CI workflow.

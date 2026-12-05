@@ -40,8 +40,8 @@ Most of the rules below exist to keep anchors stable and links valid.
    heading depth.
 3. Match the formatting the `fmt` command produces: paragraphs wrapped at 80
    columns, aligned pipe tables, ATX headings, renumbered ordered lists, no
-   trailing whitespace, single blank lines, no blank line after the front matter.
-   Run `fmt` on the files you change.
+   trailing whitespace, single blank lines, no blank line after the front
+   matter. Run `fmt` on the files you change.
 4. Verify your changes before you report them as done:
 
 ```bash
@@ -91,8 +91,8 @@ google-docs:
 :  Shown on the PDF title page and in document properties.
 
 `lang`
-:  RFC 5646 language tag, for example `ru-RU` or `en-US`. Sets the `lang` attribute
-   in HTML and PDF.
+:  RFC 5646 language tag, for example `ru-RU` or `en-US`. Sets the `lang`
+   attribute in HTML and PDF.
 
 `date`
 :  `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS`.
@@ -102,18 +102,18 @@ google-docs:
    [Conditional content](#conditional-content).
 
 `logo`
-:  Path to an SVG, PNG, or JPEG file that replaces the theme logo. The file must be
-   in the base directory. A missing file stops the build.
+:  Path to an SVG, PNG, or JPEG file that replaces the theme logo. The file must
+   be in the base directory. A missing file stops the build.
 
 `confluence`
-:  Publishing target. `path` is a string or an array. The last element is the page
-   title; earlier elements are the ancestor chain. An element can be a page title
-   or a literal ID in the form `id:12345678`. Without `path`, the page title is
-   `title`.
+:  Publishing target. `path` is a string or an array. The last element is the
+   page title; earlier elements are the ancestor chain. An element can be a page
+   title or a literal ID in the form `id:12345678`. Without `path`, the page
+   title is `title`.
 
 `google-docs`
-:  `id` selects an existing Google Doc to update. `folder` selects the Drive folder
-   for a new document.
+:  `id` selects an existing Google Doc to update. `folder` selects the Drive
+   folder for a new document.
 
 Any field can be overridden at build time with `--meta`, `--meta-drop`, and
 `--meta-file`. Each `--meta variants <value>` adds one value to the `variants`
@@ -395,8 +395,8 @@ import requests
 :  Turn on line numbering, starting at N.
 
 `{.as-code}`
-:  For a diagram language, show the source as highlighted code instead of rendering
-   it.
+:  For a diagram language, show the source as highlighted code instead of
+   rendering it.
 
 `{key=value}`
 :  Any other attribute is written to the `<pre>` element.
@@ -561,8 +561,8 @@ remove a manual edit of the target file.
    tables, images, admonitions, blockquotes, thematic breaks, and `:::include`
    blocks. A missing blank line can make the element parse as plain text.
 
-2. Give important anchors an explicit `{#id}`. Automatic IDs change when the text
-   changes, and every link into them then fails the build.
+2. Give important anchors an explicit `{#id}`. Automatic IDs change when the
+   text changes, and every link into them then fails the build.
 
 3. Caption every table, figure, and listing that other text refers to. A table
    without a caption has no ID to link to.
@@ -576,10 +576,10 @@ remove a manual edit of the target file.
 7. Remember the level shift when you add a file to an `:::include` block. A file
    included with `##` must be written as if its own `#` heading were an `##`.
 
-8. Run `check` for each format profile that the document ships in. A block hidden
-   from `html` can still hold a broken link that breaks the PDF build. Treat a
-   warning in the output as an error: a broken same-file link prints a warning and
-   does not change the exit status.
+8. Run `check` for each format profile that the document ships in. A block
+   hidden from `html` can still hold a broken link that breaks the PDF build.
+   Treat a warning in the output as an error: a broken same-file link prints a
+   warning and does not change the exit status.
 
 ## Quick reference
 
@@ -623,40 +623,41 @@ DIAGRAM AS CODE      ```mermaid {.as-code}\ngraph LR\n```
 ## Reference files
 
 `references/tables.md`
-:  Multiline tables, grid tables, column and row spans, headerless tables, and hard
-   line breaks inside cells. Read this before writing any table that a pipe table
-   cannot express.
+:  Multiline tables, grid tables, column and row spans, headerless tables, and
+   hard line breaks inside cells. Read this before writing any table that a pipe
+   table cannot express.
 
 `references/diagrams.md`
 :  PlantUML, Mermaid, Typst, D2, and Draw.io. Rendering modes, external tools,
    widths, and page selection.
 
 `references/images.md`
-:  Default image size and the `width` / `height` units of each output format. Read
-   this before you size an image for PDF or DOCX.
+:  Default image size and the `width` / `height` units of each output format.
+   Read this before you size an image for PDF or DOCX.
 
 `references/output-formats.md`
-:  The full format list, the visibility profile of each command, and the behavior
-   differences between formats. Read this when output differs between formats or
-   when a build fails in one format only.
+:  The full format list, the visibility profile of each command, and the
+   behavior differences between formats. Read this when output differs between
+   formats or when a build fails in one format only.
 
 `references/cli.md`
 :  The builder commands and flags: `build`, `check`, `fmt`, `serve`, `watch`,
-   `publish`, `auth`, `meta`, metadata overrides, and parser debugging. Read this
-   before you run the builder with options other than the `check` and `fmt`
+   `publish`, `auth`, `meta`, metadata overrides, and parser debugging. Read
+   this before you run the builder with options other than the `check` and `fmt`
    commands above.
 
 `references/translate.md`
-:  The `translate` command: flags, common runs, file states, front matter of target
-   files, change detection, translator configuration, checks, repair, output, check
-   mode, and the rules for an agent that does a translation task.
+:  The `translate` command: flags, common runs, file states, front matter of
+   target files, change detection, translator configuration, checks, repair,
+   output, check mode, and the rules for an agent that does a translation task.
 
 `references/glossary.md`
-:  The glossary file format, term matching, a procedure to build a glossary, entry
-   patterns, traps, validation, and maintenance.
+:  The glossary file format, term matching, a procedure to build a glossary,
+   entry patterns, traps, validation, and maintenance.
 
 `references/install.md`
-:  How to install docbake and the external tools (Typst, PlantUML, Mermaid CLI, D2,
-   Draw.io): the version check, the install methods for each platform, how to
-   select one, and the rule to ask the user before an install. Read this when
-   `docbake` or a tool is not on `PATH`, or when the version is earlier than 0.4.0.
+:  How to install docbake and the external tools (Typst, PlantUML, Mermaid CLI,
+   D2, Draw.io): the version check, the install methods for each platform, how
+   to select one, and the rule to ask the user before an install. Read this when
+   `docbake` or a tool is not on `PATH`, or when the version is earlier than
+   0.4.0.

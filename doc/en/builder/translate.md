@@ -28,8 +28,8 @@ In this chapter:
 
 - [Translate a document](#translate-procedure) -- the procedure
 - [Command](#translate-command) -- the arguments, the flags, and the exit status
-- [File mapping](#translate-file-mapping) -- the target path and the state of each
-  file
+- [File mapping](#translate-file-mapping) -- the target path and the state of
+  each file
 - [Front matter of target files](#translate-front-matter)
 - [Change detection](#translate-change-detection) -- the hash and the baseline
 - [Glossary](#translate-glossary) -- the terms of the translation
@@ -64,8 +64,8 @@ In this chapter:
    $ docbake build -f page -b docs -i docs/ru/index.md -o out/ru.html
    ~~~
 
-6. After a change of the source files, do step 3 again. Docbake translates only the
-   files that are missing or stale.
+6. After a change of the source files, do step 3 again. Docbake translates only
+   the files that are missing or stale.
 
 Use a base directory that contains the source directory and the target
 directory. Then a path that starts with `/` has the same meaning in the source
@@ -85,15 +85,16 @@ Arguments:
 :  The root Markdown file of the source document.
 
 `<TARGET-DIR>`
-:  The directory for the translated files. Docbake creates it if it does not exist.
-   Docbake creates it before it checks the target paths. If the run then stops with
-   an error, the directory stays. With `--check`, Docbake does not create it.
+:  The directory for the translated files. Docbake creates it if it does not
+   exist. Docbake creates it before it checks the target paths. If the run then
+   stops with an error, the directory stays. With `--check`, Docbake does not
+   create it.
 
 Flags:
 
 `--lang <TAG>`
-:  Necessary. The target language as a BCP 47 tag, for example `ru-RU`. A tag that
-   is not valid is an error of the command line:
+:  Necessary. The target language as a BCP 47 tag, for example `ru-RU`. A tag
+   that is not valid is an error of the command line:
 
    ~~~
    $ docbake translate --lang ru_RU docs/en/index.md docs/ru
@@ -109,18 +110,18 @@ Flags:
    this directory. Refer to [Base directory](../document.md#base-dir).
 
 `--translator <NAME>`
-:  The name of a translator in the configuration file. The default is the value of
-   the `default` key of the configuration file.
+:  The name of a translator in the configuration file. The default is the value
+   of the `default` key of the configuration file.
 
 `--translator-config <FILE>`
 :  The configuration file. For the default path, refer to [Translator
    configuration](#translate-config).
 
 `--file <PATH>`
-:  Process only this source file. You can give this flag more than once. The path
-   is relative to the current directory. If the path is not a source file of the
-   document, Docbake stops with an error before it translates a file. Docbake also
-   stops when the file has no target path.
+:  Process only this source file. You can give this flag more than once. The
+   path is relative to the current directory. If the path is not a source file
+   of the document, Docbake stops with an error before it translates a file.
+   Docbake also stops when the file has no target path.
 
 `--force`
 :  Translate the selected files also when they are current. Also translate the
@@ -142,8 +143,8 @@ Exit status:
 :  No file failed.
 
 `1`
-:  At least one file failed, or the run stopped with an error. With `--check`: at
-   least one file is missing or stale.
+:  At least one file failed, or the run stopped with an error. With `--check`:
+   at least one file is missing or stale.
 
 `2`
 :  The command line is not valid.
@@ -173,17 +174,18 @@ Rules:
 - A source file in the base directory and outside the directory of
   `<SOURCE-INDEX>` has no target path. Examples are `../common.md`, and
   `/shared/legal.md` when `/shared` is in the base directory. Docbake shows a
-  warning and does not translate the file. The target files include the same file.
+  warning and does not translate the file. The target files include the same
+  file.
 - Docbake uses the resolved path of each source file. A symbolic link in the
-  source directory to a file outside this directory has no target path. A symbolic
-  link to a file in the source directory gets the target path of the file that it
-  points to. Docbake does not make the link in the target directory, so the target
-  index includes a name that does not exist. Make the same link in the target
-  directory.
+  source directory to a file outside this directory has no target path. A
+  symbolic link to a file in the source directory gets the target path of the
+  file that it points to. Docbake does not make the link in the target
+  directory, so the target index includes a name that does not exist. Make the
+  same link in the target directory.
 - If the resolved target path of a source file is a source file of the document,
   Docbake stops with an error before it writes a file. An example is a
-  `<TARGET-DIR>` that is the directory of `<SOURCE-INDEX>`. The check also finds a
-  source file through a symbolic link or through a different letter case.
+  `<TARGET-DIR>` that is the directory of `<SOURCE-INDEX>`. The check also finds
+  a source file through a symbolic link or through a different letter case.
 - Docbake does not copy images or other files that are not Markdown.
 - The include paths in the target files are the same as in the source files. The
   target index includes the target files.
@@ -200,23 +202,23 @@ Each source file has one of these states:
 :  The target file does not exist. Docbake creates it.
 
 `stale`
-:  The target file has a `source` field, and the hash in it is different from the
-   hash of the source file. Docbake updates the target file.
+:  The target file has a `source` field, and the hash in it is different from
+   the hash of the source file. Docbake updates the target file.
 
 `current`
 :  The two hashes are equal. Docbake skips the file. With `--force`, Docbake
    translates it.
 
 `unmanaged`
-:  The target file exists and has no `source` field. Docbake skips it and shows a
-   warning. With `--force`, Docbake translates the file and adds the `source`
+:  The target file exists and has no `source` field. Docbake skips it and shows
+   a warning. With `--force`, Docbake translates the file and adds the `source`
    field.
 
 Docbake reads the target file of each selected file before it translates a file,
 also in check mode. Docbake stops with an error in these conditions:
 
-- Docbake cannot read a target file. For example, the target path is a directory,
-  or the text is not valid UTF-8.
+- Docbake cannot read a target file. For example, the target path is a
+  directory, or the text is not valid UTF-8.
 - The front matter or the `source` field of a target file is not valid.
 
 A target path must be a regular file or must not exist. Do not put a special
@@ -239,24 +241,25 @@ source: ../../en/markdown/tables.md 9d5a4e0f1c2b3a4d5e6f708192a3b4c5d6e7f809
 ~~~
 
 `lang`
-:  The value of `--lang`. In the target index, this field sets the language of the
-   target document. Refer to [Language](../document.md#document-lang).
+:  The value of `--lang`. In the target index, this field sets the language of
+   the target document. Refer to [Language](../document.md#document-lang).
 
 `source`
-:  The path of the source file, relative to the directory of the target file, then
-   one space, then the hash of the source file at the last translation. Docbake
-   splits the value at the last space, so the path can contain spaces.
+:  The path of the source file, relative to the directory of the target file,
+   then one space, then the hash of the source file at the last translation.
+   Docbake splits the value at the last space, so the path can contain spaces.
 
 Docbake writes `lang` and `source`. The translator translates only the values of
 `title`, `subtitle`, and `abstract`. For the other keys, these rules apply:
 
 - When Docbake creates a target file, it copies all other keys from the source
-  file, except `confluence`, `google-docs`, and `glossary`. The publishing targets
-  are different for each language. The `glossary` path is relative to the source
-  index.
-- When Docbake updates a target file, it keeps the values of all other keys in the
-  target file. Thus a later change of such a key in the source file, for example
-  `version`, does not go to the target file. Make this change in the target file.
+  file, except `confluence`, `google-docs`, and `glossary`. The publishing
+  targets are different for each language. The `glossary` path is relative to
+  the source index.
+- When Docbake updates a target file, it keeps the values of all other keys in
+  the target file. Thus a later change of such a key in the source file, for
+  example `version`, does not go to the target file. Make this change in the
+  target file.
 
 The translator can edit the full target file, the front matter included. After
 the translator stops, Docbake makes the front matter again with the rules above.
@@ -274,11 +277,11 @@ apply:
 
 - If the front matter of the root file has other lines, Docbake stops before the
   first file. This check does not run in check mode.
-- If Docbake translates another source file, and the front matter of that file has
-  other lines or is not valid YAML, the file fails. The run continues.
+- If Docbake translates another source file, and the front matter of that file
+  has other lines or is not valid YAML, the file fails. The run continues.
 - A source file can have front matter with other lines that is also not a valid
-  YAML mapping. Then Docbake stops with an error before the first file. This check
-  also runs in check mode.
+  YAML mapping. Then Docbake stops with an error before the first file. This
+  check also runs in check mode.
 
 The target file gets the new hash only after the translation passes the checks.
 For the value of `source` during a run, refer to [Repair and
@@ -298,14 +301,14 @@ Docbake selects one of these modes for each file:
 :  The target file does not exist.
 
 `update`
-:  The hash in the target file is different from the hash of the source file, the
-   git repository has the baseline, and `--full` is not set. The translator gets a
-   unified diff from the baseline to the current source text.
+:  The hash in the target file is different from the hash of the source file,
+   the git repository has the baseline, and `--full` is not set. The translator
+   gets a unified diff from the baseline to the current source text.
 
 `full update`
 :  All other cases, for example `--full`, no baseline, a current file with
-   `--force`, or an unmanaged file with `--force`. The translator gets the current
-   source text and the current translation, with no diff.
+   `--force`, or an unmanaged file with `--force`. The translator gets the
+   current source text and the current translation, with no diff.
 
 There is no baseline in these conditions. The `translate:` line of the file
 shows the reason:
@@ -313,8 +316,8 @@ shows the reason:
 - `git not found` -- git is not on `PATH`.
 - `not in a git repository` -- the directory of the source file is not in a git
   repository.
-- `the git repository does not contain blob <hash>` -- `git cat-file` exits with a
-  status other than 0, for any cause.
+- `the git repository does not contain blob <hash>` -- `git cat-file` exits with
+  a status other than 0, for any cause.
 - `the git repository uses the <format> object format` -- the repository uses an
   object format other than SHA-1.
 
@@ -392,20 +395,20 @@ the glossary file this extension, so that `fmt` formats it.
 Parts of the file:
 
 Preamble
-:  The blocks before the first language block of the preamble and before the first
-   entry heading. The preamble contains instructions for all target languages. The
-   translator gets the preamble in each task, with its Markdown markup. The
-   preamble is optional.
+:  The blocks before the first language block of the preamble and before the
+   first entry heading. The preamble contains instructions for all target
+   languages. The translator gets the preamble in each task, with its Markdown
+   markup. The preamble is optional.
 
 Language block of the preamble
-:  An item of a [definition list](../markdown/lists.md#definition-lists). The first
-   line of the item is a block header: `:` and a language tag, or `:*` for all
-   target languages. The definition contains the instructions for this language. It
-   can have more than one block. Write the definition marker as `:` and three
-   spaces, as in the example. Then a code block in the definition has an indent of
-   eight spaces: four spaces for the definition and four spaces for the code block.
-   The translator gets the definition of the selected block in each task, after the
-   preamble.
+:  An item of a [definition list](../markdown/lists.md#definition-lists). The
+   first line of the item is a block header: `:` and a language tag, or `:*` for
+   all target languages. The definition contains the instructions for this
+   language. It can have more than one block. Write the definition marker as `:`
+   and three spaces, as in the example. Then a code block in the definition has
+   an indent of eight spaces: four spaces for the definition and four spaces for
+   the code block. The translator gets the definition of the selected block in
+   each task, after the preamble.
 
 Entry heading
 :  A level 1 heading starts an entry. The heading text is the source term. More
@@ -413,15 +416,15 @@ Entry heading
    Docbake does not read Markdown markup in it.
 
 Note
-:  The blocks between the entry heading and the first language block of the entry.
-   The note gives the context of the term to the translator, with its Markdown
-   markup. The note is optional.
+:  The blocks between the entry heading and the first language block of the
+   entry. The note gives the context of the term to the translator, with its
+   Markdown markup. The note is optional.
 
 Language block of an entry
-:  A block header in a paragraph of one line, then an empty line, then an [indented
-   code block](../markdown/code.md#code-indented). The block header is `:` and a
-   language tag, or `:*` for all target languages. Each line of the code block has
-   an indent of four spaces. The lines are plain text.
+:  A block header in a paragraph of one line, then an empty line, then an
+   [indented code block](../markdown/code.md#code-indented). The block header is
+   `:` and a language tag, or `:*` for all target languages. Each line of the
+   code block has an indent of four spaces. The lines are plain text.
 
 The lines of a language block of an entry:
 
@@ -453,12 +456,12 @@ language, the entry does not apply to this language.
 These rules apply:
 
 - Docbake reads the glossary with the Markdown parser of the documents and
-  examines only the top-level blocks. A heading or a block header in a code block,
-  a list item, a block quote, or a fenced div is text of that block.
-- Docbake reads a heading in the `#` form and a heading with a line of `=` or `-`
-  characters below the text. A text line with a `---` line directly below it is a
-  level 2 heading, and thus an error. An empty line before the `---` line prevents
-  this.
+  examines only the top-level blocks. A heading or a block header in a code
+  block, a list item, a block quote, or a fenced div is text of that block.
+- Docbake reads a heading in the `#` form and a heading with a line of `=` or
+  `-` characters below the text. A text line with a `---` line directly below it
+  is a level 2 heading, and thus an error. An empty line before the `---` line
+  prevents this.
 - The source term does not include a closing sequence of `#` characters of a
   heading in the `#` form. It also does not include a `{...}` block that the
   Markdown parser reads as an attribute block of the heading. Thus `# printf
@@ -476,11 +479,11 @@ These rules apply:
 - A line of a top-level paragraph that starts with `:` is a block header. The
   `fmt` command wraps the lines of a paragraph. It can move a word that starts
   with `:` and has more characters, for example `:::include`, to the start of a
-  line. The next `translate` run then stops with the error `a block header must be
-  a paragraph of one line`. Write such a word as inline code.
+  line. The next `translate` run then stops with the error `a block header must
+  be a paragraph of one line`. Write such a word as inline code.
 - A fenced div, a fenced code block, or an HTML comment with no end in the
-  preamble text holds the rest of the file. Then the rest of the file is preamble
-  text: the glossary has no entry, and Docbake gives no error.
+  preamble text holds the rest of the file. Then the rest of the file is
+  preamble text: the glossary has no entry, and Docbake gives no error.
 - Docbake ignores a byte order mark at the start of the file.
 
 ### Glossary errors {#translate-glossary-errors}
@@ -497,21 +500,21 @@ these conditions:
   different only in letter case are the same tag.
 - A top-level paragraph of more than one line has a line that starts with `:`.
   Refer to [Markdown rules of the glossary](#translate-glossary-markdown).
-- A fenced code block comes directly after a block header of an entry. The message
-  is `language block '<tag>' must be an indented code block`.
+- A fenced code block comes directly after a block header of an entry. The
+  message is `language block '<tag>' must be an indented code block`.
 - No code block comes directly after a block header of an entry. The message is
-  `language block '<tag>' has no lines`. A diagram code block after a block header
-  also gives this message. A diagram code block is a fenced code block with the
-  language `mermaid`, `plantuml`, `typst`, or `d2`, and without the class
-  `.as-code`.
+  `language block '<tag>' has no lines`. A diagram code block after a block
+  header also gives this message. A diagram code block is a fenced code block
+  with the language `mermaid`, `plantuml`, `typst`, or `d2`, and without the
+  class `.as-code`.
 - A line of a language block of an entry has an indent of more than four spaces.
 - A language block of an entry has an empty line between two lines.
 - The first line of a language block of an entry starts with `!`.
 - A forbidden form is empty, for example a line with only `!`.
-- A definition list of the preamble has a block header and also a definition list
-  term that is not a block header.
-- A block header of the preamble has no definition of its own, or it has more than
-  one definition.
+- A definition list of the preamble has a block header and also a definition
+  list term that is not a block header.
+- A block header of the preamble has no definition of its own, or it has more
+  than one definition.
 - The definition of a block header of the preamble is empty.
 - The preamble has a block header in a paragraph.
 - An entry has a block header in a definition list.
@@ -523,16 +526,16 @@ these conditions:
 Docbake finds a term in the text with these rules:
 
 - A match has no word character directly before it and directly after it. A word
-  character is a Unicode letter, mark, or decimal digit, or a connector character
-  such as `_`. Thus `.NET` does not match in `ASP.NET`, and `term` matches in
-  `long-term`.
-- In text with no spaces between words, for example Chinese, Japanese, or Thai, a
-  term matches only between characters that are not word characters.
+  character is a Unicode letter, mark, or decimal digit, or a connector
+  character such as `_`. Thus `.NET` does not match in `ASP.NET`, and `term`
+  matches in `long-term`.
+- In text with no spaces between words, for example Chinese, Japanese, or Thai,
+  a term matches only between characters that are not word characters.
 - If the form contains an uppercase letter, the match is case-sensitive.
   Otherwise, the match ignores letter case.
-- Each sequence of whitespace characters in a form matches one or more whitespace
-  characters in the text. Line breaks and no-break spaces are whitespace
-  characters.
+- Each sequence of whitespace characters in a form matches one or more
+  whitespace characters in the text. Line breaks and no-break spaces are
+  whitespace characters.
 
 Docbake searches the text of each block separately, for example a paragraph, a
 heading, a paragraph of a list item, a table cell, or a definition term. A term
@@ -545,8 +548,8 @@ Docbake does not search these parts:
 - Code blocks, diagram code blocks included, and HTML blocks.
 - Inline code, autolinks, link targets, and the titles of links and images.
 - The caption prefixes `Table:`, `Figure:`, and `Listing:` at the start of a
-  paragraph, and the same words with a lowercase first letter. Also the attribute
-  block at the end of such a paragraph.
+  paragraph, and the same words with a lowercase first letter. Also the
+  attribute block at the end of such a paragraph.
 - The front matter keys other than `title`, `subtitle`, and `abstract`.
 
 Docbake searches the text as it is in the file. It does not resolve backslash
@@ -559,8 +562,8 @@ The default configuration file is `translate.yaml` in the `docbake` directory of
 the user configuration directory:
 
 Linux
-:  `$XDG_CONFIG_HOME/docbake/translate.yaml`. If the variable is not set or is not
-   an absolute path, the path is `~/.config/docbake/translate.yaml`.
+:  `$XDG_CONFIG_HOME/docbake/translate.yaml`. If the variable is not set or is
+   not an absolute path, the path is `~/.config/docbake/translate.yaml`.
 
 macOS
 :  `~/Library/Application Support/docbake/translate.yaml`
@@ -615,27 +618,27 @@ The file must be valid YAML as a whole. A syntax error or a duplicate key at any
 level is an error, also in a translator that is not selected. Docbake examines
 only the top level of the file and the fields of the selected translator:
 
-- `default` and each translator name are YAML strings. A name that YAML reads as a
-  number, a boolean, or null needs quotes.
+- `default` and each translator name are YAML strings. A name that YAML reads as
+  a number, a boolean, or null needs quotes.
 - Each key of the selected translator is a string.
 - An unknown key at the top level or in the selected translator is an error.
-- The types are strict. Docbake does not change a number or a boolean to a string.
-  Put quotes around a numeric item of `command`, and around a numeric name or
-  value of `headers`, for example `"2"`.
+- The types are strict. Docbake does not change a number or a boolean to a
+  string. Put quotes around a numeric item of `command`, and around a numeric
+  name or value of `headers`, for example `"2"`.
 
 ### Fields of an API translator {#translate-config-api}
 
 `endpoint`
 :  The base URL. Docbake removes each `/` at the end and sends the requests to
-   `<endpoint>/chat/completions`. Docbake does not follow redirects: a 3xx status
-   is an error that tells you to set `endpoint` to the final URL.
+   `<endpoint>/chat/completions`. Docbake does not follow redirects: a 3xx
+   status is an error that tells you to set `endpoint` to the final URL.
 
 `model`
 :  The model name.
 
 `api-key`
-:  Optional. Docbake sends it as `Authorization: Bearer <api-key>`. If the value is
-   empty, Docbake sends no `Authorization` header.
+:  Optional. Docbake sends it as `Authorization: Bearer <api-key>`. If the value
+   is empty, Docbake sends no `Authorization` header.
 
 `temperature`
 :  Optional. Absent or `null`: Docbake sends no temperature, and the server uses
@@ -643,17 +646,17 @@ only the top level of the file and the fields of the selected translator:
    model, remove the `temperature` field.
 
 `reasoning-effort`
-:  Optional. A string that Docbake sends as `reasoning_effort` with no change, for
-   example `none`, `low`, or `high`. The server examines the value. Absent or
-   `null`: Docbake sends no reasoning effort, and the server uses its default. Some
-   models do not accept function tools on `/chat/completions` with their default
-   reasoning effort. The server then sends HTTP 400. For such a model, set
-   `reasoning-effort: none`.
+:  Optional. A string that Docbake sends as `reasoning_effort` with no change,
+   for example `none`, `low`, or `high`. The server examines the value. Absent
+   or `null`: Docbake sends no reasoning effort, and the server uses its
+   default. Some models do not accept function tools on `/chat/completions` with
+   their default reasoning effort. The server then sends HTTP 400. For such a
+   model, set `reasoning-effort: none`.
 
 `max-turns`
-:  The maximum number of model responses for one file, the repair round included.
-   The default is 60. Each [link repair](#translate-link-repair) of a file has a
-   separate count.
+:  The maximum number of model responses for one file, the repair round
+   included. The default is 60. Each [link repair](#translate-link-repair) of a
+   file has a separate count.
 
 `timeout`
 :  The time limit for one HTTP request, in seconds. The value is 1 or more. The
@@ -666,9 +669,9 @@ only the top level of the file and the fields of the selected translator:
 ### Fields of an agent translator {#translate-config-agent}
 
 `command`
-:  The program and its arguments, as a list of strings. The list must not be empty.
-   Docbake runs the program with no shell. The working directory is the base
-   directory. For the search of the program, refer to [Agent
+:  The program and its arguments, as a list of strings. The list must not be
+   empty. Docbake runs the program with no shell. The working directory is the
+   base directory. For the search of the program, refer to [Agent
    translator](#translate-agent).
 
 `timeout`
@@ -684,8 +687,8 @@ The `command` items can contain these placeholders:
 :  The path of a temporary file that contains the task text.
 
 `{target}`
-:  The path of the target file, as the task gives it. It can start with `..`. Refer
-   to [Translation task](#translate-task).
+:  The path of the target file, as the task gives it. It can start with `..`.
+   Refer to [Translation task](#translate-task).
 
 `{base}`
 :  The absolute path of the base directory.
@@ -703,18 +706,20 @@ agent.
 Docbake replaces these forms in some string values of the configuration file:
 
 `$NAME`
-:  The value of the environment variable `NAME`. `NAME` starts with an ASCII letter
-   or `_`, and contains ASCII letters, ASCII digits, and `_`. If the variable is
-   not set, or if its value is not valid Unicode, Docbake stops with an error.
+:  The value of the environment variable `NAME`. `NAME` starts with an ASCII
+   letter or `_`, and contains ASCII letters, ASCII digits, and `_`. If the
+   variable is not set, or if its value is not valid Unicode, Docbake stops with
+   an error.
 
 `$(COMMAND)`
 :  The standard output of `COMMAND`, with all line breaks at the end removed.
-   Docbake runs `sh -c COMMAND`. On Windows, Docbake runs `cmd /D /S /C "COMMAND"`.
-   The command runs in the current directory of Docbake. It ends at the `)` that
-   balances the first `(`. Docbake does not read quotes in the command. The command
-   uses the terminal of Docbake for standard input and standard error, so `gpg` can
-   ask for a passphrase. If the command exits with a status other than 0, or if its
-   output is not valid Unicode, Docbake stops with an error.
+   Docbake runs `sh -c COMMAND`. On Windows, Docbake runs `cmd /D /S /C
+   "COMMAND"`. The command runs in the current directory of Docbake. It ends at
+   the `)` that balances the first `(`. Docbake does not read quotes in the
+   command. The command uses the terminal of Docbake for standard input and
+   standard error, so `gpg` can ask for a passphrase. If the command exits with
+   a status other than 0, or if its output is not valid Unicode, Docbake stops
+   with an error.
 
 `$$`
 :  A literal `$`.
@@ -761,18 +766,18 @@ Thus, write each secret as a `$NAME` or `$(COMMAND)` form.
 For each file to translate, Docbake makes a task. The task contains these parts,
 in this order:
 
-1. The rules. The rules tell the translator to translate from the source language
-   to `--lang` and to keep the Markdown structure that the checks compare. Inline
-   code, link targets, image targets, and the caption prefixes `Table:`, `Figure:`,
-   and `Listing:` stay unchanged. Code blocks stay unchanged, except the text
-   labels of a diagram code block and the text of a `markdown` code block. In the
-   front matter, the translator translates only `title`, `subtitle`, and
-   `abstract`. It edits only the target file. The title of a [link by
-   title](../markdown/links.md#links-by-title) is the translated text of the
-   heading.
+1. The rules. The rules tell the translator to translate from the source
+   language to `--lang` and to keep the Markdown structure that the checks
+   compare. Inline code, link targets, image targets, and the caption prefixes
+   `Table:`, `Figure:`, and `Listing:` stay unchanged. Code blocks stay
+   unchanged, except the text labels of a diagram code block and the text of a
+   `markdown` code block. In the front matter, the translator translates only
+   `title`, `subtitle`, and `abstract`. It edits only the target file. The title
+   of a [link by title](../markdown/links.md#links-by-title) is the translated
+   text of the heading.
 2. The glossary preamble and its language block for the target language.
-3. The glossary entries that match the source file, for the target language, with
-   their notes.
+3. The glossary entries that match the source file, for the target language,
+   with their notes.
 4. The paths of the source file and the target file.
 5. The mode: create, update, or full update.
 6. For an update: the unified diff from the baseline to the current source text,
@@ -856,18 +861,18 @@ hosts that do not use the proxy. For a local endpoint, put its host in
 ### Tools of the API translator {#translate-api-tools}
 
 `read_file(path)`
-:  Returns the text of a file in the base directory. A path that is not a regular
-   file, a file larger than 256 KiB, and text that is not UTF-8 give an error
-   result.
+:  Returns the text of a file in the base directory. A path that is not a
+   regular file, a file larger than 256 KiB, and text that is not UTF-8 give an
+   error result.
 
 `search_files(pattern, path?)`
-:  Searches with a regular expression in the files with the extension `md`, in any
-   letter case, below the base directory or below `path`. If `path` is a file,
-   Docbake searches it with any extension. The pattern uses the syntax of the Rust
-   `regex` crate and is case-sensitive. Start the pattern with `(?i)` to ignore
-   letter case. The result has at most 200 lines `path:line:text`, in path order,
-   then one note line if there are more matches. Docbake cuts the text of a line
-   after 500 characters.
+:  Searches with a regular expression in the files with the extension `md`, in
+   any letter case, below the base directory or below `path`. If `path` is a
+   file, Docbake searches it with any extension. The pattern uses the syntax of
+   the Rust `regex` crate and is case-sensitive. Start the pattern with `(?i)`
+   to ignore letter case. The result has at most 200 lines `path:line:text`, in
+   path order, then one note line if there are more matches. Docbake cuts the
+   text of a line after 500 characters.
 
 `glossary_lookup(query)`
 :  Returns each glossary entry with a source form that contains `query` and a
@@ -876,16 +881,18 @@ hosts that do not use the proxy. For a local endpoint, put its host in
    Docbake offers this tool only when the document has a glossary.
 
 `git_diff(path, revision?)`
-:  Returns the git diff of the file `path` against `revision`. The default revision
-   is `HEAD`. A revision that starts with `-` or contains `:` gives an error
-   result. A diff larger than 256 KiB gives an error result. Docbake offers this
-   tool only when git is on `PATH` and the base directory is in a git work tree.
+:  Returns the git diff of the file `path` against `revision`. The default
+   revision is `HEAD`. A revision that starts with `-` or contains `:` gives an
+   error result. A diff larger than 256 KiB gives an error result. Docbake
+   offers this tool only when git is on `PATH` and the base directory is in a
+   git work tree.
 
 `read_target()`
 :  Returns the current target text, with all edits.
 
 `edit_target(old, new)`
-:  Replaces `old` with `new` in the target text. `old` must occur exactly one time.
+:  Replaces `old` with `new` in the target text. `old` must occur exactly one
+   time.
 
 `write_target(content)`
 :  Replaces the full target text.
@@ -941,12 +948,13 @@ The task text goes to the agent through a placeholder:
 - `{prompt-file}`: Docbake writes the task text to a new file in the temporary
   directory of the system. On Unix, only the user can read this file. Docbake
   deletes the file after the run. If Docbake stops during the run, for example
-  after `Ctrl+C`, the file stays. An agent with limited file access must have read
-  access to the temporary directory. Otherwise, use `{prompt}`.
+  after `Ctrl+C`, the file stays. An agent with limited file access must have
+  read access to the temporary directory. Otherwise, use `{prompt}`.
 
-- `{prompt}`: the full task text, with the source text and the target text, is one
-  argument. The operating system limits the length of a command. If the operating
-  system rejects the command as too long, the file fails with this error:
+- `{prompt}`: the full task text, with the source text and the target text, is
+  one argument. The operating system limits the length of a command. If the
+  operating system rejects the command as too long, the file fails with this
+  error:
 
   ~~~text
   the agent command is too long for the operating system; use `{prompt-file}` in place of `{prompt}`
@@ -985,11 +993,11 @@ secret in an item of `command`. An error message names an item of `command` as
 Before and after each run of the agent, Docbake records the state of the base
 directory:
 
-- In a git work tree, Docbake runs `git --no-optional-locks status --porcelain -z
-  -uall -- .` in the base directory. The state of each path is its status letters
-  and its git blob ID.
-- Outside a git work tree, the state is the git blob ID of each Markdown file that
-  the walk of `search_files` finds.
+- In a git work tree, Docbake runs `git --no-optional-locks status --porcelain
+  -z -uall -- .` in the base directory. The state of each path is its status
+  letters and its git blob ID.
+- Outside a git work tree, the state is the git blob ID of each Markdown file
+  that the walk of `search_files` finds.
 
 If the agent changed a file other than the target file, the file fails. Docbake
 writes this line, then each changed path on its own line:
@@ -1014,8 +1022,8 @@ Docbake does not find these changes:
   submodule.
 - A change that the agent reverses before it ends.
 - A change to a file that is a hard link to the target file.
-- A change that a child process of the agent makes after Docbake records the state
-  after the run.
+- A change that a child process of the agent makes after Docbake records the
+  state after the run.
 - A change to a tracked file when the index and the disk have a different letter
   case for the base directory or a parent directory. Then git lists no tracked
   file below the base directory.
@@ -1074,23 +1082,23 @@ Each failure is an error. The source file and the target file must have:
 - The same link targets and image targets, with the same count of each, in any
   order.
 - The same fenced divs, with the same classes and attribute values, in the same
-  order. An include block must have the same paths. This rule applies also to the
-  admonitions.
+  order. An include block must have the same paths. This rule applies also to
+  the admonitions.
 - The same number of rows and columns in each table, in the same order.
 - The same caption kinds (table, figure, listing), in the same order.
 
 These rules apply to the structure checks:
 
-- The line ends of a code block can change between `\r\n` and `\n`. The checks do
-  not compare the description after the language or the attributes of a code
+- The line ends of a code block can change between `\r\n` and `\n`. The checks
+  do not compare the description after the language or the attributes of a code
   block, except `{#id}`. The anchor check compares each `{#id}`.
-- A target anchor that is the automatic ID of a source heading or caption does not
-  give an error. Refer to [Linked automatic IDs](#translate-linked-ids).
+- A target anchor that is the automatic ID of a source heading or caption does
+  not give an error. Refer to [Linked automatic IDs](#translate-linked-ids).
 - A caption prefix must stay `Table:`, `Figure:`, or `Listing:`. A translated
   prefix gives an error.
-- A bare URL must stay a link. For example, a URL in the quotation marks « » that
-  the parser does not read as a link gives an error about the link target. A bare
-  URL that becomes an autolink (`<https://...>`) is equal.
+- A bare URL must stay a link. For example, a URL in the quotation marks « »
+  that the parser does not read as a link gives an error about the link target.
+  A bare URL that becomes an autolink (`<https://...>`) is equal.
 - A finding for a missing heading, code block, fenced div, table, or caption can
   give the line of an adjacent item of the same kind.
 - A finding for an inline code span, a link target, or an image target can give
@@ -1103,22 +1111,22 @@ positions where the source text did not change. Each failure is an error.
 
 - The check compares top-level blocks: for example a paragraph, a list, a table,
   or a fenced div.
-- A change in one item of a list, in one row of a table, or in one paragraph of a
-  fenced div releases the full block. The translator can then change all of the
-  block.
+- A change in one item of a list, in one row of a table, or in one paragraph of
+  a fenced div releases the full block. The translator can then change all of
+  the block.
 - The check does not run when the last translation and the source text of that
   time have a different number of top-level blocks.
-- The check does not protect a block that the other checks need to change. Before
-  the check, Docbake runs the structure check and the glossary checks on the
-  target text before the run. These blocks are released:
-  - Each block with a structure finding, in the source text or in the target text. A
-    finding can be at the line of an adjacent item, so the block of that item can
-    also be released.
+- The check does not protect a block that the other checks need to change.
+  Before the check, Docbake runs the structure check and the glossary checks on
+  the target text before the run. These blocks are released:
+  - Each block with a structure finding, in the source text or in the target
+    text. A finding can be at the line of an adjacent item, so the block of that
+    item can also be released.
   - Each block of the target text with a forbidden form of a glossary term.
-  - For a glossary term with no preferred or allowed form in the target text, each
-    block where the source text has a form of the term.
-- A change of the line ends is not a change. A change of the spaces at the end of
-  a line is a change.
+  - For a glossary term with no preferred or allowed form in the target text,
+    each block where the source text has a form of the term.
+- A change of the line ends is not a change. A change of the spaces at the end
+  of a line is a change.
 - The finding shows the text of the block before the run.
 
 ### Glossary checks {#translate-glossary-checks}
@@ -1130,9 +1138,9 @@ matching](#translate-term-matching).
 
 - A forbidden form of an entry in the target text is an error. Docbake gives one
   error for each form and for each line where a text part starts.
-- A missing translation of a term is a warning. For a do-not-translate entry, when
-  Docbake selects the `*` block for the target language, a missing form is an
-  error.
+- A missing translation of a term is a warning. For a do-not-translate entry,
+  when Docbake selects the `*` block for the target language, a missing form is
+  an error.
 - For two entries that have a common source form (the same text, letter case
   included), one of the translations is sufficient.
 
@@ -1149,11 +1157,11 @@ Follow these rules for the glossary:
   search inline code.
 - Do not make a word forbidden when it is part of a preferred or allowed form of
   the same block. Such a form gives an error each time.
-- The line of a glossary finding is the line where the text block or the text part
-  starts. For a front matter value, the line is 1.
+- The line of a glossary finding is the line where the text block or the text
+  part starts. For a front matter value, the line is 1.
 - After a change of the glossary, run the translation again with `--full`. Add
-  `--force` for the files that are current. An update changes only the blocks that
-  the preservation check releases.
+  `--force` for the files that are current. An update changes only the blocks
+  that the preservation check releases.
 
 ### Linked automatic IDs {#translate-linked-ids}
 
@@ -1175,21 +1183,22 @@ Docbake adds no ID in these conditions:
   repair](#translate-link-repair).
 - The automatic ID of the source heading has a suffix for a repeated ID, for
   example `-1`.
-- The file of the heading or the caption is not in the run. Docbake adds IDs only
-  to the target files that it writes.
+- The file of the heading or the caption is not in the run. Docbake adds IDs
+  only to the target files that it writes.
 
 ### Link repair {#translate-link-repair}
 
 After all files, Docbake does the link repair of the files that it wrote in the
 run. Each round of the link repair has these steps:
 
-1. Docbake reads the target document of the target index, as the link check does.
-   It finds the [links by title](../markdown/links.md#links-by-title) that do not
-   resolve and that the link check gives as an issue.
-2. For each file of the run that has such links, in include order, Docbake writes
-   the line `translate: <source> -> <target> (link repair)` and runs the translator
-   with a link task. The checks, the repair round, and the result are the same as
-   for a translation. Refer to [Repair and failure](#translate-repair).
+1. Docbake reads the target document of the target index, as the link check
+   does. It finds the [links by title](../markdown/links.md#links-by-title) that
+   do not resolve and that the link check gives as an issue.
+2. For each file of the run that has such links, in include order, Docbake
+   writes the line `translate: <source> -> <target> (link repair)` and runs the
+   translator with a link task. The checks, the repair round, and the result are
+   the same as for a translation. Refer to [Repair and
+   failure](#translate-repair).
 
 Docbake does at most two rounds. A round with no such links ends the link
 repair. The link repair does not run when the link check cannot run.
@@ -1204,8 +1213,8 @@ The link repair changes only link titles, because the structure checks compare
 the link targets with the source file. All other link errors stay in the result
 of the link check.
 
-- API translator: each link repair is a new conversation with the tools of the API
-  translator.
+- API translator: each link repair is a new conversation with the tools of the
+  API translator.
 - Agent translator: Docbake runs the command with the link task.
 
 A failed link repair does not fail the file, and the summary does not count it
@@ -1273,13 +1282,14 @@ round gets the target text that the checks read and the findings.
 
 After the repair round, Docbake runs the checks again. Then:
 
-- If there are no errors, Docbake writes the warnings, adds the [linked automatic
-  IDs](#translate-linked-ids), and stores the blob of the source file. Then it
-  writes the target file with the new hash and deletes `<target>.rejected`.
+- If there are no errors, Docbake writes the warnings, adds the [linked
+  automatic IDs](#translate-linked-ids), and stores the blob of the source file.
+  Then it writes the target file with the new hash and deletes
+  `<target>.rejected`.
 - If there are errors, the file fails. Docbake writes the findings. For an agent
-  translator, Docbake restores the target file to its state before the first run,
-  or deletes it if it did not exist. Docbake writes the result with the new hash
-  to `<target>.rejected`.
+  translator, Docbake restores the target file to its state before the first
+  run, or deletes it if it did not exist. Docbake writes the result with the new
+  hash to `<target>.rejected`.
 
 A result that the checks rejected has the new hash. To accept it, rename
 `<target>.rejected` to the target file. The next update has a baseline only when
@@ -1294,11 +1304,13 @@ rename it to the target file.
 A run of the translator fails in these conditions:
 
 - API translator: a request fails, the server sends a status other than 2xx, the
-  response is not JSON or has no message object, or the loop reaches `max-turns`.
-- Agent translator: the agent does not start, ends with a status other than 0, or
-  reaches the timeout. The agent changes a file other than the target file. After
-  the run, the target file is missing, is not valid UTF-8, is not a regular file,
-  or cannot be read. Docbake cannot record the state of the base directory.
+  response is not JSON or has no message object, or the loop reaches
+  `max-turns`.
+- Agent translator: the agent does not start, ends with a status other than 0,
+  or reaches the timeout. The agent changes a file other than the target file.
+  After the run, the target file is missing, is not valid UTF-8, is not a
+  regular file, or cannot be read. Docbake cannot record the state of the base
+  directory.
 
 After a failed run, Docbake runs no checks and no repair round. It restores the
 target file. If the repair run fails, Docbake does not write the findings of the
@@ -1314,9 +1326,9 @@ next file.
 - A target path that is not a regular file, for example a symbolic link.
 - A baseline error.
 - A glossary error.
-- A target file that Docbake cannot read, or a target file with front matter that
-  is not valid. This applies when the error starts after Docbake reads the state
-  of the file. Before that, such an error stops the run.
+- A target file that Docbake cannot read, or a target file with front matter
+  that is not valid. This applies when the error starts after Docbake reads the
+  state of the file. Before that, such an error stops the run.
 
 Docbake deletes `<target>.rejected` after a success. A failure that writes no
 `<target>.rejected` file keeps an old one.
@@ -1356,14 +1368,14 @@ run. If there was no such hash, or if it was equal to the new hash, the value
 has 40 zeros. If Docbake stops during a run, for example after `Ctrl+C`, a
 target file can be in one of these states:
 
-- The `source` field has a hash of 40 zeros. The state is stale, and the next run
-  makes a full update.
-- The target file has no `source` field. The state is unmanaged. Use `--force`, or
-  delete the file.
+- The `source` field has a hash of 40 zeros. The state is stale, and the next
+  run makes a full update.
+- The target file has no `source` field. The state is unmanaged. Use `--force`,
+  or delete the file.
 - After an interrupt of an agent run, the target file can contain text that
   Docbake did not check. This applies to each state, `current` included. Examine
-  the file with `git diff`. Then restore the committed version of the target file,
-  or run `docbake translate --force --full --file <source>` for this file.
+  the file with `git diff`. Then restore the committed version of the target
+  file, or run `docbake translate --force --full --file <source>` for this file.
 
 The API translator does not change the target file on disk. For an API
 translator, Docbake writes the target file only after the checks. Thus an
@@ -1391,8 +1403,8 @@ Docbake writes the lines of a run in this order:
 4. The lines of the link repair, with the same lines for each file.
 5. A warning for each target file that Docbake cannot format.
 6. The `orphan:` lines.
-7. The lines of the link check: the `broken link` lines and the `error:` lines, or
-   one `note:` line.
+7. The lines of the link check: the `broken link` lines and the `error:` lines,
+   or one `note:` line.
 8. The summary line.
 
 The summary line is the last line of the run report:
