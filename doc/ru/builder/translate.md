@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/translate.md 64d33b7737bf75d75d6b39a2d61824d1db067c7a
+source: ../../en/builder/translate.md 8620596efb4793f270b31cac5bef8d32f68f466f
 ---
 # Перевод {#translation}
 
