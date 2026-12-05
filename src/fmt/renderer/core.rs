@@ -283,26 +283,38 @@ impl MarkdownFmtRenderer {
         if text.is_empty() {
             return String::new();
         }
-        if text.contains('\n') {
+        // A line break in the title of an inline link or image stays at its
+        // place. Any other line break (a hard line break, or a line break in
+        // raw HTML) keeps the paragraph as it is.
+        let link_tails = link_tail_ranges(text);
+        if text
+            .match_indices('\n')
+            .any(|(i, _)| !link_tails.iter().any(|range| range.contains(&i)))
+        {
             return text.to_string();
         }
 
         let mut out = Vec::new();
         let mut current = String::new();
 
-        for word in wrap_units(text) {
+        for unit in wrap_units(text) {
+            let mut pieces = unit.split('\n');
+            let word = pieces.next().unwrap_or_default();
             if current.is_empty() {
-                current.push_str(&word);
-                continue;
-            }
-
-            let next_len = current.chars().count() + 1 + word.chars().count();
-            if next_len <= self.available_width.get() {
-                current.push(' ');
-                current.push_str(&word);
+                current.push_str(word);
             } else {
-                out.push(current);
-                current = word;
+                let next_len = current.chars().count() + 1 + word.chars().count();
+                if next_len <= self.available_width.get() {
+                    current.push(' ');
+                    current.push_str(word);
+                } else {
+                    out.push(current);
+                    current = word.to_string();
+                }
+            }
+            for piece in pieces {
+                out.push(std::mem::take(&mut current));
+                current.push_str(piece);
             }
         }
 

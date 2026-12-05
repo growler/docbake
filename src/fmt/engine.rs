@@ -1197,4 +1197,83 @@ mod tests {
         }
         Ok(())
     }
+
+    fn twenty_words() -> String {
+        vec!["word"; 20].join(" ")
+    }
+
+    /// Checks that each line of the formatted `src` is 80 columns or less,
+    /// that the parsed inline values do not change, and that a second format
+    /// gives the same text.
+    fn assert_wraps_and_keeps_inline_values(src: &str) -> Result<()> {
+        assert!(!inline_values(src).is_empty(), "{src}");
+        let formatted = assert_keeps_inline_values(src)?;
+        for line in formatted.lines() {
+            assert!(
+                line.chars().count() <= 80,
+                "line over 80 chars: {line:?}\n{formatted}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn wraps_paragraph_with_line_break_in_link_title() -> Result<()> {
+        let words = twenty_words();
+        let src = format!("{words} [link](http://x \"a title\nthat spans\") {words}\n");
+        let formatted = assert_keeps_inline_values(&src)?;
+        assert_eq!(
+            formatted,
+            concat!(
+                "word word word word word word word word word word word word word word word word\n",
+                "word word word word [link](http://x \"a title\n",
+                "that spans\") word word word word word word word word word word word word word\n",
+                "word word word word word word word\n",
+            )
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn wraps_line_break_in_link_title_at_each_position() -> Result<()> {
+        let words = twenty_words();
+        for n in 0..=40 {
+            let before = vec!["word"; n].join(" ");
+            for src in [
+                format!("{before} [link](http://x \"a title\nthat spans\") {words}\n"),
+                format!("{before} ![img](img.png \"a title\nthat spans\") {words}\n"),
+                format!("- {before} [link](http://x \"a title\n  that spans\") {words}\n"),
+                format!("> {before} [link](http://x \"a title\n> that spans\") {words}\n"),
+            ] {
+                assert_wraps_and_keeps_inline_values(&src)?;
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn wraps_paragraph_with_code_span_across_lines() -> Result<()> {
+        let words = twenty_words();
+        for code in ["`code\nspan`", "`code  x\n  span`"] {
+            assert_wraps_and_keeps_inline_values(&format!("{words} {code} {words}\n"))?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_long_paragraph_with_other_line_break_unchanged() -> Result<()> {
+        let words = twenty_words();
+        for src in [
+            format!("{words} word\\\nsecond {words}\n"),
+            format!("{words} word  \nsecond {words}\n"),
+            format!("{words} [link](http://x \"a title\nthat spans\") word\\\nsecond {words}\n"),
+            format!("{words} <span\nclass=\"x\">text</span> {words}\n"),
+            format!("{words} \\[a](b \"c\\\nd\") {words}\n"),
+            format!("{words} a](b \"c  \nd\") {words}\n"),
+            format!("{words} a](b\\\n\"c\") {words}\n"),
+        ] {
+            assert_eq!(super::format_markdown(&src)?, src);
+        }
+        Ok(())
+    }
 }
