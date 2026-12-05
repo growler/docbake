@@ -1,3 +1,13 @@
+docbake (0.4.1) unstable; urgency=medium
+
+  * fix(fmt): wrap container paragraphs within 80 columns with the prefix
+  * fix(fmt): do not wrap a paragraph before a word that starts a block
+  * fix(fmt): do not break a line in a link destination or title
+  * fix(fmt): keep footnote definitions the same on each format
+  * docs: format the user guide with docbake fmt
+
+ -- Alexey Naidyonov <alexey.naidyonov@gmail.com>  Sat, 05 Dec 2026 11:08:23 +0100
+
 docbake (0.4.0) unstable; urgency=medium
 
   * feat(translate): add the translate command; an agent or an

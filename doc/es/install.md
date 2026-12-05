@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/install.md 807e4ac313dd492ef39ff762b10f89729e36664e
+source: ../en/install.md 775e3042e5cb377d95899682733d56c6e6d072d7
 ---
 # Instalación {#installation}
 
@@ -148,7 +148,7 @@ flake de Docbake como entrada. Después, añade la superposición
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    docbake.url = "github:growler/docbake/v0.4.0";
+    docbake.url = "github:growler/docbake/v0.4.1";
     docbake.inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -175,7 +175,7 @@ flake de Docbake como entrada. Después, añade la superposición
 La superposición compila Docbake con la cadena de herramientas de Rust de tu
 nixpkgs. La línea `docbake.inputs.nixpkgs.follows` hace que el flake de Docbake
 utilice el mismo nixpkgs que tu sistema. Sustituye `myhost` por el nombre de
-host de tu sistema y `v0.4.0` por la etiqueta de la versión que utilices.
+host de tu sistema y `v0.4.1` por la etiqueta de la versión que utilices.
 
 ### Paquete Debian {#install-debian}
 
@@ -190,7 +190,7 @@ En una copia del repositorio de código fuente, ejecuta este comando:
 $ make debian-package
 ~~~
 
-El comando escribe el archivo `docbake_0.4.0_amd64.deb` en el directorio
+El comando escribe el archivo `docbake_0.4.1_amd64.deb` en el directorio
 `target`. El paquete instala `/usr/bin/docbake`. No instala las herramientas
 externas.
 
@@ -200,7 +200,7 @@ Ejecuta este comando:
 
 ~~~
 $ docbake --version
-docbake 0.4.0
+docbake 0.4.1
 ~~~
 
 Si la shell no encuentra el comando, comprueba que el directorio del archivo

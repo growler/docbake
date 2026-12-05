@@ -3,7 +3,7 @@ title:    Docbake User Guide
 subtitle: Build HTML, PDF, and DOCX documents from Markdown
 lang:     en-US
 glossary: ../glossary.md
-version:  0.4.0
+version:  0.4.1
 logo: ../assets/logo.svg
 ---
 ::: {.warning if-format="confluence"}

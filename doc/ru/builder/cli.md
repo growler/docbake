@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/cli.md 15add4d923918afb7064d279178f03ab1cd8ffed
+source: ../../en/builder/cli.md 20a27e6709a1acc5080a267180026f4a4f61620d
 ---
 # Командная строка {#command-line}
 
@@ -130,7 +130,7 @@ $ docbake build -h
 $ docbake build --help
 $ docbake help build
 $ docbake -V
-docbake 0.4.0
+docbake 0.4.1
 ~~~
 
 ## Сборка документа {#build}

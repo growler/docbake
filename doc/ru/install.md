@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../en/install.md 807e4ac313dd492ef39ff762b10f89729e36664e
+source: ../en/install.md 775e3042e5cb377d95899682733d56c6e6d072d7
 ---
 # Установка {#installation}
 
@@ -146,7 +146,7 @@ $ nix profile add github:growler/docbake
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    docbake.url = "github:growler/docbake/v0.4.0";
+    docbake.url = "github:growler/docbake/v0.4.1";
     docbake.inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -173,7 +173,7 @@ $ nix profile add github:growler/docbake
 Оверлей собирает Docbake с помощью набора инструментов Rust из вашего nixpkgs.
 Строка `docbake.inputs.nixpkgs.follows` задаёт для флейка Docbake тот же
 nixpkgs, что и в вашей системе. Замените `myhost` именем хоста вашей системы, а
-`v0.4.0` — тегом выпуска, который вы используете.
+`v0.4.1` — тегом выпуска, который вы используете.
 
 ### Пакет Debian {#install-debian}
 
@@ -187,7 +187,7 @@ nixpkgs, что и в вашей системе. Замените `myhost` им�
 $ make debian-package
 ~~~
 
-Команда записывает файл `docbake_0.4.0_amd64.deb` в каталог `target`. Пакет
+Команда записывает файл `docbake_0.4.1_amd64.deb` в каталог `target`. Пакет
 устанавливает `/usr/bin/docbake`. Внешние инструменты он не устанавливает.
 
 ### Проверка работы Docbake {#install-verify}
@@ -196,7 +196,7 @@ $ make debian-package
 
 ~~~
 $ docbake --version
-docbake 0.4.0
+docbake 0.4.1
 ~~~
 
 Если оболочка не находит команду, убедитесь, что каталог с исполняемым файлом

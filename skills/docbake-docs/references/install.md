@@ -31,7 +31,7 @@ Run this command:
 docbake --version
 ```
 
-The output is `docbake X.Y.Z`. This skill describes docbake 0.4.0. If the
+The output is `docbake X.Y.Z`. This skill describes docbake 0.4.1. If the
 version is earlier, some commands, flags, or Markdown features in this skill can
 be missing. Tell the user, and offer an upgrade.
 
@@ -182,11 +182,11 @@ docbake flake as an input, adds `overlays.default` to `nixpkgs.overlays`, and
 adds `pkgs.docbake` to `environment.systemPackages`. The input lines are:
 
 ```nix
-docbake.url = "github:growler/docbake/v0.4.0";
+docbake.url = "github:growler/docbake/v0.4.1";
 docbake.inputs.nixpkgs.follows = "nixpkgs";
 ```
 
-Replace `v0.4.0` with the release tag that the user selects. The overlay builds
+Replace `v0.4.1` with the release tag that the user selects. The overlay builds
 docbake with the Rust toolchain of the user's nixpkgs. Propose this change to
 the user. Do not edit a system configuration without approval.
 

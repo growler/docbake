@@ -660,4 +660,4 @@ DIAGRAM AS CODE      ```mermaid {.as-code}\ngraph LR\n```
    D2, Draw.io): the version check, the install methods for each platform, how
    to select one, and the rule to ask the user before an install. Read this when
    `docbake` or a tool is not on `PATH`, or when the version is earlier than
-   0.4.0.
+   0.4.1.
