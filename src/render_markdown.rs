@@ -319,6 +319,48 @@ mod tests {
     }
 
     #[test]
+    fn does_not_break_line_in_title_of_reference_link() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("index.md"),
+            &format!(
+                concat!(
+                    "# Root\n\n",
+                    "{} [link][r] end of the text.\n\n",
+                    "[r]: http://x \"title words here and more\"\n",
+                ),
+                "a".repeat(55)
+            ),
+        );
+
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        let renderer = super::MarkdownRenderer::new(profile);
+        let rendered = renderer.render_document(&mut prepared)?;
+
+        assert!(
+            rendered
+                .lines()
+                .any(|line| line.contains("[link](http://x \"title words here and more\")")),
+            "{rendered}"
+        );
+        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+
+        Ok(())
+    }
+
+    #[test]
     fn writes_footnote_definitions_that_fmt_keeps() -> Result<()> {
         let temp = TempDir::new()?;
         let root = temp.path();

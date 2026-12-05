@@ -8,7 +8,7 @@ use rushdown_footnote::FootnoteReference;
 
 use super::footnotes::{collect_footnote_labels, write_inline_footnote};
 use super::source_recovery::find_backtick_closing_run;
-use super::{FootnoteLabels, MarkdownFmtRenderer};
+use super::{FootnoteLabels, MarkdownFmtRenderer, HARD_BREAK_SPACES_MARKER};
 use crate::conditional::RenderProfile;
 use crate::graph::PreparedDocument;
 
@@ -444,11 +444,19 @@ fn starts_html_block(word: &str) -> bool {
 
 /// Splits paragraph text into words at whitespace. Inside a code span, a run
 /// of two or more whitespace characters stays in the word, because CommonMark
-/// keeps it in the code span content.
+/// keeps it in the code span content. Inside the destination and title of an
+/// inline link or image, all whitespace stays in the word, because a line
+/// break there changes or breaks the link.
 fn paragraph_words(text: &str) -> Vec<&str> {
     let code_spans = code_span_ranges(text);
     let in_code_span = |start: usize, end: usize| {
         code_spans
+            .iter()
+            .any(|range| range.start <= start && end <= range.end)
+    };
+    let link_tails = link_tail_ranges(text);
+    let in_link_tail = |start: usize, end: usize| {
+        link_tails
             .iter()
             .any(|range| range.start <= start && end <= range.end)
     };
@@ -471,7 +479,7 @@ fn paragraph_words(text: &str) -> Vec<&str> {
             run_len += 1;
             chars.next();
         }
-        if run_len >= 2 && in_code_span(start, end) {
+        if (run_len >= 2 && in_code_span(start, end)) || in_link_tail(start, end) {
             word_start.get_or_insert(start);
             continue;
         }
@@ -510,4 +518,135 @@ fn code_span_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
         }
     }
     ranges
+}
+
+/// Returns the byte ranges of the inline link and image tails in `text`. A
+/// tail goes from `](` to the closing `)` and holds the destination and the
+/// optional title, as the renderer writes them. A tail does not start in a
+/// code span. Text that does not match gives no range.
+fn link_tail_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
+    let bytes = text.as_bytes();
+    let code_spans = code_span_ranges(text);
+    let mut ranges = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if let Some(span) = code_spans.iter().find(|range| range.contains(&i)) {
+            i = span.end;
+            continue;
+        }
+        match bytes[i] {
+            b'\\' => i += 2,
+            b']' if bytes.get(i + 1) == Some(&b'(') => match link_tail_end(bytes, i + 2) {
+                Some(end) => {
+                    ranges.push(i..end);
+                    i = end;
+                }
+                None => i += 1,
+            },
+            _ => i += 1,
+        }
+    }
+    ranges
+}
+
+/// Returns the byte index after the `)` that closes a link tail whose
+/// destination starts at `i`. The destination is `<...>` without a line
+/// break, or a run without whitespace with balanced parentheses. The optional
+/// title is `"..."` after one or more spaces or tabs, and `)` follows it
+/// directly. The title can have line breaks, but not after a `\` escape or a
+/// hard line break marker.
+fn link_tail_end(bytes: &[u8], mut i: usize) -> Option<usize> {
+    if bytes.get(i) == Some(&b'<') {
+        i += 1;
+        loop {
+            match *bytes.get(i)? {
+                b'>' => break,
+                b'\n' => return None,
+                b'\\' if bytes.get(i + 1) != Some(&b'\n') => i += 2,
+                _ => i += 1,
+            }
+        }
+        i += 1;
+    } else {
+        let mut depth = 0usize;
+        loop {
+            match *bytes.get(i)? {
+                b'\\' if bytes.get(i + 1).is_some_and(|b| !b.is_ascii_whitespace()) => i += 2,
+                b'(' => {
+                    depth += 1;
+                    i += 1;
+                }
+                b')' if depth == 0 => break,
+                b')' => {
+                    depth -= 1;
+                    i += 1;
+                }
+                b if b.is_ascii_whitespace() => break,
+                _ => i += 1,
+            }
+        }
+    }
+    let title_start = i + bytes[i..]
+        .iter()
+        .take_while(|&&b| b == b' ' || b == b'\t')
+        .count();
+    if title_start > i && bytes.get(title_start) == Some(&b'"') {
+        i = title_start + 1;
+        loop {
+            match *bytes.get(i)? {
+                b'"' => break,
+                b'\\' if bytes.get(i + 1) == Some(&b'\n') => return None,
+                b'\\' => i += 2,
+                b'\n' if bytes[..i].ends_with(HARD_BREAK_SPACES_MARKER.as_bytes()) => return None,
+                _ => i += 1,
+            }
+        }
+        i += 1;
+    }
+    (bytes.get(i) == Some(&b')')).then_some(i + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::link_tail_ranges;
+
+    #[test]
+    fn finds_link_tail_ranges() {
+        let cases: &[(&str, &[(usize, usize)])] = &[
+            (r#"[l](http://x "a \"b\" c") end"#, &[(2, 25)]),
+            (r#"[l](http://x "a b \\") end"#, &[(2, 22)]),
+            (r#"[l](<a\>b c> "t") end"#, &[(2, 17)]),
+            (r#"[l](http://x/a(b)c "t t") end"#, &[(2, 25)]),
+            (r#"[a](x) and ![b](y "c d")."#, &[(2, 6), (14, 24)]),
+            (r#"`[l](x "a b")` end"#, &[]),
+            (r#"[l](http://x "a b"#, &[]),
+            ("[l](http://x \"a\nb\") end", &[(2, 19)]),
+            (r#"[a\]b](x "t t") end"#, &[(5, 15)]),
+            (r#"\](x "a b") end"#, &[]),
+            ("[l](<a\nb>) x", &[]),
+            (r#"[l](<x>"a b") end"#, &[]),
+            (r#"[l](a\)b "t t") end"#, &[(2, 15)]),
+            (r#"[l](a\)) end"#, &[(2, 8)]),
+            (r#"[l](a\) end"#, &[]),
+            (r#"[l](x  "a b") end"#, &[(2, 13)]),
+            ("[l](x\t\"a b\") end", &[(2, 12)]),
+            ("[l](x\n\"a b\") end", &[]),
+            (r#"[l](x "a b" ) end"#, &[]),
+            ("[l](x \"a b\"\n) end", &[]),
+            ("[l](x \"a\\\nb\") end", &[]),
+            ("[l](x \"a\\\\\nb\") end", &[(2, 14)]),
+            ("[l](x \"a@@FMT_HARD_BREAK_SPACE@@\nb\") end", &[]),
+        ];
+        let mut problems = Vec::new();
+        for (text, expected) in cases {
+            let ranges: Vec<_> = link_tail_ranges(text)
+                .iter()
+                .map(|range| (range.start, range.end))
+                .collect();
+            if ranges != *expected {
+                problems.push(format!("{text}: {ranges:?}, expected {expected:?}"));
+            }
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
+    }
 }

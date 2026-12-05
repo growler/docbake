@@ -1055,4 +1055,146 @@ mod tests {
         }
         Ok(())
     }
+
+    /// Returns the destination and title of each link and image, the value of
+    /// each code span, and each raw HTML value of the parsed `src`, in order.
+    fn inline_values(src: &str) -> Vec<String> {
+        use rushdown::ast::{Arena, KindData, NodeRef};
+
+        fn collect(arena: &Arena, node_ref: NodeRef, src: &str, out: &mut Vec<String>) {
+            match arena[node_ref].kind_data() {
+                KindData::Link(link) => out.push(format!(
+                    "link {:?} {:?}",
+                    link.destination().str(src),
+                    link.title().as_option().map(|title| title.str(src))
+                )),
+                KindData::Image(image) => out.push(format!(
+                    "image {:?} {:?}",
+                    image.destination().str(src),
+                    image.title().as_option().map(|title| title.str(src))
+                )),
+                KindData::CodeSpan(cs) => out.push(format!("code {:?}", cs.value().value(src))),
+                KindData::RawHtml(html) => out.push(format!("html {:?}", html.str(src))),
+                _ => {}
+            }
+            for child in arena[node_ref].children(arena) {
+                collect(arena, child, src, out);
+            }
+        }
+
+        let (arena, doc_ref) =
+            crate::build::markdown_parser().parse(src, rushdown::parser::ParseOptions::default());
+        let mut out = Vec::new();
+        collect(&arena, doc_ref, src, &mut out);
+        out
+    }
+
+    /// Formats `src`, checks that the parsed inline values do not change and
+    /// that a second format gives the same text, and returns the output.
+    fn assert_keeps_inline_values(src: &str) -> Result<String> {
+        let formatted = super::format_markdown(src)?;
+        assert_eq!(inline_values(&formatted), inline_values(src), "{formatted}");
+        assert_eq!(super::format_markdown(&formatted)?, formatted);
+        Ok(formatted)
+    }
+
+    /// Checks that `tail` is on one line of `formatted`.
+    fn assert_tail_on_one_line(formatted: &str, tail: &str) {
+        assert!(
+            formatted.lines().any(|line| line.contains(tail)),
+            "{tail:?} not on one line:\n{formatted}"
+        );
+    }
+
+    #[test]
+    fn does_not_break_line_in_link_or_image_title() -> Result<()> {
+        let prefix = "a".repeat(60);
+        for (inline, tail) in [
+            (
+                "[l](http://x \"title words here and more\")",
+                "](http://x \"title words here and more\")",
+            ),
+            (
+                "![i](img.png \"title words here and more\")",
+                "](img.png \"title words here and more\")",
+            ),
+            (
+                "[l](http://x 'title words here and more')",
+                "](http://x \"title words here and more\")",
+            ),
+            (
+                "[l](http://x (title words here and more))",
+                "](http://x \"title words here and more\")",
+            ),
+        ] {
+            let src = format!("{prefix} {inline} end\n");
+            assert!(!inline_values(&src).is_empty(), "{src}");
+            let formatted = assert_keeps_inline_values(&src)?;
+            assert_tail_on_one_line(&formatted, tail);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn does_not_break_line_in_angle_bracket_destination() -> Result<()> {
+        let src = format!("{} [l](<a b c d e f g h>) end\n", "a".repeat(70));
+        assert_eq!(inline_values(&src), ["link \"a b c d e f g h\" None"]);
+        let formatted = assert_keeps_inline_values(&src)?;
+        assert_tail_on_one_line(&formatted, "](<a b c d e f g h>)");
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_link_tail_longer_than_width_on_one_line() -> Result<()> {
+        let title = vec!["title"; 16].join(" ");
+        let src = format!("Some words before [l](http://x \"{title}\") and after.\n");
+        let formatted = assert_keeps_inline_values(&src)?;
+        assert_eq!(
+            formatted,
+            format!("Some words before\n[l](http://x \"{title}\")\nand after.\n")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn formats_link_tail_text_in_code_span_and_after_escaped_bracket() -> Result<()> {
+        let prefix = "a".repeat(60);
+        for src in [
+            format!("{prefix} `x](y \"a b c\")` and `[l](y \"a b\")` end\n"),
+            format!("{prefix} \\[l](x \"a b c d e\") end\n"),
+            format!("{prefix} l\\](x \"a b c d e\") end\n"),
+        ] {
+            let formatted = assert_keeps_inline_values(&src)?;
+            assert_eq!(
+                formatted.split_whitespace().collect::<Vec<_>>(),
+                src.split_whitespace().collect::<Vec<_>>()
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn does_not_break_line_in_link_title_in_containers() -> Result<()> {
+        let prefix = "a".repeat(60);
+        for marker in ["- ", "> "] {
+            let src = format!("{marker}{prefix} [l](http://x \"title words here and more\") end\n");
+            let formatted = assert_keeps_inline_values(&src)?;
+            assert_tail_on_one_line(&formatted, "](http://x \"title words here and more\")");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_whitespace_before_link_title_on_second_format() -> Result<()> {
+        for src in [
+            format!("{} a](  \"b c d e\") end\n", "a".repeat(70)),
+            format!("{} a](x  \"b c d e\") end\n", "a".repeat(70)),
+            format!("{} [l](  \"b c d e f g h\") end\n", "a".repeat(60)),
+            format!("{} a](x\t\"b c d e\") end\n", "a".repeat(70)),
+        ] {
+            let formatted = super::format_markdown(&src)?;
+            assert_eq!(super::format_markdown(&formatted)?, formatted, "{src:?}");
+        }
+        Ok(())
+    }
 }
