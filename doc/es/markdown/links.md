@@ -208,8 +208,8 @@ destino. Para un encabezado de otro archivo, escribe la ruta al archivo.
 
 [Enlaces en línea](# "Enlaces en línea")
 
-[Caracteres tipográficos en la salida PDF](text.md "Caracteres tipográficos en
-la salida PDF")
+[Caracteres tipográficos en la salida
+PDF](text.md "Caracteres tipográficos en la salida PDF")
 :::
 
 Docbake convierte el atributo title en un ID con las reglas de los
