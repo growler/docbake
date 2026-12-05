@@ -59,23 +59,33 @@ impl MarkdownFmtRenderer {
             return Ok(());
         }
 
-        let mut first_line = true;
-        for line in trimmed.lines() {
-            if first_line {
-                writeln!(out, "[^{label}]: {line}")?;
-                first_line = false;
-            } else if line.is_empty() {
-                out.push('\n');
-            } else {
-                writeln!(out, "    {line}")?;
-            }
-        }
-        if first_line {
-            writeln!(out, "[^{label}]:")?;
-        }
+        write_inline_footnote(out, label, trimmed)?;
         out.push('\n');
         Ok(())
     }
+}
+
+pub(super) fn write_inline_footnote(out: &mut String, label: &str, body: &str) -> std::fmt::Result {
+    let mut first_line = true;
+    for line in body.lines() {
+        if first_line {
+            // The first block starts directly after the colon. An HTML block
+            // keeps the space after the colon in its value, and an indented
+            // code block counts it in its indent, so the prefix must not write
+            // a second space.
+            let line = line.strip_prefix(' ').unwrap_or(line);
+            writeln!(out, "[^{label}]: {line}")?;
+            first_line = false;
+        } else if line.is_empty() {
+            out.push('\n');
+        } else {
+            writeln!(out, "    {line}")?;
+        }
+    }
+    if first_line {
+        writeln!(out, "[^{label}]:")?;
+    }
+    Ok(())
 }
 
 pub(super) fn collect_footnote_labels(

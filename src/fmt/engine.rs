@@ -971,4 +971,88 @@ mod tests {
             vec!["word"; 15].join(" ")
         ))
     }
+
+    #[test]
+    fn keeps_html_block_on_footnote_marker_line() -> Result<()> {
+        for src in [
+            "Text[^1].\n\n[^1]: <div> x\n",
+            "Text[^1].\n\n[^1]:   <div> x\n",
+            "Text[^1].\n\n[^1]: <div>\n    x\n    </div>\n",
+            "Text[^1].\n\n[^1]: <!-- c -->\n",
+            "Text[^1].\n\n[^1]: <script>\n    var a;\n    </script>\n",
+            "Text[^1].\n\n[^1]: <?x ?>\n",
+            "Text[^1].\n\n[^1]:\n    <div> x\n",
+        ] {
+            let once = super::format_markdown(src)?;
+            assert_eq!(once, src);
+            assert_eq!(super::format_markdown(&once)?, once);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn formats_html_block_after_footnote_colon_once() -> Result<()> {
+        let once = super::format_markdown("Text[^1].\n\n[^1]:<div> x\n")?;
+        assert_eq!(once, "Text[^1].\n\n[^1]: <div> x\n");
+        assert_eq!(super::format_markdown(&once)?, once);
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_indented_code_on_footnote_marker_line() -> Result<()> {
+        for src in [
+            "Text[^1].\n\n[^1]:    <div> x\n",
+            "Text[^1].\n\n[^1]:     code\n",
+            "Text[^1].\n\n[^1]:     code\n        more\n",
+        ] {
+            let once = super::format_markdown(src)?;
+            assert_eq!(once, src);
+            assert_eq!(super::format_markdown(&once)?, once);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn formats_tab_indented_code_on_footnote_marker_line_once() -> Result<()> {
+        let once = super::format_markdown("Text[^1].\n\n[^1]:\t\tcode\n")?;
+        assert_eq!(once, "Text[^1].\n\n[^1]:       code\n");
+        assert_eq!(super::format_markdown(&once)?, once);
+        Ok(())
+    }
+
+    #[test]
+    fn formats_html_block_in_list_item_once() -> Result<()> {
+        for src in ["- <div> x\n", "1. <div> x\n"] {
+            let once = super::format_markdown(src)?;
+            assert_eq!(once, src);
+            assert_eq!(super::format_markdown(&once)?, once);
+        }
+        let once = super::format_markdown("-   <div> x\n")?;
+        assert_eq!(once, "- <div> x\n");
+        assert_eq!(super::format_markdown(&once)?, once);
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_html_block_in_block_quote() -> Result<()> {
+        for src in ["> <div> x\n", ">  <div> x\n", ">   <div> x\n"] {
+            let once = super::format_markdown(src)?;
+            assert_eq!(once, src);
+            assert_eq!(super::format_markdown(&once)?, once);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_html_block_on_footnote_marker_line_in_container() -> Result<()> {
+        for src in [
+            "- Text[^1].\n\n  [^1]: <div> x\n",
+            "> Text[^1].\n>\n> [^1]: <div> x\n",
+        ] {
+            let once = super::format_markdown(src)?;
+            assert_eq!(once, src);
+            assert_eq!(super::format_markdown(&once)?, once);
+        }
+        Ok(())
+    }
 }

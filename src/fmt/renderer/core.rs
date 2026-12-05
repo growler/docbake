@@ -1,13 +1,12 @@
 use std::cell::Cell;
 use std::collections::HashSet;
-use std::fmt::Write as _;
 
 use anyhow::Result;
 use rushdown::as_extension_data;
 use rushdown::ast::{Arena, NodeRef};
 use rushdown_footnote::FootnoteReference;
 
-use super::footnotes::collect_footnote_labels;
+use super::footnotes::{collect_footnote_labels, write_inline_footnote};
 use super::source_recovery::find_backtick_closing_run;
 use super::{FootnoteLabels, MarkdownFmtRenderer};
 use crate::conditional::RenderProfile;
@@ -250,21 +249,7 @@ impl MarkdownFmtRenderer {
                     anyhow::Ok(())
                 })?;
 
-                let trimmed = body.trim_end();
-                let mut first_line = true;
-                for line in trimmed.lines() {
-                    if first_line {
-                        writeln!(out, "[^{label}]: {line}")?;
-                        first_line = false;
-                    } else if line.is_empty() {
-                        out.push('\n');
-                    } else {
-                        writeln!(out, "    {line}")?;
-                    }
-                }
-                if first_line {
-                    writeln!(out, "[^{label}]:")?;
-                }
+                write_inline_footnote(out, &label, body.trim_end())?;
 
                 for child in doc.arena[entry.node_ref].children(&doc.arena) {
                     self.collect_graph_footnotes_in_node(

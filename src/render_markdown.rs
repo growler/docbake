@@ -319,6 +319,73 @@ mod tests {
     }
 
     #[test]
+    fn writes_html_and_code_on_footnote_marker_line_once() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("index.md"),
+            concat!(
+                "# Root\n\nText[^1][^2][^3].\n\n",
+                "[^1]: <div> x\n\n",
+                "[^2]:\n    <div> y\n\n",
+                "[^3]:     code\n",
+            ),
+        );
+
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        let renderer = super::MarkdownRenderer::new(profile);
+        let rendered = renderer.render_document(&mut prepared)?;
+
+        assert!(rendered.contains("[^1]: <div> x\n"), "{rendered}");
+        assert!(rendered.contains("[^2]: <div> y\n"), "{rendered}");
+        assert!(rendered.contains("[^3]:     code\n"), "{rendered}");
+
+        Ok(())
+    }
+
+    #[test]
+    fn writes_html_on_footnote_marker_line_once_from_repeated_include() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("index.md"),
+            "# Root\n\n:::include\n## [Z](z.md)\n## [Z](z.md)\n:::\n",
+        );
+        write(&root.join("z.md"), "# Z\n\nZed[^n].\n\n[^n]: <div> z\n");
+
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        let renderer = super::MarkdownRenderer::new(profile);
+        let rendered = renderer.render_document(&mut prepared)?;
+
+        assert!(rendered.contains("[^n]: <div> z\n"), "{rendered}");
+        assert!(rendered.contains("[^n-2]: <div> z\n"), "{rendered}");
+
+        Ok(())
+    }
+
+    #[test]
     fn normalizes_static_and_absolute_asset_targets_to_relative() {
         assert_eq!(
             super::rewrite_target_for_output("static/assets/cat.svg"),
