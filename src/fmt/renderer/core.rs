@@ -250,6 +250,7 @@ impl MarkdownFmtRenderer {
                 })?;
 
                 write_inline_footnote(out, &label, body.trim_end())?;
+                out.push('\n');
 
                 for child in doc.arena[entry.node_ref].children(&doc.arena) {
                     self.collect_graph_footnotes_in_node(

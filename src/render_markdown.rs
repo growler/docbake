@@ -319,6 +319,56 @@ mod tests {
     }
 
     #[test]
+    fn writes_footnote_definitions_that_fmt_keeps() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("index.md"),
+            concat!(
+                "# Root\n\n",
+                "One[^a] two[^b].\n\n",
+                ":::include\n## [Part](part.md)\n## [Part again](part.md)\n:::\n\n",
+                "[^a]: First note.\n\n",
+                "[^b]: Second note.\n\n",
+                "    Second paragraph of the second note.\n",
+            ),
+        );
+        write(
+            &root.join("part.md"),
+            "# Part\n\nPart[^p].\n\n[^p]: Part note.\n",
+        );
+
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        let renderer = super::MarkdownRenderer::new(profile);
+        let rendered = renderer.render_document(&mut prepared)?;
+
+        assert!(
+            rendered.ends_with(concat!(
+                "[^a]: First note.\n\n",
+                "[^b]: Second note.\n\n",
+                "    Second paragraph of the second note.\n\n",
+                "[^p]: Part note.\n\n",
+                "[^p-2]: Part note.\n",
+            )),
+            "{rendered}"
+        );
+        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+
+        Ok(())
+    }
+
+    #[test]
     fn writes_html_and_code_on_footnote_marker_line_once() -> Result<()> {
         let temp = TempDir::new()?;
         let root = temp.path();
