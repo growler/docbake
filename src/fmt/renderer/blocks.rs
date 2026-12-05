@@ -97,16 +97,19 @@ impl MarkdownFmtRenderer {
             },
             KindData::Blockquote(_) => {
                 let mut inner = String::new();
-                for child in arena[node_ref].children(arena) {
-                    self.render_block(
-                        &mut inner,
-                        arena,
-                        child,
-                        source,
-                        footnote_labels,
-                        heading_shift,
-                    )?;
-                }
+                self.with_prefix(2, || {
+                    for child in arena[node_ref].children(arena) {
+                        self.render_block(
+                            &mut inner,
+                            arena,
+                            child,
+                            source,
+                            footnote_labels,
+                            heading_shift,
+                        )?;
+                    }
+                    anyhow::Ok(())
+                })?;
                 let inner = inner.trim_end_matches('\n');
                 for line in inner.lines() {
                     if line.is_empty() {
@@ -151,24 +154,34 @@ impl MarkdownFmtRenderer {
                         };
                         let verbatim = !rendered.is_empty();
                         if !verbatim {
-                            if tight && matches!(arena[*child].kind_data(), KindData::Paragraph(_))
-                            {
-                                self.render_inline_children(&mut rendered, arena, *child, source)?;
-                                rendered =
-                                    match self.grid_like_paragraph_lines(arena, *child, source)? {
+                            self.with_prefix(marker.chars().count(), || {
+                                if tight
+                                    && matches!(arena[*child].kind_data(), KindData::Paragraph(_))
+                                {
+                                    self.render_inline_children(
+                                        &mut rendered,
+                                        arena,
+                                        *child,
+                                        source,
+                                    )?;
+                                    rendered = match self
+                                        .grid_like_paragraph_lines(arena, *child, source)?
+                                    {
                                         Some(lines) => lines,
                                         None => self.wrap_paragraph(&rendered),
                                     };
-                            } else {
-                                self.render_block(
-                                    &mut rendered,
-                                    arena,
-                                    *child,
-                                    source,
-                                    footnote_labels,
-                                    heading_shift,
-                                )?;
-                            }
+                                } else {
+                                    self.render_block(
+                                        &mut rendered,
+                                        arena,
+                                        *child,
+                                        source,
+                                        footnote_labels,
+                                        heading_shift,
+                                    )?;
+                                }
+                                anyhow::Ok(())
+                            })?;
                         }
                         let rendered = rendered.trim_end_matches('\n');
 
@@ -564,14 +577,16 @@ impl MarkdownFmtRenderer {
                 };
 
                 let mut first_rendered = String::new();
-                self.render_block(
-                    &mut first_rendered,
-                    arena,
-                    *first_child,
-                    source,
-                    footnote_labels,
-                    heading_shift,
-                )?;
+                self.with_prefix(definition_prefix.chars().count(), || {
+                    self.render_block(
+                        &mut first_rendered,
+                        arena,
+                        *first_child,
+                        source,
+                        footnote_labels,
+                        heading_shift,
+                    )
+                })?;
                 let first_rendered = first_rendered.trim_end_matches('\n');
                 let mut first_line = true;
                 for line in first_rendered.lines() {
@@ -591,16 +606,6 @@ impl MarkdownFmtRenderer {
 
                 for child in rest {
                     out.push('\n');
-                    let mut rendered = String::new();
-                    self.render_block(
-                        &mut rendered,
-                        arena,
-                        *child,
-                        source,
-                        footnote_labels,
-                        heading_shift,
-                    )?;
-                    let rendered = rendered.trim_end_matches('\n');
                     // The code renderer writes the four code columns and the
                     // raw line, so the child needs only the content indent of
                     // the description.
@@ -620,6 +625,18 @@ impl MarkdownFmtRenderer {
                                 .unwrap_or_else(|| wrapped_indent.clone());
                         " ".repeat(recovered.len().max(content_width))
                     };
+                    let mut rendered = String::new();
+                    self.with_prefix(child_indent.chars().count(), || {
+                        self.render_block(
+                            &mut rendered,
+                            arena,
+                            *child,
+                            source,
+                            footnote_labels,
+                            heading_shift,
+                        )
+                    })?;
+                    let rendered = rendered.trim_end_matches('\n');
                     for line in rendered.lines() {
                         if line.is_empty() {
                             out.push('\n');

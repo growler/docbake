@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::fmt::Write as _;
 
@@ -23,6 +24,7 @@ impl MarkdownFmtRenderer {
     pub(crate) fn new(paragraph_width: usize, align_tables: bool) -> Self {
         Self {
             paragraph_width,
+            available_width: Cell::new(paragraph_width),
             align_tables,
             graph_profile: None,
             suppress_link_reference_definitions: false,
@@ -37,6 +39,7 @@ impl MarkdownFmtRenderer {
     pub(crate) fn for_graph(&self, profile: RenderProfile) -> Self {
         Self {
             paragraph_width: self.paragraph_width,
+            available_width: Cell::new(self.paragraph_width),
             align_tables: self.align_tables,
             graph_profile: Some(profile),
             suppress_link_reference_definitions: true,
@@ -233,16 +236,19 @@ impl MarkdownFmtRenderer {
                 self.graph_doc_id.set(Some(entry.doc_id));
                 let label = self.output_footnote_label(&entry.label);
                 let mut body = String::new();
-                for child in doc.arena[entry.node_ref].children(&doc.arena) {
-                    self.render_block(
-                        &mut body,
-                        &doc.arena,
-                        child,
-                        &doc.source,
-                        footnote_labels,
-                        0,
-                    )?;
-                }
+                self.with_prefix(label.chars().count() + 5, || {
+                    for child in doc.arena[entry.node_ref].children(&doc.arena) {
+                        self.render_block(
+                            &mut body,
+                            &doc.arena,
+                            child,
+                            &doc.source,
+                            footnote_labels,
+                            0,
+                        )?;
+                    }
+                    anyhow::Ok(())
+                })?;
 
                 let trimmed = body.trim_end();
                 let mut first_line = true;
@@ -276,6 +282,16 @@ impl MarkdownFmtRenderer {
         Ok(())
     }
 
+    /// Runs `f` with the available width made smaller by `prefix_width`,
+    /// then restores the width.
+    pub(super) fn with_prefix<T>(&self, prefix_width: usize, f: impl FnOnce() -> T) -> T {
+        let width = self.available_width.get();
+        self.available_width.set(width.saturating_sub(prefix_width));
+        let result = f();
+        self.available_width.set(width);
+        result
+    }
+
     pub(super) fn wrap_paragraph(&self, paragraph: &str) -> String {
         let text = paragraph.trim();
         if text.is_empty() {
@@ -295,7 +311,7 @@ impl MarkdownFmtRenderer {
             }
 
             let next_len = current.chars().count() + 1 + word.chars().count();
-            if next_len <= self.paragraph_width {
+            if next_len <= self.available_width.get() {
                 current.push(' ');
                 current.push_str(&word);
             } else {
@@ -331,7 +347,8 @@ fn wrap_units(text: &str) -> Vec<String> {
 
 /// Returns true when a line that starts with `word` can start a block (list
 /// item, heading, setext underline, thematic break, block quote, fenced code,
-/// HTML block, definition, or table delimiter row) and end the paragraph.
+/// HTML block, definition, footnote definition, or table delimiter row) and
+/// end the paragraph.
 fn starts_block(word: &str) -> bool {
     let ordered_marker = word
         .strip_suffix(['.', ')'])
@@ -345,6 +362,7 @@ fn starts_block(word: &str) -> bool {
         || starts_html_block(word)
         || word.starts_with("```")
         || word.starts_with("~~~")
+        || (word.starts_with("[^") && word.ends_with("]:"))
         || ordered_marker
         || (word.contains('-') && word.chars().all(|c| matches!(c, '|' | ':' | '-')))
 }

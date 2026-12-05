@@ -25,17 +25,25 @@ impl MarkdownFmtRenderer {
             .find_map(|(nr, label)| (*nr == node_ref).then_some(label.as_str()))
             .unwrap_or("footnote");
         let inline_first_line = footnote_has_inline_body(arena, node_ref, source).unwrap_or(true);
+        let prefix_width = if inline_first_line {
+            label.chars().count() + 5
+        } else {
+            4
+        };
         let mut body = String::new();
-        for child in arena[node_ref].children(arena) {
-            self.render_block(
-                &mut body,
-                arena,
-                child,
-                source,
-                footnote_labels,
-                heading_shift,
-            )?;
-        }
+        self.with_prefix(prefix_width, || {
+            for child in arena[node_ref].children(arena) {
+                self.render_block(
+                    &mut body,
+                    arena,
+                    child,
+                    source,
+                    footnote_labels,
+                    heading_shift,
+                )?;
+            }
+            anyhow::Ok(())
+        })?;
         let trimmed = body.trim_end();
 
         if !inline_first_line {

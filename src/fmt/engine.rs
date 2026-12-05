@@ -440,8 +440,8 @@ mod tests {
         );
         let formatted = super::format_markdown(src)?;
         assert!(formatted.contains(":  The document language"));
-        assert!(formatted.contains("\n   to wrap to the next line"));
-        assert!(!formatted.contains("\n    to wrap to the next line"));
+        assert!(formatted.contains("\n   enough to wrap to the next line"));
+        assert!(!formatted.contains("\n    enough to wrap to the next line"));
         Ok(())
     }
 
@@ -542,8 +542,8 @@ mod tests {
     fn preserves_definition_list_marker_spacing_and_wrap_indent() -> Result<()> {
         let src = concat!(
             "Orange\n",
-            ":   A fruit of evergreen trees of the genus Citrus. The fruit has an orange skin and\n",
-            "    a round shape.\n",
+            ":   A fruit of evergreen trees of the genus Citrus. The fruit has an orange skin\n",
+            "    and a round shape.\n",
         );
         let formatted = super::format_markdown(src)?;
         assert_eq!(formatted, src);
@@ -818,5 +818,157 @@ mod tests {
         }
         assert!(problems.is_empty(), "{problems:#?}");
         Ok(())
+    }
+
+    fn forty_words() -> String {
+        vec!["word"; 40].join(" ")
+    }
+
+    fn short_words() -> String {
+        vec!["a"; 120].join(" ")
+    }
+
+    /// Checks that the paragraph of `short_words` fills its lines to 79 or 80
+    /// columns, prefixes included, and that a second format gives the same
+    /// text.
+    fn assert_wraps_within_width(src: &str) -> Result<()> {
+        let formatted = super::format_markdown(src)?;
+        for line in formatted.lines() {
+            assert!(
+                line.chars().count() <= 80,
+                "line over 80 chars: {line:?}\n{formatted}"
+            );
+        }
+        let longest = formatted
+            .lines()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or(0);
+        assert!(longest >= 79, "longest line {longest} chars\n{formatted}");
+        assert_eq!(super::format_markdown(&formatted)?, formatted);
+        let units = formatted.split_whitespace().filter(|w| *w == "a").count();
+        assert_eq!(units, 120, "{formatted}");
+        Ok(())
+    }
+
+    #[test]
+    fn wraps_top_level_paragraph_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("{}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_admonition_paragraph_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!(":::note\n{}\n:::\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_tight_list_item_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("- {}\n- x\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_loose_list_item_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("- {}\n\n- x\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_block_quote_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("> {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_definition_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("Term\n:  {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_two_digit_ordered_item_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("10. {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_nested_list_item_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("- x\n  - {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_nested_block_quote_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("> > {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_list_in_block_quote_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("> - {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_task_item_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("- [ ] {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_footnote_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("Text[^1].\n\n[^1]: {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_footnote_with_long_label_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!(
+            "Text[^long-label].\n\n[^long-label]: {}\n",
+            short_words()
+        ))
+    }
+
+    #[test]
+    fn wraps_later_definition_paragraph_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("Term\n:  x\n\n   {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_second_list_item_paragraph_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("- x\n\n  {}\n", short_words()))
+    }
+
+    #[test]
+    fn wraps_block_style_footnote_within_width() -> Result<()> {
+        assert_wraps_within_width(&format!("Text[^1].\n\n[^1]:\n    {}\n", short_words()))
+    }
+
+    #[test]
+    fn formats_deeply_nested_paragraph_once() -> Result<()> {
+        let src = format!("{}{}\n", "> ".repeat(45), forty_words());
+        let formatted = super::format_markdown(&src)?;
+        assert_eq!(super::format_markdown(&formatted)?, formatted);
+        assert_eq!(formatted.matches("word").count(), 40, "{formatted}");
+        Ok(())
+    }
+
+    /// Checks that the word `[^z]:` never starts an output line and that a
+    /// second format gives the same text.
+    fn assert_footnote_label_word_not_at_line_start(src: &str) -> Result<()> {
+        let formatted = super::format_markdown(src)?;
+        assert!(formatted.contains("[^z]:"), "{formatted}");
+        for line in formatted.lines() {
+            let content = line.trim_start().trim_start_matches("- ");
+            assert!(!content.starts_with("[^z]:"), "{formatted}");
+        }
+        assert_eq!(super::format_markdown(&formatted)?, formatted);
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_footnote_label_word_off_line_start() -> Result<()> {
+        assert_footnote_label_word_not_at_line_start(&format!(
+            "{} [^z]: tail\n",
+            vec!["word"; 16].join(" ")
+        ))
+    }
+
+    #[test]
+    fn keeps_footnote_label_word_off_line_start_in_list_item() -> Result<()> {
+        assert_footnote_label_word_not_at_line_start(&format!(
+            "- {} [^z]: tail\n",
+            vec!["word"; 15].join(" ")
+        ))
     }
 }

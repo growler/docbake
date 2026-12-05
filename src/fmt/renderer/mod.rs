@@ -19,6 +19,9 @@ pub(crate) const PRESERVE_BLANK_RUN_MARKER: &str = "@@FMT_PRESERVE_BLANK_RUN@@";
 
 pub(crate) struct MarkdownFmtRenderer {
     paragraph_width: usize,
+    /// Columns that a paragraph line can use inside the prefixes of the
+    /// open containers.
+    available_width: Cell<usize>,
     align_tables: bool,
     graph_profile: Option<RenderProfile>,
     suppress_link_reference_definitions: bool,

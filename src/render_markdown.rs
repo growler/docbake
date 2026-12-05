@@ -275,6 +275,50 @@ mod tests {
     }
 
     #[test]
+    fn wraps_footnote_definitions_within_width() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        let words = vec!["a"; 120].join(" ");
+        write(
+            &root.join("index.md"),
+            &format!("# Root\n\nText[^long-label].\n\n[^long-label]: {words}\n"),
+        );
+
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        let renderer = super::MarkdownRenderer::new(profile);
+        let rendered = renderer.render_document(&mut prepared)?;
+
+        assert!(rendered.contains("[^long-label]: a"), "{rendered}");
+        let units = rendered.split_whitespace().filter(|w| *w == "a").count();
+        assert_eq!(units, 120, "{rendered}");
+        for line in rendered.lines() {
+            assert!(
+                line.chars().count() <= 80,
+                "line over 80 chars: {line:?}\n{rendered}"
+            );
+        }
+        let longest = rendered
+            .lines()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or(0);
+        assert!(longest >= 79, "longest line {longest} chars\n{rendered}");
+
+        Ok(())
+    }
+
+    #[test]
     fn normalizes_static_and_absolute_asset_targets_to_relative() {
         assert_eq!(
             super::rewrite_target_for_output("static/assets/cat.svg"),
