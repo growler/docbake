@@ -374,8 +374,8 @@ fn ends_with_hard_break_backslash(word: &str) -> bool {
 
 /// Returns true when a line that starts with `word` can start a block (list
 /// item, heading, setext underline, thematic break, block quote, fenced code,
-/// HTML block, definition, footnote definition, or table delimiter row) and
-/// end the paragraph.
+/// fenced div fence, HTML block, definition, footnote definition, or table
+/// delimiter row) and end the paragraph.
 fn starts_block(word: &str) -> bool {
     let ordered_marker = word
         .strip_suffix(['.', ')'])
@@ -389,6 +389,7 @@ fn starts_block(word: &str) -> bool {
         || starts_html_block(word)
         || word.starts_with("```")
         || word.starts_with("~~~")
+        || word.starts_with(":::")
         || (word.starts_with("[^") && word.contains("]:"))
         || ordered_marker
         || (word.contains('-') && word.chars().all(|c| matches!(c, '|' | ':' | '-')))

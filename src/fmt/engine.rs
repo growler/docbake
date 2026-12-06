@@ -899,7 +899,7 @@ mod tests {
         let mut problems = Vec::new();
         for marker in [
             "-", "+", "*", "#", ">", "1.", "1)", "2.", "```", "~~~", "<div>", "</DIV>", "<p/>",
-            "<script>", "<!--", "<?php", ":",
+            "<script>", "<!--", "<?php", ":", ":::", "::::",
         ] {
             let src = format!("{} {marker} x y.\n", "a".repeat(79));
             problems.extend(wrap_marker_problems(&src, marker)?);
@@ -922,11 +922,58 @@ mod tests {
     #[test]
     fn wrap_keeps_block_marker_off_last_line() -> Result<()> {
         let mut problems = Vec::new();
-        for marker in ["-", "---", "===", "***", "|---|---|"] {
+        for marker in ["-", "---", "===", "***", "|---|---|", ":::"] {
             let src = format!("{} {marker}\n", "a".repeat(79));
             problems.extend(wrap_marker_problems(&src, marker)?);
         }
         assert!(problems.is_empty(), "{problems:#?}");
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_fenced_div_fence_word_off_line_start() -> Result<()> {
+        let a72 = "a".repeat(72);
+        let a75 = "a".repeat(75);
+        let a76 = "a".repeat(76);
+        let a77 = "a".repeat(77);
+        let divs = |text: &str| {
+            block_values(text)
+                .iter()
+                .filter(|value| value.contains(" FencedDiv "))
+                .count()
+        };
+        let contained = in_containers(&format!("{a75} ::: more\n"))
+            .into_iter()
+            .zip(in_containers(&format!("{a75} :::\nmore\n")));
+        for (src, want) in [
+            (format!("{a77} ::: more\n"), format!("{a77} :::\nmore\n")),
+            (format!("{a77} :::foo\n"), format!("{a77} :::foo\n")),
+            (format!("{a76} :::: more\n"), format!("{a76} ::::\nmore\n")),
+            (
+                format!("{a77} ::: {{.x}}\n"),
+                format!("{a77} :::\n{{.x}}\n"),
+            ),
+            (
+                format!("::: note\n\n{a77} :::\n\n:::\n"),
+                format!("::: note\n{a77} :::\n:::\n"),
+            ),
+            (
+                format!("x[^x]\n\n[^x]: {a72} ::: more\n"),
+                format!("x[^x]\n\n[^x]: {a72} :::\n    more\n"),
+            ),
+            (
+                format!(":::: outer\n::: inner\n{a77} ::: more\n:::\n::::\n"),
+                format!(":::: outer\n::: inner\n{a77} :::\nmore\n:::\n::::\n"),
+            ),
+        ]
+        .into_iter()
+        .chain(contained)
+        {
+            let once = super::format_markdown(&src)?;
+            assert_eq!(once, want, "{src:?}");
+            assert_eq!(divs(&once), divs(&src), "{src:?}");
+            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        }
         Ok(())
     }
 
@@ -1129,6 +1176,16 @@ mod tests {
             "- {} [^z]: tail\n",
             vec!["word"; 15].join(" ")
         ))
+    }
+
+    #[test]
+    fn keeps_footnote_label_word_with_text_after_colon_off_line_start() -> Result<()> {
+        let a76 = "a".repeat(76);
+        let src = format!("{a76} [^x]:foo more\n\n[^x]: note\n");
+        let once = super::format_markdown(&src)?;
+        assert_eq!(once, format!("{a76} [^x]:foo\nmore\n\n[^x]: note\n"));
+        assert_eq!(super::format_markdown(&once)?, once);
+        Ok(())
     }
 
     #[test]
