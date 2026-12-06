@@ -930,6 +930,55 @@ mod tests {
         Ok(())
     }
 
+    /// Returns the text of each text node of the parsed `src`, in order. A
+    /// soft line break gives a space and a hard line break gives a line feed.
+    fn parsed_text(src: &str) -> String {
+        use rushdown::ast::{Arena, KindData, NodeRef, TextQualifier};
+
+        fn collect(arena: &Arena, node_ref: NodeRef, src: &str, out: &mut String) {
+            if let KindData::Text(text) = arena[node_ref].kind_data() {
+                out.push_str(&text.value().str(src));
+                if text.has_qualifiers(TextQualifier::HARD_LINE_BREAK) {
+                    out.push('\n');
+                } else if text.has_qualifiers(TextQualifier::SOFT_LINE_BREAK) {
+                    out.push(' ');
+                }
+            }
+            for child in arena[node_ref].children(arena) {
+                collect(arena, child, src, out);
+            }
+        }
+
+        let (arena, doc_ref) =
+            crate::build::markdown_parser().parse(src, rushdown::parser::ParseOptions::default());
+        let mut out = String::new();
+        collect(&arena, doc_ref, src, &mut out);
+        out
+    }
+
+    #[test]
+    fn wrap_keeps_hard_break_backslash_off_line_end() -> Result<()> {
+        for word in ["a\\", "a\\\\\\", "\\"] {
+            for n in 66..=80 {
+                let before = "a".repeat(n);
+                for src in [
+                    format!("{before} {word} b more words\n"),
+                    format!("- {before} {word} b more words\n"),
+                    format!("> {before} {word} b more words\n"),
+                    format!(":::note\n{before} {word} b more words\n:::\n"),
+                    format!("Text[^1].\n\n[^1]: {before} {word} b more words\n"),
+                    format!("Term\n:   {before} {word} b more words\n"),
+                ] {
+                    let formatted = super::format_markdown(&src)?;
+                    assert_tail_on_one_line(&formatted, &format!("{word} b"));
+                    assert_eq!(parsed_text(&formatted), parsed_text(&src), "{formatted}");
+                    assert_eq!(super::format_markdown(&formatted)?, formatted);
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn forty_words() -> String {
         vec!["word"; 40].join(" ")
     }

@@ -349,12 +349,14 @@ impl MarkdownFmtRenderer {
 
 /// Splits paragraph text into the units that the wrapper puts on lines. A word
 /// that can start a block at the start of a line is joined to the word before
-/// it, so the wrapper never puts it at the start of a line.
+/// it, so the wrapper never puts it at the start of a line. A word that ends
+/// with an odd run of backslashes is joined to the word after it, so the
+/// wrapper never puts it at the end of a line.
 fn wrap_units(text: &str) -> Vec<String> {
     let mut units: Vec<String> = Vec::new();
     for word in paragraph_words(text) {
         match units.last_mut() {
-            Some(last) if starts_block(word) => {
+            Some(last) if starts_block(word) || ends_with_hard_break_backslash(last) => {
                 last.push(' ');
                 last.push_str(word);
             }
@@ -362,6 +364,12 @@ fn wrap_units(text: &str) -> Vec<String> {
         }
     }
     units
+}
+
+/// Returns true when `word` ends with an odd run of backslashes. At the end of
+/// a line, the last backslash of the run can make a hard line break.
+fn ends_with_hard_break_backslash(word: &str) -> bool {
+    word.bytes().rev().take_while(|&b| b == b'\\').count() % 2 == 1
 }
 
 /// Returns true when a line that starts with `word` can start a block (list
@@ -708,6 +716,33 @@ mod tests {
             }
         }
         assert!(problems.is_empty(), "{problems:#?}");
+    }
+
+    #[test]
+    fn wrap_keeps_odd_backslash_run_off_line_end() {
+        let renderer = MarkdownFmtRenderer::new(80, true);
+        let a76 = "a".repeat(76);
+        let a74 = "a".repeat(74);
+        assert_eq!(
+            renderer.wrap_paragraph(&format!("{a76} a\\ b c")),
+            format!("{a76}\na\\ b c")
+        );
+        assert_eq!(
+            renderer.wrap_paragraph(&format!("{a76} a\\\\ b c")),
+            format!("{a76} a\\\\\nb c")
+        );
+        assert_eq!(
+            renderer.wrap_paragraph(&format!("{a74} a\\\\\\ b c")),
+            format!("{a74}\na\\\\\\ b c")
+        );
+        assert_eq!(
+            renderer.wrap_paragraph(&format!("{a76} \\ \\ b c")),
+            format!("{a76}\n\\ \\ b c")
+        );
+        assert_eq!(
+            renderer.wrap_paragraph(&format!("<span title=\"`\">x</span> {a76} a\\ b c `")),
+            format!("<span title=\"`\">x</span>\n{a76}\na\\ b c `")
+        );
     }
 
     #[test]
