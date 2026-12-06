@@ -22,10 +22,13 @@ impl MarkdownFmtRenderer {
         heading_shift: usize,
     ) -> Result<()> {
         let _footnote = as_extension_data!(arena, node_ref, FootnoteDefinition);
-        let label = footnote_labels
+        let Some(label) = footnote_labels
             .iter()
             .find_map(|(nr, label)| (*nr == node_ref).then_some(label.as_str()))
-            .unwrap_or("footnote");
+        else {
+            let pos = arena[node_ref].pos().unwrap_or_default();
+            bail!("no footnote label for the footnote definition at byte offset {pos}");
+        };
         let inline_first_line = !needs_block_form(arena, arena[node_ref].first_child())
             && footnote_has_inline_body(arena, node_ref, source).unwrap_or(true);
         let prefix_width = if inline_first_line {
@@ -166,7 +169,6 @@ fn parse_footnote_label_from_line(line: &str) -> Option<String> {
 fn collect_footnote_nodes(arena: &Arena, node_ref: NodeRef, out: &mut Vec<NodeRef>) {
     if rushdown::matches_extension_kind!(arena, node_ref, FootnoteDefinition) {
         out.push(node_ref);
-        return;
     }
     for child in arena[node_ref].children(arena) {
         collect_footnote_nodes(arena, child, out);

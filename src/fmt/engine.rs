@@ -1466,6 +1466,44 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn keeps_label_of_nested_footnote_definition() -> Result<()> {
+        for (src, want) in [
+            ("Text[^1][^2].\n\n[^1]: [^2]: <div> x\n", None),
+            ("Text[^1][^2].\n\n[^1]: [^2]: x\n", None),
+            ("Text[^1][^2][^3].\n\n[^1]: [^2]: [^3]: x\n", None),
+            ("Text[^1][^2].\n\n[^1]:\n    [^2]: x\n", None),
+            ("Text[^1][^2].\n\n[^1]: text\n\n    [^2]: para\n", None),
+            ("Text[^1][^2].\n\n[^1]:\n    - [^2]: x\n", None),
+            ("Text[^1][^2].\n\n> [^1]: [^2]: x\n", None),
+            ("Text[^1][^2].\n\n[^1]: > [^2]: x\n", None),
+            ("Text[^1].\n\n[^1]: [^1]: x\n", None),
+            ("Text[^1][^2].\n\n[^1]: [^2]: x\n\n[^2]: y\n", None),
+            (
+                "Text[^1][^2].\r\n\r\n[^1]: [^2]: x\r\n",
+                Some("Text[^1][^2].\n\n[^1]: [^2]: x\n"),
+            ),
+            (
+                "Text[^1][^2].\r\n\r\n[^1]:\r\n    [^2]: x\r\n",
+                Some("Text[^1][^2].\n\n[^1]:\n    [^2]: x\n"),
+            ),
+            (
+                "Text[^1][^2].\n\n[^1]: - [^2]: x\n",
+                Some("Text[^1][^2].\n\n[^1]:\n    - [^2]: x\n"),
+            ),
+            (
+                "Text[^1][^2].\n\n[^1]:\t[^2]: x\n",
+                Some("Text[^1][^2].\n\n[^1]: [^2]: x\n"),
+            ),
+        ] {
+            let want = want.unwrap_or(src);
+            let once = super::format_markdown(src)?;
+            assert_eq!(once, want, "{src:?}");
+            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        }
+        Ok(())
+    }
+
     /// Returns the destination and title of each link and image, the value of
     /// each code span, and each raw HTML value of the parsed `src`, in order.
     fn inline_values(src: &str) -> Vec<String> {
