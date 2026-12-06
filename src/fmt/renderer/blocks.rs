@@ -7,6 +7,7 @@ use rushdown_definition_list::{DefinitionList, Term, TermDefinition};
 use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
 
+use super::core::WRAP_SPACE;
 use super::source_recovery::{
     caption_prefix_from_source, closing_fence_from_opening, definition_child_indent_from_source,
     definition_prefix_from_source, fenced_div_closing_and_trailing_blank_lines, fenced_div_opening,
@@ -421,7 +422,7 @@ impl MarkdownFmtRenderer {
 
         match caption.position() {
             crate::caption::CaptionPosition::Before => {
-                out.push_str(caption_line.trim_end());
+                out.push_str(caption_line.trim_end_matches([' ', '\t']));
                 out.push_str("\n\n");
                 if let Some(block) = block_child {
                     self.render_block(out, arena, block, source, footnote_labels, heading_shift)?;
@@ -431,7 +432,7 @@ impl MarkdownFmtRenderer {
                 if let Some(block) = block_child {
                     self.render_block(out, arena, block, source, footnote_labels, heading_shift)?;
                 }
-                out.push_str(caption_line.trim_end());
+                out.push_str(caption_line.trim_end_matches([' ', '\t']));
                 out.push_str("\n\n");
             }
         }
@@ -678,7 +679,7 @@ impl MarkdownFmtRenderer {
                 text.push('\n');
             }
         }
-        let text = text.trim();
+        let text = text.trim_matches(WRAP_SPACE);
         let grid_like = text.contains('\n')
             && text
                 .lines()

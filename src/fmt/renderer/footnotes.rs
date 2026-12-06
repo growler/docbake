@@ -6,6 +6,7 @@ use rushdown::ast::{Arena, CodeBlockKind, KindData, NodeRef};
 use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
 
+use super::core::WRAP_SPACE;
 use super::source_recovery::footnote_has_inline_body;
 use super::{FootnoteLabels, MarkdownFmtRenderer};
 use crate::caption::{Caption, CaptionPosition, CaptionText};
@@ -47,7 +48,12 @@ impl MarkdownFmtRenderer {
             }
             anyhow::Ok(())
         })?;
-        write_footnote_definition(out, label, body.trim_end(), inline_first_line)?;
+        write_footnote_definition(
+            out,
+            label,
+            body.trim_end_matches(WRAP_SPACE),
+            inline_first_line,
+        )?;
         out.push('\n');
         Ok(())
     }

@@ -230,7 +230,7 @@ impl MarkdownFmtRenderer {
         for cell in arena[row_ref].children(arena) {
             let mut text = String::new();
             self.render_pipe_cell_inline_children(&mut text, arena, cell, source)?;
-            row.push(escape_cell_pipes(text.trim()));
+            row.push(escape_cell_pipes(text.trim_matches([' ', '\t'])));
         }
         Ok(row)
     }
@@ -488,7 +488,7 @@ impl MarkdownFmtRenderer {
         self.render_cell_inline_children(&mut buf, arena, cell_ref, source)?;
         let mut lines: Vec<String> = buf
             .split(CELL_SOFT_BREAK_MARKER)
-            .map(|part| part.trim().to_string())
+            .map(|part| part.trim_matches([' ', '\t']).to_string())
             .collect();
         // Drop trailing empty lines (a soft break at the cell's end would
         // otherwise create one).
@@ -1189,7 +1189,10 @@ fn render_table_row(
 ) -> String {
     let mut cells = Vec::with_capacity(widths.len());
     for (index, width) in widths.iter().enumerate() {
-        let cell = row.get(index).map_or("", String::as_str).trim();
+        let cell = row
+            .get(index)
+            .map_or("", String::as_str)
+            .trim_matches([' ', '\t']);
         let pad = width.saturating_sub(cell.chars().count());
         let align = aligns
             .get(index)
@@ -1223,7 +1226,10 @@ fn render_table_row(
 }
 
 fn render_table_row_unaligned(row: &[String], style: TableEdgeStyle) -> String {
-    let cells: Vec<String> = row.iter().map(|cell| cell.trim().to_string()).collect();
+    let cells: Vec<String> = row
+        .iter()
+        .map(|cell| cell.trim_matches([' ', '\t']).to_string())
+        .collect();
     render_table_cells(&cells, style)
 }
 
@@ -1262,6 +1268,21 @@ mod tests {
 
     fn fmt(src: &str) -> String {
         format_markdown(src).expect("format_markdown failed")
+    }
+
+    #[test]
+    fn unaligned_row_keeps_unicode_space_at_cell_ends() {
+        let style = super::TableEdgeStyle {
+            leading_pipe: true,
+            trailing_pipe: true,
+        };
+        for s in ['\u{a0}', '\u{202f}', '\u{2009}'] {
+            let row = [format!(" a{s}\t"), format!("{s}b ")];
+            assert_eq!(
+                super::render_table_row_unaligned(&row, style),
+                format!("| a{s} | {s}b |")
+            );
+        }
     }
 
     /// A vanilla pipe table should still emit a pipe table — multiline-table

@@ -86,7 +86,7 @@ fn post_process(text: &str) -> String {
             line.to_string()
         };
 
-        if line.trim().is_empty() {
+        if line.trim_matches([' ', '\t']).is_empty() {
             if !preserve_blank_run && blank_run >= rules::MAX_CONSECUTIVE_BLANK_LINES {
                 continue;
             }
@@ -1462,6 +1462,253 @@ mod tests {
             format!("{words} a](b\\\n\"c\") {words}\n"),
         ] {
             assert_eq!(super::format_markdown(&src)?, src);
+        }
+        Ok(())
+    }
+
+    /// Returns each whitespace character other than space, tab, CR, and LF
+    /// in the parsed text, code span values, link and image destinations and
+    /// titles, and attribute values of `src`, in document order.
+    fn parsed_unicode_spaces(src: &str) -> String {
+        use rushdown::ast::{Arena, KindData, NodeRef};
+
+        fn collect(arena: &Arena, node_ref: NodeRef, src: &str, out: &mut String) {
+            let mut values = Vec::new();
+            match arena[node_ref].kind_data() {
+                KindData::Text(text) => values.push(text.value().str(src).to_string()),
+                KindData::CodeSpan(cs) => values.push(cs.value().value(src).to_string()),
+                KindData::Link(link) => {
+                    values.push(link.destination().str(src).to_string());
+                    values.extend(link.title().as_option().map(|t| t.str(src).to_string()));
+                }
+                KindData::Image(image) => {
+                    values.push(image.destination().str(src).to_string());
+                    values.extend(image.title().as_option().map(|t| t.str(src).to_string()));
+                }
+                _ => {}
+            }
+            for (_, attr) in arena[node_ref].attributes().iter() {
+                values.push(attr.str(src).to_string());
+            }
+            out.extend(
+                values
+                    .iter()
+                    .flat_map(|value| value.chars())
+                    .filter(|c| c.is_whitespace() && !matches!(c, ' ' | '\t' | '\r' | '\n')),
+            );
+            for child in arena[node_ref].children(arena) {
+                collect(arena, child, src, out);
+            }
+        }
+
+        let (arena, doc_ref) =
+            crate::build::markdown_parser().parse(src, rushdown::parser::ParseOptions::default());
+        let mut out = String::new();
+        collect(&arena, doc_ref, src, &mut out);
+        out
+    }
+
+    /// Checks that one format of `src` gives `want`, that the parsed text
+    /// keeps each whitespace character other than space, tab, CR, and LF, and
+    /// that a second format gives the same text.
+    fn assert_keeps_unicode_spaces(src: &str, want: &str) -> Result<()> {
+        let once = super::format_markdown(src)?;
+        assert_eq!(once, want, "{src:?}");
+        let spaces = parsed_unicode_spaces(src);
+        assert!(!spaces.is_empty(), "{src:?}");
+        assert_eq!(parsed_unicode_spaces(&once), spaces, "{src:?}");
+        assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        Ok(())
+    }
+
+    const UNICODE_SPACES: [char; 3] = ['\u{a0}', '\u{202f}', '\u{2009}'];
+
+    #[test]
+    fn keeps_unicode_space_characters_in_paragraphs() -> Result<()> {
+        for s in UNICODE_SPACES {
+            for src in [
+                format!("x{s}y\n"),
+                format!("a {s}b\n"),
+                format!("{s}y{s}\n"),
+                format!("- x{s}\n"),
+                format!("> x{s}y\n"),
+                format!("`a{s}b` c\n"),
+                format!("x\n\n{s}\n\ny\n"),
+            ] {
+                assert_keeps_unicode_spaces(&src, &src)?;
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn joins_soft_break_next_to_unicode_space_character() -> Result<()> {
+        for s in UNICODE_SPACES {
+            assert_keeps_unicode_spaces(&format!("a{s}\n{s}b\n"), &format!("a{s} {s}b\n"))?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn does_not_break_line_at_unicode_space_character() -> Result<()> {
+        let prefix = "a".repeat(10);
+        for s in UNICODE_SPACES {
+            let word = vec!["word"; 20].join(&s.to_string());
+            assert_keeps_unicode_spaces(
+                &format!("{prefix} {word}\n"),
+                &format!("{prefix}\n{word}\n"),
+            )?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_unicode_space_character_before_text_like_link_tail() -> Result<()> {
+        let prefix = "a".repeat(70);
+        for s in UNICODE_SPACES {
+            assert_keeps_unicode_spaces(
+                &format!("{prefix} a](x{s}\"b c d e\") end\n"),
+                &format!("{prefix} a](x{s}\"b c\nd e\") end\n"),
+            )?;
+            let src = format!("{} [l](x{s}\"b c d e f g h\") end\n", "a".repeat(60));
+            let formatted = assert_keeps_inline_values(&src)?;
+            assert_eq!(formatted.matches(s).count(), 1, "{formatted}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_footnote_label_word_with_unicode_space_off_line_start() -> Result<()> {
+        let prefix = "a".repeat(76);
+        for s in UNICODE_SPACES {
+            assert_keeps_unicode_spaces(
+                &format!("{prefix} [^x]:{s}foo more\n\n[^x]: note\n"),
+                &format!("{prefix} [^x]:{s}foo\nmore\n\n[^x]: note\n"),
+            )?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_unicode_space_character_before_grid_like_lines() -> Result<()> {
+        for s in UNICODE_SPACES {
+            assert_keeps_unicode_spaces(
+                &format!("x\n\n{s}+---+\n| a |\n+---+\n"),
+                &format!("x\n\n{s}+---+ | a | +---+\n"),
+            )?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_unicode_space_character_at_line_break_in_reference_link_text() -> Result<()> {
+        for s in UNICODE_SPACES {
+            for (src, want) in [
+                ("[a{s}\nb][r]", "[a{s} b][r]"),
+                ("[a\n{s}b][r]", "[a {s}b][r]"),
+                ("[a{s}  \nb][r]", "[a{s}  \nb][r]"),
+                ("> [a\n> {s}b][r]", "> [a {s}b][r]"),
+            ] {
+                let src = src.replace("{s}", &s.to_string());
+                let want = want.replace("{s}", &s.to_string());
+                assert_keeps_unicode_spaces(
+                    &format!("{src}\n\n[r]: /u\n"),
+                    &format!("{want}\n\n[r]: /u\n"),
+                )?;
+            }
+        }
+        assert_eq!(
+            super::format_markdown("[x\r\ny][r]\r\n\r\n[r]: /u\r\n")?,
+            "[x y][r]\n\n[r]: /u\n"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_unicode_space_paragraph_after_fenced_div() -> Result<()> {
+        for s in UNICODE_SPACES {
+            let src = format!(":::note\nx\n:::\n\n{s}\n\ny\n");
+            assert_keeps_unicode_spaces(&src, &src)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_unicode_space_character_in_footnote_definition() -> Result<()> {
+        for s in UNICODE_SPACES {
+            for src in [
+                format!("Text[^1].\n\n[^1]: x{s}\n"),
+                format!("Text[^1].\n\n[^1]: {s}\n"),
+            ] {
+                assert_keeps_unicode_spaces(&src, &src)?;
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_unicode_space_character_at_table_cell_ends() -> Result<()> {
+        for s in UNICODE_SPACES {
+            assert_keeps_unicode_spaces(
+                &format!("| a{s} | b |\n| - | - |\n| {s}c | d |\n"),
+                &format!("| a{s}  | b   |\n| --- | --- |\n| {s}c  | d   |\n"),
+            )?;
+            let src = format!(
+                "+-----+-----+\n| a{s}  | b   |\n+-----+-----+\n| {s}c  | d   |\n+-----+-----+\n"
+            );
+            assert_keeps_unicode_spaces(&src, &src)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_unicode_space_character_in_class_value() -> Result<()> {
+        for s in UNICODE_SPACES.into_iter().chain(['\u{c}']) {
+            for src in [
+                format!("[x]{{.a{s}b}}\n"),
+                format!("[x]{{class=\"a{s}b\"}}\n"),
+            ] {
+                assert_keeps_unicode_spaces(&src, &format!("[x]{{.a{s}b}}\n"))?;
+            }
+            assert_keeps_unicode_spaces(
+                &format!("> :::{{class=\"a{s}b\"}}\n> x\n> :::\n"),
+                &format!("> :::a{s}b\n> x\n> :::\n"),
+            )?;
+            assert_keeps_unicode_spaces(
+                &format!("- :::{{class=\"a{s}b\"}}\n  x\n  :::\n"),
+                &format!("- :::a{s}b\n  x\n  :::\n"),
+            )?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_padded_code_span_with_unicode_space_character() -> Result<()> {
+        for s in UNICODE_SPACES {
+            for src in [format!("` {s} ` x\n"), format!("`  {s}  ` x\n")] {
+                assert_keeps_unicode_spaces(&src, &src)?;
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_code_span_with_only_spaces_and_tab() -> Result<()> {
+        for src in ["` \t ` x\n", "`  \t  ` x\n"] {
+            assert_eq!(super::format_markdown(src)?, src, "{src:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_unicode_space_character_at_caption_end() -> Result<()> {
+        for s in UNICODE_SPACES {
+            for src in [
+                format!("Table: cap{s}\n\n| a   |\n| --- |\n| b   |\n"),
+                format!("| a   |\n| --- |\n| b   |\n\nTable: cap{s}\n"),
+            ] {
+                assert_keeps_unicode_spaces(&src, &src)?;
+            }
         }
         Ok(())
     }

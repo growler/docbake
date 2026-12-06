@@ -60,7 +60,9 @@ pub(super) fn code_span_has_explicit_padding(
     let raw_content = &source[open_end..close_start];
     raw_content.starts_with(' ')
         && raw_content.ends_with(' ')
-        && raw_content.chars().any(|c| !c.is_whitespace())
+        && raw_content
+            .chars()
+            .any(|c| !matches!(c, ' ' | '\t' | '\r' | '\n'))
 }
 
 pub(super) fn find_backtick_closing_run(
@@ -109,7 +111,11 @@ pub(super) fn render_node_attrs(arena: &Arena, node_ref: NodeRef, source: &str) 
         first = false;
     }
     if let Some(class) = attrs.get("class") {
-        for cls in class.str(source).split_whitespace() {
+        for cls in class
+            .str(source)
+            .split([' ', '\t', '\r', '\n'])
+            .filter(|cls| !cls.is_empty())
+        {
             if !first {
                 out.push(' ');
             }
@@ -148,7 +154,10 @@ pub(super) fn fenced_div_opening(arena: &Arena, node_ref: NodeRef, source: &str)
         .get("class")
         .map(|v| v.str(source))
         .unwrap_or_default();
-    let class_items: Vec<&str> = class.split_whitespace().collect();
+    let class_items: Vec<&str> = class
+        .split([' ', '\t', '\r', '\n'])
+        .filter(|cls| !cls.is_empty())
+        .collect();
     let has_other_attrs = attrs.iter().any(|(k, _)| k != "id" && k != "class");
 
     if id.is_none() && !has_other_attrs && class_items.len() == 1 {
@@ -204,7 +213,7 @@ pub(super) fn fenced_div_closing_and_trailing_blank_lines(
                             .map(|idx| next + idx)
                             .unwrap_or(source.len());
                         let next_line = source[next..next_end].trim_end_matches('\r');
-                        if !next_line.trim().is_empty() {
+                        if !next_line.trim_matches([' ', '\t']).is_empty() {
                             break;
                         }
                         blank_lines += 1;
@@ -393,17 +402,17 @@ fn collapse_line_breaks(text: &str, quote_depth: usize) -> String {
         if out.ends_with('\\') {
             out.push('\n');
         } else if out.ends_with("  ") {
-            out.truncate(out.trim_end().len());
+            out.truncate(out.trim_end_matches([' ', '\t', '\r']).len());
             out.push_str(super::HARD_BREAK_SPACES_MARKER);
             out.push('\n');
         } else {
-            out.truncate(out.trim_end().len());
+            out.truncate(out.trim_end_matches([' ', '\t', '\r']).len());
             out.push(' ');
         }
-        let mut rest = line.trim_start();
+        let mut rest = line.trim_start_matches([' ', '\t']);
         for _ in 0..quote_depth {
             match rest.strip_prefix('>') {
-                Some(after) => rest = after.trim_start(),
+                Some(after) => rest = after.trim_start_matches([' ', '\t']),
                 None => break,
             }
         }
@@ -544,5 +553,9 @@ pub(super) fn footnote_has_inline_body(
     let pos = arena[node_ref].pos()?;
     let tail = source_tail_at_pos(source, pos)?;
     let colon = tail.find(':')?;
-    Some(!tail[colon + 1..].trim().is_empty())
+    Some(
+        !tail[colon + 1..]
+            .trim_matches([' ', '\t', '\r', '\n'])
+            .is_empty(),
+    )
 }

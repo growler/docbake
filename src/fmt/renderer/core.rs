@@ -258,7 +258,12 @@ impl MarkdownFmtRenderer {
                     })?;
                 }
 
-                write_footnote_definition(out, &label, body.trim_end(), inline_first_line)?;
+                write_footnote_definition(
+                    out,
+                    &label,
+                    body.trim_end_matches(WRAP_SPACE),
+                    inline_first_line,
+                )?;
                 out.push('\n');
 
                 for child in doc.arena[entry.node_ref].children(&doc.arena) {
@@ -288,7 +293,7 @@ impl MarkdownFmtRenderer {
     }
 
     pub(super) fn wrap_paragraph(&self, paragraph: &str) -> String {
-        let text = paragraph.trim();
+        let text = paragraph.trim_matches(WRAP_SPACE);
         if text.is_empty() {
             return String::new();
         }
@@ -369,7 +374,7 @@ fn starts_block(word: &str) -> bool {
         || starts_html_block(word)
         || word.starts_with("```")
         || word.starts_with("~~~")
-        || (word.starts_with("[^") && word.ends_with("]:"))
+        || (word.starts_with("[^") && word.contains("]:"))
         || ordered_marker
         || (word.contains('-') && word.chars().all(|c| matches!(c, '|' | ':' | '-')))
 }
@@ -463,11 +468,16 @@ fn starts_html_block(word: &str) -> bool {
         && HTML_BLOCK_TAGS.contains(&name.to_ascii_lowercase().as_str())
 }
 
-/// Splits paragraph text into words at whitespace. Inside a code span, a run
-/// of two or more whitespace characters stays in the word, because CommonMark
-/// keeps it in the code span content. Inside the destination and title of an
-/// inline link or image, all whitespace stays in the word, because a line
-/// break there changes or breaks the link.
+/// The characters at which the wrapper splits and trims paragraph text.
+/// Each other whitespace character, for example a no-break space, is a word
+/// character, because a space or a line break in its place changes the text.
+pub(super) const WRAP_SPACE: [char; 3] = [' ', '\t', '\n'];
+
+/// Splits paragraph text into words at spaces, tabs, and line breaks. Inside
+/// a code span, a run of two or more of these characters stays in the word,
+/// because CommonMark keeps it in the code span content. Inside the
+/// destination and title of an inline link or image, all of these characters
+/// stay in the word, because a line break there changes or breaks the link.
 fn paragraph_words(text: &str) -> Vec<&str> {
     let code_spans = code_span_ranges(text);
     let in_code_span = |start: usize, end: usize| {
@@ -486,14 +496,14 @@ fn paragraph_words(text: &str) -> Vec<&str> {
     let mut word_start = None;
     let mut chars = text.char_indices().peekable();
     while let Some((start, c)) = chars.next() {
-        if !c.is_whitespace() {
+        if !WRAP_SPACE.contains(&c) {
             word_start.get_or_insert(start);
             continue;
         }
         let mut end = start + c.len_utf8();
         let mut run_len = 1;
         while let Some(&(next, d)) = chars.peek() {
-            if !d.is_whitespace() {
+            if !WRAP_SPACE.contains(&d) {
                 break;
             }
             end = next + d.len_utf8();
@@ -629,7 +639,7 @@ fn link_tail_end(bytes: &[u8], mut i: usize) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::link_tail_ranges;
+    use super::{link_tail_ranges, paragraph_words, MarkdownFmtRenderer};
 
     #[test]
     fn finds_link_tail_ranges() {
@@ -669,5 +679,37 @@ mod tests {
             }
         }
         assert!(problems.is_empty(), "{problems:#?}");
+    }
+
+    #[test]
+    fn splits_paragraph_words_only_at_space_tab_and_line_break() {
+        let cases: &[(&str, &[&str])] = &[
+            ("x\u{a0}y", &["x\u{a0}y"]),
+            ("x\u{202f}y x\u{2009}y", &["x\u{202f}y", "x\u{2009}y"]),
+            ("a \u{a0} b", &["a", "\u{a0}", "b"]),
+            ("a \u{a0}b", &["a", "\u{a0}b"]),
+            ("a\tb\nc", &["a", "b", "c"]),
+            ("`a\u{a0} b` c", &["`a\u{a0}", "b`", "c"]),
+            ("`a  b` c", &["`a  b`", "c"]),
+            ("a](x\u{a0}\"b c\") end", &["a](x\u{a0}\"b", "c\")", "end"]),
+        ];
+        let mut problems = Vec::new();
+        for (text, expected) in cases {
+            let words = paragraph_words(text);
+            if words != *expected {
+                problems.push(format!("{text:?}: {words:?}, expected {expected:?}"));
+            }
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
+    }
+
+    #[test]
+    fn wrap_keeps_unicode_space_at_paragraph_ends() {
+        let renderer = MarkdownFmtRenderer::new(80, true);
+        assert_eq!(
+            renderer.wrap_paragraph(" \u{a0}x\u{2009}\t\n"),
+            "\u{a0}x\u{2009}"
+        );
+        assert_eq!(renderer.wrap_paragraph("\u{202f}"), "\u{202f}");
     }
 }
