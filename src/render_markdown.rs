@@ -470,6 +470,29 @@ mod tests {
     }
 
     #[test]
+    fn writes_pipe_table_in_footnote_that_fmt_keeps() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("index.md"),
+            concat!(
+                "# Root\n\nA[^a] B[^b].\n\n[^a]:\n\n",
+                "    | a | b |\n    |---|---|\n    | 1 | 2 |\n\n[^b]: B.\n",
+            ),
+        );
+
+        let rendered = render_markdown(root)?;
+
+        assert!(
+            rendered.contains("[^a]: | a   | b   |\n    | --- | --- |\n    | 1   | 2   |\n"),
+            "{rendered:?}"
+        );
+        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+
+        Ok(())
+    }
+
+    #[test]
     fn keeps_empty_lines_at_end_of_html_block_in_containers() -> Result<()> {
         for (src, expected) in [
             ("- <pre>\n  one\n\n\n- b\n", "- <pre>\n  one\n\n\n- b\n"),

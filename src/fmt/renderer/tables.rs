@@ -5,7 +5,7 @@ use rushdown::ast::{Arena, KindData, NodeRef, TableCellAlignment, TextQualifier}
 use super::MarkdownFmtRenderer;
 use crate::table_source::{
     grid_table_column_widths, is_any_dash_rule_line, is_grid_border_line,
-    multiline_table_separator_extents, source_line_at_pos,
+    multiline_table_separator_extents, source_line_at_pos, source_tail_at_pos,
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -1180,7 +1180,7 @@ fn detect_table_row_edge_style(
     source: &str,
 ) -> Option<TableEdgeStyle> {
     let pos = arena[row_ref].pos()?;
-    let line = source_line_at_pos(source, pos)?;
+    let line = source_tail_at_pos(source, pos)?;
     let trimmed = line.trim();
     if !trimmed.contains('|') {
         return None;
@@ -1311,6 +1311,94 @@ mod tests {
                 .any(|line| line.starts_with("---") && !line.contains('|')),
             "unexpected solid dash rule in pipe-table output: {out:?}"
         );
+    }
+
+    /// A pipe table after a block quote marker, a list marker, a
+    /// footnote label, or a definition marker keeps its edge pipes, and
+    /// a table without edge pipes stays without them. An empty first
+    /// cell, a header row without a pipe, a tab after the marker, and
+    /// lazy rows keep the edge pipes too.
+    #[test]
+    fn pipe_table_in_container_keeps_edge_style() {
+        let cases = [
+            (
+                "> | a | b |\n> |---|---|\n> | 1 | 2 |\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "- | a | b |\n  |---|---|\n  | 1 | 2 |\n",
+                "- | a   | b   |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                "> - | a | b |\n>   |---|---|\n>   | 1 | 2 |\n",
+                "> - | a   | b   |\n>   | --- | --- |\n>   | 1   | 2   |\n",
+            ),
+            (
+                "x[^a]\n\n[^a]: | a | b |\n    |---|---|\n    | 1 | 2 |\n",
+                "x[^a]\n\n[^a]: | a   | b   |\n    | --- | --- |\n    | 1   | 2   |\n",
+            ),
+            (
+                "> a | b\n> ---|---\n> 1 | 2\n",
+                "> a   | b\n> --- | ---\n> 1   | 2\n",
+            ),
+            (
+                "- a | b\n  ---|---\n  1 | 2\n",
+                "- a   | b\n  --- | ---\n  1   | 2\n",
+            ),
+            (
+                "> - a | b\n>   ---|---\n>   1 | 2\n",
+                "> - a   | b\n>   --- | ---\n>   1   | 2\n",
+            ),
+            (
+                "x[^a]\n\n[^a]: a | b\n    ---|---\n    1 | 2\n",
+                "x[^a]\n\n[^a]: a   | b\n    --- | ---\n    1   | 2\n",
+            ),
+            (
+                "> | | b |\n> |---|---|\n> | 1 | 2 |\n",
+                "> |     | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "- | | b |\n  |---|---|\n  | 1 | 2 |\n",
+                "- |     | b   |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                "> q\n|---|---|\n| 1 | 2 |\n",
+                "> | q   |     |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "- q\n  |---|---|\n  | 1 | 2 |\n",
+                "- | q   |     |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                "Term\n: | a | b |\n  |---|---|\n  | 1 | 2 |\n",
+                "Term\n: | a   | b   |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                ">\t| a | b |\n>\t|---|---|\n>\t| 1 | 2 |\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "-\t| a | b |\n\t|---|---|\n\t| 1 | 2 |\n",
+                "- | a   | b   |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                "> | a | b |\n|---|---|\n| 1 | 2 |\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "> | a | b |\n> |---|---|\n| 1 | 2 |\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "> | a | b |\n> |---|---|\n1 | 2\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+        ];
+        for (src, expected) in cases {
+            let out = fmt(src);
+            assert_eq!(out, expected, "{src:?}");
+            assert_eq!(fmt(&out), out, "second pass changed output: {src:?}");
+        }
     }
 
     /// An escaped pipe in a code span in a pipe table cell keeps its
