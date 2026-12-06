@@ -2236,4 +2236,67 @@ mod tests {
         }
         Ok(())
     }
+
+    #[test]
+    fn writes_code_block_after_list_with_fence() -> Result<()> {
+        for (src, want) in [
+            ("   - b\n\n    code2\n", "- b\n\n```\ncode2\n```\n"),
+            ("  1. b\n\n    code\n", "1. b\n\n```\ncode\n```\n"),
+            (" 10. b\n\n    code\n", "10. b\n\n```\ncode\n```\n"),
+            ("100. b\n\n    code\n", "100. b\n\n```\ncode\n```\n"),
+            ("-    b\n\n    code\n", "- b\n\n```\ncode\n```\n"),
+            (
+                "   - a\n\n   - b\n\n    code\n\n      more\n",
+                "- a\n\n- b\n\n```\ncode\n\n  more\n```\n",
+            ),
+            (
+                "- a\n     - b\n\n      code\n",
+                "- a\n\n  - b\n\n  ```\n  code\n  ```\n",
+            ),
+            (
+                ">    - b\n>\n>     code\n",
+                "> - b\n>\n> ```\n> code\n> ```\n",
+            ),
+            (
+                "T[^1].\n\n[^1]: text\n\n       - b\n\n        code\n",
+                "T[^1].\n\n[^1]: text\n\n    - b\n\n    ```\n    code\n    ```\n",
+            ),
+            (
+                "   - b\n\n    ```\n    code\n",
+                "- b\n\n````\n```\ncode\n````\n",
+            ),
+            (
+                "   - b\n\n    code\n\nListing: cap\n",
+                "- b\n\n```\ncode\n```\n\nListing: cap\n",
+            ),
+            ("   - [ ] b\n\n    code\n", "- [ ] b\n\n```\ncode\n```\n"),
+            (
+                "   - b\n\n    ~~~\n    code\n",
+                "- b\n\n```\n~~~\ncode\n```\n",
+            ),
+            (
+                "   - b\n\n    a\n      \n    b\n",
+                "- b\n\n```\na\n  \nb\n```\n",
+            ),
+            (
+                "::: note\n   - b\n\n    code\n\nEnd.\n:::\n",
+                "::: note\n- b\n\n```\ncode\n```\n\nEnd.\n:::\n",
+            ),
+            (
+                "Term\n\n:   text\n\n       - b\n\n        code\n",
+                "Term\n\n:   text\n\n       - b\n\n    ```\n    code\n    ```\n",
+            ),
+        ] {
+            assert_formats_to_same_blocks(src, want)?;
+        }
+        for src in [
+            "Para\n\n    code\n",
+            "- a\n\n<!-- -->\n\n    code\n",
+            "- a\n\nPara\n\n    code\n",
+            "- b\n\nListing: cap\n\n    code\n",
+        ] {
+            assert_formats_to_same_blocks(src, src)?;
+        }
+        Ok(())
+    }
 }

@@ -765,6 +765,18 @@ mod tests {
     }
 
     #[test]
+    fn writes_code_block_after_list_with_fence() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(&root.join("index.md"), "# Root\n\n   - b\n\n    code\n");
+
+        let rendered = render_markdown(root)?;
+        assert!(rendered.contains("- b\n\n```\ncode\n```\n"), "{rendered:?}");
+        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        Ok(())
+    }
+
+    #[test]
     fn normalizes_static_and_absolute_asset_targets_to_relative() {
         assert_eq!(
             super::rewrite_target_for_output("static/assets/cat.svg"),

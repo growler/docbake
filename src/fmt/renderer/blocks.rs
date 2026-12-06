@@ -9,9 +9,10 @@ use rushdown_footnote::FootnoteDefinition;
 
 use super::core::WRAP_SPACE;
 use super::source_recovery::{
-    caption_prefix_from_source, closing_fence_from_opening, definition_child_indent_from_source,
-    definition_prefix_from_source, fenced_div_closing_and_trailing_blank_lines, fenced_div_opening,
-    opening_fence_from_source, render_node_attrs, verbatim_fenced_code_block_from_source,
+    backtick_fence, caption_prefix_from_source, closing_fence_from_opening,
+    definition_child_indent_from_source, definition_prefix_from_source,
+    fenced_div_closing_and_trailing_blank_lines, fenced_div_opening, opening_fence_from_source,
+    render_node_attrs, verbatim_fenced_code_block_from_source,
 };
 use super::{
     FootnoteLabels, MarkdownFmtRenderer, CODE_LINE_MARKER, HTML_BLOCK_END_BLANK_LINE_MARKER,
@@ -52,6 +53,32 @@ impl MarkdownFmtRenderer {
             }
             KindData::ThematicBreak(_) => out.push_str("---\n\n"),
             KindData::CodeBlock(code) => match code.code_block_kind() {
+                CodeBlockKind::Indented if follows_list(arena, node_ref) => {
+                    // An indented code block after a list continues the last
+                    // list item when the output content offset of the item is
+                    // less than 5 columns, as for `-`, `1.` and `10.`. A fence
+                    // line ends any list, so the code block after every list
+                    // gets a fence and the renderer does not compute the offset.
+                    let value: String = code
+                        .value()
+                        .iter(source)
+                        .map(|line| line.to_string())
+                        .collect();
+                    let mut fence = backtick_fence(&value);
+                    if fence.len() < 3 {
+                        fence = "```".to_string();
+                    }
+                    out.push_str(&fence);
+                    out.push('\n');
+                    for line in code.value().iter(source) {
+                        push_code_line(out, line.as_ref());
+                    }
+                    if !out.ends_with('\n') {
+                        out.push('\n');
+                    }
+                    out.push_str(&fence);
+                    out.push_str("\n\n");
+                }
                 CodeBlockKind::Indented => {
                     for line in code.value().iter(source) {
                         let raw = line.as_ref();
@@ -626,8 +653,8 @@ impl MarkdownFmtRenderer {
                 for child in rest {
                     out.push('\n');
                     // The code renderer writes the four code columns and the
-                    // raw line, so the child needs only the content indent of
-                    // the description.
+                    // raw line, or a fence after a list, so the child needs
+                    // only the content indent of the description.
                     let indented_code = matches!(
                         arena[*child].kind_data(),
                         KindData::CodeBlock(code)
@@ -714,4 +741,24 @@ fn push_code_line(out: &mut String, text: &str) {
         out.push_str(CODE_LINE_MARKER);
     }
     out.push_str(text);
+}
+
+/// Returns true when the block that the renderer writes directly before the
+/// code block `node_ref` is a list. A caption after the code block writes the
+/// code block first, so the block before the caption counts.
+fn follows_list(arena: &Arena, node_ref: NodeRef) -> bool {
+    let mut node = node_ref;
+    if let Some(parent) = arena[node].parent() {
+        if rushdown::matches_extension_kind!(arena, parent, crate::caption::Caption)
+            && matches!(
+                as_extension_data!(arena, parent, crate::caption::Caption).position(),
+                crate::caption::CaptionPosition::After
+            )
+        {
+            node = parent;
+        }
+    }
+    arena[node]
+        .previous_sibling()
+        .is_some_and(|prev| matches!(arena[prev].kind_data(), KindData::List(_)))
 }
