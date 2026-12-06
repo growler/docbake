@@ -68,29 +68,34 @@ impl MarkdownFmtRenderer {
                 self.render_inline_children(out, arena, node_ref, source)?;
                 out.push_str("~~");
             }
-            KindData::Link(link) => match link.link_kind() {
-                LinkKind::Auto(auto) => out.push_str(&auto.text().str(source)),
-                LinkKind::Reference(_) => {
-                    if let Some(raw) = original_reference_link(arena, node_ref, source) {
-                        out.push_str(&raw);
-                    } else {
+            KindData::Link(link) => {
+                match link.link_kind() {
+                    LinkKind::Auto(auto) => out.push_str(&auto.text().str(source)),
+                    LinkKind::Reference(_) => {
+                        if let Some(raw) = original_reference_link(arena, node_ref, source) {
+                            out.push_str(&raw);
+                        } else {
+                            out.push('[');
+                            self.render_inline_children(out, arena, node_ref, source)?;
+                            out.push(']');
+                        }
+                    }
+                    _ => {
                         out.push('[');
                         self.render_inline_children(out, arena, node_ref, source)?;
                         out.push(']');
+                        out.push('(');
+                        out.push_str(&format_inline_destination(&link.destination().str(source)));
+                        if let Some(title) = link.title().as_option() {
+                            write!(out, " \"{}\"", escape_md_title(&title.str(source)))?;
+                        }
+                        out.push(')');
                     }
                 }
-                _ => {
-                    out.push('[');
-                    self.render_inline_children(out, arena, node_ref, source)?;
-                    out.push(']');
-                    out.push('(');
-                    out.push_str(&format_inline_destination(&link.destination().str(source)));
-                    if let Some(title) = link.title().as_option() {
-                        write!(out, " \"{}\"", escape_md_title(&title.str(source)))?;
-                    }
-                    out.push(')');
+                if let Some(attrs) = render_node_attrs(arena, node_ref, source) {
+                    out.push_str(&attrs);
                 }
-            },
+            }
             KindData::Image(image) => {
                 out.push_str("![");
                 self.render_image_alt_text(out, arena, node_ref, source)?;

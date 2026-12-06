@@ -713,6 +713,35 @@ mod tests {
     }
 
     #[test]
+    fn keeps_link_attribute_blocks() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("index.md"),
+            "# Root\n\n:::include\n# [Builder](builder/index.md)\n:::\n",
+        );
+        write(
+            &root.join("builder/index.md"),
+            concat!(
+                "# Builder\n\n",
+                "[file-ref][f]{.c} [inline](file.pdf){#x} <http://a.b>{.d}\n\n",
+                "[f]: file.pdf\n",
+            ),
+        );
+        write(&root.join("builder/file.pdf"), "%PDF-1.7\n");
+
+        let rendered = render_markdown(root)?;
+        for expected in [
+            "[file-ref](builder/file.pdf){.c}",
+            "[inline](builder/file.pdf){#x}",
+            "<http://a.b>{.d}",
+        ] {
+            assert!(rendered.contains(expected), "{expected}\n{rendered}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn normalizes_static_and_absolute_asset_targets_to_relative() {
         assert_eq!(
             super::rewrite_target_for_output("static/assets/cat.svg"),

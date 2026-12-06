@@ -1964,4 +1964,68 @@ mod tests {
         let text = format!("  {marker}\n> {marker}  \n    {marker}x  \n{marker}  \n{marker}\n");
         assert_eq!(super::post_process(&text), "\n>\n    x  \n  \n");
     }
+
+    #[test]
+    fn keeps_attribute_block_of_inline_link() -> Result<()> {
+        let src = "See [l](http://x){.cls title=\"a b c d\"} here.\n";
+        assert_formats_to_same_blocks(src, src)
+    }
+
+    #[test]
+    fn keeps_attribute_block_of_reference_links() -> Result<()> {
+        let src = "See [l][r]{.c1} and [r][]{#i2} and [r]{.c3} here.\n\n[r]: http://r\n";
+        assert_formats_to_same_blocks(src, src)
+    }
+
+    #[test]
+    fn keeps_attribute_block_of_autolink() -> Result<()> {
+        let src = "See <http://a.b>{.c} here.\n";
+        assert_formats_to_same_blocks(src, src)
+    }
+
+    #[test]
+    fn keeps_attribute_block_after_link_title() -> Result<()> {
+        assert_formats_to_same_blocks(
+            "[l](http://x \"T t\"){#id1 .cls data-x=y}\n",
+            "[l](http://x \"T t\"){#id1 .cls data-x=\"y\"}\n",
+        )
+    }
+
+    #[test]
+    fn writes_attribute_value_with_double_quote_in_single_quotes() -> Result<()> {
+        for src in [
+            "[l](http://x){title='a \"b\" c'} and ![i](x.png){t=\"it's\"}\n",
+            "# Head {title='a \"b\"'}\n",
+            "| a   |\n| --- |\n| b   |\n\nTable: Cap {#t title='a \"b\"'}\n",
+        ] {
+            assert_formats_to_same_blocks(src, src)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn writes_attribute_value_with_both_quotes_without_quotes() -> Result<()> {
+        let src = "[l](http://x){data-x=a\"b'c} and ![i](x.png){data-x=a\"b'c}\n";
+        assert_formats_to_same_blocks(src, src)
+    }
+
+    #[test]
+    fn keeps_link_attribute_block_in_heading() -> Result<()> {
+        let src = "# Head [l](http://x){.c} more\n";
+        assert_formats_to_same_blocks(src, src)?;
+        let src = "# H [l](http://x){.c} {#h}\n";
+        assert_formats_to_same_blocks(src, src)?;
+        assert_formats_to_same_blocks(
+            "# Head [l](http://x){#anc .c}\n",
+            "# Head [l](http://x) {#anc .c}\n",
+        )
+    }
+
+    #[test]
+    fn keeps_link_attribute_block_in_table_cell() -> Result<()> {
+        assert_formats_to_same_blocks(
+            "| a | b |\n|---|---|\n| [l](http://x){.tc} | c |\n",
+            "| a                  | b   |\n| ------------------ | --- |\n| [l](http://x){.tc} | c   |\n",
+        )
+    }
 }

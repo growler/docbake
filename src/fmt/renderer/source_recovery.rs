@@ -131,7 +131,17 @@ pub(super) fn render_node_attrs(arena: &Arena, node_ref: NodeRef, source: &str) 
         if !first {
             out.push(' ');
         }
-        write!(out, "{}=\"{}\"", key, value.str(source)).ok()?;
+        let value = value.str(source);
+        // Only an unquoted value can have both quote characters. Such a value
+        // has no whitespace and no `}`, so it stays valid without quotes.
+        let quote = if !value.contains('"') {
+            "\""
+        } else if !value.contains('\'') {
+            "'"
+        } else {
+            ""
+        };
+        write!(out, "{key}={quote}{value}{quote}").ok()?;
         first = false;
     }
 
