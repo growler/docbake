@@ -1439,6 +1439,70 @@ mod tests {
         Ok(())
     }
 
+    /// Returns the decoded title of each link, image, and link reference
+    /// definition of the parsed `src`, in order.
+    fn title_values(src: &str) -> Vec<String> {
+        use rushdown::ast::{Arena, KindData, NodeRef};
+
+        fn collect(arena: &Arena, node_ref: NodeRef, src: &str, out: &mut Vec<String>) {
+            let title = match arena[node_ref].kind_data() {
+                KindData::Link(link) => link.title().as_option(),
+                KindData::Image(image) => image.title().as_option(),
+                KindData::LinkReferenceDefinition(def) => def.title().as_option(),
+                _ => None,
+            };
+            out.extend(title.map(|title| title.value(src).to_string()));
+            for child in arena[node_ref].children(arena) {
+                collect(arena, child, src, out);
+            }
+        }
+
+        let (arena, doc_ref) =
+            crate::build::markdown_parser().parse(src, rushdown::parser::ParseOptions::default());
+        let mut out = Vec::new();
+        collect(&arena, doc_ref, src, &mut out);
+        out
+    }
+
+    #[test]
+    fn keeps_link_image_and_definition_titles_with_backslash_escapes() -> Result<()> {
+        for title in [
+            r#""a \"b\" c \\ d""#,
+            r#"'a "b" \'c\' \\ d'"#,
+            r#"(a "b" \(c\) \\ d)"#,
+            r#""e &quot;q&quot; \' \)""#,
+            r#"'e &#34;q&#34; "r"'"#,
+            r#"'f \\"g'"#,
+            r#"'h \"i'"#,
+            r#"(a "\\)"#,
+            "'a\\\n\"b'",
+        ] {
+            for src in [
+                format!("[l](http://x {title})\n"),
+                format!("![i](x.png {title})\n"),
+                format!("See [r].\n\n[r]: http://y {title}\n"),
+            ] {
+                let formatted = super::format_markdown(&src)?;
+                assert!(!title_values(&src).is_empty(), "{src}");
+                assert_eq!(title_values(&formatted), title_values(&src), "{formatted}");
+                assert_eq!(super::format_markdown(&formatted)?, formatted);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_double_quoted_title_with_backslash_escapes_unchanged() -> Result<()> {
+        let src = concat!(
+            "[l](http://x \"a \\\"b\\\" c \\\\ d\")\n\n",
+            "![i](x.png \"a \\\"b\\\"\")\n\n",
+            "See [r].\n\n",
+            "[r]: http://y \"q \\\"z\\\"\"\n",
+        );
+        assert_eq!(super::format_markdown(src)?, src);
+        Ok(())
+    }
+
     #[test]
     fn does_not_break_line_in_angle_bracket_destination() -> Result<()> {
         let src = format!("{} [l](<a b c d e f g h>) end\n", "a".repeat(70));
@@ -1573,6 +1637,7 @@ mod tests {
             format!("{words} [link](http://x \"a title\nthat spans\") word\\\nsecond {words}\n"),
             format!("{words} <span\nclass=\"x\">text</span> {words}\n"),
             format!("{words} \\[a](b \"c\\\nd\") {words}\n"),
+            format!("{words} [a](b \"c\\\nd\") {words}\n"),
             format!("{words} a](b \"c  \nd\") {words}\n"),
             format!("{words} a](b\\\n\"c\") {words}\n"),
         ] {

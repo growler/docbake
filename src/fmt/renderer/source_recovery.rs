@@ -4,8 +4,20 @@ use rushdown::ast::{Arena, CodeBlockKind, KindData, NodeRef};
 
 use crate::table_source::{source_line_at_pos, source_tail_at_pos};
 
+/// Returns the raw source text of a link title as the content of a `"..."`
+/// title. Backslash escapes and entity references stay as they are. A `"`
+/// without a backslash escape gets one.
 pub(super) fn escape_md_title(title: &str) -> String {
-    title.replace('\\', "\\\\").replace('"', "\\\"")
+    let mut out = String::with_capacity(title.len());
+    let mut backslashes = 0usize;
+    for c in title.chars() {
+        if c == '"' && backslashes.is_multiple_of(2) {
+            out.push('\\');
+        }
+        backslashes = if c == '\\' { backslashes + 1 } else { 0 };
+        out.push(c);
+    }
+    out
 }
 
 pub(super) fn format_inline_destination(destination: &str) -> String {
