@@ -1,3 +1,7 @@
+#[cfg(test)]
+mod check;
+#[cfg(test)]
+mod corpus;
 mod diff;
 mod discovery;
 mod engine;
