@@ -777,6 +777,89 @@ mod tests {
     }
 
     #[test]
+    fn writes_no_blank_line_for_child_without_output() -> Result<()> {
+        for (index, expected) in [
+            (
+                ":::note\nText[^a].\n\n[^a]: Note in div.\n:::\n\nAfter.\n",
+                ":::note\nText[^a].\n:::\n\nAfter.\n",
+            ),
+            (
+                ":::note\nText [r].\n\n[r]: http://u\n:::\n",
+                ":::note\nText [r](http://u).\n:::\n",
+            ),
+            (
+                ":::note\nText.\n\n:::{if-format=\"pdf\"}\nhidden\n:::\n:::\n",
+                ":::note\nText.\n:::\n",
+            ),
+            (
+                "x[^a] [r]\n\n:::note\n[^a]: Note.\n\n[r]: http://u\n:::\n",
+                ":::note\n:::\n",
+            ),
+            (
+                concat!(
+                    "x[^a]\n\n:::note\nIn.\n\n[^a]: N.\n\n[r]: http://u\n\n",
+                    ":::{if-format=\"pdf\"}\nh\n:::\n:::\n",
+                ),
+                ":::note\nIn.\n:::\n",
+            ),
+            (
+                "x [r]\n\n:::note\n# A\n\n[r]: http://u\n\n# B\n:::\n",
+                ":::note\n# A\n# B {#b}\n:::\n",
+            ),
+            (
+                "> :::note\n> Text [r].\n>\n> [r]: http://u\n> :::\n",
+                "> :::note\n> Text [r](http://u).\n> :::\n",
+            ),
+            (
+                "> :::note\n> In [r].\n>\n> [r]: http://u\n>\n> More.\n> :::\n",
+                "> :::note\n> In [r](http://u).\n>\n> More.\n> :::\n",
+            ),
+            (
+                "- :::note\n  Text [r].\n\n  [r]: http://u\n  :::\n- b\n",
+                "- :::note\n  Text [r](http://u).\n  :::\n- b\n",
+            ),
+            ("> Text[^a].\n>\n> [^a]: Note.\n", "> Text[^a].\n\n"),
+            (
+                "- Text[^a].\n\n  [^a]: Note.\n- b\n",
+                "- Text[^a].\n\n- b\n",
+            ),
+            (
+                "x [r]\n\n> - a\n>\n>   [r]: http://u\n>\n>   c\n> - b\n",
+                "> - a\n>\n>   c\n>\n> - b\n",
+            ),
+            (
+                "x [r]\n\n> - a\n>\n> - [r]: http://u\n>\n>   Text.\n",
+                "> - a\n>\n> - Text.\n",
+            ),
+            (
+                "x [r]\n\n- a\n- [r]: http://u\n  Term\n  :   def\n- b\n",
+                "- a\n- Term\n  :   def\n- b\n",
+            ),
+            (
+                "x [r]\n\n> Term\n> :   Text.\n>\n>     [r]: http://u\n>\n>     More.\n",
+                "> Term\n> :   Text.\n>\n>     More.\n",
+            ),
+            (
+                "Term\n:   :::note\n    In [r].\n\n    [r]: http://u\n    :::\n",
+                "Term\n:   :::note\n    In [r](http://u).\n    :::\n",
+            ),
+        ] {
+            let temp = TempDir::new()?;
+            let root = temp.path();
+            write(&root.join("index.md"), index);
+
+            let rendered = render_markdown(root)?;
+            assert!(rendered.contains(expected), "{index:?}\n{rendered:?}");
+            assert_eq!(
+                crate::fmt::format_markdown(&rendered)?,
+                rendered,
+                "{index:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
     fn normalizes_static_and_absolute_asset_targets_to_relative() {
         assert_eq!(
             super::rewrite_target_for_output("static/assets/cat.svg"),

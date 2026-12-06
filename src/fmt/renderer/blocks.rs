@@ -175,11 +175,10 @@ impl MarkdownFmtRenderer {
                             _ => {}
                         }
                     }
-                    let children: Vec<NodeRef> = arena[item].children(arena).collect();
                     let mut first_output_line = true;
-                    for (child_index, child) in children.iter().enumerate() {
+                    for child in arena[item].children(arena) {
                         let mut rendered = if !tight {
-                            verbatim_fenced_code_block_from_source(arena, *child, source)
+                            verbatim_fenced_code_block_from_source(arena, child, source)
                                 .unwrap_or_default()
                         } else {
                             String::new()
@@ -188,16 +187,16 @@ impl MarkdownFmtRenderer {
                         if !verbatim {
                             self.with_prefix(marker.chars().count(), || {
                                 if tight
-                                    && matches!(arena[*child].kind_data(), KindData::Paragraph(_))
+                                    && matches!(arena[child].kind_data(), KindData::Paragraph(_))
                                 {
                                     self.render_inline_children(
                                         &mut rendered,
                                         arena,
-                                        *child,
+                                        child,
                                         source,
                                     )?;
                                     rendered = match self
-                                        .grid_like_paragraph_lines(arena, *child, source)?
+                                        .grid_like_paragraph_lines(arena, child, source)?
                                     {
                                         Some(lines) => lines,
                                         None => self.wrap_paragraph(&rendered),
@@ -206,7 +205,7 @@ impl MarkdownFmtRenderer {
                                     self.render_block(
                                         &mut rendered,
                                         arena,
-                                        *child,
+                                        child,
                                         source,
                                         footnote_labels,
                                         heading_shift,
@@ -216,17 +215,23 @@ impl MarkdownFmtRenderer {
                             })?;
                         }
                         let rendered = rendered.trim_end_matches('\n');
+                        if rendered.is_empty() {
+                            continue;
+                        }
 
                         // Without a blank line, the term of a later definition
                         // list joins the block before it. The blank line does
                         // not make the list loose.
                         if tight
-                            && child_index > 0
-                            && rushdown::matches_extension_kind!(arena, *child, DefinitionList)
+                            && !first_output_line
+                            && rushdown::matches_extension_kind!(arena, child, DefinitionList)
                         {
                             out.push('\n');
                         }
 
+                        if !tight && !first_output_line {
+                            out.push('\n');
+                        }
                         for line in rendered.lines() {
                             if first_output_line {
                                 out.push_str(&marker);
@@ -243,10 +248,6 @@ impl MarkdownFmtRenderer {
                                 out.push_str(line);
                                 out.push('\n');
                             }
-                        }
-
-                        if !tight && child_index + 1 < children.len() {
-                            out.push('\n');
                         }
                     }
                     if !tight {
@@ -497,32 +498,39 @@ impl MarkdownFmtRenderer {
         out.push_str(&opening);
         out.push('\n');
 
-        let children: Vec<NodeRef> = arena[node_ref].children(arena).collect();
-        for (index, child) in children.iter().enumerate() {
+        let mut previous: Option<NodeRef> = None;
+        for child in arena[node_ref].children(arena) {
             let mut rendered = String::new();
             self.render_block(
                 &mut rendered,
                 arena,
-                *child,
+                child,
                 source,
                 footnote_labels,
                 heading_shift,
             )?;
-            out.push_str(rendered.trim_end_matches('\n'));
+            let rendered = rendered.trim_end_matches('\n');
+            // A child can have no output, for example a link reference
+            // definition in a build. It gets no separator.
+            if rendered.is_empty() {
+                continue;
+            }
 
-            if index + 1 < children.len() {
-                let next = children[index + 1];
-                let separator = if matches!(arena[*child].kind_data(), KindData::Heading(_))
-                    && matches!(arena[next].kind_data(), KindData::Heading(_))
+            if let Some(previous) = previous {
+                let separator = if matches!(arena[previous].kind_data(), KindData::Heading(_))
+                    && matches!(arena[child].kind_data(), KindData::Heading(_))
                 {
                     "\n"
                 } else {
                     "\n\n"
                 };
                 out.push_str(separator);
-            } else {
-                out.push('\n');
             }
+            out.push_str(rendered);
+            previous = Some(child);
+        }
+        if previous.is_some() {
+            out.push('\n');
         }
 
         let (closing, trailing_blank_lines) = fenced_div_closing_and_trailing_blank_lines(
@@ -651,7 +659,6 @@ impl MarkdownFmtRenderer {
                 }
 
                 for child in rest {
-                    out.push('\n');
                     // The code renderer writes the four code columns and the
                     // raw line, or a fence after a list, so the child needs
                     // only the content indent of the description.
@@ -683,6 +690,10 @@ impl MarkdownFmtRenderer {
                         )
                     })?;
                     let rendered = rendered.trim_end_matches('\n');
+                    if rendered.is_empty() {
+                        continue;
+                    }
+                    out.push('\n');
                     for line in rendered.lines() {
                         if line.is_empty() {
                             out.push('\n');
