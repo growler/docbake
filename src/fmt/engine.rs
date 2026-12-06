@@ -2469,4 +2469,88 @@ mod tests {
         }
         Ok(())
     }
+
+    /// Returns the depth and the kind of each node of the parsed `src`.
+    fn node_kinds(src: &str) -> Vec<String> {
+        block_values(src)
+            .into_iter()
+            .map(|line| line.splitn(3, ' ').take(2).collect::<Vec<_>>().join(" "))
+            .collect()
+    }
+
+    #[test]
+    fn escapes_list_marker_of_first_definition_term() -> Result<()> {
+        for (src, want) in [
+            (
+                "[^1]: \t- a\n    :   Def\n\nText[^1].\n",
+                "[^1]: \\- a\n    :   Def\n\nText[^1].\n",
+            ),
+            (
+                "[^1]: \t+ a\n    :   Def\n\nText[^1].\n",
+                "[^1]: \\+ a\n    :   Def\n\nText[^1].\n",
+            ),
+            (
+                "[^1]: \t* a\n    :   Def\n\nText[^1].\n",
+                "[^1]: \\* a\n    :   Def\n\nText[^1].\n",
+            ),
+            (
+                "[^1]: \t1. a\n    :   Def\n\nText[^1].\n",
+                "[^1]: 1\\. a\n    :   Def\n\nText[^1].\n",
+            ),
+            (
+                "[^1]: \t2) a\n    :   Def\n\nText[^1].\n",
+                "[^1]: 2\\) a\n    :   Def\n\nText[^1].\n",
+            ),
+            (
+                "[^1]: \t\\- a\n    :   Def\n\nText[^1].\n",
+                "[^1]: \\- a\n    :   Def\n\nText[^1].\n",
+            ),
+            (
+                "[^1]: \t::: a\n    :   Def\n\nText[^1].\n",
+                "[^1]: \\::: a\n    :   Def\n\nText[^1].\n",
+            ),
+            ("> \t- a\n> :   Def\n", "> \\- a\n> :   Def\n"),
+            ("> \t::: a\n> :   Def\n", "> \\::: a\n> :   Def\n"),
+            (
+                "> a\n> :   Def\n>\n> \t- b\n> :   Def2\n",
+                "> a\n> :   Def\n>\n> \\- b\n> :   Def2\n",
+            ),
+        ] {
+            let once = super::format_markdown(src)?;
+            assert_eq!(once, want, "{src:?}");
+            assert_eq!(node_kinds(&once), node_kinds(src), "{src:?}");
+            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_later_definition_term_that_starts_a_block_indented() -> Result<()> {
+        for src in [
+            "a\n    - b\n:   Def\n",
+            "a\n    1. b\n:   Def\n",
+            "a\n    # b\n:   Def\n",
+            "a\n    > b\n:   Def\n",
+            "a\n    ::: b\n:   Def\n",
+            "a\n    ***\n:   Def\n",
+            "a\n    ===\n:   Def\n",
+            "a\n    : b\n:   Def\n",
+            "a\n    <div> b\n:   Def\n",
+            "a\n    ```\n:   Def\n",
+            "a\n    [^x]: b\n:   Def\n",
+            "> a\n>     - b\n> :   Def\n",
+            "[^1]: a\n        - b\n    :   Def\n\nText[^1].\n",
+            "- a\n      # b\n  :   Def\n",
+        ] {
+            assert_formats_to_same_blocks(src, src)?;
+        }
+        for src in ["a\n\t- b\n:   Def\n", "a\n      - b\n:   Def\n"] {
+            assert_formats_to_same_blocks(src, "a\n    - b\n:   Def\n")?;
+        }
+        assert_formats_to_same_blocks(
+            "[^1]: a\n    \t- b\n    :   Def\n\nText[^1].\n",
+            "[^1]: a\n        - b\n    :   Def\n\nText[^1].\n",
+        )?;
+        Ok(())
+    }
 }

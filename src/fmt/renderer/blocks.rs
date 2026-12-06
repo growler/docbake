@@ -7,7 +7,7 @@ use rushdown_definition_list::{DefinitionList, Term, TermDefinition};
 use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
 
-use super::core::WRAP_SPACE;
+use super::core::{starts_block, WRAP_SPACE};
 use super::source_recovery::{
     backtick_fence, caption_prefix_from_source, closing_fence_from_opening,
     definition_child_indent_from_source, definition_prefix_from_source,
@@ -578,6 +578,8 @@ impl MarkdownFmtRenderer {
                 index += 1;
                 continue;
             }
+            let first_in_group =
+                index == 0 || !rushdown::matches_extension_kind!(arena, children[index - 1], Term);
             let term_ref = children[index];
             index += 1;
 
@@ -589,7 +591,19 @@ impl MarkdownFmtRenderer {
                 index += 1;
             }
 
-            self.render_inline_children(out, arena, term_ref, source)?;
+            // The first term of a group is at a block start. A later term is
+            // a paragraph continuation line in the source, and an indent of
+            // four columns keeps it from a block start.
+            let mut term = String::new();
+            self.render_inline_children(&mut term, arena, term_ref, source)?;
+            if first_in_group {
+                out.push_str(&escape_list_or_div_marker(&term));
+            } else {
+                if term.split([' ', '\t']).next().is_some_and(starts_block) {
+                    out.push_str("    ");
+                }
+                out.push_str(&term);
+            }
             out.push('\n');
 
             let has_definitions = !definitions.is_empty();
@@ -772,4 +786,27 @@ fn follows_list(arena: &Arena, node_ref: NodeRef) -> bool {
     arena[node]
         .previous_sibling()
         .is_some_and(|prev| matches!(arena[prev].kind_data(), KindData::List(_)))
+}
+
+/// Returns `line` with a backslash before the list item marker or the fenced
+/// div fence at its start, so that the line at a block start reads as text.
+pub(super) fn escape_list_or_div_marker(line: &str) -> String {
+    if line.starts_with(":::") {
+        return format!("\\{line}");
+    }
+    let digits = line.bytes().take_while(u8::is_ascii_digit).count();
+    let marker_len = match line.as_bytes().first() {
+        Some(b'-' | b'+' | b'*') => 1,
+        _ if (1..=9).contains(&digits)
+            && matches!(line.as_bytes().get(digits), Some(b'.' | b')')) =>
+        {
+            digits + 1
+        }
+        _ => return line.to_string(),
+    };
+    if !matches!(line.as_bytes().get(marker_len), None | Some(b' ' | b'\t')) {
+        return line.to_string();
+    }
+    let (number, delimiter) = line.split_at(marker_len - 1);
+    format!("{number}\\{delimiter}")
 }

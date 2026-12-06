@@ -376,7 +376,7 @@ fn ends_with_hard_break_backslash(word: &str) -> bool {
 /// item, heading, setext underline, thematic break, block quote, fenced code,
 /// fenced div fence, HTML block, definition, footnote definition, or table
 /// delimiter row) and end the paragraph.
-fn starts_block(word: &str) -> bool {
+pub(super) fn starts_block(word: &str) -> bool {
     let ordered_marker = word
         .strip_suffix(['.', ')'])
         .is_some_and(|n| (1..=9).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()));
