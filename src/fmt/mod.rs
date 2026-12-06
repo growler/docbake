@@ -1,6 +1,7 @@
 mod diff;
 mod discovery;
 mod engine;
+mod fingerprint;
 mod renderer;
 mod rules;
 
