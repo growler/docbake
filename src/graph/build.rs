@@ -400,6 +400,26 @@ pub(crate) fn remove_front_matter_block(
     Ok(metadata)
 }
 
+/// The message for front matter with delimiter lines that are not exactly
+/// `---`.
+pub(crate) const DELIMITERS: &str =
+    "the front matter must start and end with a line that is exactly `---`";
+
+/// Returns true when the Markdown parser reads a metadata block at the
+/// start of `text`.
+pub(crate) fn has_meta_block(text: &str) -> bool {
+    let (arena, doc_ref) = markdown_parser().parse(text, rushdown::parser::ParseOptions::default());
+    starts_with_meta_block(&arena, doc_ref)
+}
+
+/// Returns true when the first block of the parsed document is a metadata
+/// block.
+pub(crate) fn starts_with_meta_block(arena: &Arena, doc_ref: NodeRef) -> bool {
+    arena[doc_ref]
+        .first_child()
+        .is_some_and(|first| rushdown::matches_extension_kind!(arena, first, MetaBlock))
+}
+
 pub(crate) fn split_front_matter(input: &str) -> (Option<String>, &str) {
     let Some(_rest) = input.strip_prefix("---") else {
         return (None, input);

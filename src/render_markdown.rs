@@ -570,6 +570,66 @@ mod tests {
         Ok(())
     }
 
+    fn render_markdown(root: &Path) -> Result<String> {
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        super::MarkdownRenderer::new(profile).render_document(&mut prepared)
+    }
+
+    #[test]
+    fn writes_thematic_break_at_start_as_asterisks() -> Result<()> {
+        for (index, part, expected) in [
+            ("***\n\nfoo\n", "", "***\n\nfoo\n"),
+            ("***", "", "***\n"),
+            (
+                "[r]: http://u\n\n***\n\nfoo [r]\n",
+                "",
+                "***\n\nfoo [r](http://u)\n",
+            ),
+            (
+                ":::include\n## [Part](part.md)\n:::\n",
+                "***\n\nchild\n",
+                "***\n\nchild\n",
+            ),
+            (
+                ":::include\n## [Part](part.md)\n:::\n",
+                "---\na: 1\n---\n***\n\nchild\n",
+                "***\n\nchild\n",
+            ),
+        ] {
+            let temp = TempDir::new()?;
+            let root = temp.path();
+            write(&root.join("index.md"), index);
+            write(&root.join("part.md"), part);
+
+            let rendered = render_markdown(root)?;
+            assert_eq!(rendered, expected, "{index:?}");
+            assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn does_not_write_paragraph_dash_line_as_thematic_break() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(&root.join("index.md"), &format!("--- {}\n", "a".repeat(90)));
+
+        let rendered = render_markdown(root)?;
+        assert!(!rendered.starts_with("***"), "{rendered:?}");
+        Ok(())
+    }
+
     #[test]
     fn keeps_unicode_space_at_footnote_definition_end() -> Result<()> {
         for s in ['\u{a0}', '\u{202f}', '\u{2009}'] {

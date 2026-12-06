@@ -3,7 +3,7 @@ use std::collections::HashSet;
 
 use anyhow::Result;
 use rushdown::as_extension_data;
-use rushdown::ast::{Arena, NodeRef};
+use rushdown::ast::{Arena, KindData, NodeRef};
 use rushdown_footnote::FootnoteReference;
 
 use super::footnotes::{collect_footnote_labels, needs_block_form, write_footnote_definition};
@@ -113,6 +113,8 @@ impl MarkdownFmtRenderer {
                 continue;
             }
             self.graph_doc_id.set(Some(doc_id));
+            let first_output = out.trim().is_empty();
+            let start = out.len();
             self.render_block(
                 out,
                 &doc.arena,
@@ -121,6 +123,11 @@ impl MarkdownFmtRenderer {
                 footnote_labels,
                 heading_shift,
             )?;
+            // The parser reads a first line of `---` as the start of front
+            // matter, so a thematic break at the start is written as `***`.
+            if first_output && matches!(doc.arena[child].kind_data(), KindData::ThematicBreak(_)) {
+                out.replace_range(start..start + 3, "***");
+            }
         }
         Ok(())
     }

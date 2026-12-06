@@ -1,9 +1,11 @@
-use anyhow::Result;
+use anyhow::{bail, Result};
+use rushdown::ast::KindData;
 use rushdown::parser::AstTransformer as _;
 use rushdown::text::BasicReader;
 
 use crate::fmt::renderer::MarkdownFmtRenderer;
 use crate::fmt::rules;
+use crate::graph::build::{has_meta_block, starts_with_meta_block, DELIMITERS};
 
 pub(crate) fn format_prepared_markdown(
     prepared: &crate::graph::PreparedDocument,
@@ -21,12 +23,28 @@ pub(crate) fn format_prepared_markdown(
 
 pub(crate) fn format_markdown(input: &str) -> Result<String> {
     let (front_matter, body) = crate::graph::build::split_front_matter(input);
+    // An empty line replaces each front matter line, as in the build. Then
+    // the parser does not read a metadata block in the body.
+    let parsed_source = match &front_matter {
+        Some(front_matter) => "\n".repeat(front_matter.matches('\n').count()) + body,
+        None => input.to_string(),
+    };
 
     let parser = crate::build::markdown_parser();
-    let (mut arena, doc_ref) = parser.parse(body, rushdown::parser::ParseOptions::default());
+    let (mut arena, doc_ref) =
+        parser.parse(&parsed_source, rushdown::parser::ParseOptions::default());
+    if starts_with_meta_block(&arena, doc_ref) {
+        bail!(
+            "a first line of only `-` characters starts front matter: {DELIMITERS}; \
+             write a thematic break as `***`"
+        );
+    }
+    let starts_with_thematic_break = arena[doc_ref]
+        .first_child()
+        .is_some_and(|first| matches!(arena[first].kind_data(), KindData::ThematicBreak(_)));
 
     {
-        let mut reader = BasicReader::new(body);
+        let mut reader = BasicReader::new(&parsed_source);
         let mut ctx = rushdown::parser::Context::new();
         crate::caption::CaptionAstTransformer::new().transform(
             &mut arena,
@@ -37,19 +55,37 @@ pub(crate) fn format_markdown(input: &str) -> Result<String> {
     }
 
     let renderer = MarkdownFmtRenderer::new(rules::PARAGRAPH_LINE_WIDTH, rules::ALIGN_TABLES);
-    let rendered = renderer.render_document(&arena, doc_ref, body)?;
+    let rendered = renderer.render_document(&arena, doc_ref, &parsed_source)?;
     let rendered = post_process(&rendered);
 
-    let mut out = String::new();
-    if let Some(front_matter) = front_matter {
-        out.push_str(&front_matter);
-    }
-    out.push_str(&rendered);
+    let mut out = match front_matter {
+        Some(front_matter) => front_matter + &rendered,
+        None => {
+            // The parser reads a first line of `---` as the start of front
+            // matter, so a thematic break at the start is written as `***`.
+            let out = match rendered.strip_prefix("---") {
+                Some(rest) if starts_with_thematic_break => format!("***{rest}"),
+                _ => rendered,
+            };
+            check_no_meta_block(&out)?;
+            out
+        }
+    };
 
     if rules::ENSURE_FINAL_NEWLINE && !out.ends_with('\n') {
         out.push('\n');
     }
     Ok(out)
+}
+
+/// Returns an error when the parser reads a metadata block at the start of
+/// `out`, a formatted file without front matter.
+fn check_no_meta_block(out: &str) -> Result<()> {
+    let first_line = out.lines().next().unwrap_or_default().trim();
+    if !first_line.is_empty() && first_line.bytes().all(|b| b == b'-') && has_meta_block(out) {
+        bail!("the formatted text starts with a line of only `-` characters, which starts front matter");
+    }
+    Ok(())
 }
 
 fn post_process(text: &str) -> String {
@@ -137,6 +173,15 @@ fn trim_trailing_whitespace(line: &str) -> String {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
+
+    fn block_kinds(text: &str) -> Vec<&'static str> {
+        let (arena, doc_ref) =
+            crate::build::markdown_parser().parse(text, rushdown::parser::ParseOptions::default());
+        arena[doc_ref]
+            .children(&arena)
+            .map(|child| arena[child].kind_data().kind_name())
+            .collect()
+    }
 
     #[test]
     fn wraps_plain_paragraphs_to_80_columns() -> Result<()> {
@@ -291,6 +336,71 @@ mod tests {
         let formatted = super::format_markdown(src)?;
         assert!(formatted.starts_with("---\ntitle:  Test  \n---\n"));
         Ok(())
+    }
+
+    #[test]
+    fn rejects_dash_line_that_starts_metadata_block() {
+        for src in [
+            "-\nfoo\n",
+            "-\n- b\n\nMore text.\n",
+            "-\n",
+            "  -  \nfoo\n",
+            "---\n\ntext\n",
+            "---\ntitle: x\n\nmore\n",
+            "----\ntitle: x\n----\nmore\n",
+            "----\r\ntitle: x\r\n----\r\nmore\r\n",
+            "-----------\n  Head\n-----------\nrow\n-----------\n",
+        ] {
+            let error = super::format_markdown(src).expect_err(src);
+            assert!(
+                error.to_string().contains("exactly `---`"),
+                "{src:?}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn keeps_dash_lines_after_front_matter() -> Result<()> {
+        let expected = "---\na: 1\n---\n---\n\ntext\n";
+        for src in [expected, "---\na: 1\n---\n----\n\ntext\n"] {
+            let formatted = super::format_markdown(src)?;
+            assert_eq!(formatted, expected, "{src:?}");
+            assert_eq!(
+                block_kinds(&formatted),
+                ["MetaBlock", "ThematicBreak", "Paragraph"],
+                "{src:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn writes_thematic_break_at_start_as_asterisks() -> Result<()> {
+        for src in ["***\n\nfoo\n", "\n---\n\nfoo\n", "___\n\nfoo\n"] {
+            let formatted = super::format_markdown(src)?;
+            assert_eq!(formatted, "***\n\nfoo\n", "{src:?}");
+            assert_eq!(block_kinds(&formatted), ["ThematicBreak", "Paragraph"]);
+        }
+        assert_eq!(super::format_markdown("***")?, "***\n");
+        Ok(())
+    }
+
+    #[test]
+    fn does_not_write_paragraph_dash_line_as_thematic_break() {
+        let src = format!("--- {}\n", "a".repeat(90));
+        match super::format_markdown(&src) {
+            Err(error) => assert!(
+                error.to_string().contains("the formatted text starts with"),
+                "{error}"
+            ),
+            Ok(formatted) => assert_eq!(block_kinds(&formatted), ["Paragraph"], "{formatted:?}"),
+        }
+    }
+
+    #[test]
+    fn rejects_formatted_text_that_starts_metadata_block() {
+        assert!(super::check_no_meta_block("-\nfoo\n").is_err());
+        assert!(super::check_no_meta_block("***\n\nfoo\n").is_ok());
     }
 
     #[test]

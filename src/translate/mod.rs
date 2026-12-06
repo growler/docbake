@@ -19,13 +19,14 @@ use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use rushdown_meta::MetaBlock;
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use serde_yaml::Mapping;
 
 use crate::cli::BrokenLinkMode;
 use crate::conditional::{EffectiveFormat, RenderProfile};
-use crate::graph::build::{parse_document_graph_with_options, split_front_matter, ParseOptions};
+use crate::graph::build::{
+    has_meta_block, parse_document_graph_with_options, split_front_matter, ParseOptions, DELIMITERS,
+};
 use crate::graph::{DocumentGraph, PrepareOptions};
 use crate::DebugDumper;
 
@@ -50,10 +51,6 @@ const LINK_CHECK_FORMATS: [EffectiveFormat; 5] = [
     EffectiveFormat::Confluence,
     EffectiveFormat::Markdown,
 ];
-
-/// The message for front matter with delimiter lines that are not exactly
-/// `---`.
-const DELIMITERS: &str = "the front matter must start and end with a line that is exactly `---`";
 
 /// Arguments of the `translate` command.
 pub(crate) struct Options<'a> {
@@ -607,16 +604,6 @@ fn check_root_front_matter(
         bail!("{}: {DELIMITERS}", task_path(base_dir, &root.source));
     }
     Ok(())
-}
-
-/// Returns true when the Markdown parser reads a metadata block at the
-/// start of `text`.
-fn has_meta_block(text: &str) -> bool {
-    let (arena, doc_ref) =
-        crate::build::markdown_parser().parse(text, rushdown::parser::ParseOptions::default());
-    arena[doc_ref]
-        .first_child()
-        .is_some_and(|first| rushdown::matches_extension_kind!(arena, first, MetaBlock))
 }
 
 /// The translator of one file.
