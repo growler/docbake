@@ -2199,4 +2199,41 @@ mod tests {
             "| a                  | b   |\n| ------------------ | --- |\n| [l](http://x){.tc} | c   |\n",
         )
     }
+
+    #[test]
+    fn keeps_pipe_table_without_edge_pipes_with_padded_first_cell() -> Result<()> {
+        for (src, want) in [
+            (
+                "a | bbbbbb\n--: | -\nxxxxx | y\n",
+                "a     | bbbbbb\n----: | ------\nxxxxx | y\n",
+            ),
+            (
+                "a | b\n:-: | -\nxxxxxxxxx | y\n",
+                "a         | b\n:-------: | ---\nxxxxxxxxx | y\n",
+            ),
+            (
+                "T[^n].\n\n[^n]: a | bbbbbb\n    --: | -\n    xxxxx | y\n",
+                "T[^n].\n\n[^n]: a     | bbbbbb\n    ----: | ------\n    xxxxx | y\n",
+            ),
+            (
+                "T[^n].\n\n[^n]: a | b\n    :-: | -\n    xxxxxxxxx | y\n",
+                "T[^n].\n\n[^n]: a         | b\n    :-------: | ---\n    xxxxxxxxx | y\n",
+            ),
+            (
+                "aaaaaaaa | b\n--: | -\nx | y\n",
+                "aaaaaaaa | b\n-------: | ---\n       x | y\n",
+            ),
+            (
+                "a | b\n--: | -\nxxxx | y\n",
+                "   a | b\n---: | ---\nxxxx | y\n",
+            ),
+            (
+                "a | b | c\n--: | :-: | --:\nxxxxx | yyyyyyyyy | zzzzz\n",
+                "a     |     b     |     c\n----: | :-------: | ----:\nxxxxx | yyyyyyyyy | zzzzz\n",
+            ),
+        ] {
+            assert_formats_in_containers(src, want)?;
+        }
+        Ok(())
+    }
 }

@@ -127,8 +127,18 @@ impl MarkdownFmtRenderer {
             }
         }
 
-        for row in &rendered_header_rows {
-            out.push_str(&render_table_row(row, &widths, &aligns, style));
+        for (index, row) in rendered_header_rows.iter().enumerate() {
+            let mut line = render_table_row(row, &widths, &aligns, style);
+            // A first line with 4 or more leading spaces starts an indented
+            // code block. The first cell then goes flush left.
+            if index == 0 && line.starts_with("    ") {
+                let mut first_left = aligns.clone();
+                if let Some(first) = first_left.first_mut() {
+                    *first = TableCellAlignment::Left;
+                }
+                line = render_table_row(row, &widths, &first_left, style);
+            }
+            out.push_str(&line);
             out.push('\n');
         }
 
