@@ -6,7 +6,7 @@ use rushdown::as_extension_data;
 use rushdown::ast::{Arena, NodeRef};
 use rushdown_footnote::FootnoteReference;
 
-use super::footnotes::{collect_footnote_labels, write_inline_footnote};
+use super::footnotes::{collect_footnote_labels, needs_block_form, write_footnote_definition};
 use super::source_recovery::find_backtick_closing_run;
 use super::{FootnoteLabels, MarkdownFmtRenderer, HARD_BREAK_SPACES_MARKER};
 use crate::conditional::RenderProfile;
@@ -234,9 +234,19 @@ impl MarkdownFmtRenderer {
                 let doc = prepared.graph().document(entry.doc_id);
                 self.graph_doc_id.set(Some(entry.doc_id));
                 let label = self.output_footnote_label(&entry.label);
+                let mut inline_first_line = true;
                 let mut body = String::new();
-                self.with_prefix(label.chars().count() + 5, || {
-                    for child in doc.arena[entry.node_ref].children(&doc.arena) {
+                for child in doc.arena[entry.node_ref].children(&doc.arena) {
+                    // The first child that gives output selects the form.
+                    if body.is_empty() {
+                        inline_first_line = !needs_block_form(&doc.arena, Some(child));
+                    }
+                    let prefix_width = if inline_first_line {
+                        label.chars().count() + 5
+                    } else {
+                        4
+                    };
+                    self.with_prefix(prefix_width, || {
                         self.render_block(
                             &mut body,
                             &doc.arena,
@@ -244,12 +254,11 @@ impl MarkdownFmtRenderer {
                             &doc.source,
                             footnote_labels,
                             0,
-                        )?;
-                    }
-                    anyhow::Ok(())
-                })?;
+                        )
+                    })?;
+                }
 
-                write_inline_footnote(out, &label, body.trim_end())?;
+                write_footnote_definition(out, &label, body.trim_end(), inline_first_line)?;
                 out.push('\n');
 
                 for child in doc.arena[entry.node_ref].children(&doc.arena) {

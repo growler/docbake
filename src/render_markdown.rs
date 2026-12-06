@@ -478,6 +478,99 @@ mod tests {
     }
 
     #[test]
+    fn writes_code_list_and_div_below_footnote_marker_line() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("index.md"),
+            concat!(
+                "# Root\n\nText[^f][^l][^d][^i][^c][^v][^p].\n\n",
+                "[^f]:\n    ```python\n    def f():\n        return 1\n    ```\n\n",
+                "[^l]:\n    - a\n\n      b\n    - c\n      - nested\n\n",
+                "[^d]:\n    :::{if-format=\"markdown\"}\n    md only\n    :::\n\n    shared\n\n",
+                "[^i]: - a\n       - nested\n\n",
+                "[^c]: ```python\n    def f():\n        return 1\n    ```\n\n",
+                "[^v]::::note\n    inside\n    :::\n\n",
+                "[^p]: Plain note.\n",
+            ),
+        );
+
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        let renderer = super::MarkdownRenderer::new(profile);
+        let rendered = renderer.render_document(&mut prepared)?;
+
+        assert!(
+            rendered.ends_with(concat!(
+                "[^f]:\n    ```python\n    def f():\n        return 1\n    ```\n\n",
+                "[^l]:\n    - a\n\n      b\n\n    - c\n\n      - nested\n\n",
+                "[^d]:\n    :::{if-format=\"markdown\"}\n    md only\n    :::\n\n    shared\n\n",
+                "[^i]:\n    - a\n      - nested\n\n",
+                "[^c]:\n    ```python\n    def f():\n       return 1\n    ```\n\n",
+                "[^v]:\n    :::note\n    inside\n    :::\n\n",
+                "[^p]: Plain note.\n",
+            )),
+            "{rendered}"
+        );
+        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+
+        Ok(())
+    }
+
+    #[test]
+    fn selects_footnote_form_from_first_block_in_output() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("index.md"),
+            concat!(
+                "# Root\n\nText[^r][^h][^c] [a].\n\n",
+                "[^r]: [a]: http://x\n\n    ```\n    code\n      more\n    ```\n\n",
+                "[^h]:\n    :::{if-format=\"html\"}\n    html only\n    :::\n\n    shared\n\n",
+                "[^c]:\n    :::{if-format=\"html\"}\n    html only\n    :::\n\n",
+                "    ```\n    code\n      more\n    ```\n",
+            ),
+        );
+
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        let renderer = super::MarkdownRenderer::new(profile);
+        let rendered = renderer.render_document(&mut prepared)?;
+
+        assert!(
+            rendered.ends_with(concat!(
+                "[^r]:\n    ```\n    code\n      more\n    ```\n\n",
+                "[^h]: shared\n\n",
+                "[^c]:\n    ```\n    code\n      more\n    ```\n",
+            )),
+            "{rendered}"
+        );
+        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+
+        Ok(())
+    }
+
+    #[test]
     fn normalizes_static_and_absolute_asset_targets_to_relative() {
         assert_eq!(
             super::rewrite_target_for_output("static/assets/cat.svg"),

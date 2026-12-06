@@ -2,11 +2,13 @@ use std::fmt::Write as _;
 
 use anyhow::{bail, Result};
 use rushdown::as_extension_data;
-use rushdown::ast::{Arena, NodeRef};
+use rushdown::ast::{Arena, CodeBlockKind, KindData, NodeRef};
+use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
 
 use super::source_recovery::footnote_has_inline_body;
 use super::{FootnoteLabels, MarkdownFmtRenderer};
+use crate::caption::{Caption, CaptionPosition, CaptionText};
 use crate::table_source::source_tail_at_pos;
 
 impl MarkdownFmtRenderer {
@@ -24,7 +26,8 @@ impl MarkdownFmtRenderer {
             .iter()
             .find_map(|(nr, label)| (*nr == node_ref).then_some(label.as_str()))
             .unwrap_or("footnote");
-        let inline_first_line = footnote_has_inline_body(arena, node_ref, source).unwrap_or(true);
+        let inline_first_line = !needs_block_form(arena, arena[node_ref].first_child())
+            && footnote_has_inline_body(arena, node_ref, source).unwrap_or(true);
         let prefix_width = if inline_first_line {
             label.chars().count() + 5
         } else {
@@ -44,29 +47,53 @@ impl MarkdownFmtRenderer {
             }
             anyhow::Ok(())
         })?;
-        let trimmed = body.trim_end();
-
-        if !inline_first_line {
-            writeln!(out, "[^{label}]:")?;
-            for line in trimmed.lines() {
-                if line.is_empty() {
-                    out.push('\n');
-                } else {
-                    writeln!(out, "    {line}")?;
-                }
-            }
-            out.push('\n');
-            return Ok(());
-        }
-
-        write_inline_footnote(out, label, trimmed)?;
+        write_footnote_definition(out, label, body.trim_end(), inline_first_line)?;
         out.push('\n');
         Ok(())
     }
 }
 
-pub(super) fn write_inline_footnote(out: &mut String, label: &str, body: &str) -> std::fmt::Result {
-    let mut first_line = true;
+/// Returns true when a footnote definition that starts with the block `first`
+/// needs the label alone on the marker line. A block on the marker line starts
+/// one column after the column of the later lines. A fenced code block and a
+/// diagram (a fenced code block that the diagram extension converts) remove
+/// this column from their content lines, a list item takes its content offset
+/// from it, and a fenced div does not open after a space.
+pub(super) fn needs_block_form(arena: &Arena, first: Option<NodeRef>) -> bool {
+    first.is_some_and(|first| match arena[first].kind_data() {
+        KindData::List(_) => true,
+        KindData::CodeBlock(code) => matches!(code.code_block_kind(), CodeBlockKind::Fenced),
+        _ if rushdown::matches_extension_kind!(arena, first, Caption) => {
+            let caption = as_extension_data!(arena, first, Caption);
+            let block = arena[first]
+                .children(arena)
+                .find(|child| !rushdown::matches_extension_kind!(arena, *child, CaptionText));
+            matches!(caption.position(), CaptionPosition::After) && needs_block_form(arena, block)
+        }
+        _ => {
+            rushdown::matches_extension_kind!(arena, first, FencedDiv)
+                || rushdown::matches_extension_kind!(arena, first, crate::diagram::Diagram)
+        }
+    })
+}
+
+/// Writes a footnote definition. With `inline_first_line`, the body starts on
+/// the marker line. Without it, the label is alone on the marker line. Each
+/// later line of the body gets 4 spaces.
+pub(super) fn write_footnote_definition(
+    out: &mut String,
+    label: &str,
+    body: &str,
+    inline_first_line: bool,
+) -> std::fmt::Result {
+    let mut body = body;
+    if !inline_first_line {
+        writeln!(out, "[^{label}]:")?;
+        // The first body line that is not empty goes directly below the
+        // marker line. A second format then writes the same text.
+        body = body.trim_start_matches('\n');
+    }
+    let mut first_line = inline_first_line;
     for line in body.lines() {
         if first_line {
             // The first block starts directly after the colon. An HTML block

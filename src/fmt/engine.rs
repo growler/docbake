@@ -1056,6 +1056,195 @@ mod tests {
         Ok(())
     }
 
+    /// Returns the kind of each block and text node of the parsed `src` with
+    /// its depth, in document order. A code block and a diagram also give
+    /// their value, and a text node gives its text. A code block also gives
+    /// its info string, a list gives its marker and start, and each node
+    /// gives its attributes.
+    fn block_values(src: &str) -> Vec<String> {
+        use rushdown::ast::{Arena, KindData, NodeRef};
+
+        fn collect(
+            arena: &Arena,
+            node_ref: NodeRef,
+            src: &str,
+            depth: usize,
+            out: &mut Vec<String>,
+        ) {
+            let kind = arena[node_ref].kind_data();
+            let value = match kind {
+                KindData::CodeBlock(code) => code
+                    .value()
+                    .iter(src)
+                    .map(|line| line.to_string())
+                    .collect(),
+                KindData::Text(text) => text.value().str(src).to_string(),
+                _ if rushdown::matches_extension_kind!(
+                    arena,
+                    node_ref,
+                    crate::diagram::Diagram
+                ) =>
+                {
+                    let diagram =
+                        rushdown::as_extension_data!(arena, node_ref, crate::diagram::Diagram);
+                    crate::diagram::collect_diagram_source(diagram, src)
+                }
+                _ => String::new(),
+            };
+            let mut extra = match kind {
+                KindData::CodeBlock(code) => format!(" info={:?}", code.info().str(src)),
+                KindData::List(list) => format!(
+                    " marker={} ordered={} start={}",
+                    list.marker() as char,
+                    list.is_ordered(),
+                    list.start()
+                ),
+                _ => String::new(),
+            };
+            for (key, attr) in arena[node_ref].attributes().iter() {
+                extra.push_str(&format!(" {key}={:?}", attr.str(src)));
+            }
+            out.push(format!("{depth} {} {value:?}{extra}", kind.kind_name()));
+            for child in arena[node_ref].children(arena) {
+                collect(arena, child, src, depth + 1, out);
+            }
+        }
+
+        let (arena, doc_ref) =
+            crate::build::markdown_parser().parse(src, rushdown::parser::ParseOptions::default());
+        let mut out = Vec::new();
+        collect(&arena, doc_ref, src, 0, &mut out);
+        out
+    }
+
+    /// Checks that one format of `src` gives `want`, that the parsed blocks
+    /// do not change, and that a second format gives the same text.
+    fn assert_formats_to_same_blocks(src: &str, want: &str) -> Result<()> {
+        let once = super::format_markdown(src)?;
+        assert_eq!(once, want, "{src:?}");
+        assert_eq!(block_values(&once), block_values(src), "{src:?}");
+        assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        Ok(())
+    }
+
+    /// Returns `src` as the content of a list item and of a block quote.
+    fn in_containers(src: &str) -> [String; 2] {
+        let item = src
+            .lines()
+            .enumerate()
+            .map(|(index, line)| match (index, line) {
+                (0, _) => format!("- {line}\n"),
+                (_, "") => "\n".to_string(),
+                _ => format!("  {line}\n"),
+            })
+            .collect();
+        let quote = src
+            .lines()
+            .map(|line| match line {
+                "" => ">\n".to_string(),
+                _ => format!("> {line}\n"),
+            })
+            .collect();
+        [item, quote]
+    }
+
+    /// Calls `assert_formats_to_same_blocks` for `src` and `want` at the top
+    /// level, in a list item, and in a block quote.
+    fn assert_formats_in_containers(src: &str, want: &str) -> Result<()> {
+        assert_formats_to_same_blocks(src, want)?;
+        for (src, want) in in_containers(src).iter().zip(in_containers(want).iter()) {
+            assert_formats_to_same_blocks(src, want)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn moves_fenced_code_off_footnote_marker_line() -> Result<()> {
+        for (src, want) in [
+            (
+                "Text[^1].\n\n[^1]: ```python\n    def f():\n        return 1\n    ```\n",
+                "Text[^1].\n\n[^1]:\n    ```python\n    def f():\n       return 1\n    ```\n",
+            ),
+            (
+                "Text[^1].\n\n[^1]: ~~~python\n    def f():\n        return 1\n    ~~~\n",
+                "Text[^1].\n\n[^1]:\n    ~~~python\n    def f():\n       return 1\n    ~~~\n",
+            ),
+            (
+                "Text[^1].\n\n[^1]:```python\n    def f():\n        return 1\n    ```\n",
+                "Text[^1].\n\n[^1]:\n    ```python\n    def f():\n        return 1\n    ```\n",
+            ),
+            (
+                "Text[^1].\n\n[^1]: ```mermaid\n    graph TD\n        A --> B\n    ```\n",
+                "Text[^1].\n\n[^1]:\n    ```mermaid\n    graph TD\n       A --> B\n    ```\n",
+            ),
+        ] {
+            assert_formats_in_containers(src, want)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn moves_list_off_footnote_marker_line() -> Result<()> {
+        for (src, want) in [
+            (
+                "Text[^1].\n\n[^1]: - a\n       - nested\n",
+                "Text[^1].\n\n[^1]:\n    - a\n      - nested\n",
+            ),
+            (
+                "Text[^1].\n\n[^1]: - a\n\n       b\n",
+                "Text[^1].\n\n[^1]:\n    - a\n\n      b\n",
+            ),
+            (
+                "Text[^1].\n\n[^1]: 1. a\n\n        b\n",
+                "Text[^1].\n\n[^1]:\n    1. a\n\n       b\n",
+            ),
+        ] {
+            assert_formats_in_containers(src, want)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_marker_line_of_list_with_empty_first_item_stable() -> Result<()> {
+        let once = super::format_markdown("Text[^1].\n\n[^1]: -\n\n    - b\n")?;
+        assert!(once.contains("[^1]:\n    "), "{once:?}");
+        assert_eq!(super::format_markdown(&once)?, once);
+        Ok(())
+    }
+
+    #[test]
+    fn moves_fenced_div_off_footnote_marker_line() -> Result<()> {
+        assert_formats_in_containers(
+            "Text[^d].\n\n[^d]::::note\n    inside\n    :::\n",
+            "Text[^d].\n\n[^d]:\n    :::note\n    inside\n    :::\n",
+        )
+    }
+
+    #[test]
+    fn moves_captioned_code_off_footnote_marker_line() -> Result<()> {
+        assert_formats_to_same_blocks(
+            "Text[^1].\n\n[^1]: ```python\n    def f():\n        return 1\n    ```\n\n    Listing: cap\n",
+            "Text[^1].\n\n[^1]:\n    ```python\n    def f():\n       return 1\n    ```\n\n    Listing: cap\n",
+        )
+    }
+
+    #[test]
+    fn keeps_footnote_form_for_other_first_blocks() -> Result<()> {
+        for src in [
+            "Text[^1].\n\n[^1]: > quote\n\n    para\n",
+            "Text[^1].\n\n[^1]: # Heading\n\n    para\n",
+            "Text[^1].\n\n[^1]: Listing: cap\n\n    ```python\n    code\n    ```\n",
+            "Text[^1].\n\n[^1]: para\n\n    ```python\n    code\n    ```\n",
+            "Text[^1].\n\n[^1]: para\n\n    - a\n\n      b\n",
+            "Text[^1].\n\n[^1]:\n    ```python\n    def f():\n        return 1\n    ```\n",
+            "Text[^1].\n\n[^1]:\n    - a\n      - nested\n",
+            "Text[^d].\n\n[^d]:\n    :::note\n    inside\n    :::\n",
+        ] {
+            assert_formats_to_same_blocks(src, src)?;
+        }
+        Ok(())
+    }
+
     /// Returns the destination and title of each link and image, the value of
     /// each code span, and each raw HTML value of the parsed `src`, in order.
     fn inline_values(src: &str) -> Vec<String> {
