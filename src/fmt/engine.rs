@@ -2238,6 +2238,138 @@ mod tests {
         )
     }
 
+    /// Returns the kind, depth, and attributes of each node of the parsed
+    /// `src` without the text nodes, the parsed text, and the inline values.
+    /// A wrap changes the text nodes, but not these values.
+    fn wrap_values(src: &str) -> (Vec<String>, String, Vec<String>) {
+        let nodes = block_values(src)
+            .into_iter()
+            .filter(|line| line.split(' ').nth(1) != Some("Text"))
+            .collect();
+        (nodes, parsed_text(src), inline_values(src))
+    }
+
+    /// Checks that one format of `src` gives `want`, that `wrap_values` does
+    /// not change, and that a second format gives the same text.
+    fn assert_wraps_to_same_values(src: &str, want: &str) -> Result<()> {
+        let once = super::format_markdown(src)?;
+        assert_eq!(once, want, "{src:?}");
+        assert_eq!(wrap_values(&once), wrap_values(src), "{src:?}");
+        assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        Ok(())
+    }
+
+    /// Calls `assert_wraps_to_same_values` for `src` and `want` at the top
+    /// level, in a list item, and in a block quote.
+    fn assert_wraps_in_containers(src: &str, want: &str) -> Result<()> {
+        assert_wraps_to_same_values(src, want)?;
+        for (src, want) in in_containers(src).iter().zip(in_containers(want).iter()) {
+            assert_wraps_to_same_values(src, want)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_attribute_value_of_span_and_image_on_one_line() -> Result<()> {
+        let a58 = "a".repeat(58);
+        let a52 = "a".repeat(52);
+        let block = "{title=\"value words here and more\"}";
+        for (src, want) in [
+            (
+                format!("{a58} [span]{block} end\n"),
+                format!("{a58}\n[span]{block} end\n"),
+            ),
+            (
+                format!("{a52} ![i](x.png){block} end\n"),
+                format!("{a52}\n![i](x.png){block} end\n"),
+            ),
+            (
+                format!("{a52} [l](http://x){block} end\n"),
+                format!("{a52}\n[l](http://x){block} end\n"),
+            ),
+            (
+                format!("{a52} <http://x.y>{block} end\n"),
+                format!("{a52}\n<http://x.y>{block} end\n"),
+            ),
+        ] {
+            assert_wraps_in_containers(&src, &want)?;
+        }
+        assert_wraps_to_same_values(
+            &format!("{a52} [r][ref]{block} end\n\n[ref]: http://y\n"),
+            &format!("{a52}\n[r][ref]{block} end\n\n[ref]: http://y\n"),
+        )
+    }
+
+    #[test]
+    fn keeps_tab_in_attribute_value() -> Result<()> {
+        let src =
+            "x [s]{title=\"a\tb\"} y ![i](x.png){title=\"a\tb\"} [l](http://x){title=\"a\tb\"}\n";
+        assert_formats_to_same_blocks(src, src)?;
+        let a52 = "a".repeat(52);
+        assert_wraps_to_same_values(
+            &format!("{a52} [s]{{title=\"a\tb c d e f g h i j k l\"}} end\n"),
+            &format!("{a52}\n[s]{{title=\"a\tb c d e f g h i j k l\"}} end\n"),
+        )
+    }
+
+    #[test]
+    fn keeps_attribute_value_with_brace_or_quote_on_one_line() -> Result<()> {
+        let a52 = "a".repeat(52);
+        let a40 = "a".repeat(40);
+        for (prefix, unit) in [
+            (&a52, "[s]{title=\"a } b {c} d e f g\"}"),
+            (&a52, "[s]{title='say \"hi there\" now'}"),
+            (
+                &a40,
+                "[s]{data-x=a\"b'c title=\"value words here and more\"}",
+            ),
+        ] {
+            assert_wraps_to_same_values(
+                &format!("{prefix} {unit} end\n"),
+                &format!("{prefix}\n{unit} end\n"),
+            )?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_attribute_block_longer_than_width_on_one_line() -> Result<()> {
+        let words = vec!["word"; 18].join(" ");
+        assert_wraps_to_same_values(
+            &format!("x [s]{{title=\"{words}\"}} y\n"),
+            &format!("x\n[s]{{title=\"{words}\"}}\ny\n"),
+        )
+    }
+
+    #[test]
+    fn wraps_brace_text_that_is_not_an_attribute_block() -> Result<()> {
+        let a58 = "a".repeat(58);
+        for text in ["[s] {x=\"value words", "s\\]{x=\"value words"] {
+            assert_wraps_to_same_values(
+                &format!("{a58} {text} here and more\"}} end\n"),
+                &format!("{a58} {text}\nhere and more\"}} end\n"),
+            )?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_raw_html_in_paragraph_with_line_break_in_attribute_value() -> Result<()> {
+        for n in 50..80 {
+            let b = "b".repeat(n);
+            assert_keeps_inline_values(&format!(
+                "x [s]{{title=\"p\nq\"}} {b} <span title=\"x y\">t</span> end\n"
+            ))?;
+        }
+        for n in 20..80 {
+            let a = "a".repeat(n);
+            assert_keeps_inline_values(&format!(
+                "{a} <!-- c d ]{{k=\"p\nq\"}} e f --> end more words here\n"
+            ))?;
+        }
+        Ok(())
+    }
+
     #[test]
     fn keeps_pipe_table_without_edge_pipes_with_padded_first_cell() -> Result<()> {
         for (src, want) in [

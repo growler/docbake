@@ -492,8 +492,9 @@ pub(super) const WRAP_SPACE: [char; 3] = [' ', '\t', '\n'];
 /// Splits paragraph text into words at spaces, tabs, and line breaks. Inside
 /// a code span, a run of two or more of these characters stays in the word,
 /// because CommonMark keeps it in the code span content. Inside the
-/// destination and title of an inline link or image, all of these characters
-/// stay in the word, because a line break there changes or breaks the link.
+/// destination and title of an inline link or image, and inside the attribute
+/// block of a span, link, or image, all of these characters stay in the word,
+/// because a line break there changes or breaks the link or the attributes.
 fn paragraph_words(text: &str) -> Vec<&str> {
     let code_spans = code_span_ranges(text);
     let in_code_span = |start: usize, end: usize| {
@@ -501,9 +502,9 @@ fn paragraph_words(text: &str) -> Vec<&str> {
             .iter()
             .any(|range| range.start <= start && end <= range.end)
     };
-    let link_tails = link_tail_ranges(text);
-    let in_link_tail = |start: usize, end: usize| {
-        link_tails
+    let protected = protected_ranges(text);
+    let in_protected = |start: usize, end: usize| {
+        protected
             .iter()
             .any(|range| range.start <= start && end <= range.end)
     };
@@ -526,7 +527,7 @@ fn paragraph_words(text: &str) -> Vec<&str> {
             run_len += 1;
             chars.next();
         }
-        if (run_len >= 2 && in_code_span(start, end)) || in_link_tail(start, end) {
+        if (run_len >= 2 && in_code_span(start, end)) || in_protected(start, end) {
             word_start.get_or_insert(start);
             continue;
         }
@@ -564,6 +565,14 @@ fn code_span_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
             _ => i += 1,
         }
     }
+    ranges
+}
+
+/// Returns the byte ranges in `text` in which the wrapper does not split
+/// words: the inline link and image tails and the attribute blocks.
+fn protected_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut ranges = link_tail_ranges(text);
+    ranges.extend(attribute_block_ranges(text));
     ranges
 }
 
@@ -653,9 +662,86 @@ fn link_tail_end(bytes: &[u8], mut i: usize) -> Option<usize> {
     (bytes.get(i) == Some(&b')')).then_some(i + 1)
 }
 
+/// Returns the byte ranges of the attribute blocks in `text`. A block is
+/// `{...}` directly after the `]` of a span or a reference link, the `)` of an
+/// inline link or image, or the `>` of an autolink, as the renderer writes it.
+/// A block does not start in a code span. Text that does not match gives no
+/// range.
+fn attribute_block_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
+    let bytes = text.as_bytes();
+    let ends = attribute_block_ends(bytes);
+    let mut code_spans = code_span_ranges(text).into_iter().peekable();
+    let mut ranges = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        while code_spans.next_if(|span| span.end <= i).is_some() {}
+        if let Some(span) = code_spans.peek().filter(|span| span.contains(&i)) {
+            i = span.end;
+            continue;
+        }
+        match bytes[i] {
+            b'\\' => i += 2,
+            b']' | b')' | b'>' if bytes.get(i + 1) == Some(&b'{') => match ends[i + 2] {
+                Some(end) => {
+                    ranges.push(i + 1..end);
+                    i = end;
+                }
+                None => i += 1,
+            },
+            _ => i += 1,
+        }
+    }
+    ranges
+}
+
+/// Returns, for each byte index `i` in `bytes` and the end of `bytes`, the
+/// byte index after the `}` that closes an attribute block whose content
+/// starts at `i`. A value directly after `=` is `"..."` or `'...'`, which ends
+/// at the next same quote and can hold `}`, or a run that ends at whitespace
+/// or `}`. A quoted value can have line breaks, but not after a hard line
+/// break marker. A line break outside a quoted value gives no end. The scan
+/// goes from the end to the start and keeps the result for each state at each
+/// index, so it is linear in the length of `bytes`.
+fn attribute_block_ends(bytes: &[u8]) -> Vec<Option<usize>> {
+    let len = bytes.len();
+    // The result of a scan at each index: between values, in an unquoted
+    // value, and in a value in double or single quotes.
+    let mut between = vec![None; len + 1];
+    let mut unquoted = vec![None; len + 1];
+    let mut double = vec![None; len + 1];
+    let mut single = vec![None; len + 1];
+    for i in (0..len).rev() {
+        between[i] = match bytes[i] {
+            b'}' => Some(i + 1),
+            b'\n' => None,
+            b'=' => match bytes.get(i + 1) {
+                Some(b'"') => double[i + 2],
+                Some(b'\'') => single[i + 2],
+                _ => unquoted[i + 1],
+            },
+            _ => between[i + 1],
+        };
+        unquoted[i] = if bytes[i].is_ascii_whitespace() || bytes[i] == b'}' {
+            between[i]
+        } else {
+            unquoted[i + 1]
+        };
+        let hard_break =
+            bytes[i] == b'\n' && bytes[..i].ends_with(HARD_BREAK_SPACES_MARKER.as_bytes());
+        for (quote, table) in [(b'"', &mut double), (b'\'', &mut single)] {
+            table[i] = match bytes[i] {
+                b if b == quote => between[i + 1],
+                _ if hard_break => None,
+                _ => table[i + 1],
+            };
+        }
+    }
+    between
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{link_tail_ranges, paragraph_words, MarkdownFmtRenderer};
+    use super::{attribute_block_ranges, link_tail_ranges, paragraph_words, MarkdownFmtRenderer};
 
     #[test]
     fn finds_link_tail_ranges() {
@@ -698,6 +784,50 @@ mod tests {
     }
 
     #[test]
+    fn finds_attribute_block_ranges() {
+        let cases: &[(&str, &[(usize, usize)])] = &[
+            (r#"[s]{.k title="a b"} x"#, &[(3, 19)]),
+            (r#"![i](x.png){title="a b"} x"#, &[(11, 24)]),
+            (r#"<http://x>{.c t="a b"} x"#, &[(10, 22)]),
+            (r#"[s]{t="a } b"} x"#, &[(3, 14)]),
+            (r#"[s]{t='a "b" c'} x"#, &[(3, 16)]),
+            (r#"[s]{d=a"b'c t="x y"} z"#, &[(3, 20)]),
+            (r#"[s]{k=a="b'} x "y z} w"#, &[(3, 12)]),
+            (r#"[s]{k=a="b'} x"#, &[(3, 12)]),
+            (r#"`[s]{t="a b"}` x"#, &[]),
+            (r#"\]{t="a b"} x"#, &[]),
+            (r#"[s] {t="a b"} x"#, &[]),
+            (r#"[s]{t="a b" x"#, &[]),
+            ("[s]{t=\"a\nb\"} x", &[(3, 12)]),
+            ("[s]{.a\n.b} x", &[]),
+            ("[s]{t=\"a@@FMT_HARD_BREAK_SPACE@@\nb\"} x", &[]),
+            (r#"[s]{t="a\" .k} x"#, &[(3, 14)]),
+            (r#"[a](x){t="p q"} and [b]{u="r s"}"#, &[(6, 15), (23, 32)]),
+            ("[s]{t=\"a\tb\"} x", &[(3, 12)]),
+            (r#"[s]{t='a } "b c"'} x"#, &[(3, 18)]),
+        ];
+        let mut problems = Vec::new();
+        for (text, expected) in cases {
+            let ranges: Vec<_> = attribute_block_ranges(text)
+                .iter()
+                .map(|range| (range.start, range.end))
+                .collect();
+            if ranges != *expected {
+                problems.push(format!("{text:?}: {ranges:?}, expected {expected:?}"));
+            }
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
+    }
+
+    #[test]
+    fn finds_no_attribute_block_in_long_text_with_many_starts_and_no_end() {
+        for start in ["]{a ", "){t=\"a b\" ", ">{a ", "]{t='a ", "]{a="] {
+            let text = format!("x{}", start.repeat(20_000));
+            assert!(attribute_block_ranges(&text).is_empty(), "{start:?}");
+        }
+    }
+
+    #[test]
     fn splits_paragraph_words_only_at_space_tab_and_line_break() {
         let cases: &[(&str, &[&str])] = &[
             ("x\u{a0}y", &["x\u{a0}y"]),
@@ -708,6 +838,7 @@ mod tests {
             ("`a\u{a0} b` c", &["`a\u{a0}", "b`", "c"]),
             ("`a  b` c", &["`a  b`", "c"]),
             ("a](x\u{a0}\"b c\") end", &["a](x\u{a0}\"b", "c\")", "end"]),
+            ("a [s]{t=\"b\tc d\"} e", &["a", "[s]{t=\"b\tc d\"}", "e"]),
         ];
         let mut problems = Vec::new();
         for (text, expected) in cases {
