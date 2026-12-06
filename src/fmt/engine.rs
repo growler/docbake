@@ -900,7 +900,10 @@ mod tests {
         for marker in [
             "-", "+", "*", "#", ">", "1.", "1)", "2.", "```", "~~~", "<div>", "</DIV>", "<p/>",
             "<script>", "<!--", "<?php", ":", ":::", "::::",
-        ] {
+        ]
+        .into_iter()
+        .chain(["<div class=\"x\">", "<pre class=\"x\">", "</div >"])
+        {
             let src = format!("{} {marker} x y.\n", "a".repeat(79));
             problems.extend(wrap_marker_problems(&src, marker)?);
         }
@@ -1779,7 +1782,7 @@ mod tests {
             format!("{words} word\\\nsecond {words}\n"),
             format!("{words} word  \nsecond {words}\n"),
             format!("{words} [link](http://x \"a title\nthat spans\") word\\\nsecond {words}\n"),
-            format!("{words} <span\nclass=\"x\">text</span> {words}\n"),
+            format!("{words} <span\nclass=\"x\">t</span> word\\\nsecond {words}\n"),
             format!("{words} \\[a](b \"c\\\nd\") {words}\n"),
             format!("{words} [a](b \"c\\\nd\") {words}\n"),
             format!("{words} a](b \"c  \nd\") {words}\n"),
@@ -2367,6 +2370,205 @@ mod tests {
                 "{a} <!-- c d ]{{k=\"p\nq\"}} e f --> end more words here\n"
             ))?;
         }
+        Ok(())
+    }
+
+    #[test]
+    fn wraps_paragraph_with_line_break_in_attribute_value() -> Result<()> {
+        let a70 = "a".repeat(70);
+        for unit in [
+            "[l](http://x){title=\"p\nq\"}",
+            "![i](x.png){title=\"p\nq\"}",
+            "[s]{title=\"p\nq\"}",
+        ] {
+            assert_wraps_in_containers(
+                &format!("{a70} {unit} c d\n"),
+                &format!("{a70}\n{unit} c d\n"),
+            )?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_attribute_block_text_in_raw_html_tag_on_one_line() -> Result<()> {
+        for n in 20..80 {
+            let a = "a".repeat(n);
+            for html in [
+                "<span data-x=\"1\" title=\"a>{k='p\nq'}\">t</span>",
+                "<span title=\"a]{k='p\nq'}\">t</span>",
+            ] {
+                assert_keeps_inline_values(&format!("{a} {html} end more words here\n"))?;
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn formats_space_or_cr_before_line_break_in_protected_text_once() -> Result<()> {
+        for n in 20..80 {
+            let a = "a".repeat(n);
+            for unit in [
+                "[s]{title=\"p  \nq\"}",
+                "[s]{title=\"p\r\nq\"}",
+                "[l](http://x){title=\"p\r\nq r\"} x",
+                "[l](http://x \"p  \nq\")",
+                "<span title=\"a   \nb\">t</span>",
+                "<span  \nclass=\"a\">t</span>",
+                "<!-- a\t\nb -->",
+            ] {
+                let src = format!("{a} {unit} end more words here\n");
+                let once = super::format_markdown(&src)?;
+                assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn does_not_break_line_in_raw_html() -> Result<()> {
+        let a60 = "a".repeat(60);
+        for tag in [
+            "<span title=\"value words here and more\">x</span>",
+            "<span  title=\"a b c d e f g h\">x</span>",
+        ] {
+            assert_wraps_in_containers(
+                &format!("{a60} {tag} end\n"),
+                &format!("{a60}\n{tag} end\n"),
+            )?;
+        }
+        // These forms can start an HTML block, so they stay after a word.
+        for html in [
+            "<!-- a b c d e f g h i j -->",
+            "<? a b c d e f g h i j ?>",
+            "<!DOC a b c d e f g h i j>",
+            "<![CDATA[ a b c d e f g h ]]>",
+        ] {
+            assert_wraps_in_containers(
+                &format!("{a60} {html} end\n"),
+                &format!("{a60} {html}\nend\n"),
+            )?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn wraps_line_break_in_raw_html_at_each_position() -> Result<()> {
+        let words = twenty_words();
+        for n in 0..=40 {
+            let before = vec!["word"; n].join(" ");
+            for unit in [
+                "<span\nclass=\"x\">text</span>",
+                "<span title=\"a\nb\">t</span>",
+                "c <!-- a\nb -->",
+            ] {
+                let src = format!("{before} {unit} {words}\n");
+                let src = src.trim_start();
+                assert_wraps_and_keeps_inline_values(src)?;
+                for src in in_containers(src) {
+                    assert_wraps_and_keeps_inline_values(&src)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_html_block_tag_with_line_break_off_line_start() -> Result<()> {
+        let words = twenty_words();
+        for n in 1..=40 {
+            let before = vec!["word"; n].join(" ");
+            let src = format!("{before} <div\nclass=\"x\">y</div> {words}\n");
+            let once = super::format_markdown(&src)?;
+            let starts_line = once.lines().any(|line| line.starts_with("<div"));
+            assert!(!starts_line, "{once:?}");
+            assert_eq!(wrap_values(&once), wrap_values(&src), "{src:?}");
+            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_html_block_tag_with_crlf_off_line_start() -> Result<()> {
+        let words = twenty_words();
+        for n in 1..=40 {
+            let before = vec!["word"; n].join(" ");
+            for tag in ["<div", "<pre"] {
+                let src = format!("{before} {tag}\r\nclass=\"x\">y</div> {words}\r\n");
+                let once = super::format_markdown(&src)?;
+                let starts_line = once.lines().any(|line| line.starts_with(tag));
+                assert!(!starts_line, "{once:?}");
+                assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_link_title_after_bracket_in_autolink_on_one_line() -> Result<()> {
+        for n in 40..80 {
+            let a = "a".repeat(n);
+            for link in [
+                "[a <http://x/]> b](y \"p q r s\")",
+                "[x <http://a.b/]]> y](z \"p q r s\")",
+            ] {
+                let src = format!("{a} {link} end more words here\n");
+                let formatted = assert_keeps_inline_values(&src)?;
+                assert_tail_on_one_line(&formatted, "\"p q r s\")");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_code_span_after_text_that_is_no_link_tail_or_attribute_block() -> Result<()> {
+        for src in [
+            // No `[` before the `](`, `]{`, or `){`, and no `<` before `>{`.
+            "x a](x \"`  \") b  c` d\n",
+            "x f(){`a}  b` end\n",
+            "x a]{`b}  c` d\n",
+            "x a >{`b}  c` d\n",
+            // The `]` of `[l]` closes the only `[`.
+            "x [l](u \"](`  b` c\n",
+            // `<?_>` is no autolink, and `<b>` is raw HTML.
+            "x <?_>{a`b}  c` end\n",
+            "x <b>>{a`b}  c` end\n",
+            "x <a:b>{`x}  y` z\n",
+            "x <a\\@>{`x}  y` z\n",
+            // The parser does not accept `<` between attributes.
+            "x [s]{t=\"`\"<'p  q'`} end\n",
+        ] {
+            assert_eq!(assert_keeps_inline_values(src)?, src, "{src:?}");
+        }
+        assert_keeps_inline_values("x [s]{a= \"`\"} and `x  y` end\n")?;
+        Ok(())
+    }
+
+    #[test]
+    fn does_not_start_link_tail_in_raw_html_tag() -> Result<()> {
+        let a70 = "a".repeat(70);
+        let tag = "<span title='](x \"a\nb\")'>t</span>";
+        assert_wraps_in_containers(
+            &format!("{a70} {tag} end\n"),
+            &format!("{a70}\n{tag} end\n"),
+        )
+    }
+
+    #[test]
+    fn keeps_code_span_after_backtick_in_raw_html_attribute_or_title() -> Result<()> {
+        for src in [
+            "x <a title=\"`\">t</a> and `x  y` end\n",
+            "x [s]{title=\"`\"} and `x  y` end\n",
+        ] {
+            assert_eq!(assert_keeps_inline_values(src)?, src);
+        }
+        let words = twenty_words();
+        assert_keeps_inline_values(&format!(
+            "{words} [l](http://x \"a`b\") {words} `d  e` end\n"
+        ))?;
+        let a50 = "a".repeat(50);
+        assert_keeps_inline_values(&format!(
+            "<b title=\"`\">{a50} [l](http://x \"t t t t t t t t\") `c` end\n"
+        ))?;
         Ok(())
     }
 

@@ -1,5 +1,6 @@
 use std::cell::Cell;
 use std::collections::HashSet;
+use std::ops::Range;
 
 use anyhow::Result;
 use rushdown::as_extension_data;
@@ -304,13 +305,13 @@ impl MarkdownFmtRenderer {
         if text.is_empty() {
             return String::new();
         }
-        // A line break in the title of an inline link or image stays at its
-        // place. Any other line break (a hard line break, or a line break in
-        // raw HTML) keeps the paragraph as it is.
-        let link_tails = link_tail_ranges(text);
+        // A line break in the title of an inline link or image, in a quoted
+        // attribute value, or in raw HTML stays at its place. Any other line
+        // break (for example a hard line break) keeps the paragraph as it is.
+        let protected = inline_ranges(text).protected();
         if text
             .match_indices('\n')
-            .any(|(i, _)| !link_tails.iter().any(|range| range.contains(&i)))
+            .any(|(i, _)| !in_ranges(&protected, i, i + 1))
         {
             return text.to_string();
         }
@@ -319,12 +320,20 @@ impl MarkdownFmtRenderer {
         let mut current = String::new();
 
         for unit in wrap_units(text) {
-            let mut pieces = unit.split('\n');
+            let mut pieces = unit.split('\n').peekable();
             let word = pieces.next().unwrap_or_default();
+            // The output loses the spaces, tabs, and CR at the end of a line,
+            // so they do not count for the width.
+            let word_width = match pieces.peek() {
+                Some(_) => word.trim_end_matches([' ', '\t', '\r']),
+                None => word,
+            }
+            .chars()
+            .count();
             if current.is_empty() {
                 current.push_str(word);
             } else {
-                let next_len = current.chars().count() + 1 + word.chars().count();
+                let next_len = current.chars().count() + 1 + word_width;
                 if next_len <= self.available_width.get() {
                     current.push(' ');
                     current.push_str(word);
@@ -351,12 +360,14 @@ impl MarkdownFmtRenderer {
 /// that can start a block at the start of a line is joined to the word before
 /// it, so the wrapper never puts it at the start of a line. A word that ends
 /// with an odd run of backslashes is joined to the word after it, so the
-/// wrapper never puts it at the end of a line.
+/// wrapper never puts it at the end of a line. Only the first line of a word
+/// with line breaks can move to the start of a line.
 fn wrap_units(text: &str) -> Vec<String> {
     let mut units: Vec<String> = Vec::new();
     for word in paragraph_words(text) {
+        let first_line = word.split('\n').next().unwrap_or_default();
         match units.last_mut() {
-            Some(last) if starts_block(word) || ends_with_hard_break_backslash(last) => {
+            Some(last) if starts_block(first_line) || ends_with_hard_break_backslash(last) => {
                 last.push(' ');
                 last.push_str(word);
             }
@@ -480,7 +491,7 @@ fn starts_html_block(word: &str) -> bool {
     let rest = rest.strip_prefix('/').unwrap_or(rest);
     let name_len = rest.bytes().take_while(u8::is_ascii_alphanumeric).count();
     let (name, after) = rest.split_at(name_len);
-    (after.is_empty() || after.starts_with('>') || after.starts_with("/>"))
+    (after.is_empty() || after.starts_with(['>', ' ', '\t', '\r']) || after.starts_with("/>"))
         && HTML_BLOCK_TAGS.contains(&name.to_ascii_lowercase().as_str())
 }
 
@@ -492,22 +503,13 @@ pub(super) const WRAP_SPACE: [char; 3] = [' ', '\t', '\n'];
 /// Splits paragraph text into words at spaces, tabs, and line breaks. Inside
 /// a code span, a run of two or more of these characters stays in the word,
 /// because CommonMark keeps it in the code span content. Inside the
-/// destination and title of an inline link or image, and inside the attribute
-/// block of a span, link, or image, all of these characters stay in the word,
-/// because a line break there changes or breaks the link or the attributes.
+/// destination and title of an inline link or image, inside the attribute
+/// block of a span, link, or image, and inside raw HTML, all of these
+/// characters stay in the word, because a line break there changes or breaks
+/// the link, the attributes, or the raw HTML value.
 fn paragraph_words(text: &str) -> Vec<&str> {
-    let code_spans = code_span_ranges(text);
-    let in_code_span = |start: usize, end: usize| {
-        code_spans
-            .iter()
-            .any(|range| range.start <= start && end <= range.end)
-    };
-    let protected = protected_ranges(text);
-    let in_protected = |start: usize, end: usize| {
-        protected
-            .iter()
-            .any(|range| range.start <= start && end <= range.end)
-    };
+    let ranges = inline_ranges(text);
+    let protected = ranges.protected();
 
     let mut words = Vec::new();
     let mut word_start = None;
@@ -527,7 +529,9 @@ fn paragraph_words(text: &str) -> Vec<&str> {
             run_len += 1;
             chars.next();
         }
-        if (run_len >= 2 && in_code_span(start, end)) || in_protected(start, end) {
+        if (run_len >= 2 && in_ranges(&ranges.code_spans, start, end))
+            || in_ranges(&protected, start, end)
+        {
             word_start.get_or_insert(start);
             continue;
         }
@@ -541,14 +545,71 @@ fn paragraph_words(text: &str) -> Vec<&str> {
     words
 }
 
-/// Returns the byte ranges of the code span contents in `text`.
-fn code_span_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
+/// The byte ranges of the inline constructs in paragraph text, each list in
+/// text order.
+#[derive(Default)]
+struct InlineRanges {
+    /// The code span contents.
+    code_spans: Vec<Range<usize>>,
+    /// The inline link and image tails, from `](` to the closing `)`.
+    link_tails: Vec<Range<usize>>,
+    /// The attribute blocks `{...}` directly after the `]` of a span or a
+    /// reference link, the `)` of an inline link or image, or the `>` of an
+    /// autolink.
+    attribute_blocks: Vec<Range<usize>>,
+    /// The raw HTML tags, comments, processing instructions, declarations,
+    /// and CDATA sections.
+    raw_html: Vec<Range<usize>>,
+}
+
+impl InlineRanges {
+    /// Returns the ranges in which the wrapper does not split words: the link
+    /// tails, the attribute blocks, and the raw HTML, in text order.
+    fn protected(&self) -> Vec<Range<usize>> {
+        let mut ranges: Vec<_> = [&self.link_tails, &self.attribute_blocks, &self.raw_html]
+            .into_iter()
+            .flatten()
+            .cloned()
+            .collect();
+        ranges.sort_by_key(|range| range.start);
+        ranges
+    }
+}
+
+/// Returns true when one of `ranges` holds `start..end`. The ranges are in
+/// text order and do not overlap.
+fn in_ranges(ranges: &[Range<usize>], start: usize, end: usize) -> bool {
+    let index = ranges.partition_point(|range| range.end < end);
+    ranges.get(index).is_some_and(|range| range.start <= start)
+}
+
+/// Returns the code spans, the inline link and image tails, the attribute
+/// blocks, and the raw HTML in `text`, as the renderer writes them. One scan
+/// goes from left to right: as in the parser, the construct that starts first
+/// wins, and a backslash escape starts none. Text that does not match gives no
+/// range.
+fn inline_ranges(text: &str) -> InlineRanges {
     let bytes = text.as_bytes();
-    let mut ranges = Vec::new();
+    let attribute_ends = attribute_block_ends(bytes);
+    let mut unclosed = Vec::new();
+    let mut ranges = InlineRanges::default();
+    // A link tail or an attribute block after `]` needs a `[` that no other
+    // `]` closed. A `]` in an autolink closes no `[`. An attribute block
+    // after `>` needs the `<` of an autolink.
+    let mut openers = 0;
+    let mut autolink_end = None;
     let mut i = 0;
     while i < bytes.len() {
+        let closes = bytes[i] == b']' && openers > 0 && autolink_end.is_none_or(|end| end < i);
+        if closes {
+            openers -= 1;
+        }
         match bytes[i] {
             b'\\' => i += 2,
+            b'[' => {
+                openers += 1;
+                i += 1;
+            }
             b'`' => {
                 let mut open_end = i;
                 while open_end < bytes.len() && bytes[open_end] == b'`' {
@@ -556,10 +617,46 @@ fn code_span_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
                 }
                 match find_backtick_closing_run(bytes, open_end, open_end - i) {
                     Some(close_start) => {
-                        ranges.push(open_end..close_start);
+                        ranges.code_spans.push(open_end..close_start);
                         i = close_start + (open_end - i);
                     }
                     None => i = open_end,
+                }
+            }
+            b'<' => match raw_html_end(bytes, i, &mut unclosed) {
+                Some(end) => {
+                    ranges.raw_html.push(i..end);
+                    i = end;
+                }
+                None => {
+                    autolink_end = autolink_close(bytes, i);
+                    i += 1;
+                }
+            },
+            b']' if closes && bytes.get(i + 1) == Some(&b'(') => {
+                match link_tail_end(bytes, i + 2) {
+                    Some(end) => {
+                        ranges.link_tails.push(i..end);
+                        i = end;
+                        if bytes.get(end) == Some(&b'{') {
+                            if let Some(block_end) = attribute_ends[end + 1] {
+                                ranges.attribute_blocks.push(end..block_end);
+                                i = block_end;
+                            }
+                        }
+                    }
+                    None => i += 1,
+                }
+            }
+            b']' | b'>'
+                if (closes || autolink_end == Some(i)) && bytes.get(i + 1) == Some(&b'{') =>
+            {
+                match attribute_ends[i + 2] {
+                    Some(end) => {
+                        ranges.attribute_blocks.push(i + 1..end);
+                        i = end;
+                    }
+                    None => i += 1,
                 }
             }
             _ => i += 1,
@@ -568,41 +665,160 @@ fn code_span_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
     ranges
 }
 
-/// Returns the byte ranges in `text` in which the wrapper does not split
-/// words: the inline link and image tails and the attribute blocks.
-fn protected_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
-    let mut ranges = link_tail_ranges(text);
-    ranges.extend(attribute_block_ranges(text));
-    ranges
+/// Returns the byte index of the `>` that closes the autolink that starts
+/// with the `<` at `i` (rushdown `scan_url` and `scan_email`). The text
+/// between has no space, control character, `<`, or `>`. It is a URI with a
+/// scheme of 2 to 32 characters, or an email address.
+fn autolink_close(bytes: &[u8], i: usize) -> Option<usize> {
+    let len = bytes[i + 1..]
+        .iter()
+        .position(|&b| b <= b' ' || b == b'<' || b == b'>')?;
+    let end = i + 1 + len;
+    let inner = &bytes[i + 1..end];
+    (bytes[end] == b'>' && (is_uri(inner) || is_email(inner))).then_some(end)
 }
 
-/// Returns the byte ranges of the inline link and image tails in `text`. A
-/// tail goes from `](` to the closing `)` and holds the destination and the
-/// optional title, as the renderer writes them. A tail does not start in a
-/// code span. Text that does not match gives no range.
-fn link_tail_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
-    let bytes = text.as_bytes();
-    let code_spans = code_span_ranges(text);
-    let mut ranges = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        if let Some(span) = code_spans.iter().find(|range| range.contains(&i)) {
-            i = span.end;
-            continue;
+/// Returns true when `text` starts with a URI scheme and `:`.
+fn is_uri(text: &[u8]) -> bool {
+    let scheme_len = text
+        .iter()
+        .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'+' | b'-'))
+        .count();
+    text.first().is_some_and(u8::is_ascii_alphabetic)
+        && (2..=32).contains(&scheme_len)
+        && text.get(scheme_len) == Some(&b':')
+}
+
+/// Returns true when `text` is an email address: local part bytes, `@`, and
+/// domain labels. The first byte can be any byte when a local part byte
+/// follows it.
+fn is_email(text: &[u8]) -> bool {
+    let is_local = |b: &u8| b.is_ascii_alphanumeric() || b".!#$%&'*+/=?^_`{|}~-".contains(b);
+    let is_label = |label: &[u8]| {
+        (1..=63).contains(&label.len())
+            && label
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || *b == b'-')
+            && label.first() != Some(&b'-')
+            && label.last() != Some(&b'-')
+    };
+    let Some(at) = text.iter().skip(1).position(|&b| b == b'@').map(|p| p + 1) else {
+        return false;
+    };
+    text.len() <= 320
+        && (at > 1 || is_local(&text[0]))
+        && text[1..at].iter().all(is_local)
+        && text[at + 1..].split(|&b| b == b'.').all(is_label)
+}
+
+/// Returns the byte index after the raw HTML that starts with the `<` at `i`,
+/// as the rushdown parser finds it: an open or closing tag, else a comment, a
+/// processing instruction, a declaration, or a CDATA section. Raw HTML can
+/// have line breaks.
+fn raw_html_end(bytes: &[u8], i: usize, unclosed: &mut Unclosed) -> Option<usize> {
+    if let Some(end) = html_tag_end(bytes, i, unclosed) {
+        return Some(end);
+    }
+    let rest = &bytes[i..];
+    let (closer, from): (&'static [u8], usize) = if rest.starts_with(b"<!-->") {
+        return Some(i + 5);
+    } else if rest.starts_with(b"<!--->") {
+        return Some(i + 6);
+    } else if rest.starts_with(b"<!--") {
+        (b"-->", 4)
+    } else if rest.starts_with(b"<?") {
+        (b"?>", 0)
+    } else if rest.get(1) == Some(&b'!') && rest.get(2).is_some_and(u8::is_ascii_alphabetic) {
+        (b">", 0)
+    } else if rest.starts_with(b"<![CDATA[") {
+        (b"]]>", 0)
+    } else {
+        return None;
+    };
+    find_closer(bytes, i + from, closer, unclosed).map(|start| start + closer.len())
+}
+
+/// Returns the byte index after the open or closing HTML tag that starts with
+/// the `<` at `i` (rushdown `scan_html_tag_reader`). A space is a space, tab,
+/// CR, or LF.
+fn html_tag_end(bytes: &[u8], mut i: usize, unclosed: &mut Unclosed) -> Option<usize> {
+    let is_space = |b: &u8| matches!(b, b' ' | b'\t' | b'\r' | b'\n');
+    let skip =
+        |i: usize, f: &dyn Fn(u8) -> bool| i + bytes[i..].iter().take_while(|&&b| f(b)).count();
+    i += 1;
+    let closing = bytes.get(i) == Some(&b'/');
+    if closing {
+        i += 1;
+    }
+    if !bytes.get(i)?.is_ascii_alphabetic() {
+        return None;
+    }
+    i = skip(i + 1, &|b| b.is_ascii_alphanumeric() || b == b'-');
+    // The attributes. After a value, `has_space` keeps its value from before
+    // the `=`, as in the parser.
+    let mut has_space = false;
+    while !closing && (has_space || bytes.get(i).is_some_and(is_space)) {
+        i = skip(i, &|b| is_space(&b));
+        if !bytes
+            .get(i)
+            .is_some_and(|&b| b.is_ascii_alphabetic() || b == b'_' || b == b':')
+        {
+            break;
         }
-        match bytes[i] {
-            b'\\' => i += 2,
-            b']' if bytes.get(i + 1) == Some(&b'(') => match link_tail_end(bytes, i + 2) {
-                Some(end) => {
-                    ranges.push(i..end);
-                    i = end;
-                }
-                None => i += 1,
-            },
-            _ => i += 1,
+        let name_end = skip(i + 1, &|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b':' | b'.' | b'_' | b'-')
+        });
+        i = skip(name_end, &|b| is_space(&b));
+        has_space = i > name_end;
+        if bytes.get(i) == Some(&b'=') {
+            i = skip(i + 1, &|b| is_space(&b));
+            i = match *bytes.get(i)? {
+                b'"' => find_closer(bytes, i + 1, b"\"", unclosed)? + 1,
+                b'\'' => find_closer(bytes, i + 1, b"'", unclosed)? + 1,
+                b if unquoted_attribute_byte(b) => skip(i, &unquoted_attribute_byte),
+                _ => return None,
+            };
         }
     }
-    ranges
+    i = skip(i, &|b| is_space(&b));
+    if !closing && bytes.get(i) == Some(&b'/') {
+        i += 1;
+    }
+    (bytes.get(i) == Some(&b'>')).then_some(i + 1)
+}
+
+/// Returns true when `b` can be in an unquoted HTML attribute value.
+fn unquoted_attribute_byte(b: u8) -> bool {
+    !(b <= b' ' || matches!(b, b'"' | b'\'' | b'=' | b'<' | b'>' | b'`'))
+}
+
+/// For each closer of raw HTML that a search did not find, the start of that
+/// search.
+type Unclosed = Vec<(&'static [u8], usize)>;
+
+/// Returns the byte index of the first `closer` in `bytes` at `from` or after.
+/// A search from the start of a search that found no `closer`, or from a later
+/// index, cannot find one, so it is skipped. This keeps the scan linear when
+/// the text has many raw HTML starts without an end.
+fn find_closer(
+    bytes: &[u8],
+    from: usize,
+    closer: &'static [u8],
+    unclosed: &mut Unclosed,
+) -> Option<usize> {
+    if unclosed
+        .iter()
+        .any(|&(other, start)| other == closer && start <= from)
+    {
+        return None;
+    }
+    match memchr::memmem::find(&bytes[from..], closer) {
+        Some(pos) => Some(from + pos),
+        None => {
+            unclosed.push((closer, from));
+            None
+        }
+    }
 }
 
 /// Returns the byte index after the `)` that closes a link tail whose
@@ -662,46 +878,15 @@ fn link_tail_end(bytes: &[u8], mut i: usize) -> Option<usize> {
     (bytes.get(i) == Some(&b')')).then_some(i + 1)
 }
 
-/// Returns the byte ranges of the attribute blocks in `text`. A block is
-/// `{...}` directly after the `]` of a span or a reference link, the `)` of an
-/// inline link or image, or the `>` of an autolink, as the renderer writes it.
-/// A block does not start in a code span. Text that does not match gives no
-/// range.
-fn attribute_block_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
-    let bytes = text.as_bytes();
-    let ends = attribute_block_ends(bytes);
-    let mut code_spans = code_span_ranges(text).into_iter().peekable();
-    let mut ranges = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        while code_spans.next_if(|span| span.end <= i).is_some() {}
-        if let Some(span) = code_spans.peek().filter(|span| span.contains(&i)) {
-            i = span.end;
-            continue;
-        }
-        match bytes[i] {
-            b'\\' => i += 2,
-            b']' | b')' | b'>' if bytes.get(i + 1) == Some(&b'{') => match ends[i + 2] {
-                Some(end) => {
-                    ranges.push(i + 1..end);
-                    i = end;
-                }
-                None => i += 1,
-            },
-            _ => i += 1,
-        }
-    }
-    ranges
-}
-
 /// Returns, for each byte index `i` in `bytes` and the end of `bytes`, the
 /// byte index after the `}` that closes an attribute block whose content
-/// starts at `i`. A value directly after `=` is `"..."` or `'...'`, which ends
-/// at the next same quote and can hold `}`, or a run that ends at whitespace
-/// or `}`. A quoted value can have line breaks, but not after a hard line
-/// break marker. A line break outside a quoted value gives no end. The scan
-/// goes from the end to the start and keeps the result for each state at each
-/// index, so it is linear in the length of `bytes`.
+/// starts at `i`. A value after `=` and optional spaces or tabs is `"..."` or
+/// `'...'`, which ends at the next same quote and can hold `}`, or a run that
+/// ends at whitespace or `}`. A quoted value can have line breaks, but not
+/// after a hard line break marker. A line break, a quote, `<`, `>`, or `/`
+/// outside a value gives no end, as in the parser. The scan goes from the end
+/// to the start and keeps the result for each state at each index, so it is
+/// linear in the length of `bytes`.
 fn attribute_block_ends(bytes: &[u8]) -> Vec<Option<usize>> {
     let len = bytes.len();
     // The result of a scan at each index: between values, in an unquoted
@@ -713,12 +898,18 @@ fn attribute_block_ends(bytes: &[u8]) -> Vec<Option<usize>> {
     for i in (0..len).rev() {
         between[i] = match bytes[i] {
             b'}' => Some(i + 1),
-            b'\n' => None,
-            b'=' => match bytes.get(i + 1) {
-                Some(b'"') => double[i + 2],
-                Some(b'\'') => single[i + 2],
-                _ => unquoted[i + 1],
-            },
+            b'\n' | b'"' | b'\'' | b'<' | b'>' | b'/' => None,
+            b'=' => {
+                let blanks = bytes[i + 1..]
+                    .iter()
+                    .take_while(|&&b| b == b' ' || b == b'\t');
+                let value = i + 1 + blanks.count();
+                match bytes.get(value) {
+                    Some(b'"') => double[value + 1],
+                    Some(b'\'') => single[value + 1],
+                    _ => unquoted[value],
+                }
+            }
             _ => between[i + 1],
         };
         unquoted[i] = if bytes[i].is_ascii_whitespace() || bytes[i] == b'}' {
@@ -741,7 +932,7 @@ fn attribute_block_ends(bytes: &[u8]) -> Vec<Option<usize>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{attribute_block_ranges, link_tail_ranges, paragraph_words, MarkdownFmtRenderer};
+    use super::{find_closer, inline_ranges, paragraph_words, MarkdownFmtRenderer};
 
     #[test]
     fn finds_link_tail_ranges() {
@@ -769,10 +960,13 @@ mod tests {
             ("[l](x \"a\\\nb\") end", &[]),
             ("[l](x \"a\\\\\nb\") end", &[(2, 14)]),
             ("[l](x \"a@@FMT_HARD_BREAK_SPACE@@\nb\") end", &[]),
+            (r#"a](x "t t") end"#, &[]),
+            (r#"[l] a](x "t t") end"#, &[]),
         ];
         let mut problems = Vec::new();
         for (text, expected) in cases {
-            let ranges: Vec<_> = link_tail_ranges(text)
+            let ranges: Vec<_> = inline_ranges(text)
+                .link_tails
                 .iter()
                 .map(|range| (range.start, range.end))
                 .collect();
@@ -805,10 +999,31 @@ mod tests {
             (r#"[a](x){t="p q"} and [b]{u="r s"}"#, &[(6, 15), (23, 32)]),
             ("[s]{t=\"a\tb\"} x", &[(3, 12)]),
             (r#"[s]{t='a } "b c"'} x"#, &[(3, 18)]),
+            (r#"<b x="]{k='p q'}">t"#, &[]),
+            (r#"<!-- ]{k="p q"} -->"#, &[]),
+            ("<b>{.a b=c}", &[]),
+            ("[s]{t=\"`\"} `x  y`", &[(3, 10)]),
+            (r#"a]{t="x y"} b){t="x y"} c >{t="x y"}"#, &[]),
+            (r#"[s] a]{t="x y"}"#, &[]),
+            (r#"<?a>{t="x y"} <b>>{t="x y"}"#, &[]),
+            (r#"<a@b.c>{t="x y"}"#, &[(7, 16)]),
+            (r#"<ab:c>{t="x y"} <@a@b>{t="x y"}"#, &[(6, 15), (22, 31)]),
+            (
+                r#"<a:b>{t="x y"} <a\@>{t="x y"} <(@b>{t="x y"} <((a@b>{t="x y"}"#,
+                &[],
+            ),
+            (r#"<a@-b>{t="x y"} <a@b->{t="x y"} <a@b..c>{t="x y"}"#, &[]),
+            (r#"<1a:b>{t="x y"} <@b>{t="x y"}"#, &[]),
+            (r#"[s]{a= "x y"} z"#, &[(3, 13)]),
+            (
+                r#"[s]{a "b"} [t]{a/b} [u]{t="x"<y} [v]{a'b} [w]{a>b} z"#,
+                &[],
+            ),
         ];
         let mut problems = Vec::new();
         for (text, expected) in cases {
-            let ranges: Vec<_> = attribute_block_ranges(text)
+            let ranges: Vec<_> = inline_ranges(text)
+                .attribute_blocks
                 .iter()
                 .map(|range| (range.start, range.end))
                 .collect();
@@ -823,8 +1038,126 @@ mod tests {
     fn finds_no_attribute_block_in_long_text_with_many_starts_and_no_end() {
         for start in ["]{a ", "){t=\"a b\" ", ">{a ", "]{t='a ", "]{a="] {
             let text = format!("x{}", start.repeat(20_000));
-            assert!(attribute_block_ranges(&text).is_empty(), "{start:?}");
+            assert!(
+                inline_ranges(&text).attribute_blocks.is_empty(),
+                "{start:?}"
+            );
         }
+    }
+
+    /// Returns the text of each range of `select(inline_ranges(text))`.
+    fn range_texts(
+        text: &str,
+        select: fn(super::InlineRanges) -> Vec<std::ops::Range<usize>>,
+    ) -> Vec<&str> {
+        select(inline_ranges(text))
+            .into_iter()
+            .map(|range| &text[range])
+            .collect()
+    }
+
+    #[test]
+    fn finds_raw_html_ranges() {
+        let cases: &[(&str, &[&str])] = &[
+            (r#"x <span title="a b">y"#, &[r#"<span title="a b">"#]),
+            ("<span\nclass=\"x\">", &["<span\nclass=\"x\">"]),
+            ("<a b='c d'>", &["<a b='c d'>"]),
+            ("<a b=c d>", &["<a b=c d>"]),
+            ("<a b=c`d>", &[]),
+            ("<a\r\nb>", &["<a\r\nb>"]),
+            ("<a _b :c>", &["<a _b :c>"]),
+            ("<a x:y.z_w>", &["<a x:y.z_w>"]),
+            ("<a b= \"c\" d e>", &["<a b= \"c\" d e>"]),
+            (r#"<a b="c>"#, &[]),
+            ("<a b=>", &[]),
+            (r#"<a b="c"d="e">"#, &[]),
+            (r#"<a b = "c"d="e">"#, &[r#"<a b = "c"d="e">"#]),
+            ("<a />", &["<a />"]),
+            ("<a\n/>", &["<a\n/>"]),
+            ("<a/ >", &[]),
+            ("<a-1>", &["<a-1>"]),
+            ("<1a>", &[]),
+            ("</span >", &["</span >"]),
+            ("</span x>", &[]),
+            ("</a/>", &[]),
+            ("<!--> a -->", &["<!-->"]),
+            ("<!---> a -->", &["<!--->"]),
+            ("<!-- c\nd -->", &["<!-- c\nd -->"]),
+            ("<!---- f", &[]),
+            ("<?> a ?>", &["<?>"]),
+            ("<? a ?>", &["<? a ?>"]),
+            ("<!DOCTYPE html>", &["<!DOCTYPE html>"]),
+            ("<![CDATA[ a ]]>", &["<![CDATA[ a ]]>"]),
+            ("<!1 a>", &[]),
+            ("<http://x.y> <a@b.c>", &[]),
+            (r#"`<a b="c">`"#, &[]),
+            (r#"\<a b="c">"#, &[]),
+            (
+                "<span title='](x \"a\nb\")'>t",
+                &["<span title='](x \"a\nb\")'>"],
+            ),
+            (r#"[<b c="](x)">](y)"#, &[r#"<b c="](x)">"#]),
+            (r#"[l](x "a <b c>")"#, &[]),
+            ("<a title=\"`\">t</a> `y  z`", &["<a title=\"`\">", "</a>"]),
+            ("<!-- a --> <!-- b <? c ?>", &["<!-- a -->", "<? c ?>"]),
+        ];
+        let mut problems = Vec::new();
+        for (text, expected) in cases {
+            let ranges = range_texts(text, |ranges| ranges.raw_html);
+            if ranges != *expected {
+                problems.push(format!("{text:?}: {ranges:?}, expected {expected:?}"));
+            }
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
+    }
+
+    #[test]
+    fn finds_code_spans_after_backtick_in_other_constructs() {
+        let cases: &[(&str, &[&str])] = &[
+            ("`a  b` c", &["a  b"]),
+            ("x <a title=\"`\">t</a> and `x  y` end", &["x  y"]),
+            ("x [s]{title=\"`\"} and `x  y` end", &["x  y"]),
+            ("x [l](http://x \"a`b\") and `d  e` end", &["d  e"]),
+            ("x <!-- ` --> and `d  e` end", &["d  e"]),
+            ("`<a b=\"`\">`", &["<a b=\""]),
+        ];
+        let mut problems = Vec::new();
+        for (text, expected) in cases {
+            let ranges = range_texts(text, |ranges| ranges.code_spans);
+            if ranges != *expected {
+                problems.push(format!("{text:?}: {ranges:?}, expected {expected:?}"));
+            }
+        }
+        assert!(problems.is_empty(), "{problems:#?}");
+        assert_eq!(
+            range_texts("[<b c=\"](x)\">](y)", |ranges| ranges.link_tails),
+            ["](y)"]
+        );
+    }
+
+    #[test]
+    fn finds_no_raw_html_in_long_text_with_many_starts_and_no_end() {
+        for start in [
+            "<!-- ",
+            "<? ",
+            "<!a ",
+            "<![CDATA[ ",
+            "<a b=\"x ",
+            "<a b='x ",
+        ] {
+            let text = format!("x{}", start.repeat(20_000));
+            assert!(inline_ranges(&text).raw_html.is_empty(), "{start:?}");
+        }
+    }
+
+    #[test]
+    fn skips_closer_search_from_start_of_failed_search_or_later() {
+        let mut unclosed = Vec::new();
+        assert_eq!(find_closer(b"a?>", 0, b"?>", &mut unclosed), Some(1));
+        assert_eq!(find_closer(b"ab -->", 1, b"?>", &mut unclosed), None);
+        assert_eq!(find_closer(b"a?>", 1, b"?>", &mut unclosed), None);
+        assert_eq!(find_closer(b"a?>", 0, b"?>", &mut unclosed), Some(1));
+        assert_eq!(find_closer(b"a-->", 1, b"-->", &mut unclosed), Some(1));
     }
 
     #[test]
