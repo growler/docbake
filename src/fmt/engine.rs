@@ -91,27 +91,54 @@ fn check_no_meta_block(out: &str) -> Result<()> {
 fn post_process(text: &str) -> String {
     let mut out_lines = Vec::new();
     let mut blank_run = 0usize;
-    let mut in_fence: Option<(char, usize)> = None;
     let mut preserve_blank_run = false;
 
-    for line in text.lines() {
+    let mut lines = text.lines();
+    while let Some(line) = lines.next() {
+        // The last empty line of an HTML block value. When the next line is
+        // the separator line of the same container and a block follows, the
+        // parser reads the separator line as this value line, so this line is
+        // omitted.
+        if let Some((prefix, _)) =
+            line.split_once(crate::fmt::renderer::HTML_BLOCK_END_BLANK_LINE_MARKER)
+        {
+            let prefix = prefix.trim_end_matches([' ', '\t']);
+            blank_run = 0;
+            preserve_blank_run = false;
+            let mut rest = lines.clone();
+            if rest
+                .next()
+                .is_some_and(|next| next.trim_end_matches([' ', '\t']) == prefix)
+                && rest.any(|later| !later.trim_matches([' ', '\t']).is_empty())
+            {
+                continue;
+            }
+            out_lines.push(prefix.to_string());
+            continue;
+        }
+
+        // The renderer marks each line of a code block or HTML block value.
+        // The text before the marker is the container prefix. The value text
+        // after it does not change, and it does not count as a blank line.
+        // A value line of only spaces and tabs keeps its text only without a
+        // prefix. In a container, the parser does not remove the container
+        // indent from such a line in all cases, so the text would grow on
+        // each format.
+        if let Some((prefix, content)) = line.split_once(crate::fmt::renderer::CODE_LINE_MARKER) {
+            let blank = content.trim_matches([' ', '\t']).is_empty();
+            let line = if blank && !prefix.is_empty() {
+                prefix.trim_end_matches([' ', '\t']).to_string()
+            } else {
+                format!("{prefix}{content}")
+            };
+            out_lines.push(line);
+            blank_run = 0;
+            preserve_blank_run = false;
+            continue;
+        }
+
         if line == crate::fmt::renderer::PRESERVE_BLANK_RUN_MARKER {
             preserve_blank_run = true;
-            blank_run = 0;
-            continue;
-        }
-
-        if let Some((marker, len)) = in_fence {
-            out_lines.push(line.to_string());
-            if is_fence_close(line, marker, len) {
-                in_fence = None;
-            }
-            continue;
-        }
-
-        if let Some((marker, len)) = parse_fence_line(line) {
-            out_lines.push(line.to_string());
-            in_fence = Some((marker, len));
             blank_run = 0;
             continue;
         }
@@ -137,33 +164,6 @@ fn post_process(text: &str) -> String {
     out_lines
         .join("\n")
         .replace(crate::fmt::renderer::HARD_BREAK_SPACES_MARKER, "  ")
-}
-
-fn parse_fence_line(line: &str) -> Option<(char, usize)> {
-    let indent = line.chars().take_while(|c| *c == ' ').count();
-    if indent > 3 {
-        return None;
-    }
-    let trimmed = &line[indent..];
-    let marker = trimmed.chars().next()?;
-    if marker != '`' && marker != '~' {
-        return None;
-    }
-    let run = trimmed.chars().take_while(|c| *c == marker).count();
-    (run >= 3).then_some((marker, run))
-}
-
-fn is_fence_close(line: &str, marker: char, open_len: usize) -> bool {
-    let indent = line.chars().take_while(|c| *c == ' ').count();
-    if indent > 3 {
-        return false;
-    }
-    let trimmed = &line[indent..];
-    let run = trimmed.chars().take_while(|c| *c == marker).count();
-    if run < open_len {
-        return false;
-    }
-    trimmed[run..].chars().all(|c| c == ' ' || c == '\t')
 }
 
 fn trim_trailing_whitespace(line: &str) -> String {
@@ -1167,10 +1167,10 @@ mod tests {
     }
 
     /// Returns the kind of each block and text node of the parsed `src` with
-    /// its depth, in document order. A code block and a diagram also give
-    /// their value, and a text node gives its text. A code block also gives
-    /// its info string, a list gives its marker and start, and each node
-    /// gives its attributes.
+    /// its depth, in document order. A code block, an HTML block, and a
+    /// diagram also give their value, and a text node gives its text. A code
+    /// block also gives its info string, a list gives its marker and start,
+    /// and each node gives its attributes.
     fn block_values(src: &str) -> Vec<String> {
         use rushdown::ast::{Arena, KindData, NodeRef};
 
@@ -1184,6 +1184,11 @@ mod tests {
             let kind = arena[node_ref].kind_data();
             let value = match kind {
                 KindData::CodeBlock(code) => code
+                    .value()
+                    .iter(src)
+                    .map(|line| line.to_string())
+                    .collect(),
+                KindData::HtmlBlock(html) => html
                     .value()
                     .iter(src)
                     .map(|line| line.to_string())
@@ -1821,5 +1826,142 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    /// Checks that one format of `src` keeps the value of each block, that a
+    /// second format gives the same text, and that no code line marker stays
+    /// in the output.
+    fn assert_keeps_block_values(src: &str) -> Result<()> {
+        let once = super::format_markdown(src)?;
+        assert_eq!(block_values(&once), block_values(src), "{src:?}\n{once:?}");
+        assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        let marker = crate::fmt::renderer::CODE_LINE_MARKER;
+        assert!(!once.contains(marker), "{once:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_code_block_values_in_containers() -> Result<()> {
+        for src in [
+            "A[^c].\n\n[^c]: Code:\n\n    ```\n    one   \n\n\n    two\n    ```\n",
+            "A[^c].\n\n[^c]: Code:\n\n    ~~~\n    one   \n\n\n    two\n    ~~~\n",
+            "A[^c].\n\n[^c]:\n    ```\n    one   \n\n\n    two\n    ```\n",
+            "A[^c].\n\n[^c]: Code:\n\n        one   \n\n\n        two\n\n    End.\n",
+            "A[^c].\n\n[^c]: Code:\n\n        one\n\n\n        two   \n",
+            "A[^c].\n\n[^c]:     one   \n\n\n        two\n\n    End.\n",
+            "A[^c].\n\n[^c]: Note:\n\n    :::note\n    ```\n    one   \n\n\n    two\n    ```\n    :::\n",
+            "A[^c].\n\n[^c]: Quote:\n\n    > ```\n    > one   \n    >\n    >\n    > two\n    > ```\n",
+            "A[^c].\n\n[^c]: Code:\n\n    Listing: L\n\n    ```\n    one   \n\n\n    two\n    ```\n",
+            "A[^c].\n\n[^c]: D:\n\n    ```mermaid\n    graph TD\n\n\n    A-->B   \n    ```\n",
+            "- T[^1].\n\n  [^1]: Code:\n\n      ```\n      one   \n\n\n      two\n      ```\n",
+            "- a\n  - b\n    ```\n    one   \n\n\n    two\n    ```\n",
+            "10. a\n\n    ```\n    one   \n\n\n    two\n    ```\n",
+            "Term\n:   ```\n    one   \n\n\n    two\n    ```\n",
+            "Term\n:   Text\n\n    ```\n    one   \n\n\n    two\n    ```\n",
+            "- a\n\n  Term\n  :   ```\n      one   \n\n\n      two\n      ```\n",
+            "> ```\n> one   \n>\n>\n> two\n> ```\n",
+            "- a\n\n  > ```\n  > one   \n  >\n  >\n  > two\n  > ```\n",
+            "- a\n\n      one   \n\n\n      two\n",
+        ] {
+            assert_keeps_block_values(src)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_code_block_values_at_top_level_and_in_list_and_quote() -> Result<()> {
+        for src in [
+            "```\none   \n\n\ntwo\n```\n",
+            "Para\n\n    one   \n\n\n    two\n",
+            "<pre>\none   \n\n\ntwo\n</pre>\n",
+        ] {
+            assert_formats_in_containers(src, src)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_code_line_of_only_spaces_at_top_level() -> Result<()> {
+        for src in ["```\none\n  \ntwo\n```\n", "<pre>\none\n  \ntwo\n</pre>\n"] {
+            assert_formats_to_same_blocks(src, src)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn formats_code_line_of_only_spaces_in_containers_once() -> Result<()> {
+        for src in [
+            "A[^c].\n\n[^c]: Code:\n\n    ```\n    one\n      \n    two\n    ```\n",
+            "A[^c].\n\n[^c]: Code:\n\n        one\n          \n        two\n",
+            "Term\n:   ```\n    one\n      \n    two\n    ```\n",
+            "> A[^c].\n>\n> [^c]: Code:\n>\n>     ```\n>     one\n>       \n>     two\n>     ```\n",
+        ] {
+            let once = super::format_markdown(src)?;
+            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_html_block_values_in_containers() -> Result<()> {
+        for src in [
+            "A[^c].\n\n[^c]: Code:\n\n    <pre>\n    one   \n\n\n    two\n    </pre>\n",
+            "A[^c].\n\n[^c]: Code:\n\n    <pre>\n    one\n\n\n    two   \n    </pre>   \n",
+            "A[^c].\n\n[^c]: <pre>\n    one   \n\n\n    two\n    </pre>\n",
+            "- a\n\n  <pre>\n  one   \n\n\n  two\n  </pre>\n",
+            "> <pre>\n> one   \n>\n>\n> two\n> </pre>\n",
+            "Term\n:   <pre>\n    one   \n\n\n    two\n    </pre>\n",
+            "- <pre>   \n  one\n  </pre>\n",
+            "A[^c].\n\n[^c]: <pre>   \n    one\n    </pre>\n",
+            "Term\n:   <pre>   \n    one\n    </pre>\n",
+            "> <pre>   \n> one\n> </pre>\n",
+        ] {
+            assert_keeps_block_values(src)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_empty_lines_at_end_of_html_block_in_containers() -> Result<()> {
+        for src in [
+            "- <pre>\n  one\n\n\n- b\n",
+            "- <pre>\n  one\n\n- b\n",
+            "- <!--\n  one\n\n\n- b\n",
+            "- a\n\n  <script>\n  x\n\n\n\nafter\n",
+            "- <pre>\n  one\n\n\n",
+            "> - <pre>\n>   one\n>\n>\n> - b\n",
+            "- a\n\n  > <pre>\n  > one\n  >\n  >\n\n- b\n",
+            "A[^c] B[^d].\n\n[^c]: <pre>\n    one\n\n\n[^d]: x\n",
+            "A[^c].\n\n[^c]: Code:\n\n    <pre>\n    one\n\n\nafter\n",
+            "A[^c].\n\n[^c]: <pre>\n    one\n\n\n",
+            "Term\n:   <pre>\n    one\n\n\nTerm2\n:   x\n",
+            "Term\n:   <pre>\n    one\n\n\nafter\n",
+        ] {
+            assert_keeps_block_values(src)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_value_of_fenced_code_in_loose_nested_list() -> Result<()> {
+        let src = "- a\n  - b\n\n    ```\n    one   \n\n\n    two\n    ```\n";
+        let once = super::format_markdown(src)?;
+        assert_eq!(block_values(&once), block_values(src), "{once:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_code_lines_that_contain_the_code_line_marker() -> Result<()> {
+        let marker = crate::fmt::renderer::CODE_LINE_MARKER;
+        let src = format!("```\n{marker}x  \n  {marker}\n```\n");
+        assert_eq!(super::format_markdown(&src)?, src);
+        Ok(())
+    }
+
+    #[test]
+    fn writes_marked_code_lines_without_trim_or_blank_line_limit() {
+        let marker = crate::fmt::renderer::CODE_LINE_MARKER;
+        let text = format!("  {marker}\n> {marker}  \n    {marker}x  \n{marker}  \n{marker}\n");
+        assert_eq!(super::post_process(&text), "\n>\n    x  \n  \n");
     }
 }

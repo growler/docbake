@@ -447,6 +447,55 @@ mod tests {
     }
 
     #[test]
+    fn keeps_code_block_lines_in_footnote_definitions() -> Result<()> {
+        for body in [
+            "    ```\n    one   \n\n\n    two\n    ```\n",
+            "        one\n\n\n        two   \n",
+            "    <pre>\n    one\n\n\n    two   \n",
+        ] {
+            let temp = TempDir::new()?;
+            let root = temp.path();
+            write(
+                &root.join("index.md"),
+                &format!("# Root\n\nA[^c].\n\n[^c]: Code:\n\n{body}"),
+            );
+
+            let rendered = render_markdown(root)?;
+
+            assert!(rendered.ends_with(body), "{rendered:?}");
+            assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_empty_lines_at_end_of_html_block_in_containers() -> Result<()> {
+        for (src, expected) in [
+            ("- <pre>\n  one\n\n\n- b\n", "- <pre>\n  one\n\n\n- b\n"),
+            (
+                "A[^c] B[^d].\n\n[^c]: <pre>\n    one\n\n\n[^d]: x\n",
+                "[^c]: <pre>\n    one\n\n\n[^d]: x\n",
+            ),
+            (
+                "Term\n:   <pre>\n    one\n\n\nTerm2\n:   x\n",
+                "Term\n:   <pre>\n    one\n\n\nTerm2\n",
+            ),
+        ] {
+            let temp = TempDir::new()?;
+            let root = temp.path();
+            write(&root.join("index.md"), &format!("# Root\n\n{src}"));
+
+            let rendered = render_markdown(root)?;
+
+            assert!(rendered.contains(expected), "{rendered:?}");
+            assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        }
+
+        Ok(())
+    }
+
+    #[test]
     fn writes_html_on_footnote_marker_line_once_from_repeated_include() -> Result<()> {
         let temp = TempDir::new()?;
         let root = temp.path();

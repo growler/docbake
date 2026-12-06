@@ -268,7 +268,7 @@ impl MarkdownFmtRenderer {
                 write_footnote_definition(
                     out,
                     &label,
-                    body.trim_end_matches(WRAP_SPACE),
+                    body.trim_end_matches('\n'),
                     inline_first_line,
                 )?;
                 out.push('\n');

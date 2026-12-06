@@ -6,9 +6,8 @@ use rushdown::ast::{Arena, CodeBlockKind, KindData, NodeRef};
 use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
 
-use super::core::WRAP_SPACE;
 use super::source_recovery::footnote_has_inline_body;
-use super::{FootnoteLabels, MarkdownFmtRenderer};
+use super::{FootnoteLabels, MarkdownFmtRenderer, CODE_LINE_MARKER};
 use crate::caption::{Caption, CaptionPosition, CaptionText};
 use crate::table_source::source_tail_at_pos;
 
@@ -48,12 +47,7 @@ impl MarkdownFmtRenderer {
             }
             anyhow::Ok(())
         })?;
-        write_footnote_definition(
-            out,
-            label,
-            body.trim_end_matches(WRAP_SPACE),
-            inline_first_line,
-        )?;
+        write_footnote_definition(out, label, body.trim_end_matches('\n'), inline_first_line)?;
         out.push('\n');
         Ok(())
     }
@@ -105,9 +99,13 @@ pub(super) fn write_footnote_definition(
             // The first block starts directly after the colon. An HTML block
             // keeps the space after the colon in its value, and an indented
             // code block counts it in its indent, so the prefix must not write
-            // a second space.
+            // a second space. The space can follow the code line marker.
+            let (marker, line) = match line.strip_prefix(CODE_LINE_MARKER) {
+                Some(rest) => (CODE_LINE_MARKER, rest),
+                None => ("", line),
+            };
             let line = line.strip_prefix(' ').unwrap_or(line);
-            writeln!(out, "[^{label}]: {line}")?;
+            writeln!(out, "[^{label}]: {marker}{line}")?;
             first_line = false;
         } else if line.is_empty() {
             out.push('\n');

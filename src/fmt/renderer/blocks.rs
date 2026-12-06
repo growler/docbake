@@ -13,7 +13,10 @@ use super::source_recovery::{
     definition_prefix_from_source, fenced_div_closing_and_trailing_blank_lines, fenced_div_opening,
     opening_fence_from_source, render_node_attrs, verbatim_fenced_code_block_from_source,
 };
-use super::{FootnoteLabels, MarkdownFmtRenderer, PRESERVE_BLANK_RUN_MARKER};
+use super::{
+    FootnoteLabels, MarkdownFmtRenderer, CODE_LINE_MARKER, HTML_BLOCK_END_BLANK_LINE_MARKER,
+    PRESERVE_BLANK_RUN_MARKER,
+};
 
 impl MarkdownFmtRenderer {
     pub(super) fn render_block(
@@ -57,6 +60,7 @@ impl MarkdownFmtRenderer {
                             .or_else(|| raw.strip_suffix('\n'))
                             .unwrap_or(raw);
                         out.push_str("    ");
+                        out.push_str(CODE_LINE_MARKER);
                         out.push_str(raw);
                         out.push('\n');
                     }
@@ -75,7 +79,7 @@ impl MarkdownFmtRenderer {
                     out.push_str(&opening);
                     out.push('\n');
                     for line in code.value().iter(source) {
-                        out.push_str(line.as_ref());
+                        push_code_line(out, line.as_ref());
                     }
                     if !out.ends_with('\n') {
                         out.push('\n');
@@ -88,7 +92,7 @@ impl MarkdownFmtRenderer {
                     out.push_str(&code.info().str(source));
                     out.push('\n');
                     for line in code.value().iter(source) {
-                        out.push_str(line.as_ref());
+                        push_code_line(out, line.as_ref());
                     }
                     if !out.ends_with('\n') {
                         out.push('\n');
@@ -230,8 +234,20 @@ impl MarkdownFmtRenderer {
                 self.render_any_table(out, arena, node_ref, source)?;
             }
             KindData::HtmlBlock(html) => {
-                for line in html.value().iter(source) {
-                    out.push_str(line.as_ref());
+                // An HTML block without its end condition ends with its
+                // container, and the parser puts the empty lines before the
+                // next block into the value. The container writes one of these
+                // lines as its separator line, so the last empty line gets
+                // `HTML_BLOCK_END_BLANK_LINE_MARKER`.
+                let lines: Vec<_> = html.value().iter(source).collect();
+                for (i, line) in lines.iter().enumerate() {
+                    let line: &str = line.as_ref();
+                    if i > 0 && i + 1 == lines.len() && line == "\n" {
+                        out.push_str(HTML_BLOCK_END_BLANK_LINE_MARKER);
+                        out.push('\n');
+                    } else {
+                        push_code_line(out, line);
+                    }
                 }
                 if !out.ends_with('\n') {
                     out.push('\n');
@@ -365,7 +381,9 @@ impl MarkdownFmtRenderer {
         out.push_str(&opening);
         out.push('\n');
         let body = crate::diagram::collect_diagram_source(diagram, source);
-        out.push_str(&body);
+        for line in body.split_inclusive('\n') {
+            push_code_line(out, line);
+        }
         if !out.ends_with('\n') {
             out.push('\n');
         }
@@ -686,4 +704,14 @@ impl MarkdownFmtRenderer {
                 .all(|line| line.starts_with('+') || line.starts_with('|'));
         Ok(grid_like.then(|| text.to_string()))
     }
+}
+
+/// Writes `text`, a part of a code block or HTML block value. At the start of
+/// a line, it writes `CODE_LINE_MARKER` first, so the container prefixes go in
+/// front of the marker and `post_process` keeps the value text.
+fn push_code_line(out: &mut String, text: &str) {
+    if out.is_empty() || out.ends_with('\n') {
+        out.push_str(CODE_LINE_MARKER);
+    }
+    out.push_str(text);
 }

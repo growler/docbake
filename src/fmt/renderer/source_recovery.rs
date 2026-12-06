@@ -277,25 +277,33 @@ pub(super) fn verbatim_fenced_code_block_from_source(
     let opening = source_line_at_pos(source, pos)?;
     let (_, marker, run) = parse_opening_fence_any_indent(opening)?;
 
+    // Each line between the fences starts with `CODE_LINE_MARKER`, so
+    // `post_process` keeps the source text of the line.
+    let mut block = String::new();
     let mut line_start = start;
     while line_start < source.len() {
         let line_end = source[line_start..]
             .find('\n')
             .map(|idx| line_start + idx)
             .unwrap_or(source.len());
+        let next_start = if line_end < source.len() {
+            line_end + 1
+        } else {
+            line_end
+        };
         let line = source[line_start..line_end].trim_end_matches('\r');
         if line_start > start && is_fence_close_any_indent(line, marker, run) {
-            let block_end = if line_end < source.len() {
-                line_end + 1
-            } else {
-                line_end
-            };
-            return Some(source[start..block_end].to_string());
+            block.push_str(&source[line_start..next_start]);
+            return Some(block);
         }
+        if line_start > start {
+            block.push_str(super::CODE_LINE_MARKER);
+        }
+        block.push_str(&source[line_start..next_start]);
         if line_end == source.len() {
             break;
         }
-        line_start = line_end + 1;
+        line_start = next_start;
     }
 
     None

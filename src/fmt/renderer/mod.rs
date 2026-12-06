@@ -16,6 +16,8 @@ type FootnoteLabels = Vec<(NodeRef, String)>;
 
 pub(crate) const HARD_BREAK_SPACES_MARKER: &str = "@@FMT_HARD_BREAK_SPACE@@";
 pub(crate) const PRESERVE_BLANK_RUN_MARKER: &str = "@@FMT_PRESERVE_BLANK_RUN@@";
+pub(crate) const CODE_LINE_MARKER: &str = "@@FMT_CODE_LINE@@";
+pub(crate) const HTML_BLOCK_END_BLANK_LINE_MARKER: &str = "@@FMT_HTML_BLOCK_END_BLANK_LINE@@";
 
 pub(crate) struct MarkdownFmtRenderer {
     paragraph_width: usize,
