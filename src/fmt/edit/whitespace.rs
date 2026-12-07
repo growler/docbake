@@ -260,6 +260,10 @@ mod tests {
                 "---\na: 1\n---\n\n\n    code\n",
                 "---\na: 1\n---\n    code\n",
             ),
+            (
+                "\n\n   a | b\n---|---\n1|2\n",
+                "a   | b\n--- | ---\n1   | 2\n",
+            ),
         ] {
             assert_formats(input, want);
         }

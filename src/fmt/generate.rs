@@ -270,7 +270,7 @@ impl Generator {
                 43..=48 if first => continue,
                 43..=48 => self.indented_code(),
                 49..=54 => self.html(),
-                55..=62 => self.pipe_table(),
+                55..=62 => self.pipe_table(!first),
                 63..=67 => self.grid_table(),
                 68..=72 => {
                     let rule = ["***", "---", "___", "* * *", "- - -", "_____"];
@@ -439,7 +439,11 @@ impl Generator {
         }
     }
 
-    fn pipe_table(&mut self) -> Vec<String> {
+    /// Returns a pipe table. Each row other than the delimiter row can get
+    /// 1 to 3 spaces before it. The header row gets them only with
+    /// `indent_header`: on the line of a list marker, they change the
+    /// content column of the item.
+    fn pipe_table(&mut self, indent_header: bool) -> Vec<String> {
         let columns = self.rng.range(2, 3);
         let (leading, trailing) = match self.rng.range(0, 3) {
             0 | 1 => (true, true),
@@ -488,6 +492,11 @@ impl Generator {
                 .map(|column| self.table_cell(column, leading))
                 .collect();
             out.push(row(cells));
+        }
+        for (index, line) in out.iter_mut().enumerate() {
+            if index != 1 && (index > 0 || indent_header) && self.rng.chance(15) {
+                line.insert_str(0, &" ".repeat(self.rng.range(1, 3)));
+            }
         }
         out
     }
@@ -563,7 +572,7 @@ impl Generator {
             text.push_str(" {#cap-1}");
         }
         let (word, block) = match self.rng.range(0, 2) {
-            0 => ("Table:", self.pipe_table()),
+            0 => ("Table:", self.pipe_table(true)),
             1 => ("Listing:", self.fenced_code()),
             _ => ("Figure:", vec!["![alt](img.png)".to_string()]),
         };
@@ -927,6 +936,14 @@ mod tests {
         }
         if !blank_first_line {
             missing.push("blank first line".to_string());
+        }
+        // A table row with 1 or 3 spaces before it. No container of the
+        // generator has this indent.
+        let indented_row = inputs
+            .lines()
+            .any(|line| line.starts_with(" |") || line.starts_with("   |"));
+        if !indented_row {
+            missing.push("indented table row".to_string());
         }
         // A hard break that is not of two spaces ends an input line with a
         // backslash.

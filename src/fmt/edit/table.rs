@@ -3,7 +3,9 @@
 //! The rule writes the header row, the delimiter row, and the body rows
 //! again. Each cell keeps its raw source text, and the rule adds only spaces
 //! and dashes. Each row keeps its leading pipe and its trailing pipes, and
-//! the text before the row on its line.
+//! the text before the row on its line. When that text is the prefix of the
+//! delimiter row and then spaces and tabs, the rule removes these spaces and
+//! tabs, so that the pipes of the row line up with the delimiter row.
 
 use std::ops::Range;
 
@@ -44,7 +46,9 @@ struct Row {
 /// cannot align it. Grid tables and multiline tables get no edit and no
 /// report.
 pub(super) fn table(doc: &Document<'_>) -> RuleOutput {
-    let mut output = RuleOutput::default();
+    let mut aligned = Vec::new();
+    // The edits that remove an indent, with the rows of their tables.
+    let mut removals = Vec::new();
     let mut stack = vec![doc.root];
     while let Some(node_ref) = stack.pop() {
         if !matches!(doc.arena[node_ref].kind_data(), KindData::Table(_)) {
@@ -54,7 +58,27 @@ pub(super) fn table(doc: &Document<'_>) -> RuleOutput {
         let Some((header, body)) = pipe_table_rows(&doc.arena, node_ref) else {
             continue;
         };
-        match align(doc, header, &body) {
+        match align(doc, header, &body, true) {
+            Ok((edit, false)) => aligned.push(Ok(edit)),
+            Ok((edit, true)) => removals.push((edit, header, body)),
+            Err(_) => aligned.push(align(doc, header, &body, false).map(|(edit, _)| edit)),
+        }
+    }
+    // When the removal of an indent changes the document, the table gets
+    // the edit without the removal.
+    let edits: Vec<&Edit> = removals.iter().map(|(edit, ..)| edit).collect();
+    let keep = keeps_document(doc, &edits);
+    for ((edit, header, body), keep) in removals.into_iter().zip(keep) {
+        aligned.push(if keep {
+            Ok(edit)
+        } else {
+            align(doc, header, &body, false).map(|(edit, _)| edit)
+        });
+    }
+
+    let mut output = RuleOutput::default();
+    for result in aligned {
+        match result {
             Ok(edit) => output.edits.push(edit),
             Err((line, reason)) => output.not_formatted.push(NotFormatted {
                 line: line + 1,
@@ -63,6 +87,58 @@ pub(super) fn table(doc: &Document<'_>) -> RuleOutput {
         }
     }
     output
+}
+
+/// Returns, for each edit of `edits`, true when the table keeps the edit.
+/// Each edit removes an indent and keeps the lines of the text. The parse
+/// check of `align` parses the rows without their line prefixes, so it
+/// cannot see a row that leaves its container: a header row in a list item
+/// whose delimiter row is a lazy continuation line. Thus a parse of the text
+/// with all edits finds the units whose blocks change. A unit of `doc` stays
+/// when this parse gives a block with the start line and the fingerprint of
+/// the unit, and the next block starts on the start line of the next unit.
+/// An edit in another unit is not kept. A second parse checks the kept
+/// edits together. When it gives other blocks, no edit is kept. Thus the
+/// check does at most two parses for each document.
+fn keeps_document(doc: &Document<'_>, edits: &[&Edit]) -> Vec<bool> {
+    let parse = |keep: &[bool]| {
+        let mut kept: Vec<&Edit> = edits
+            .iter()
+            .zip(keep)
+            .filter(|(_, &keep)| keep)
+            .map(|(&edit, _)| edit)
+            .collect();
+        kept.sort_by_key(|edit| edit.range.start);
+        let text = super::apply(doc.source, kept);
+        Document::new(&text)
+            .ok()
+            .map(|candidate| (candidate.block_lines, candidate.fingerprints))
+    };
+    let mut keep = vec![true; edits.len()];
+    if edits.is_empty() {
+        return keep;
+    }
+    let Some((lines, fingerprints)) = parse(&keep) else {
+        return vec![false; edits.len()];
+    };
+    if fingerprints == doc.fingerprints {
+        return keep;
+    }
+    for (keep, edit) in keep.iter_mut().zip(edits) {
+        let unit = doc.unit_of(edit.range.start);
+        *keep = lines
+            .binary_search(&doc.block_lines[unit])
+            .is_ok_and(|index| {
+                fingerprints[index] == doc.fingerprints[unit]
+                    && lines.get(index + 1) == doc.block_lines.get(unit + 1)
+            });
+    }
+    if keep.contains(&true)
+        && parse(&keep).is_none_or(|(_, fingerprints)| fingerprints != doc.fingerprints)
+    {
+        keep.fill(false);
+    }
+    keep
 }
 
 /// Returns the header row and the body rows of a pipe table. A table is a
@@ -233,12 +309,15 @@ fn table_fingerprint<S: AsRef<str>>(rows: &[S]) -> Option<String> {
 
 /// Returns the edit that aligns the pipe table with rows `header` and
 /// `body`, or the 0-based header line and the reason when the table gets no
-/// edit.
+/// edit. With `trim`, a row whose line prefix is the prefix of the delimiter
+/// row and then spaces and tabs loses these spaces and tabs. The bool is
+/// true when the edit removes such spaces or tabs.
 fn align(
     doc: &Document<'_>,
     header: NodeRef,
     body: &[NodeRef],
-) -> Result<Edit, (usize, &'static str)> {
+    trim: bool,
+) -> Result<(Edit, bool), (usize, &'static str)> {
     let arena = &doc.arena;
     let source = doc.source;
     // The alignment of a column is the alignment of its first cell with a
@@ -292,6 +371,18 @@ fn align(
     {
         return Err(fail(NO_DELIMITER_ROW));
     }
+    // The prefix of the delimiter row: spaces, tabs, and `>`. A row whose
+    // prefix is this prefix and then spaces and tabs starts after this
+    // prefix in the edit. The test compares bytes, so a list marker, a
+    // footnote label, and `> ` before a lazy delimiter row stay.
+    let delimiter_prefix = &source[line_start..delimiter_start];
+    let prefix_end = |row: &Row| {
+        let start = doc.lines.start(row.line);
+        match source[start..row.start].strip_prefix(delimiter_prefix) {
+            Some(rest) if trim && without_spaces(rest).is_empty() => start + delimiter_prefix.len(),
+            _ => row.start,
+        }
+    };
     let trimmed = old_delimiter.trim_end_matches([' ', '\t']);
     let delimiter_leading = trimmed.starts_with('|');
     let delimiter_trailing = trimmed.len() > 1 && trimmed.ends_with('|');
@@ -328,11 +419,12 @@ fn align(
 
     // A row without a leading pipe can start a block after its first cell
     // gets a pad (`-|x` becomes `-   | x`). The old rows get the new
-    // delimiter row: the delimiter check makes the two equal.
-    let mut old_rows = vec![&source[head.start..head.end], new_delimiter.as_str()];
+    // delimiter row: the delimiter check makes the two equal. The old rows
+    // include the spaces and tabs that the edit removes.
+    let mut old_rows = vec![&source[prefix_end(&head)..head.end], new_delimiter.as_str()];
     let mut new_rows = vec![render(&head)?, new_delimiter.clone()];
     for row in &body {
-        old_rows.push(&source[row.start..row.end]);
+        old_rows.push(&source[prefix_end(row)..row.end]);
         new_rows.push(render(row)?);
     }
     if let Some(old) = table_fingerprint(&old_rows) {
@@ -347,14 +439,18 @@ fn align(
     text.push_str(&new_rows.next().unwrap_or_default());
     let mut copied = delimiter_end;
     for (row, new) in body.iter().zip(new_rows) {
-        text.push_str(&source[copied..row.start]);
+        text.push_str(&source[copied..prefix_end(row)]);
         text.push_str(&new);
         copied = row.end;
     }
-    Ok(Edit {
-        range: head.start..copied,
+    let removes_indent = std::iter::once(&head)
+        .chain(&body)
+        .any(|row| prefix_end(row) != row.start);
+    let edit = Edit {
+        range: prefix_end(&head)..copied,
         text,
-    })
+    };
+    Ok((edit, removes_indent))
 }
 
 #[cfg(test)]
@@ -364,7 +460,7 @@ mod tests {
     use super::super::{format_source, format_with, Document, Formatted, NotFormatted};
     use super::{table, DELIMITER_CHANGED, PARSE_CHANGED, ROW_CHANGED};
     use crate::fmt::corpus;
-    use crate::fmt::generate::{case_count, generate};
+    use crate::fmt::generate::{case_count, generate, in_each_container};
 
     fn format(input: &str) -> Formatted {
         format_source(input).unwrap_or_else(|error| panic!("{input:?}: {error:#}"))
@@ -506,6 +602,98 @@ mod tests {
         ] {
             assert_formats(input, want);
         }
+    }
+
+    /// Checks that each input of `in_each_container(input)` gives the text
+    /// of `in_each_container(want)` for the same container.
+    fn assert_formats_in_each_container(input: &[&str], want: &[&str]) {
+        for ((container, input), (_, want)) in in_each_container(input)
+            .into_iter()
+            .zip(in_each_container(want))
+        {
+            let formatted = format(&input);
+            assert_eq!(formatted.text, want, "{container}: {input:?}");
+            assert!(
+                formatted.not_formatted.is_empty(),
+                "{container}: {:?}",
+                formatted.not_formatted
+            );
+            assert_eq!(format(&want).text, want, "second format of {container}");
+        }
+    }
+
+    /// The spaces before a header row line up its pipes with the pipes of
+    /// the delimiter row after the rule removes them.
+    #[test]
+    fn header_indent_is_removed_in_each_container() {
+        assert_formats_in_each_container(
+            &["   a | b", "---: | ---", "xxxx | y"],
+            &["a    | b", "---: | ---", "xxxx | y"],
+        );
+    }
+
+    #[test]
+    fn body_row_indent_is_removed_in_each_container() {
+        assert_formats_in_each_container(
+            &["| a | b |", "|---|---|", "   | 1 | 2 |"],
+            &["| a   | b   |", "| --- | --- |", "| 1   | 2   |"],
+        );
+    }
+
+    /// The rule removes only the spaces and tabs after the prefix of the
+    /// delimiter row. Four spaces before a header row after a paragraph
+    /// line do not make indented code: the table interrupts the paragraph.
+    #[test]
+    fn indent_after_delimiter_row_prefix_is_removed() {
+        for (input, want) in [
+            (
+                ">    a | b\n> ---|---\n> 1|2\n",
+                "> a   | b\n> --- | ---\n> 1   | 2\n",
+            ),
+            (
+                "> \t| a |\n> |---|\n> | 1 |\n",
+                "> | a   |\n> | --- |\n> | 1   |\n",
+            ),
+            (
+                ">\t | a |\n>\t|---|\n>\t| 1 |\n",
+                ">\t| a   |\n>\t| --- |\n>\t| 1   |\n",
+            ),
+            (
+                "Para.\n    a | b\n---|---\n1|2\n",
+                "Para.\na   | b\n--- | ---\n1   | 2\n",
+            ),
+        ] {
+            assert_formats(input, want);
+        }
+    }
+
+    /// The header row is in the list item, and the delimiter row is a lazy
+    /// continuation line. Without its indent, the header row is out of the
+    /// item, so the table keeps the indent of its header row.
+    #[test]
+    fn header_in_container_with_lazy_delimiter_keeps_its_indent() {
+        for (input, want) in [
+            (
+                "- x\n\n   | a | b |\n|---|---|\n| 1 | 2 |\n",
+                "- x\n\n   | a   | b   |\n| --- | --- |\n| 1   | 2   |\n",
+            ),
+            (
+                "- x\n\n  | column | column\n|-:|-----\n|`code` |\n",
+                "- x\n\n  | column | column\n| -----: | ------\n| `code` |\n",
+            ),
+        ] {
+            assert_formats(input, want);
+        }
+    }
+
+    /// The table in the list item keeps the indent of its header row, and
+    /// the table after it loses the indent of its body row.
+    #[test]
+    fn each_table_keeps_or_loses_its_indent_alone() {
+        assert_formats(
+            "- x\n\n   | a | b |\n|---|---|\n| 1 | 2 |\n\nText.\n\n| a | b |\n|---|---|\n   | 1 | 2 |\n",
+            "- x\n\n   | a   | b   |\n| --- | --- |\n| 1   | 2   |\n\nText.\n\n| a   | b   |\n| --- | --- |\n| 1   | 2   |\n",
+        );
     }
 
     #[test]
