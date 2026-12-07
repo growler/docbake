@@ -3,9 +3,12 @@
 //! The rule writes the header row, the delimiter row, and the body rows
 //! again. Each cell keeps its raw source text, and the rule adds only spaces
 //! and dashes. Each row keeps its leading pipe and its trailing pipes, and
-//! the text before the row on its line. When that text is the prefix of the
-//! delimiter row and then spaces and tabs, the rule removes these spaces and
-//! tabs, so that the pipes of the row line up with the delimiter row.
+//! the text before the row on its line. When that text is the base prefix
+//! and then spaces and tabs, the rule removes these spaces and tabs, so that
+//! the pipes of the rows line up. The base prefix is the text before the
+//! header row on its line when the prefix of the delimiter row (its spaces,
+//! tabs, and `>`) is that text and then spaces and tabs, else the prefix of
+//! the delimiter row.
 
 use std::ops::Range;
 
@@ -401,9 +404,12 @@ fn table_fingerprint<S: AsRef<str>>(rows: &[S]) -> Option<String> {
 
 /// Returns the edit that aligns the pipe table with rows `header` and
 /// `body`, or the 0-based header line and the reason when the table gets no
-/// edit. With `trim`, a row whose line prefix is the prefix of the delimiter
-/// row and then spaces and tabs loses these spaces and tabs. The bool is
-/// true when the edit removes such spaces or tabs.
+/// edit. With `trim`, a row whose line prefix is the base prefix and then
+/// spaces and tabs loses these spaces and tabs. The delimiter row is such a
+/// row too. The base prefix is the text before the header row on its line
+/// when the prefix of the delimiter row is that text and then spaces and
+/// tabs, else the prefix of the delimiter row. The bool is true when the
+/// edit removes such spaces or tabs.
 fn align(
     doc: &Document<'_>,
     header: NodeRef,
@@ -463,18 +469,23 @@ fn align(
     {
         return Err(fail(NO_DELIMITER_ROW));
     }
-    // The prefix of the delimiter row: spaces, tabs, and `>`. A row whose
-    // prefix is this prefix and then spaces and tabs starts after this
-    // prefix in the edit. The test compares bytes, so a list marker, a
-    // footnote label, and `> ` before a lazy delimiter row stay.
+    // The prefix of the delimiter row: spaces, tabs, and `>`. A row, the
+    // delimiter row included, whose prefix is the base prefix and then
+    // spaces and tabs starts after the base prefix in the edit. The test
+    // compares bytes, so a list marker, a footnote label, and `> ` before a
+    // lazy delimiter row stay.
     let delimiter_prefix = &source[line_start..delimiter_start];
-    let prefix_end = |row: &Row| {
-        let start = doc.lines.start(row.line);
-        match source[start..row.start].strip_prefix(delimiter_prefix) {
-            Some(rest) if trim && without_spaces(rest).is_empty() => start + delimiter_prefix.len(),
-            _ => row.start,
-        }
+    let header_prefix = &source[doc.lines.start(head.line)..head.start];
+    let base = match delimiter_prefix.strip_prefix(header_prefix) {
+        Some(rest) if without_spaces(rest).is_empty() => header_prefix,
+        _ => delimiter_prefix,
     };
+    let trim_end = |from: usize, start: usize| match source[from..start].strip_prefix(base) {
+        Some(rest) if trim && without_spaces(rest).is_empty() => from + base.len(),
+        _ => start,
+    };
+    let prefix_end = |row: &Row| trim_end(doc.lines.start(row.line), row.start);
+    let delimiter_from = trim_end(line_start, delimiter_start);
     let trimmed = old_delimiter.trim_end_matches([' ', '\t']);
     let delimiter_leading = trimmed.starts_with('|');
     let delimiter_trailing = trimmed.len() > 1 && trimmed.ends_with('|');
@@ -513,7 +524,14 @@ fn align(
     // gets a pad (`-|x` becomes `-   | x`). The old rows get the new
     // delimiter row: the delimiter check makes the two equal. The old rows
     // include the spaces and tabs that the edit removes.
-    let mut old_rows = vec![&source[prefix_end(&head)..head.end], new_delimiter.as_str()];
+    let old_delimiter_row = format!(
+        "{}{new_delimiter}",
+        &source[delimiter_from..delimiter_start]
+    );
+    let mut old_rows = vec![
+        &source[prefix_end(&head)..head.end],
+        old_delimiter_row.as_str(),
+    ];
     let mut new_rows = vec![render(&head)?, new_delimiter.clone()];
     for row in &body {
         old_rows.push(&source[prefix_end(row)..row.end]);
@@ -527,7 +545,7 @@ fn align(
 
     let mut new_rows = new_rows.into_iter();
     let mut text = new_rows.next().unwrap_or_default();
-    text.push_str(&source[head.end..delimiter_start]);
+    text.push_str(&source[head.end..delimiter_from]);
     text.push_str(&new_rows.next().unwrap_or_default());
     let mut copied = delimiter_end;
     for (row, new) in body.iter().zip(new_rows) {
@@ -535,9 +553,10 @@ fn align(
         text.push_str(&new);
         copied = row.end;
     }
-    let removes_indent = std::iter::once(&head)
-        .chain(&body)
-        .any(|row| prefix_end(row) != row.start);
+    let removes_indent = delimiter_from != delimiter_start
+        || std::iter::once(&head)
+            .chain(&body)
+            .any(|row| prefix_end(row) != row.start);
     let edit = Edit {
         range: prefix_end(&head)..copied,
         text,
@@ -776,6 +795,61 @@ mod tests {
         ] {
             assert_formats(input, want);
         }
+    }
+
+    /// The spaces and tabs before a delimiter row after the prefix of the
+    /// header row go, so that the pipes of the rows line up.
+    #[test]
+    fn delimiter_row_indent_is_removed_in_each_container() {
+        assert_formats_in_each_container(
+            &["a | b", "  ---|---", "1 | 2"],
+            &["a   | b", "--- | ---", "1   | 2"],
+        );
+        for (input, want) in [
+            (
+                "a | b\n   ---|---\n 1 | 2\n",
+                "a   | b\n--- | ---\n1   | 2\n",
+            ),
+            ("a | b\n\t---|---\n1 | 2\n", "a   | b\n--- | ---\n1   | 2\n"),
+            (
+                "> a | b\n>   ---|---\n> 1 | 2\n",
+                "> a   | b\n> --- | ---\n> 1   | 2\n",
+            ),
+            (
+                ">a | b\n> ---|---\n> 1 | 2\n",
+                ">a   | b\n>--- | ---\n>1   | 2\n",
+            ),
+            ("- x\na | b\n  ---|---\n", "- x\na   | b\n--- | ---\n"),
+        ] {
+            assert_formats(input, want);
+        }
+    }
+
+    /// A header row on a list marker line keeps its column when the
+    /// delimiter row has less indent than the content of the item: the
+    /// marker and the spaces after it set the content column of the item.
+    #[test]
+    fn header_on_list_marker_line_keeps_its_column() {
+        for (input, want) in [
+            ("-   a | b\n  ---|---\n", "-   a   | b\n  --- | ---\n"),
+            (
+                "1. a | b\n  ---|---\n  1 | 2\n",
+                "1. a   | b\n  --- | ---\n  1   | 2\n",
+            ),
+        ] {
+            assert_formats(input, want);
+        }
+    }
+
+    /// A header row on a footnote marker line keeps its column: the marker
+    /// line has 6 columns before the header row, and the other rows have
+    /// the indent of 4 columns.
+    #[test]
+    fn header_on_footnote_marker_line_keeps_its_column() {
+        assert_formats(
+            "T[^n].\n\n[^n]: a | b\n    ---|---\n    1 | 2\n",
+            "T[^n].\n\n[^n]: a   | b\n    --- | ---\n    1   | 2\n",
+        );
     }
 
     /// The table in the list item keeps the indent of its header row, and
@@ -1157,6 +1231,17 @@ mod tests {
         assert_formats(
             "- x\n\n  | a |\n|---|\n| 1 |\n\n  | b |\n|---|\n| 2 |\n\n   | c | d |\n  |---|---|\n  | 3 | 4 |\n",
             "- x\n\n  | a   |\n| --- |\n| 1   |\n\n  | b   |\n| --- |\n| 2   |\n\n   | c   | d   |\n  | --- | --- |\n  | 3   | 4   |\n",
+        );
+    }
+
+    /// Two tables of the item keep the indent of their header rows, so the
+    /// third table, whose edit removes only the indent of its delimiter row,
+    /// keeps that indent too.
+    #[test]
+    fn delimiter_row_keeps_its_indent_in_a_block_that_keeps_each_indent() {
+        assert_formats(
+            "- x\n\n  | a |\n|---|\n| 1 |\n\n  | b |\n|---|\n| 2 |\n\n  | c | d |\n    |---|---|\n  | 3 | 4 |\n",
+            "- x\n\n  | a   |\n| --- |\n| 1   |\n\n  | b   |\n| --- |\n| 2   |\n\n  | c   | d   |\n    | --- | --- |\n  | 3   | 4   |\n",
         );
     }
 
