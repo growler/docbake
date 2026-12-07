@@ -632,7 +632,7 @@ mod tests {
             ),
             (
                 "---\r\na: 1\r\n---\r\n\r\ntext",
-                "---\r\na: 1\r\n---\r\n\r\ntext\r\n",
+                "---\r\na: 1\r\n---\r\ntext\r\n",
             ),
             ("---\na: 1\n---", "---\na: 1\n---\n"),
             ("---\na: 1\n---\n\n  \n", "---\na: 1\n---\n"),

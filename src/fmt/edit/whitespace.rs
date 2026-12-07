@@ -1,10 +1,15 @@
 //! The whitespace rules: final-line-end, blank-line, and trailing-space.
 //! Blank-line and trailing-space do not change a protected line.
+//! Blank-line also removes the blank lines between the start of the body and
+//! the first block.
+
+use std::ops::Range;
 
 use rushdown::ast::{HeadingKind, KindData, TypeData};
 
 use super::lines::is_blank;
 use super::{Document, Edit, RuleOutput};
+use crate::fmt::fingerprint;
 
 /// Returns the last line that is protected or not blank, or `None` when each
 /// line is blank and not protected.
@@ -59,41 +64,78 @@ pub(super) fn final_line_end(doc: &Document<'_>) -> RuleOutput {
     }
 }
 
+/// Returns true when line `line` is not protected and has only spaces and
+/// tabs before its line end. A line with a `\r` that is not part of a `\r\n`
+/// line end gives false.
+fn qualifies(doc: &Document<'_>, line: usize) -> bool {
+    let text = &doc.source[doc.lines.start(line)..doc.lines.end(line)];
+    !doc.protected[line]
+        && text[..text.len() - line_end_len(text)]
+            .bytes()
+            .all(|b| matches!(b, b' ' | b'\t'))
+}
+
+/// Returns the lines from the start of the body to the line before the
+/// first block, when the blank-line rule removes them: the body has at
+/// least one line before the first block, each of these lines qualifies,
+/// and the removal keeps the blocks.
+pub(super) fn start_lines(doc: &Document<'_>) -> Option<Range<usize>> {
+    let first_block = *doc.block_lines.first()?;
+    let first = doc.lines.line_of(doc.body_start);
+    let removable = first < first_block
+        && (first..first_block).all(|line| qualifies(doc, line))
+        && keeps_blocks(doc, first_block);
+    removable.then_some(first..first_block)
+}
+
+/// Returns true when the text gives the same blocks without the lines
+/// before line `first_block`. With front matter, this is always true: the
+/// parser reads each front matter line as a blank line. Without front
+/// matter, the text from line `first_block` must give the same blocks: a
+/// first line of `-` characters can start front matter or a metadata block.
+fn keeps_blocks(doc: &Document<'_>, first_block: usize) -> bool {
+    if doc.body_start > 0 {
+        return true;
+    }
+    let rest = &doc.source[doc.lines.start(first_block)..];
+    let (arena, root) = fingerprint::parse(rest);
+    fingerprint::tree_fingerprints(&arena, root, rest) == doc.fingerprints
+}
+
 /// The blank-line rule: a line of only spaces and tabs becomes an empty
 /// line, and a run of such lines becomes one empty line. The rule applies to
 /// the lines before the last line that is protected or not blank, and only
 /// to lines that are not protected. The empty line gets the line end of the
 /// first line of the run. A line with a `\r` that is not part of a `\r\n`
-/// line end does not change.
+/// line end does not change. The run of `start_lines` is removed.
 pub(super) fn blank_line(doc: &Document<'_>) -> RuleOutput {
     let source = doc.source;
     let lines = &doc.lines;
     let Some(last) = last_content_line(doc) else {
         return RuleOutput::default();
     };
-    let qualifies = |line: usize| {
-        let text = &source[lines.start(line)..lines.end(line)];
-        !doc.protected[line]
-            && text[..text.len() - line_end_len(text)]
-                .bytes()
-                .all(|b| matches!(b, b' ' | b'\t'))
-    };
+    let start = start_lines(doc);
 
     let mut edits = Vec::new();
     let mut line = 0;
     while line < last {
-        if !qualifies(line) {
+        if !qualifies(doc, line) {
             line += 1;
             continue;
         }
         let first = line;
-        while line + 1 < last && qualifies(line + 1) {
+        while line + 1 < last && qualifies(doc, line + 1) {
             line += 1;
         }
         let text = &source[lines.start(first)..lines.end(first)];
+        let text = if start == Some(first..line + 1) {
+            String::new()
+        } else {
+            text[text.len() - line_end_len(text)..].to_string()
+        };
         edits.push(Edit {
             range: lines.start(first)..lines.end(line),
-            text: text[text.len() - line_end_len(text)..].to_string(),
+            text,
         });
         line += 1;
     }
@@ -160,7 +202,7 @@ pub(super) fn trailing_space(doc: &Document<'_>) -> RuleOutput {
 #[cfg(test)]
 mod tests {
     use crate::fmt::edit::{format_source, Formatted, NotFormatted, NOT_ONE_PARAGRAPH};
-    use crate::fmt::generate::prefix_lines;
+    use crate::fmt::generate::{first_in_each_container, in_each_container};
 
     fn format(input: &str) -> Formatted {
         format_source(input).unwrap_or_else(|error| panic!("{input:?}: {error:#}"))
@@ -179,31 +221,6 @@ mod tests {
         assert_eq!(format(want).text, want, "{input:?}");
     }
 
-    /// Returns `block` after a paragraph `Text.` and an empty line, at the
-    /// top level and in each container of the generator, with the name of the
-    /// container.
-    fn in_each_container(block: &[&str]) -> Vec<(&'static str, String)> {
-        let mut children = vec!["Text.".to_string(), String::new()];
-        children.extend(block.iter().map(|line| line.to_string()));
-        let join = |lines: Vec<String>| lines.join("\n") + "\n";
-        let prefixed = |first: &str, rest: &str| join(prefix_lines(children.clone(), first, rest));
-        let mut definition = vec!["Term".to_string()];
-        definition.extend(prefix_lines(children.clone(), ":   ", "    "));
-        let mut div = vec!["::: note".to_string()];
-        div.extend(children.iter().cloned());
-        div.push(":::".to_string());
-        vec![
-            ("top level", join(children.clone())),
-            ("block quote", prefixed("> ", "> ")),
-            ("bullet list", prefixed("- ", "  ")),
-            ("ordered list", prefixed("10. ", "    ")),
-            ("task list", prefixed("- [ ] ", "  ")),
-            ("footnote", prefixed("[^1]: ", "    ")),
-            ("definition", join(definition)),
-            ("fenced div", join(div)),
-        ]
-    }
-
     /// Checks that each input of `in_each_container(block)` stays as it is.
     fn assert_stays_in_each_container(block: &[&str]) {
         for (container, input) in in_each_container(block) {
@@ -218,14 +235,102 @@ mod tests {
         for (input, want) in [
             ("a\n\n\n\nb\n", "a\n\nb\n"),
             ("a\r\n  \r\n\r\n\r\nb\r\n", "a\r\n\r\nb\r\n"),
-            (
-                "---\na: 1\n\n\nb: 2\n---\n\n\n\nText.\n",
-                "---\na: 1\n\n\nb: 2\n---\n\nText.\n",
-            ),
-            ("\n\n\nText.\n", "\nText.\n"),
         ] {
             assert_formats(input, want);
         }
+    }
+
+    #[test]
+    fn blank_lines_at_body_start_are_removed() {
+        for (input, want) in [
+            ("\n\n\nText.\n", "Text.\n"),
+            ("  \n\t\n# H\n", "# H\n"),
+            ("\r\n\r\nText.\r\n", "Text.\r\n"),
+            ("\n\r\nText.\n", "Text.\n"),
+            ("---\na: 1\n---\n\n\nText.\n", "---\na: 1\n---\nText.\n"),
+            (
+                "---\na: 1\n\n\nb: 2\n---\n\n\n\nText.\n",
+                "---\na: 1\n\n\nb: 2\n---\nText.\n",
+            ),
+            (
+                "---\na: 1\n---\n\n---\nText.\n",
+                "---\na: 1\n---\n---\nText.\n",
+            ),
+            (
+                "---\na: 1\n---\n\n\n    code\n",
+                "---\na: 1\n---\n    code\n",
+            ),
+        ] {
+            assert_formats(input, want);
+        }
+    }
+
+    /// The blank lines before the first block go at the top level and in
+    /// each container, with and without front matter. Each block is the
+    /// first block of the container, and the rules do not change it. Thus
+    /// the output is the input without the blank lines.
+    #[test]
+    fn blank_lines_before_first_block_in_each_container_are_removed() {
+        let blocks: [&[&str]; 8] = [
+            &["Para."],
+            &["```", "x", "```"],
+            &["<pre>", "x", "</pre>"],
+            &["| a   | b   |", "| --- | --- |", "| 1   | 2   |"],
+            &["+---+---+", "| a | b |", "+---+---+"],
+            &["# H"],
+            &["***"],
+            &["Table: Cap", "", "| a   |", "| --- |", "| 1   |"],
+        ];
+        let front_matter = "---\na: 1\n---\n";
+        for block in blocks {
+            for (container, want) in first_in_each_container(block) {
+                // The first block of a task list item is the paragraph of
+                // its check box. A grid table on the line of a footnote label
+                // is a paragraph.
+                if container == "task list" || (container == "footnote" && block[0] == "+---+---+")
+                {
+                    continue;
+                }
+                for (input, want) in [
+                    (format!("\n\n{want}"), want.clone()),
+                    (
+                        format!("{front_matter}\n{want}"),
+                        format!("{front_matter}{want}"),
+                    ),
+                ] {
+                    let formatted = format(&input);
+                    assert_eq!(formatted.text, want, "{container}: {input:?}");
+                    assert!(
+                        formatted.not_formatted.is_empty(),
+                        "{container}: {input:?}: {:?}",
+                        formatted.not_formatted
+                    );
+                }
+            }
+        }
+    }
+
+    /// Without the blank lines, a first line of `-` characters starts front
+    /// matter or a metadata block. A container prefix before it on line 0
+    /// also opens a metadata block. The run becomes one empty line.
+    #[test]
+    fn blank_lines_stay_when_first_line_starts_front_matter() {
+        for input in [
+            "\n---\nfoo\n",
+            "\n-\nfoo\n",
+            "\n---\na: 1\n---\nText.\n",
+            "\n> ---\n> a: 1\n> ---\n",
+            "\n* ---\n",
+        ] {
+            assert_formats(input, input);
+        }
+        assert_formats("\n\n--\n", "\n--\n");
+    }
+
+    #[test]
+    fn blank_line_with_lone_cr_at_body_start_stays() {
+        let input = "\n \r \nText.\n";
+        assert_formats(input, input);
     }
 
     #[test]

@@ -570,8 +570,8 @@ mod tests {
             ROW_CHANGED,
         );
         assert_reported_at(
-            "---\ntitle: x\n---\n\n| a | b |\n|---|---|\n| 1 | 2 | 3 |\n",
-            5,
+            "---\ntitle: x\n---\n| a | b |\n|---|---|\n| 1 | 2 | 3 |\n",
+            4,
             ROW_CHANGED,
         );
     }
@@ -580,7 +580,7 @@ mod tests {
     fn aligns_table_after_front_matter() {
         assert_formats(
             "---\ntitle: x\n---\n\n| a | b |\n|---|---|\n| 1 | 2 |\n",
-            "---\ntitle: x\n---\n\n| a   | b   |\n| --- | --- |\n| 1   | 2   |\n",
+            "---\ntitle: x\n---\n| a   | b   |\n| --- | --- |\n| 1   | 2   |\n",
         );
     }
 

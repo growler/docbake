@@ -77,6 +77,49 @@ pub(crate) fn prefix_lines(lines: Vec<String>, first: &str, rest: &str) -> Vec<S
         .collect()
 }
 
+/// Returns `block` after a paragraph `Text.` and an empty line, at the top
+/// level and in each container of the generator, with the name of the
+/// container.
+#[cfg(test)]
+pub(crate) fn in_each_container(block: &[&str]) -> Vec<(&'static str, String)> {
+    let mut children = vec!["Text.".to_string(), String::new()];
+    children.extend(block.iter().map(|line| line.to_string()));
+    containers(children)
+}
+
+/// Returns `block` and then an empty line and a paragraph `Text.`, at the
+/// top level and in each container of the generator, with the name of the
+/// container.
+#[cfg(test)]
+pub(crate) fn first_in_each_container(block: &[&str]) -> Vec<(&'static str, String)> {
+    let mut children: Vec<String> = block.iter().map(|line| line.to_string()).collect();
+    children.extend([String::new(), "Text.".to_string()]);
+    containers(children)
+}
+
+/// Returns `children` at the top level and in each container of the
+/// generator, with the name of the container.
+#[cfg(test)]
+fn containers(children: Vec<String>) -> Vec<(&'static str, String)> {
+    let join = |lines: Vec<String>| lines.join("\n") + "\n";
+    let prefixed = |first: &str, rest: &str| join(prefix_lines(children.clone(), first, rest));
+    let mut definition = vec!["Term".to_string()];
+    definition.extend(prefix_lines(children.clone(), ":   ", "    "));
+    let mut div = vec!["::: note".to_string()];
+    div.extend(children.iter().cloned());
+    div.push(":::".to_string());
+    vec![
+        ("top level", join(children.clone())),
+        ("block quote", prefixed("> ", "> ")),
+        ("bullet list", prefixed("- ", "  ")),
+        ("ordered list", prefixed("10. ", "    ")),
+        ("task list", prefixed("- [ ] ", "  ")),
+        ("footnote", prefixed("[^1]: ", "    ")),
+        ("definition", join(definition)),
+        ("fenced div", join(div)),
+    ]
+}
+
 /// Returns the lines of the link reference definition of `label`.
 fn reference_definition(label: &str) -> Vec<String> {
     match label {
@@ -605,6 +648,14 @@ pub(crate) fn generate(seed: u64) -> String {
     if generator.rng.chance(10) {
         out = out.replace('\n', "\r\n");
     }
+    let line_end = if out.contains("\r\n") { "\r\n" } else { "\n" };
+    if generator.rng.chance(10) {
+        let blank = generator.rng.pick(&["", "  ", "\t"]);
+        out.insert_str(0, &format!("{blank}{line_end}"));
+    }
+    if generator.rng.chance(10) {
+        out.insert_str(0, &format!("---{line_end}title: x{line_end}---{line_end}"));
+    }
     out
 }
 
@@ -746,6 +797,7 @@ mod tests {
     };
     use crate::fmt::edit::{format_source, LF_PARSE, NOT_ONE_PARAGRAPH};
     use crate::fmt::fingerprint::block_fingerprints;
+    use crate::graph::build::split_front_matter;
 
     #[test]
     fn same_seed_gives_same_input() {
@@ -779,11 +831,16 @@ mod tests {
         }
     }
 
+    /// The front matter lines are empty lines for the parse, as in the
+    /// format.
     #[test]
     fn generated_inputs_have_no_metadata_block() {
         for seed in 0..3000 {
             let input = generate(seed);
-            assert!(!has_metadata(&input), "seed {seed}: {input:?}");
+            let (front_matter, body) = split_front_matter(&input);
+            let lines = front_matter.map_or(0, |text| text.matches('\n').count());
+            let body = "\n".repeat(lines) + body;
+            assert!(!has_metadata(&body), "seed {seed}: {input:?}");
         }
     }
 
@@ -791,10 +848,16 @@ mod tests {
     fn generated_inputs_have_each_construct() {
         let mut inputs = String::new();
         let mut fingerprints = String::new();
+        let (mut front_matter, mut blank_first_line) = (false, false);
         for seed in 0..200 {
             let input = generate(seed);
             fingerprints.extend(block_fingerprints(&input));
             inputs.push_str(&input);
+            front_matter |= split_front_matter(&input).0.is_some();
+            blank_first_line |= input
+                .lines()
+                .next()
+                .is_some_and(|line| line.trim_matches([' ', '\t', '\r']).is_empty());
         }
         let kinds: BTreeSet<&str> = fingerprints
             .lines()
@@ -858,6 +921,12 @@ mod tests {
             .any(|value| fingerprints.contains(&format!("CodeBlock info=\"\" {value}")));
         if !indented_code {
             missing.push("indented code block".to_string());
+        }
+        if !front_matter {
+            missing.push("front matter".to_string());
+        }
+        if !blank_first_line {
+            missing.push("blank first line".to_string());
         }
         // A hard break that is not of two spaces ends an input line with a
         // backslash.

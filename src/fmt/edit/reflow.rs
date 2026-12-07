@@ -18,6 +18,7 @@ use rushdown_definition_list::{DefinitionList, TermDefinition};
 use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
 
+use super::whitespace::start_lines;
 use super::{block_start, Document, Edit, NotFormatted, RuleOutput};
 use crate::bracketed_span::BracketedSpan;
 use crate::caption::Caption;
@@ -205,7 +206,14 @@ fn paragraph_edit(
     // The old content ends with the line end of the last segment, when the
     // segment has one. The new content gets the same line end.
     let new = render(doc, &content, &lines, "") + &source[stop..last_stop];
-    check_paragraph(&old, &new, doc.lines.line_of(start) == 0)?;
+    // The blank-line rule removes the blank lines before the first block of
+    // a file without front matter. The paragraph can then start on line 0.
+    let line = doc.lines.line_of(start);
+    let on_first_line = line == 0
+        || (doc.body_start == 0
+            && doc.block_lines.first() == Some(&line)
+            && start_lines(doc).is_some_and(|run| run.end == line));
+    check_paragraph(&old, &new, on_first_line)?;
 
     let trailing = source[stop..]
         .bytes()
@@ -735,8 +743,9 @@ fn fingerprints(text: &str, first_line: bool) -> Vec<Vec<String>> {
 }
 
 /// Checks that `new` is the same paragraph as `old`. `first_line` is true
-/// when the paragraph starts on the first line of the file: only there a
-/// parse differs from the parse after an empty line.
+/// when the paragraph starts on the first line of the file after the
+/// blank-line rule: only there a parse differs from the parse after an empty
+/// line.
 fn check_paragraph(old: &str, new: &str, first_line: bool) -> Result<(), &'static str> {
     if fingerprints(old, first_line) != fingerprints(new, first_line) {
         return Err(PARSE_CHANGED);
@@ -1225,7 +1234,9 @@ mod tests {
     }
 
     /// Only a paragraph on the first line of the file gets the parse of its
-    /// content alone: there `--` on a line opens a metadata block.
+    /// content alone: there `--` on a line opens a metadata block. The
+    /// blank-line rule removes the empty line before `-- {long}`, so that
+    /// paragraph is on the first line.
     #[test]
     fn content_alone_is_parsed_only_on_the_first_line() {
         let long = "y".repeat(85);
@@ -1235,20 +1246,46 @@ mod tests {
                 "---\na: b\n---\n--\nx\n".to_string(),
                 "---\na: b\n---\n-- x\n".to_string(),
             ),
-            (format!("\n-- {long}\n"), format!("\n--\n{long}\n")),
         ] {
             assert_formats(&input, &want);
         }
-        let input = format!("-- {long}\n");
-        let formatted = format(&input);
-        assert_eq!(formatted.text, input);
-        assert_eq!(
-            formatted.not_formatted,
-            [NotFormatted {
-                line: 1,
-                reason: PARSE_CHANGED.to_string(),
-            }]
+        for (input, line) in [(format!("-- {long}\n"), 1), (format!("\n-- {long}\n"), 2)] {
+            let formatted = format(&input);
+            assert_eq!(formatted.text, format!("-- {long}\n"), "{input:?}");
+            assert_eq!(
+                formatted.not_formatted,
+                [NotFormatted {
+                    line,
+                    reason: PARSE_CHANGED.to_string(),
+                }],
+                "{input:?}"
+            );
+        }
+    }
+
+    /// A paragraph after the blank lines that the blank-line rule removes
+    /// is wrapped. `--` on the first block line keeps the blank lines, but
+    /// after the reflow `-- x` on line 0 lets the blank-line rule remove
+    /// them, so a second format changes the block.
+    #[test]
+    fn paragraph_after_removed_blank_lines_is_on_the_first_line() {
+        let words = ["word"; 18].join(" ");
+        assert_formats(
+            &format!("\n\n{words}\nx\n"),
+            &format!("{}\n{} x\n", ["word"; 16].join(" "), ["word"; 2].join(" ")),
         );
+        for input in ["\n\n--\nx\n", "\n\n> --\n> x\n"] {
+            let formatted = format(input);
+            assert_eq!(formatted.text, input);
+            assert_eq!(
+                formatted.not_formatted,
+                [NotFormatted {
+                    line: 3,
+                    reason: UNSTABLE.to_string(),
+                }],
+                "{input:?}"
+            );
+        }
     }
 
     /// The parser gives the Text of a line of one multi-byte space a range
