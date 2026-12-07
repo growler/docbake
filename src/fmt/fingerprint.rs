@@ -10,7 +10,7 @@
 use std::fmt::Write as _;
 
 use rushdown::ast::{Arena, KindData, LinkKind, NodeRef, TextQualifier};
-use rushdown::parser::AstTransformer as _;
+use rushdown::parser::{AstTransformer as _, ParseOptions, Parser};
 use rushdown::text::{BasicReader, Lines};
 use rushdown_definition_list::TermDefinition;
 use rushdown_footnote::{FootnoteDefinition, FootnoteReference};
@@ -30,10 +30,21 @@ pub(crate) fn block_fingerprints(source: &str) -> Vec<String> {
     tree_fingerprints(&arena, doc_ref, source)
 }
 
+thread_local! {
+    /// The parser of each parse of the format engine on this thread. A parse
+    /// makes a new context and a new arena, so a parse does not change the
+    /// parser.
+    static PARSER: Parser = markdown_parser();
+}
+
 /// Parses `source` with the project parser and applies the caption transform.
 pub(super) fn parse(source: &str) -> (Arena, NodeRef) {
-    let (mut arena, doc_ref) =
-        markdown_parser().parse(source, rushdown::parser::ParseOptions::default());
+    PARSER.with(|parser| parse_with(parser, source))
+}
+
+/// Parses `source` with `parser` and applies the caption transform.
+fn parse_with(parser: &Parser, source: &str) -> (Arena, NodeRef) {
+    let (mut arena, doc_ref) = parser.parse(source, ParseOptions::default());
     let mut reader = BasicReader::new(source);
     let mut ctx = rushdown::parser::Context::new();
     CaptionAstTransformer::quiet().transform(&mut arena, doc_ref, &mut reader, &mut ctx);
@@ -154,12 +165,24 @@ fn write_node(arena: &Arena, node_ref: NodeRef, source: &str, depth: usize, out:
 }
 
 /// Writes the children of `node_ref`. Adjacent Text nodes give one text
-/// item.
+/// item. A Text range that starts or ends inside a character gives the item
+/// `TextBytes` with the bytes of the range.
 fn write_children(arena: &Arena, node_ref: NodeRef, source: &str, depth: usize, out: &mut String) {
     let mut run = String::new();
     for child in arena[node_ref].children(arena) {
         if let KindData::Text(text) = arena[child].kind_data() {
-            push_text(&mut run, &text.value().str(source));
+            match text.index() {
+                Some(index)
+                    if !source.is_char_boundary(index.start())
+                        || !source.is_char_boundary(index.stop()) =>
+                {
+                    flush_text(&mut run, depth, out);
+                    indent(depth, out);
+                    let bytes = &source.as_bytes()[index.start()..index.stop()];
+                    let _ = writeln!(out, "TextBytes {bytes:02x?}");
+                }
+                _ => push_text(&mut run, &text.value().str(source)),
+            }
             if text.has_qualifiers(TextQualifier::SOFT_LINE_BREAK) {
                 push_text(&mut run, " ");
             }
@@ -214,8 +237,11 @@ fn lines(value: &Lines, source: &str) -> String {
 mod tests {
     use std::path::Path;
 
-    use super::block_fingerprints;
+    use super::{block_fingerprints, parse, parse_with, tree_fingerprints};
+    use crate::build::markdown_parser;
+    use crate::fmt::corpus;
     use crate::fmt::discovery::discover_markdown_files;
+    use crate::fmt::generate::{case_count, generate};
     use crate::graph::build::split_front_matter;
 
     fn same(a: &str, b: &str) {
@@ -350,6 +376,40 @@ mod tests {
         let fingerprints = block_fingerprints("Table: Values\n\n| a |\n|---|\n| 1 |\n");
         assert_eq!(fingerprints.len(), 1);
         assert!(fingerprints[0].starts_with("Caption "));
+    }
+
+    /// After an empty task box, the parser gives the Text of the next line a
+    /// range that starts inside a character.
+    #[test]
+    fn text_range_inside_a_character_gives_its_bytes() {
+        let input = "- [ ]\nПривет мир\n";
+        let fingerprints = block_fingerprints(input);
+        assert!(
+            fingerprints.iter().any(|f| f.contains("TextBytes [80]")),
+            "{fingerprints:?}"
+        );
+        differ(input, "- [ ]\nПривет миϠ\n");
+        differ(input, "- [ ] р\n");
+    }
+
+    #[test]
+    fn reused_parser_gives_fingerprints_of_a_new_parser() {
+        let mut inputs: Vec<String> = corpus::cases()
+            .into_iter()
+            .filter(|case| !matches!(case.expect, corpus::Expect::Skip(_)))
+            .map(|case| case.input)
+            .collect();
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("doc");
+        for file in discover_markdown_files(&dir).unwrap() {
+            inputs.push(std::fs::read_to_string(&file).unwrap());
+        }
+        inputs.extend((0..case_count()).map(generate));
+        for input in &inputs {
+            let (arena, root) = parse(input);
+            let reused = tree_fingerprints(&arena, root, input);
+            let (arena, root) = parse_with(&markdown_parser(), input);
+            assert_eq!(reused, tree_fingerprints(&arena, root, input), "{input:?}");
+        }
     }
 
     #[test]

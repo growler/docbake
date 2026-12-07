@@ -4,6 +4,7 @@
 //! change.
 
 mod lines;
+mod reflow;
 mod whitespace;
 
 use std::any::Any;
@@ -13,6 +14,8 @@ use anyhow::{bail, Result};
 use rushdown::ast::{Arena, KindData, NodeRef, TypeData};
 
 use self::lines::{protected_lines, LineIndex};
+#[cfg(test)]
+pub(crate) use self::reflow::{LF_PARSE, NOT_ONE_PARAGRAPH};
 use crate::caption::Caption;
 use crate::fmt::engine::reject_meta_block;
 use crate::fmt::fingerprint;
@@ -60,6 +63,7 @@ const RULES: &[Rule] = &[
     whitespace::final_line_end,
     whitespace::blank_line,
     whitespace::trailing_space,
+    reflow::reflow,
 ];
 
 /// The reason for a block whose parse changes after the format.
@@ -361,7 +365,7 @@ mod tests {
 
     use super::lines::is_blank;
     use super::{
-        apply, format_source, format_with, Document, Edit, Formatted, NotFormatted, Rule,
+        apply, format_source, format_with, reflow, Document, Edit, Formatted, NotFormatted, Rule,
         RuleOutput, CHANGED, UNSTABLE,
     };
     use crate::fmt::check::check_format;
@@ -631,10 +635,11 @@ mod tests {
     #[test]
     fn keeps_crlf_line_ends() {
         for (input, want) in [
-            ("a\r\nb\r\n\r\n\r\n", "a\r\nb\r\n"),
-            ("a\r\nb", "a\r\nb\r\n"),
-            ("a\nb\r\n\r\n", "a\nb\r\n"),
+            ("a\r\nb\r\n\r\n\r\n", "a b\r\n"),
+            ("a\r\nb", "a b\r\n"),
+            ("a\nb\r\n\r\n", "a b\r\n"),
             ("a\r\n\r\nb\r\n", "a\r\n\r\nb\r\n"),
+            ("a\r\n\r\nb\r\n\r\n\r\n", "a\r\n\r\nb\r\n"),
         ] {
             assert_eq!(format(input).text, want, "{input:?}");
         }
@@ -743,12 +748,44 @@ mod tests {
         }
     }
 
+    /// After an empty task box, the parser gives the Text of the next line a
+    /// range that can start inside a character. The file gets its other
+    /// edits.
+    #[test]
+    fn text_range_inside_a_character_keeps_the_file() {
+        for input in [
+            "- [ ]\n\u{a0}\n",
+            "- [ ]\n\u{3000}",
+            "+ [x]\n\u{2003}",
+            "- [ ]\nПривет мир\n",
+        ] {
+            let formatted = format(input);
+            let want = format!("{}\n", input.trim_end_matches('\n'));
+            assert_eq!(formatted.text, want, "{input:?}");
+            assert!(
+                formatted.not_formatted.is_empty(),
+                "{input:?}: {formatted:?}"
+            );
+        }
+        let formatted = format("- [ ]\nПривет мир\n\n# H  \n");
+        assert_eq!(formatted.text, "- [ ]\nПривет мир\n\n# H\n");
+        assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+    }
+
+    /// A line of only `---` is a thematic break, so the long word stays on
+    /// the line of `---`.
     #[test]
     fn keeps_dash_paragraph() {
-        let input = format!("--- {}\n", "a".repeat(90));
-        let formatted = format(&input);
-        assert_eq!(formatted.text, input);
-        assert!(formatted.not_formatted.is_empty());
+        let long = "a".repeat(90);
+        for (input, want) in [
+            (format!("--- {long}\n"), format!("--- {long}\n")),
+            (format!("---\t{long}\n"), format!("--- {long}\n")),
+            (format!("--- {long} b\nc\n"), format!("--- {long}\nb c\n")),
+        ] {
+            let formatted = format(&input);
+            assert_eq!(formatted.text, want, "{input:?}");
+            assert!(formatted.not_formatted.is_empty(), "{input:?}");
+        }
     }
 
     #[test]
@@ -778,8 +815,16 @@ mod tests {
                 .is_some_and(|&line| report == [not_formatted(line + 1, CHANGED)])
     }
 
+    /// The corpus cases with a paragraph that the reflow rule does not
+    /// format, and the reason.
+    const REFLOW_REPORTS: &[(&str, &str)] = &[
+        // The joined lines of a grid table with a bad row parse differently.
+        ("malformed grid table", reflow::PARSE_CHANGED),
+    ];
+
     #[test]
-    fn corpus_reports_only_html_block_at_end() {
+    fn corpus_reports_only_known_blocks() {
+        let mut reflow_reports = Vec::new();
         for case in corpus::cases() {
             if let corpus::Expect::Skip(_) = case.expect {
                 continue;
@@ -788,6 +833,11 @@ mod tests {
                 continue;
             };
             let report = &formatted.not_formatted;
+            if let Some(&(_, reason)) = REFLOW_REPORTS.iter().find(|(name, _)| *name == case.name) {
+                assert_eq!(report, &[not_formatted(1, reason)], "{}", case.name);
+                reflow_reports.push(case.name.clone());
+                continue;
+            }
             assert!(
                 report.is_empty() || is_html_block_at_end_report(&case.input, report),
                 "{}: {:?}: {report:?}",
@@ -795,6 +845,11 @@ mod tests {
                 case.input
             );
         }
+        assert_eq!(
+            reflow_reports.len(),
+            REFLOW_REPORTS.len(),
+            "{reflow_reports:?}"
+        );
     }
 
     #[test]
