@@ -6,6 +6,8 @@ mod diff;
 mod discovery;
 mod engine;
 mod fingerprint;
+#[cfg(test)]
+mod generate;
 mod renderer;
 mod rules;
 
