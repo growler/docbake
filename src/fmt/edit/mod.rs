@@ -670,6 +670,22 @@ mod tests {
         }
     }
 
+    /// `rushdown` defect: a pipe table that interrupts a paragraph leaves the
+    /// paragraph open. A later `:` line makes a DefinitionList with the
+    /// paragraph as its term. The DefinitionList starts before the Table but
+    /// comes after it in the AST, so the unit order check gives an error.
+    /// Update this test when the parser is fixed.
+    #[test]
+    fn rushdown_paragraph_open_after_interrupting_table_gives_unit_order_error() {
+        let error = format_source("Head.\n| a |\n|---|\n: x\n").unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("the parser gives the block after line 2 a start at line 1"),
+            "{error}"
+        );
+    }
+
     #[test]
     fn parse_with_space_padding_equals_parse_with_empty_lines() {
         let mut files = 0;

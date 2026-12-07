@@ -241,7 +241,10 @@ fn lines(value: &Lines, source: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::ops::Range;
     use std::path::Path;
+
+    use rushdown::ast::{Arena, KindData, NodeRef};
 
     use super::{block_fingerprints, parse, parse_with, tree_fingerprints};
     use crate::build::markdown_parser;
@@ -397,6 +400,32 @@ mod tests {
         );
         differ(input, "- [ ]\nПривет миϠ\n");
         differ(input, "- [ ] р\n");
+    }
+
+    /// Returns the byte range of each Text node in the subtree of `node_ref`.
+    /// It does not read the text: a range can start inside a character.
+    fn text_ranges(arena: &Arena, node_ref: NodeRef, out: &mut Vec<Range<usize>>) {
+        for child in arena[node_ref].children(arena) {
+            if let KindData::Text(text) = arena[child].kind_data() {
+                if let Some(index) = text.index() {
+                    out.push(index.start()..index.stop());
+                }
+            }
+            text_ranges(arena, child, out);
+        }
+    }
+
+    /// `rushdown` defect: after an empty task box, the Text of the next line
+    /// holds only the last byte of the line. The rest of the line is lost.
+    /// Update this test when the parser is fixed.
+    #[test]
+    fn rushdown_keeps_only_last_byte_of_line_after_empty_task_box() {
+        let input = "- [ ]\nhello world\n";
+        let (arena, root) = parse(input);
+        let mut ranges = Vec::new();
+        text_ranges(&arena, root, &mut ranges);
+        let texts: Vec<&str> = ranges.iter().map(|range| &input[range.clone()]).collect();
+        assert_eq!(texts, ["d"]);
     }
 
     #[test]
