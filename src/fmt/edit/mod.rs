@@ -5,6 +5,7 @@
 
 mod lines;
 mod reflow;
+mod table;
 mod whitespace;
 
 use std::any::Any;
@@ -64,6 +65,7 @@ const RULES: &[Rule] = &[
     whitespace::blank_line,
     whitespace::trailing_space,
     reflow::reflow,
+    table::table,
 ];
 
 /// The reason for a block whose parse changes after the format.
