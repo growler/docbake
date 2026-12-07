@@ -373,6 +373,10 @@ Docbake makes these changes to the source text:
 - It moves all footnote definitions to the end of the file.
 - It removes the blocks that are hidden for the `markdown` profile.
 - It changes each image path to a path from the base directory.
+- It writes the Markdown text of each block again. For example, each heading
+  starts with `#` characters. The items of an ordered list get consecutive
+  numbers from the number of the first item. A thematic break is `---`, or `***`
+  at the start of the file.
 - It formats the text with the rules of the [`fmt` command](cli.md#fmt).
 
 For example, `first-day.md` has the link `[welcome page](index.md#welcome)`. In
@@ -394,6 +398,16 @@ If two source files use the same footnote label, the output contains two
 definitions with this label. Use labels that are unique in the document when you
 build this output format.
 :::
+
+When the `fmt` rules cannot format a block of the output, the block stays as
+Docbake writes it. Then `build` writes this line to `stderr`:
+
+~~~text
+warning: <file>:<line>: the block is not formatted: <reason>
+~~~
+
+`<file>` is the output file, and `<line>` is the line of the block in the output
+file. The warning does not change the exit status.
 
 ## Differences between the outputs {#formats-differences}
 

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/formats.md a29bcc7ee054bd4822877acc7511a265fdefd83e
+source: ../../en/builder/formats.md ba8831c73363837ce2415e374e7575d91855cdb7
 ---
 # Formatos de salida {#output-formats}
 
@@ -403,6 +403,10 @@ Docbake realiza estos cambios en el texto fuente:
 - Traslada todas las definiciones de notas al pie al final del archivo.
 - Elimina los bloques que están ocultos para el perfil `markdown`.
 - Cambia cada ruta de imagen por una ruta desde el directorio base.
+- Vuelve a escribir el texto Markdown de cada bloque. Por ejemplo, cada
+  encabezado empieza con caracteres `#`. Los elementos de una lista ordenada
+  reciben números consecutivos a partir del número del primer elemento. Una
+  separación temática es `---`, o `***` al principio del archivo.
 - Da formato al texto con las reglas del comando de la sección [Formatear los
   archivos fuente (`fmt`)](cli.md#fmt).
 
@@ -426,6 +430,17 @@ Si dos archivos fuente utilizan la misma etiqueta de nota al pie, la salida
 contiene dos definiciones con esa etiqueta. Utiliza etiquetas únicas en el
 documento cuando generes este formato de salida.
 :::
+
+Cuando las reglas de `fmt` no pueden dar formato a un bloque de la salida, el
+bloque se queda como Docbake lo escribe. Entonces `build` escribe esta línea en
+`stderr`:
+
+~~~text
+warning: <file>:<line>: the block is not formatted: <reason>
+~~~
+
+`<file>` es el archivo de salida y `<line>` es la línea del bloque en el archivo
+de salida. La advertencia no cambia el código de salida.
 
 ## Diferencias entre las salidas {#formats-differences}
 
