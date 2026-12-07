@@ -1,5 +1,5 @@
 use anyhow::{bail, Result};
-use rushdown::ast::KindData;
+use rushdown::ast::{Arena, KindData, NodeRef};
 use rushdown::parser::AstTransformer as _;
 use rushdown::text::BasicReader;
 
@@ -33,12 +33,7 @@ pub(crate) fn format_markdown(input: &str) -> Result<String> {
     let parser = crate::build::markdown_parser();
     let (mut arena, doc_ref) =
         parser.parse(&parsed_source, rushdown::parser::ParseOptions::default());
-    if starts_with_meta_block(&arena, doc_ref) {
-        bail!(
-            "a first line of only `-` characters starts front matter: {DELIMITERS}; \
-             write a thematic break as `***`"
-        );
-    }
+    reject_meta_block(&arena, doc_ref)?;
     let starts_with_thematic_break = arena[doc_ref]
         .first_child()
         .is_some_and(|first| matches!(arena[first].kind_data(), KindData::ThematicBreak(_)));
@@ -76,6 +71,18 @@ pub(crate) fn format_markdown(input: &str) -> Result<String> {
         out.push('\n');
     }
     Ok(out)
+}
+
+/// Returns an error when the first block of the parsed document is a
+/// metadata block.
+pub(super) fn reject_meta_block(arena: &Arena, doc_ref: NodeRef) -> Result<()> {
+    if starts_with_meta_block(arena, doc_ref) {
+        bail!(
+            "a first line of only `-` characters starts front matter: {DELIMITERS}; \
+             write a thematic break as `***`"
+        );
+    }
+    Ok(())
 }
 
 /// Returns an error when the parser reads a metadata block at the start of

@@ -24,14 +24,14 @@ use crate::diagram::Diagram;
 ///
 /// `source` is a body text without front matter. The caller removes the
 /// front matter.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(crate) fn block_fingerprints(source: &str) -> Vec<String> {
     let (arena, doc_ref) = parse(source);
     tree_fingerprints(&arena, doc_ref, source)
 }
 
 /// Parses `source` with the project parser and applies the caption transform.
-fn parse(source: &str) -> (Arena, NodeRef) {
+pub(super) fn parse(source: &str) -> (Arena, NodeRef) {
     let (mut arena, doc_ref) =
         markdown_parser().parse(source, rushdown::parser::ParseOptions::default());
     let mut reader = BasicReader::new(source);
@@ -41,7 +41,7 @@ fn parse(source: &str) -> (Arena, NodeRef) {
 }
 
 /// Returns one fingerprint for each child of the document node `doc_ref`.
-fn tree_fingerprints(arena: &Arena, doc_ref: NodeRef, source: &str) -> Vec<String> {
+pub(super) fn tree_fingerprints(arena: &Arena, doc_ref: NodeRef, source: &str) -> Vec<String> {
     arena[doc_ref]
         .children(arena)
         .map(|child| {

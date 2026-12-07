@@ -1,0 +1,831 @@
+//! The format engine. Rules read the source and its AST and give edits. The
+//! engine applies the edits and does the document check: it parses the
+//! result and removes the edits of each top-level block that the edits
+//! change.
+
+mod lines;
+
+use std::any::Any;
+use std::ops::Range;
+
+use anyhow::{bail, Result};
+use rushdown::ast::{Arena, KindData, NodeRef, TypeData};
+
+use self::lines::LineIndex;
+use crate::caption::Caption;
+use crate::fmt::engine::reject_meta_block;
+use crate::fmt::fingerprint;
+use crate::graph::build::split_front_matter;
+
+/// A byte range of the source and the text that replaces it. An empty range
+/// is an insertion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Edit {
+    range: Range<usize>,
+    text: String,
+}
+
+/// A block that the engine does not format.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct NotFormatted {
+    /// The 1-based line of the start of the block.
+    pub(crate) line: usize,
+    pub(crate) reason: String,
+}
+
+/// The result of `format_source`.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Formatted {
+    pub(crate) text: String,
+    /// The blocks that are not formatted, in line order.
+    pub(crate) not_formatted: Vec<NotFormatted>,
+}
+
+/// The edits of one rule, and the blocks that the rule does not format.
+#[derive(Debug, Default)]
+struct RuleOutput {
+    edits: Vec<Edit>,
+    not_formatted: Vec<NotFormatted>,
+}
+
+/// An edit and the index of the unit that holds it.
+type UnitEdit = (usize, Edit);
+
+/// Reads the source and the AST of a document and gives edits.
+type Rule = fn(&Document<'_>) -> RuleOutput;
+
+/// The rules of `format_source`.
+const RULES: &[Rule] = &[final_line_end];
+
+/// The reason for a block whose parse changes after the format.
+const CHANGED: &str = "the format changes the parsed block";
+
+/// The reason for a block that a second format changes.
+const UNSTABLE: &str = "a second format changes the block";
+
+/// One parsed text: the source or a candidate.
+struct Document<'a> {
+    /// The full text. Each AST offset is an offset in this text.
+    source: &'a str,
+    arena: Arena,
+    root: NodeRef,
+    lines: LineIndex,
+    /// The offset of the first byte after the front matter, or 0.
+    body_start: usize,
+    /// The line end for a new line break: the line end of the first line, or
+    /// `\n` when the text has no line end.
+    line_end: &'static str,
+    /// The line of the start of each top-level block.
+    block_lines: Vec<usize>,
+    /// The fingerprint of each top-level block.
+    fingerprints: Vec<String>,
+}
+
+impl<'a> Document<'a> {
+    /// Parses `text`. The front matter lines are blank lines for the parser.
+    /// Gives an error when the start lines of the top-level blocks do not
+    /// increase.
+    fn new(text: &'a str) -> Result<Self> {
+        let (_, body) = split_front_matter(text);
+        let body_start = text.len() - body.len();
+        let mut parse_source: String = text.as_bytes()[..body_start]
+            .iter()
+            .map(|&b| if b == b'\n' { '\n' } else { ' ' })
+            .collect();
+        parse_source.push_str(body);
+
+        let (arena, root) = fingerprint::parse(&parse_source);
+        let fingerprints = fingerprint::tree_fingerprints(&arena, root, &parse_source);
+        let lines = LineIndex::new(text);
+
+        let mut block_lines: Vec<usize> = Vec::new();
+        for child in arena[root].children(&arena) {
+            let Some(start) = block_start(&arena, child) else {
+                bail!(
+                    "the parser gives no position for a {} block",
+                    arena[child].kind_data().kind_name()
+                );
+            };
+            let line = lines.line_of(start);
+            if let Some(&previous) = block_lines.last() {
+                if line <= previous {
+                    bail!(
+                        "the parser gives the block after line {} a start at line {}",
+                        previous + 1,
+                        line + 1
+                    );
+                }
+            }
+            block_lines.push(line);
+        }
+
+        let line_end = match text.find('\n') {
+            Some(index) if text[..index].ends_with('\r') => "\r\n",
+            _ => "\n",
+        };
+
+        Ok(Self {
+            source: text,
+            arena,
+            root,
+            lines,
+            body_start,
+            line_end,
+            block_lines,
+            fingerprints,
+        })
+    }
+
+    /// Returns the number of units. A text without blocks has one unit.
+    fn unit_count(&self) -> usize {
+        self.block_lines.len().max(1)
+    }
+
+    /// Returns the unit that holds byte `offset`.
+    fn unit_of(&self, offset: usize) -> usize {
+        let line = self.lines.line_of(offset);
+        self.block_lines
+            .partition_point(|&start| start <= line)
+            .saturating_sub(1)
+    }
+
+    /// Returns the offset after the last byte of unit `unit`.
+    fn unit_end(&self, unit: usize) -> usize {
+        self.block_lines
+            .get(unit + 1)
+            .map_or(self.source.len(), |&line| self.lines.start(line))
+    }
+
+    /// Returns the 1-based line to report for unit `unit`.
+    fn report_line(&self, unit: usize) -> usize {
+        self.block_lines
+            .get(unit)
+            .copied()
+            .unwrap_or_else(|| self.lines.line_of(self.body_start))
+            + 1
+    }
+}
+
+/// Returns the smallest source offset in the subtree of `node_ref`. A node
+/// with line segments gives the start of its first segment. A Caption gives
+/// the start of its caption paragraph. A TableCell without segments gives no
+/// offset. Each other node gives its `pos()`.
+fn block_start(arena: &Arena, node_ref: NodeRef) -> Option<usize> {
+    let node = &arena[node_ref];
+    let own = match (node.type_data(), node.kind_data()) {
+        (TypeData::Block(block), _) if !block.source().is_empty() => {
+            Some(block.source()[0].start())
+        }
+        (_, KindData::TableCell(_)) => None,
+        (_, KindData::Extension(ext)) => match (ext.as_ref() as &dyn Any).downcast_ref::<Caption>()
+        {
+            Some(caption) => caption.start(),
+            None => node.pos(),
+        },
+        _ => node.pos(),
+    };
+    node.children(arena)
+        .filter_map(|child| block_start(arena, child))
+        .chain(own)
+        .min()
+}
+
+/// Formats `input` with the rules of the engine.
+pub(crate) fn format_source(input: &str) -> Result<Formatted> {
+    format_with(input, RULES)
+}
+
+/// Formats `input` with `rules`, and does the document check.
+fn format_with(input: &str, rules: &[Rule]) -> Result<Formatted> {
+    let source = Document::new(input)?;
+    reject_meta_block(&source.arena, source.root)?;
+    let (mut applied, mut not_formatted) = collect(&source, rules)?;
+
+    let text = loop {
+        if applied.is_empty() {
+            break input.to_string();
+        }
+        let text = apply(input, applied.iter().map(|(_, edit)| edit));
+        let candidate = Document::new(&text)?;
+        let bad = bad_units(&source, &candidate, &applied, rules)?;
+        if bad.is_empty() {
+            break text;
+        }
+        let removable: Vec<(usize, &str)> = bad
+            .iter()
+            .copied()
+            .filter(|(unit, _)| applied.iter().any(|(u, _)| u == unit))
+            .collect();
+        if removable.is_empty() {
+            bail!(
+                "the format changes the block at line {}, and that block has no edit",
+                source.report_line(bad[0].0)
+            );
+        }
+        for (unit, reason) in removable {
+            applied.retain(|(u, _)| *u != unit);
+            not_formatted.push(NotFormatted {
+                line: source.report_line(unit),
+                reason: reason.to_string(),
+            });
+        }
+    };
+
+    not_formatted.sort_by_key(|block| block.line);
+    Ok(Formatted {
+        text,
+        not_formatted,
+    })
+}
+
+/// Runs `rules` on `doc`. Returns each edit that changes the text, in source
+/// order, with its unit, and the blocks that the rules do not format. Gives
+/// an error when an edit is out of the body, two edits overlap, or an edit
+/// is in two units.
+fn collect(doc: &Document<'_>, rules: &[Rule]) -> Result<(Vec<UnitEdit>, Vec<NotFormatted>)> {
+    let mut edits = Vec::new();
+    let mut not_formatted = Vec::new();
+    for rule in rules {
+        let output = rule(doc);
+        edits.extend(output.edits);
+        not_formatted.extend(output.not_formatted);
+    }
+
+    let source = doc.source;
+    for edit in &edits {
+        let Range { start, end } = edit.range;
+        if start > end
+            || end > source.len()
+            || !source.is_char_boundary(start)
+            || !source.is_char_boundary(end)
+            || start < doc.body_start
+        {
+            bail!("a rule gives an edit with the range {start}..{end} that is not in the body");
+        }
+    }
+    edits.retain(|edit| source[edit.range.clone()] != edit.text);
+    edits.sort_by_key(|edit| (edit.range.start, edit.range.end));
+    for pair in edits.windows(2) {
+        let (a, b) = (&pair[0].range, &pair[1].range);
+        if a.end > b.start || a == b {
+            bail!("a rule gives two edits that overlap: {a:?} and {b:?}");
+        }
+    }
+
+    let mut units = Vec::with_capacity(edits.len());
+    for edit in edits {
+        let unit = doc.unit_of(edit.range.start);
+        if edit.range.end > doc.unit_end(unit) {
+            bail!(
+                "a rule gives an edit in two blocks: {:?} starts at line {}",
+                edit.range,
+                doc.lines.line_of(edit.range.start) + 1
+            );
+        }
+        units.push((unit, edit));
+    }
+    Ok((units, not_formatted))
+}
+
+/// Returns `text` with `edits` applied. The edits are in source order and do
+/// not overlap.
+fn apply<'e>(text: &str, edits: impl IntoIterator<Item = &'e Edit>) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for edit in edits {
+        out.push_str(&text[copied..edit.range.start]);
+        out.push_str(&edit.text);
+        copied = edit.range.end;
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
+/// Returns the units of `source` that the applied edits make bad, with the
+/// reason. `candidate` is the source with the `applied` edits.
+fn bad_units(
+    source: &Document<'_>,
+    candidate: &Document<'_>,
+    applied: &[UnitEdit],
+    rules: &[Rule],
+) -> Result<Vec<(usize, &'static str)>> {
+    // An edit that makes front matter at the start changes the first unit.
+    if source.body_start == 0 && candidate.body_start > 0 {
+        return Ok(vec![(0, CHANGED)]);
+    }
+
+    let (before, after) = (&source.fingerprints, &candidate.fingerprints);
+    if before.len() != after.len() {
+        let index = before
+            .iter()
+            .zip(after)
+            .position(|(a, b)| a != b)
+            .unwrap_or(before.len().min(after.len()));
+        return Ok(vec![(index.min(source.unit_count() - 1), CHANGED)]);
+    }
+    let changed: Vec<(usize, &str)> = (0..before.len())
+        .filter(|&unit| before[unit] != after[unit])
+        .map(|unit| (unit, CHANGED))
+        .collect();
+    if !changed.is_empty() {
+        return Ok(changed);
+    }
+
+    // The units of the two documents are equal by index here, because the
+    // fingerprint lists are equal.
+    let (again, _) = collect(candidate, rules)?;
+    let mut unstable: Vec<usize> = applied
+        .iter()
+        .map(|(unit, _)| *unit)
+        .filter(|unit| again.iter().any(|(u, _)| u == unit))
+        .collect();
+    unstable.dedup();
+    Ok(unstable.into_iter().map(|unit| (unit, UNSTABLE)).collect())
+}
+
+/// Returns true when `line` has only spaces, tabs, and line end bytes. The
+/// parser reads a line of these bytes as a blank line.
+fn is_blank(line: &str) -> bool {
+    line.bytes()
+        .all(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
+}
+
+/// The final-line-end rule: the text ends with one line end. The blank lines
+/// at the end of the text are removed.
+fn final_line_end(doc: &Document<'_>) -> RuleOutput {
+    let source = doc.source;
+    let lines = &doc.lines;
+    let last = (0..lines.count())
+        .rev()
+        .find(|&line| !is_blank(&source[lines.start(line)..lines.end(line)]));
+    let edit = match last {
+        None => Edit {
+            range: 0..source.len(),
+            text: doc.line_end.to_string(),
+        },
+        Some(line) => {
+            let end = lines.end(line);
+            if source[..end].ends_with('\n') {
+                Edit {
+                    range: end..source.len(),
+                    text: String::new(),
+                }
+            } else {
+                Edit {
+                    range: end..end,
+                    text: doc.line_end.to_string(),
+                }
+            }
+        }
+    };
+    RuleOutput {
+        edits: vec![edit],
+        not_formatted: Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ops::Range;
+    use std::path::{Path, PathBuf};
+
+    use rushdown::ast::{KindData, TypeData};
+
+    use super::{
+        apply, format_source, format_with, is_blank, Document, Edit, Formatted, NotFormatted, Rule,
+        RuleOutput, CHANGED, UNSTABLE,
+    };
+    use crate::fmt::check::check_format;
+    use crate::fmt::corpus;
+    use crate::fmt::discovery::discover_markdown_files;
+    use crate::fmt::fingerprint::block_fingerprints;
+    use crate::fmt::generate::{case_count, generate};
+    use crate::graph::build::split_front_matter;
+
+    /// Returns the 1-based start line of each top-level block of `text`.
+    fn unit_lines(text: &str) -> Vec<usize> {
+        let doc = Document::new(text).unwrap_or_else(|error| panic!("{text:?}: {error:#}"));
+        doc.block_lines.iter().map(|line| line + 1).collect()
+    }
+
+    /// Returns the range from the first segment start to the last segment
+    /// end of each top-level paragraph.
+    fn paragraph_ranges(doc: &Document<'_>) -> Vec<Range<usize>> {
+        doc.arena[doc.root]
+            .children(&doc.arena)
+            .filter_map(|child| {
+                let node = &doc.arena[child];
+                match (node.kind_data(), node.type_data()) {
+                    (KindData::Paragraph(_), TypeData::Block(block)) => {
+                        let segments = block.source();
+                        Some(segments[0].start()..segments[segments.len() - 1].stop())
+                    }
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
+    fn edits(edits: Vec<Edit>) -> RuleOutput {
+        RuleOutput {
+            edits,
+            not_formatted: Vec::new(),
+        }
+    }
+
+    fn edit(range: Range<usize>, text: &str) -> Edit {
+        Edit {
+            range,
+            text: text.to_string(),
+        }
+    }
+
+    fn not_formatted(line: usize, reason: &str) -> NotFormatted {
+        NotFormatted {
+            line,
+            reason: reason.to_string(),
+        }
+    }
+
+    /// Joins the words of each top-level paragraph with one space. The first
+    /// word of the second paragraph becomes `Changed`.
+    fn join_and_change_second(doc: &Document<'_>) -> RuleOutput {
+        edits(
+            paragraph_ranges(doc)
+                .into_iter()
+                .enumerate()
+                .map(|(index, range)| {
+                    let mut words: Vec<&str> =
+                        doc.source[range.clone()].split_whitespace().collect();
+                    if index == 1 {
+                        words[0] = "Changed";
+                    }
+                    Edit {
+                        range,
+                        text: words.join(" "),
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    /// Adds a space before the line end of the first line of each top-level
+    /// paragraph with two or more lines.
+    fn add_space(doc: &Document<'_>) -> RuleOutput {
+        let mut out = Vec::new();
+        for range in paragraph_ranges(doc) {
+            let first_line_end = range.start + doc.source[range.clone()].find('\n').unwrap_or(0);
+            if first_line_end > range.start {
+                out.push(edit(first_line_end..first_line_end, " "));
+            }
+        }
+        edits(out)
+    }
+
+    fn format(input: &str) -> Formatted {
+        format_source(input).unwrap_or_else(|error| panic!("{input:?}: {error:#}"))
+    }
+
+    /// Returns each Markdown file in `doc/`.
+    fn doc_files() -> Vec<PathBuf> {
+        let files =
+            discover_markdown_files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("doc")).unwrap();
+        assert!(!files.is_empty());
+        files
+    }
+
+    #[test]
+    fn apply_copies_text_between_edits() {
+        let edits = [edit(0..0, "X"), edit(2..4, "Y"), edit(5..6, "")];
+        assert_eq!(apply("abcdef", &edits), "XabYe");
+        assert_eq!(apply("abc", &[]), "abc");
+    }
+
+    #[test]
+    fn overlapping_edits_give_an_error() {
+        let rule: Rule = |_| edits(vec![edit(0..2, "x"), edit(1..3, "y")]);
+        let error = format_with("abcd\n", &[rule]).unwrap_err();
+        assert!(error.to_string().contains("overlap"), "{error}");
+    }
+
+    #[test]
+    fn two_insertions_at_one_offset_give_an_error() {
+        let rule: Rule = |_| edits(vec![edit(0..0, "x"), edit(0..0, "y")]);
+        let error = format_with("abcd\n", &[rule]).unwrap_err();
+        assert!(error.to_string().contains("overlap"), "{error}");
+    }
+
+    #[test]
+    fn edit_over_two_units_gives_an_error() {
+        let rule: Rule = |doc| edits(vec![edit(0..doc.source.len(), "c")]);
+        let error = format_with("a\n\nb\n", &[rule]).unwrap_err();
+        assert!(error.to_string().contains("two blocks"), "{error}");
+    }
+
+    #[test]
+    fn edit_in_front_matter_gives_an_error() {
+        let rule: Rule = |_| edits(vec![edit(0..0, "x")]);
+        let error = format_with("---\na: 1\n---\nb\n", &[rule]).unwrap_err();
+        assert!(error.to_string().contains("not in the body"), "{error}");
+        let rule: Rule = |doc| edits(vec![edit(0..doc.source.len() + 1, "x")]);
+        let error = format_with("b\n", &[rule]).unwrap_err();
+        assert!(error.to_string().contains("not in the body"), "{error}");
+    }
+
+    #[test]
+    fn unit_start_lines() {
+        let after_paragraph = [
+            "Text.\n",
+            "# H\n",
+            "H\n=\n",
+            "```\ncode\n```\n",
+            "    code\n",
+            "<div>\nx\n</div>\n",
+            "***\n",
+            "- a\n- b\n",
+            "> q\n",
+            "[^1]: Note.\n",
+            "[x]: /a\n",
+            "::: note\ntext\n:::\n",
+            "+---+---+\n| a | b |\n+===+===+\n| 1 | 2 |\n+---+---+\n",
+            "-------------\n  Head   Two\n------ ------\n  a      b\n\n  c      d\n-------------\n",
+            "| a |\n|---|\n| 1 |\n",
+            "a|b\n-|-\n1|2\n",
+            "Term\n: def\n",
+            ">\tquote\n",
+            "-\tlist\n",
+            "Table: Values\n\n| a |\n|---|\n| 1 |\n",
+            "Table:\n\n| a |\n|---|\n| 1 |\n",
+            "Table: {#t}\n\n| a |\n|---|\n| 1 |\n",
+            "Figure: Code\n\n```\nx\n```\n",
+        ];
+        for block in after_paragraph {
+            assert_eq!(
+                unit_lines(&format!("Para.[^1]\n\n{block}")),
+                [1, 3],
+                "{block:?}"
+            );
+        }
+        for (text, lines) in [
+            ("", vec![]),
+            ("\n\n", vec![]),
+            ("\n\n# H\n", vec![3]),
+            ("---\na: 1\n---\n\nText.\n", vec![5]),
+            ("---\na: 1\n---\n", vec![]),
+            ("| a |\n|---|\n| 1 |\n\nTable: cap\n\nNext.\n", vec![1, 7]),
+            ("Para.\n\n[x]: /a\ntext [x]\n", vec![1, 3, 4]),
+            (
+                "Para.\n\n[x]: http://a.example\n[y]: http://b.example\ntext [x]\n",
+                vec![1, 3, 4, 5],
+            ),
+            (
+                "Para.\n\n[x]: /a\nTable: cap\n\n| a |\n|---|\n| 1 |\n",
+                vec![1, 3, 4],
+            ),
+            ("Para.\n\nTerm one\nTerm two\n: def\n", vec![1, 3]),
+            ("a\r\n\r\nb\r\n", vec![1, 3]),
+        ] {
+            assert_eq!(unit_lines(text), lines, "{text:?}");
+        }
+    }
+
+    /// Checks that the start lines of the top-level blocks of `text`
+    /// increase and are not blank.
+    fn check_unit_starts(name: &str, text: &str) {
+        let doc = Document::new(text).unwrap_or_else(|error| panic!("{name}: {text:?}: {error:#}"));
+        for &line in &doc.block_lines {
+            let line_text = &text[doc.lines.start(line)..doc.lines.end(line)];
+            assert!(
+                !is_blank(line_text),
+                "{name}: block at blank line {}: {text:?}",
+                line + 1
+            );
+        }
+    }
+
+    #[test]
+    fn unit_starts_increase_and_are_not_blank() {
+        for case in corpus::cases() {
+            if !matches!(case.expect, corpus::Expect::Skip(_)) {
+                check_unit_starts(&case.name, &case.input);
+            }
+        }
+        for file in doc_files() {
+            let text = std::fs::read_to_string(&file).unwrap();
+            check_unit_starts(&file.display().to_string(), &text);
+        }
+        for seed in 0..case_count() {
+            check_unit_starts(&format!("seed {seed}"), &generate(seed));
+        }
+    }
+
+    #[test]
+    fn parse_with_space_padding_equals_parse_with_empty_lines() {
+        let mut files = 0;
+        for file in doc_files() {
+            let text = std::fs::read_to_string(&file).unwrap();
+            let (Some(front_matter), body) = split_front_matter(&text) else {
+                continue;
+            };
+            files += 1;
+            let with_empty_lines = "\n".repeat(front_matter.matches('\n').count()) + body;
+            assert_eq!(
+                Document::new(&text).unwrap().fingerprints,
+                block_fingerprints(&with_empty_lines),
+                "{}",
+                file.display()
+            );
+        }
+        assert!(files > 0);
+    }
+
+    #[test]
+    fn keeps_front_matter_bytes() {
+        for (input, want) in [
+            (
+                "---\ntitle:  Test  \n---\nSome text.\n\n\n",
+                "---\ntitle:  Test  \n---\nSome text.\n",
+            ),
+            (
+                "---\r\na: 1\r\n---\r\n\r\ntext",
+                "---\r\na: 1\r\n---\r\n\r\ntext\r\n",
+            ),
+            ("---\na: 1\n---", "---\na: 1\n---\n"),
+            ("---\na: 1\n---\n\n  \n", "---\na: 1\n---\n"),
+        ] {
+            let formatted = format(input);
+            assert_eq!(formatted.text, want, "{input:?}");
+            assert!(formatted.not_formatted.is_empty(), "{input:?}");
+        }
+    }
+
+    #[test]
+    fn keeps_crlf_line_ends() {
+        for (input, want) in [
+            ("a\r\nb\r\n\r\n\r\n", "a\r\nb\r\n"),
+            ("a\r\nb", "a\r\nb\r\n"),
+            ("a\nb\r\n\r\n", "a\nb\r\n"),
+            ("a\r\n\r\nb\r\n", "a\r\n\r\nb\r\n"),
+        ] {
+            assert_eq!(format(input).text, want, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn final_line_end() {
+        for (input, want) in [
+            ("a", "a\n"),
+            ("a\n", "a\n"),
+            ("a\n\n\n", "a\n"),
+            ("a\n  \n\t\n", "a\n"),
+            ("a  ", "a  \n"),
+            ("", "\n"),
+            ("  \n\n", "\n"),
+            ("\r\n\r\n", "\r\n"),
+            ("a\n\r", "a\n"),
+        ] {
+            let formatted = format(input);
+            assert_eq!(formatted.text, want, "{input:?}");
+            assert!(formatted.not_formatted.is_empty(), "{input:?}");
+            assert_eq!(format(want).text, want, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn keeps_empty_lines_of_unclosed_code_block_at_end() {
+        for input in ["Para.\n\n```\ncode\n\n\n", "Para.\n\n<pre>\nx\n\n\n"] {
+            let formatted = format(input);
+            assert_eq!(formatted.text, input);
+            assert_eq!(formatted.not_formatted, [not_formatted(3, CHANGED)]);
+        }
+    }
+
+    #[test]
+    fn keeps_edits_of_other_units_when_a_block_changes() {
+        let input = "One two\nthree.\n\nFour five\nsix.\n\nSeven eight\nnine.\n";
+        let want = "One two three.\n\nFour five\nsix.\n\nSeven eight nine.\n";
+        let formatted = format_with(input, &[join_and_change_second]).unwrap();
+        assert_eq!(formatted.text, want);
+        assert_eq!(formatted.not_formatted, [not_formatted(4, CHANGED)]);
+
+        let front_matter = "---\na: 1\n---\n";
+        let formatted =
+            format_with(&format!("{front_matter}{input}"), &[join_and_change_second]).unwrap();
+        assert_eq!(formatted.text, format!("{front_matter}{want}"));
+        assert_eq!(formatted.not_formatted, [not_formatted(7, CHANGED)]);
+    }
+
+    #[test]
+    fn removes_edits_that_change_on_second_format() {
+        let formatted =
+            format_with("a\nb\n\nc\n\n\n", &[add_space, super::final_line_end]).unwrap();
+        assert_eq!(formatted.text, "a\nb\n\nc\n");
+        assert_eq!(formatted.not_formatted, [not_formatted(1, UNSTABLE)]);
+    }
+
+    #[test]
+    fn removes_edit_of_changed_definition() {
+        let rule: Rule = |doc| {
+            edits(
+                doc.source
+                    .find("/a")
+                    .map(|start| edit(start..start + 2, "/b"))
+                    .into_iter()
+                    .collect(),
+            )
+        };
+        let input = "[x]\n\n[x]: /a\n";
+        let formatted = format_with(input, &[rule]).unwrap();
+        assert_eq!(formatted.text, input);
+        assert_eq!(formatted.not_formatted, [not_formatted(3, CHANGED)]);
+    }
+
+    #[test]
+    fn change_of_block_without_edit_gives_an_error() {
+        let rule: Rule = |doc| {
+            let start = doc.source.find("***").unwrap();
+            edits(vec![edit(start..start + 3, "===")])
+        };
+        let error = format_with("a\n***\n", &[rule]).unwrap_err();
+        assert!(error.to_string().contains("line 1"), "{error}");
+    }
+
+    #[test]
+    fn removes_edit_that_adds_a_block() {
+        let rule: Rule = |doc| {
+            let end = doc.source.len();
+            edits(vec![edit(end..end, "\nb\n")])
+        };
+        let formatted = format_with("a\n", &[rule]).unwrap();
+        assert_eq!(formatted.text, "a\n");
+        assert_eq!(formatted.not_formatted, [not_formatted(1, CHANGED)]);
+    }
+
+    #[test]
+    fn removes_edit_that_makes_front_matter() {
+        let rule: Rule = |_| edits(vec![edit(0..0, "---\nx: 1\n---\n")]);
+        let formatted = format_with("a\n", &[rule]).unwrap();
+        assert_eq!(formatted.text, "a\n");
+        assert_eq!(formatted.not_formatted, [not_formatted(1, CHANGED)]);
+    }
+
+    /// A blank line between two lines of a paragraph ends the paragraph.
+    #[test]
+    fn blank_line_bytes_are_the_bytes_of_the_parser() {
+        for byte in (0x00u8..=0x20).chain([0x7f]).filter(|&b| b != b'\n') {
+            let line = format!("{}\n", byte as char);
+            let parser_blank = unit_lines(&format!("a\n{line}b\n")) == [1, 3];
+            assert_eq!(is_blank(&line), parser_blank, "{byte:#04x}");
+        }
+    }
+
+    #[test]
+    fn metadata_block_at_start_gives_an_error() {
+        for input in [
+            "-\nfoo\n",
+            "-\n- b\n\nMore text.\n",
+            "-\n",
+            "  -  \nfoo\n",
+            "---\n\ntext\n",
+            "---\ntitle: x\n\nmore\n",
+            "----\ntitle: x\n----\nmore\n",
+            "----\r\ntitle: x\r\n----\r\nmore\r\n",
+            "-----------\n  Head\n-----------\nrow\n-----------\n",
+        ] {
+            let error = format_source(input).unwrap_err();
+            assert!(
+                error.to_string().contains("exactly `---`"),
+                "{input:?}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn keeps_dash_paragraph() {
+        let input = format!("--- {}\n", "a".repeat(90));
+        let formatted = format(&input);
+        assert_eq!(formatted.text, input);
+        assert!(formatted.not_formatted.is_empty());
+    }
+
+    #[test]
+    fn corpus_has_no_problem() {
+        let (ran, failed) = corpus::run(|s| format_source(s).map(|f| f.text));
+        for (case, problems) in &failed {
+            eprintln!("{}: {:?}", case.name, case.input);
+            for problem in problems {
+                eprintln!("  {problem}");
+            }
+        }
+        assert!(failed.is_empty(), "{} of {ran} cases fail", failed.len());
+    }
+
+    #[test]
+    fn doc_files_have_no_problem() {
+        for file in doc_files() {
+            let text = std::fs::read_to_string(&file).unwrap();
+            let problems = check_format(&text, |s| format_source(s).map(|f| f.text));
+            assert!(problems.is_empty(), "{}: {problems:?}", file.display());
+        }
+    }
+}

@@ -33,7 +33,8 @@ use std::fmt::Write;
 
 use rushdown::as_kind_data;
 use rushdown::ast::{
-    self, pp_indent, Arena, KindData, NodeKind, NodeRef, NodeType, PrettyPrint, WalkStatus,
+    self, pp_indent, Arena, KindData, NodeKind, NodeRef, NodeType, PrettyPrint, TypeData,
+    WalkStatus,
 };
 use rushdown::matches_extension_kind;
 use rushdown::parser::{self, AnyAstTransformer, AstTransformer};
@@ -78,11 +79,16 @@ pub enum CaptionPosition {
 pub struct Caption {
     kind: CaptionKind,
     position: CaptionPosition,
+    start: Option<usize>,
 }
 
 impl Caption {
-    pub fn new(kind: CaptionKind, position: CaptionPosition) -> Self {
-        Self { kind, position }
+    pub fn new(kind: CaptionKind, position: CaptionPosition, start: Option<usize>) -> Self {
+        Self {
+            kind,
+            position,
+            start,
+        }
     }
 
     pub fn kind(&self) -> CaptionKind {
@@ -91,6 +97,12 @@ impl Caption {
 
     pub fn position(&self) -> CaptionPosition {
         self.position
+    }
+
+    /// Returns the source offset of the first byte of the caption paragraph.
+    /// `Node::pos()` of a Caption is None.
+    pub fn start(&self) -> Option<usize> {
+        self.start
     }
 }
 
@@ -343,8 +355,17 @@ impl AstTransformer for CaptionAstTransformer {
                 position,
             } = candidate;
 
+            // The start of the first line segment of the caption paragraph.
+            // The `pos()` of a paragraph directly after a link reference
+            // definition is the start of that definition.
+            let start = match arena[paragraph].type_data() {
+                TypeData::Block(block) => block.source().first().map(|s| s.start()),
+                _ => None,
+            }
+            .or_else(|| arena[paragraph].pos());
+
             // Create the Caption container.
-            let caption_node = arena.new_node(Caption::new(kind, position));
+            let caption_node = arena.new_node(Caption::new(kind, position, start));
 
             // Copy attributes from the paragraph to the caption (e.g. `id` from
             // bracketed spans). Attributes may exist on the paragraph itself
@@ -848,6 +869,26 @@ mod tests {
 
         let caption = rushdown::as_extension_data!(&arena, children[0], Caption);
         assert_eq!(caption.kind(), CaptionKind::Table);
+    }
+
+    #[test]
+    fn caption_start_is_the_caption_paragraph_start() {
+        for (source, start) in [
+            ("Para.\n\nTable: Values\n\n| a |\n|---|\n| 1 |\n", 7),
+            ("Para.\n\nTable:\n\n| a |\n|---|\n| 1 |\n", 7),
+            ("Para.\n\nTable: {#t}\n\n| a |\n|---|\n| 1 |\n", 7),
+            ("| a |\n|---|\n| 1 |\n\nTable: Values\n", 19),
+            ("[x]: /a\nTable: Values\n\n| a |\n|---|\n| 1 |\n", 8),
+        ] {
+            let (arena, doc_ref) = parse(source);
+            let caption_ref = arena[doc_ref]
+                .children(&arena)
+                .find(|&child| matches_extension_kind!(&arena, child, Caption))
+                .unwrap_or_else(|| panic!("{source:?}: no Caption"));
+            let caption = rushdown::as_extension_data!(&arena, caption_ref, Caption);
+            assert_eq!(caption.start(), Some(start), "{source:?}");
+            assert_eq!(arena[caption_ref].pos(), None, "{source:?}");
+        }
     }
 
     #[test]

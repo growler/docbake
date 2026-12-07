@@ -4,6 +4,8 @@ mod check;
 mod corpus;
 mod diff;
 mod discovery;
+#[cfg_attr(not(test), allow(dead_code))]
+mod edit;
 mod engine;
 mod fingerprint;
 #[cfg(test)]

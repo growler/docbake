@@ -643,7 +643,7 @@ fn catch_panic<T>(f: impl FnOnce() -> T) -> Result<T, String> {
 const DEFAULT_CASES: u64 = 500;
 
 /// Returns the value of `DOCBAKE_FMT_CASES`, or `DEFAULT_CASES`.
-fn case_count() -> u64 {
+pub(crate) fn case_count() -> u64 {
     cases(std::env::var("DOCBAKE_FMT_CASES"))
 }
 
@@ -742,6 +742,7 @@ mod tests {
         case_count, cases, catch_panic, generate, opens_metadata, print_report, run_seeds,
         DEFAULT_CASES,
     };
+    use crate::fmt::edit::format_source;
     use crate::fmt::fingerprint::block_fingerprints;
 
     #[test]
@@ -898,7 +899,7 @@ mod tests {
 
     #[test]
     fn generated_inputs_pass_the_check() {
-        let report = run_seeds(case_count(), |s| Ok(s.to_string()));
+        let report = run_seeds(case_count(), |s| format_source(s).map(|f| f.text));
         print_report(&report, usize::MAX);
         assert!(
             report.failed.is_empty(),

@@ -86,9 +86,8 @@ fn document_fingerprints(text: &str) -> Vec<String> {
     match front_matter {
         Some(front_matter) => {
             let body_source = "\n".repeat(front_matter.matches('\n').count()) + body;
-            let item = front_matter
-                .strip_suffix('\n')
-                .map_or(front_matter.as_str(), |s| s.strip_suffix('\r').unwrap_or(s));
+            let item = front_matter.strip_suffix('\n').unwrap_or(&front_matter);
+            let item = item.strip_suffix('\r').unwrap_or(item);
             let mut items = vec![format!("front matter {item:?}")];
             items.extend(block_fingerprints(&body_source));
             items
@@ -158,7 +157,7 @@ mod tests {
 
     #[test]
     fn added_final_line_end_after_front_matter_is_no_problem() {
-        for input in ["---\na: 1\n---", "---\r\na: 1\r\n---"] {
+        for input in ["---\na: 1\n---", "---\r\na: 1\r\n---", "---\na: 1\n---\r"] {
             let problems = check_format(input, |s| {
                 Ok(if s.ends_with('\n') {
                     s.to_string()
