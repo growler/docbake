@@ -421,7 +421,7 @@ pub(super) fn original_reference_link(
 
 /// Removes the container prefix (indent and `quote_depth` quote markers)
 /// after each line break. A soft line break becomes one space, so the
-/// paragraph wrapper can wrap the link text again. A hard line break stays.
+/// formatter can wrap the link text again. A hard line break stays.
 fn collapse_line_breaks(text: &str, quote_depth: usize) -> String {
     let mut out = String::with_capacity(text.len());
     let mut lines = text.split('\n');

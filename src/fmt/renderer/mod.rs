@@ -20,11 +20,6 @@ pub(crate) const CODE_LINE_MARKER: &str = "@@FMT_CODE_LINE@@";
 pub(crate) const HTML_BLOCK_END_BLANK_LINE_MARKER: &str = "@@FMT_HTML_BLOCK_END_BLANK_LINE@@";
 
 pub(crate) struct MarkdownFmtRenderer {
-    paragraph_width: usize,
-    /// Columns that a paragraph line can use inside the prefixes of the
-    /// open containers.
-    available_width: Cell<usize>,
-    align_tables: bool,
     graph_profile: Option<RenderProfile>,
     suppress_link_reference_definitions: bool,
     suppress_footnote_definitions: bool,

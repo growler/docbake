@@ -6,15 +6,15 @@ use crate::fmt::renderer::MarkdownFmtRenderer;
 use crate::fmt::rules;
 use crate::graph::build::{starts_with_meta_block, DELIMITERS};
 
-/// Writes the graph document with the printer, without a paragraph wrap and
-/// without table alignment. Then formats the printed text with the rules of
-/// the engine. The build writes the caption warnings of the source files, so
-/// the format writes no caption warnings.
+/// Writes the graph document with the printer. The printer writes each
+/// paragraph without a wrap and each pipe table without padding. Then formats
+/// the printed text with the rules of the engine. The build writes the caption
+/// warnings of the source files, so the format writes no caption warnings.
 pub(crate) fn format_prepared_markdown(
     prepared: &crate::graph::PreparedDocument,
     profile: &crate::conditional::RenderProfile,
 ) -> Result<Formatted> {
-    let base_renderer = MarkdownFmtRenderer::new(usize::MAX, false);
+    let base_renderer = MarkdownFmtRenderer::new();
     let graph_renderer = base_renderer.for_graph(profile.clone());
     let rendered = graph_renderer.render_prepared_document(prepared)?;
     edit::format_source_quietly(&post_process(&rendered))

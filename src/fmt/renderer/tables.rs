@@ -43,7 +43,7 @@ impl MarkdownFmtRenderer {
     /// Dispatches to the multiline-table emitter when the table's source
     /// position begins with a pandoc dash rule (set by the multiline-table
     /// parser to `top_seg.start()`); otherwise falls back to the pipe-table
-    /// emitter (aligned or unaligned, per `align_tables`).
+    /// emitter.
     pub(super) fn render_any_table(
         &self,
         out: &mut String,
@@ -59,108 +59,7 @@ impl MarkdownFmtRenderer {
             self.render_multiline_table(out, arena, node_ref, source)?;
             return Ok(());
         }
-        if self.align_tables {
-            self.render_table(out, arena, node_ref, source)?;
-        } else {
-            self.render_table_unaligned(out, arena, node_ref, source)?;
-        }
-        Ok(())
-    }
-
-    pub(super) fn render_table(
-        &self,
-        out: &mut String,
-        arena: &Arena,
-        node_ref: NodeRef,
-        source: &str,
-    ) -> Result<()> {
-        let mut header_rows = Vec::new();
-        let mut body_rows = Vec::new();
-        let mut aligns = Vec::new();
-
-        for child in arena[node_ref].children(arena) {
-            match arena[child].kind_data() {
-                KindData::TableHeader(_) => {
-                    for row in arena[child].children(arena) {
-                        header_rows.push(row);
-                    }
-                }
-                KindData::TableBody(_) => {
-                    for row in arena[child].children(arena) {
-                        body_rows.push(row);
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        if let Some(first_row) = header_rows.first().or(body_rows.first()) {
-            aligns = arena[*first_row]
-                .children(arena)
-                .map(|cell| as_kind_data!(arena, cell, TableCell).alignment())
-                .collect();
-        }
-        let style = detect_table_edge_style(arena, &header_rows, &body_rows, source);
-
-        let mut rendered_header_rows = Vec::new();
-        let mut rendered_body_rows = Vec::new();
-
-        for row in &header_rows {
-            rendered_header_rows.push(self.collect_table_row(arena, *row, source)?);
-        }
-        for row in &body_rows {
-            rendered_body_rows.push(self.collect_table_row(arena, *row, source)?);
-        }
-
-        let mut columns = aligns.len();
-        for row in &rendered_header_rows {
-            columns = columns.max(row.len());
-        }
-        for row in &rendered_body_rows {
-            columns = columns.max(row.len());
-        }
-
-        let mut widths = vec![3usize; columns];
-        for row in rendered_header_rows.iter().chain(rendered_body_rows.iter()) {
-            for (index, cell) in row.iter().enumerate() {
-                widths[index] = widths[index].max(cell.chars().count());
-            }
-        }
-
-        for (index, row) in rendered_header_rows.iter().enumerate() {
-            let mut line = render_table_row(row, &widths, &aligns, style);
-            // A first line with 4 or more leading spaces starts an indented
-            // code block. The first cell then goes flush left.
-            if index == 0 && line.starts_with("    ") {
-                let mut first_left = aligns.clone();
-                if let Some(first) = first_left.first_mut() {
-                    *first = TableCellAlignment::Left;
-                }
-                line = render_table_row(row, &widths, &first_left, style);
-            }
-            out.push_str(&line);
-            out.push('\n');
-        }
-
-        if !rendered_header_rows.is_empty() || !aligns.is_empty() {
-            let mut separators = Vec::new();
-            for (index, width) in widths.iter().enumerate().take(columns) {
-                let align = aligns
-                    .get(index)
-                    .copied()
-                    .unwrap_or(TableCellAlignment::None);
-                separators.push(render_separator_cell(align, *width));
-            }
-            out.push_str(&render_table_row(&separators, &widths, &[], style));
-            out.push('\n');
-        }
-
-        for row in &rendered_body_rows {
-            out.push_str(&render_table_row(row, &widths, &aligns, style));
-            out.push('\n');
-        }
-        out.push('\n');
-
+        self.render_table_unaligned(out, arena, node_ref, source)?;
         Ok(())
     }
 
@@ -1191,50 +1090,6 @@ fn detect_table_row_edge_style(
     })
 }
 
-fn render_table_row(
-    row: &[String],
-    widths: &[usize],
-    aligns: &[TableCellAlignment],
-    style: TableEdgeStyle,
-) -> String {
-    let mut cells = Vec::with_capacity(widths.len());
-    for (index, width) in widths.iter().enumerate() {
-        let cell = row
-            .get(index)
-            .map_or("", String::as_str)
-            .trim_matches([' ', '\t']);
-        let pad = width.saturating_sub(cell.chars().count());
-        let align = aligns
-            .get(index)
-            .copied()
-            .unwrap_or(TableCellAlignment::None);
-        let mut rendered = String::new();
-        match align {
-            TableCellAlignment::Right => {
-                rendered.push_str(&" ".repeat(pad));
-                rendered.push_str(cell);
-            }
-            TableCellAlignment::Center => {
-                let left = pad / 2;
-                let right = pad - left;
-                rendered.push_str(&" ".repeat(left));
-                rendered.push_str(cell);
-                rendered.push_str(&" ".repeat(right));
-            }
-            TableCellAlignment::Left | TableCellAlignment::None => {
-                rendered.push_str(cell);
-                rendered.push_str(&" ".repeat(pad));
-            }
-            _ => {
-                rendered.push_str(cell);
-                rendered.push_str(&" ".repeat(pad));
-            }
-        }
-        cells.push(rendered);
-    }
-    render_table_cells(&cells, style)
-}
-
 fn render_table_row_unaligned(row: &[String], style: TableEdgeStyle) -> String {
     let cells: Vec<String> = row
         .iter()
@@ -1257,19 +1112,6 @@ fn render_table_cells(cells: &[String], style: TableEdgeStyle) -> String {
         out.push('|');
     }
     out
-}
-
-fn render_separator_cell(alignment: TableCellAlignment, width: usize) -> String {
-    let width = width.max(3);
-    match alignment {
-        TableCellAlignment::Left => format!(":{}", "-".repeat(width.saturating_sub(1))),
-        TableCellAlignment::Center => {
-            format!(":{}:", "-".repeat(width.saturating_sub(2).max(1)))
-        }
-        TableCellAlignment::Right => format!("{}:", "-".repeat(width.saturating_sub(1))),
-        TableCellAlignment::None => "-".repeat(width),
-        _ => "-".repeat(width),
-    }
 }
 
 #[cfg(test)]

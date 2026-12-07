@@ -30,25 +30,17 @@ impl MarkdownFmtRenderer {
         };
         let inline_first_line = !needs_block_form(arena, arena[node_ref].first_child())
             && footnote_has_inline_body(arena, node_ref, source).unwrap_or(true);
-        let prefix_width = if inline_first_line {
-            label.chars().count() + 5
-        } else {
-            4
-        };
         let mut body = String::new();
-        self.with_prefix(prefix_width, || {
-            for child in arena[node_ref].children(arena) {
-                self.render_block(
-                    &mut body,
-                    arena,
-                    child,
-                    source,
-                    footnote_labels,
-                    heading_shift,
-                )?;
-            }
-            anyhow::Ok(())
-        })?;
+        for child in arena[node_ref].children(arena) {
+            self.render_block(
+                &mut body,
+                arena,
+                child,
+                source,
+                footnote_labels,
+                heading_shift,
+            )?;
+        }
         write_footnote_definition(out, label, body.trim_end_matches('\n'), inline_first_line)?;
         out.push('\n');
         Ok(())

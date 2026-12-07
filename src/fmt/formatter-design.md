@@ -171,8 +171,8 @@ Diff rendering uses the `similar` crate:
 `docbake build -f markdown` writes one document from many files. It expands
 includes, changes link destinations, adds heading IDs, and collects footnotes.
 This work uses the printer (`MarkdownFmtRenderer`, `src/fmt/renderer/`). The
-printer writes the document from the AST without a paragraph wrap and without
-table alignment (`MarkdownFmtRenderer::new(usize::MAX, false)`). `post_process`
+printer writes the document from the AST, each paragraph without a wrap and each
+pipe table without padding (`MarkdownFmtRenderer::new()`). `post_process`
 (`src/fmt/engine.rs`) removes the printer markers, trailing whitespace, and
 extra blank lines. Then `format_source_quietly` formats the text with the rules
 of the engine.
