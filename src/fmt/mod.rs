@@ -19,7 +19,7 @@ use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 
-use self::edit::Formatted;
+pub(crate) use self::edit::Formatted;
 
 /// Formats `input` with the rules of the engine. Gives the formatted text and
 /// the blocks that are not formatted. Writes the warnings of the caption
@@ -37,7 +37,7 @@ pub(crate) fn not_formatted_warning(file: impl Display, line: usize, reason: &st
 pub(crate) fn format_prepared_markdown(
     prepared: &crate::graph::PreparedDocument,
     profile: &crate::conditional::RenderProfile,
-) -> Result<String> {
+) -> Result<Formatted> {
     engine::format_prepared_markdown(prepared, profile)
 }
 

@@ -1,4 +1,4 @@
-use anyhow::{bail, Result};
+use anyhow::{bail, Context, Result};
 #[cfg(test)]
 use rushdown::ast::KindData;
 use rushdown::ast::{Arena, NodeRef};
@@ -7,24 +7,26 @@ use rushdown::parser::AstTransformer as _;
 #[cfg(test)]
 use rushdown::text::BasicReader;
 
+use crate::fmt::edit::{self, Formatted};
 use crate::fmt::renderer::MarkdownFmtRenderer;
 use crate::fmt::rules;
 #[cfg(test)]
 use crate::graph::build::has_meta_block;
 use crate::graph::build::{starts_with_meta_block, DELIMITERS};
 
+/// Writes the graph document with the printer, without a paragraph wrap and
+/// without table alignment. Then formats the printed text with the rules of
+/// the engine. The build writes the caption warnings of the source files, so
+/// the format writes no caption warnings.
 pub(crate) fn format_prepared_markdown(
     prepared: &crate::graph::PreparedDocument,
     profile: &crate::conditional::RenderProfile,
-) -> Result<String> {
-    let base_renderer = MarkdownFmtRenderer::new(rules::PARAGRAPH_LINE_WIDTH, rules::ALIGN_TABLES);
+) -> Result<Formatted> {
+    let base_renderer = MarkdownFmtRenderer::new(usize::MAX, false);
     let graph_renderer = base_renderer.for_graph(profile.clone());
     let rendered = graph_renderer.render_prepared_document(prepared)?;
-    let mut out = post_process(&rendered);
-    if rules::ENSURE_FINAL_NEWLINE && !out.ends_with('\n') {
-        out.push('\n');
-    }
-    Ok(out)
+    edit::format_source_quietly(&post_process(&rendered))
+        .context("failed to format the markdown output")
 }
 
 /// Formats `input` with the printer: it parses the file and writes the
@@ -189,7 +191,7 @@ fn trim_trailing_whitespace(line: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use anyhow::Result;
+    use anyhow::{Context, Result};
 
     fn block_kinds(text: &str) -> Vec<&'static str> {
         let (arena, doc_ref) =
@@ -2770,6 +2772,79 @@ mod tests {
             "[^1]: a\n    \t- b\n    :   Def\n\nText[^1].\n",
             "[^1]: a\n        - b\n    :   Def\n\nText[^1].\n",
         )?;
+        Ok(())
+    }
+
+    /// Returns `input` with a different number in each explicit ID of the
+    /// generator. A repeated explicit ID stops the build of a graph.
+    fn unique_ids(input: &str) -> String {
+        let mut out = input.to_string();
+        for name in ["#head-", "#cap-", "#code-", "#fig-", "#div-"] {
+            let id = format!("{name}1");
+            let mut parts = out.split(&id);
+            let mut joined = parts.next().unwrap_or_default().to_string();
+            for (index, part) in parts.enumerate() {
+                joined.push_str(&format!("{name}{}{part}", index + 1));
+            }
+            out = joined;
+        }
+        out
+    }
+
+    /// Each generated input as the root file of a graph gives a graph output
+    /// that a format does not change. At most 3 % of the seeds report a
+    /// block that is not formatted.
+    #[test]
+    fn format_keeps_graph_output_of_generated_inputs() -> Result<()> {
+        let mut failed = Vec::new();
+        let mut reported = Vec::new();
+        let count = crate::fmt::generate::case_count();
+        for seed in 0..count {
+            let input = unique_ids(&crate::fmt::generate::generate(seed));
+            let temp = tempfile::TempDir::new()?;
+            let root = temp.path().canonicalize()?;
+            std::fs::write(root.join("index.md"), &input)?;
+            let (mut prepared, _) = crate::graph::prepare_quietly(
+                &crate::DebugDumper::new(false),
+                &root,
+                &root.join("index.md"),
+                crate::graph::PrepareOptions {
+                    transform_diagram_images: false,
+                },
+            )
+            .with_context(|| format!("seed {seed}"))?;
+            let profile = crate::conditional::RenderProfile::from_metadata(
+                crate::conditional::EffectiveFormat::Markdown,
+                &prepared.document_metadata(),
+            )?;
+            let formatted = crate::render_markdown::MarkdownRenderer::new(profile)
+                .render_document(&mut prepared)
+                .with_context(|| format!("seed {seed}"))?;
+            if !formatted.not_formatted.is_empty() {
+                reported.push(seed);
+            }
+            let output = formatted.text;
+            let again = crate::fmt::format_markdown(&output)
+                .with_context(|| format!("seed {seed}"))?
+                .text;
+            if again != output {
+                failed.push(format!(
+                    "seed {seed}: input {input:?}\n  output {output:?}\n  format {again:?}"
+                ));
+            }
+        }
+        assert!(
+            failed.is_empty(),
+            "{} of {count} seeds:\n{}",
+            failed.len(),
+            failed.join("\n")
+        );
+        assert!(
+            reported.len() as u64 * 100 <= count * 3,
+            "{} of {count} seeds report a block that is not formatted (limit 3 %), first seeds: {:?}",
+            reported.len(),
+            &reported[..reported.len().min(10)]
+        );
         Ok(())
     }
 }

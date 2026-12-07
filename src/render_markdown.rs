@@ -2,6 +2,7 @@ use anyhow::Result;
 use rushdown::ast::{KindData, Link, LinkKind, NodeRef};
 
 use crate::conditional::RenderProfile;
+use crate::fmt::Formatted;
 use crate::graph::PreparedDocument;
 
 pub(crate) struct MarkdownRenderer {
@@ -20,7 +21,9 @@ impl MarkdownRenderer {
         Self { profile }
     }
 
-    pub(crate) fn render_document(&self, prepared: &mut PreparedDocument) -> Result<String> {
+    /// Writes the graph document as one formatted Markdown text. Gives the
+    /// text and the blocks that the formatter does not format.
+    pub(crate) fn render_document(&self, prepared: &mut PreparedDocument) -> Result<Formatted> {
         rewrite_graph_links_in_place(prepared);
         crate::fmt::format_prepared_markdown(prepared, &self.profile)
     }
@@ -204,7 +207,7 @@ mod tests {
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
 
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(rendered.contains("[file-ref](builder/file.pdf)"));
         assert!(rendered.contains("![img-ref](builder/image.png)"));
@@ -243,7 +246,7 @@ mod tests {
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(rendered.contains("## Builder"));
         assert!(rendered.contains("[file](builder/file.pdf)"));
@@ -276,7 +279,7 @@ mod tests {
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(rendered.contains("Alpha[^n]."), "{rendered}");
         assert!(rendered.contains("Beta[^n-2]."), "{rendered}");
@@ -309,7 +312,7 @@ mod tests {
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(rendered.contains("[^long-label]: a"), "{rendered}");
         let units = rendered.split_whitespace().filter(|w| *w == "a").count();
@@ -359,7 +362,7 @@ mod tests {
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(
             rendered
@@ -405,7 +408,7 @@ mod tests {
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(
             rendered.ends_with(concat!(
@@ -449,7 +452,7 @@ mod tests {
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(rendered.contains("[^1]: <div> x\n"), "{rendered}");
         assert!(rendered.contains("[^2]: <div> y\n"), "{rendered}");
@@ -553,7 +556,7 @@ mod tests {
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(rendered.contains("[^n]: <div> z\n"), "{rendered}");
         assert!(rendered.contains("[^n-2]: <div> z\n"), "{rendered}");
@@ -592,7 +595,7 @@ mod tests {
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(
             rendered.ends_with(concat!(
@@ -639,7 +642,7 @@ mod tests {
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
         let renderer = super::MarkdownRenderer::new(profile);
-        let rendered = renderer.render_document(&mut prepared)?;
+        let rendered = renderer.render_document(&mut prepared)?.text;
 
         assert!(
             rendered.ends_with(concat!(
@@ -667,7 +670,13 @@ mod tests {
         )?;
         let profile =
             RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
-        super::MarkdownRenderer::new(profile).render_document(&mut prepared)
+        let formatted = super::MarkdownRenderer::new(profile).render_document(&mut prepared)?;
+        assert!(
+            formatted.not_formatted.is_empty(),
+            "{:?}",
+            formatted.not_formatted
+        );
+        Ok(formatted.text)
     }
 
     #[test]
@@ -739,7 +748,7 @@ mod tests {
                 &prepared.document_metadata(),
             )?;
             let renderer = super::MarkdownRenderer::new(profile);
-            let rendered = renderer.render_document(&mut prepared)?;
+            let rendered = renderer.render_document(&mut prepared)?.text;
 
             assert!(rendered.ends_with(&format!("[^a]: x{s}\n")), "{rendered:?}");
             assert_eq!(fmt_text(&rendered)?, rendered);
@@ -864,6 +873,52 @@ mod tests {
             assert!(rendered.contains(expected), "{index:?}\n{rendered:?}");
             assert_eq!(fmt_text(&rendered)?, rendered, "{index:?}");
         }
+        Ok(())
+    }
+
+    /// The printer writes this grid table with a row that the parser does not
+    /// read as a table, so the formatter does not format the block. The line
+    /// of the block is a line of the output: the reflow of the paragraph
+    /// before it adds three lines.
+    #[test]
+    fn gives_output_line_of_block_that_is_not_formatted() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        let grid = concat!(
+            "+----+----+----+\n",
+            "| Big     | X  |\n",
+            "+    +    +----+\n",
+            "|         | Y  |\n",
+            "+----+----+----+\n",
+            "| a  | b  | c  |\n",
+            "+----+----+----+\n",
+        );
+        write(
+            &root.join("index.md"),
+            &format!("# Root\n\n{}\n\n{grid}", ["Alpha"; 41].join(" ")),
+        );
+
+        let mut prepared = prepare_document_with_options(
+            &DebugDumper::new(false),
+            root,
+            &root.join("index.md"),
+            None,
+            BrokenLinkMode::Error,
+            PrepareOptions {
+                transform_diagram_images: false,
+            },
+        )?;
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Markdown, &prepared.document_metadata())?;
+        let formatted = super::MarkdownRenderer::new(profile).render_document(&mut prepared)?;
+
+        let lines: Vec<usize> = formatted
+            .not_formatted
+            .iter()
+            .map(|block| formatted.output_line(block.line))
+            .collect();
+        assert_eq!(lines, [8], "{:?}", formatted.not_formatted);
+        assert_eq!(formatted.text.lines().nth(7), grid.lines().next());
         Ok(())
     }
 

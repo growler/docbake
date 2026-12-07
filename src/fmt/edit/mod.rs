@@ -5,7 +5,9 @@
 //!
 //! Only the first parse of the source writes the warnings of the caption
 //! transform to stderr. The parses of the candidates, the line parses, and
-//! the paragraph checks write no warning.
+//! the paragraph checks write no warning. The graph output uses
+//! `format_source_quietly`, because the build parse of the source files
+//! writes the caption warnings.
 
 mod lines;
 mod reflow;
@@ -244,9 +246,20 @@ pub(crate) fn format_source(input: &str) -> Result<Formatted> {
     format_with(input, RULES)
 }
 
+/// Formats `input` as `format_source` does, and writes no caption warnings.
+pub(crate) fn format_source_quietly(input: &str) -> Result<Formatted> {
+    format_document(Document::new(input)?, RULES)
+}
+
 /// Formats `input` with `rules`, and does the document check.
 fn format_with(input: &str, rules: &[Rule]) -> Result<Formatted> {
-    let source = Document::source(input)?;
+    format_document(Document::source(input)?, rules)
+}
+
+/// Formats the text of the parsed `source` with `rules`, and does the
+/// document check.
+fn format_document(source: Document<'_>, rules: &[Rule]) -> Result<Formatted> {
+    let input = source.source;
     reject_meta_block(&source.arena, source.root)?;
     let (mut applied, mut not_formatted) = collect(&source, rules)?;
 

@@ -151,7 +151,9 @@ warning does not change the exit status.
 without a block to caption. The engine parses each text more than one time. Only
 the first parse of the source (`Document::source`) uses a transform with
 warnings. The parses of the candidates, the line parses, and the paragraph
-checks are quiet. Thus each caption warning of a file comes one time.
+checks are quiet. Thus each caption warning of a file comes one time. The graph
+output uses `format_source_quietly`, because the build parse of the source files
+writes the caption warnings.
 
 ## Check Mode
 
@@ -169,9 +171,15 @@ Diff rendering uses the `similar` crate:
 `docbake build -f markdown` writes one document from many files. It expands
 includes, changes link destinations, adds heading IDs, and collects footnotes.
 This work uses the printer (`MarkdownFmtRenderer`, `src/fmt/renderer/`). The
-printer writes the document from the AST with its own wrap and table alignment,
-and `post_process` (`src/fmt/engine.rs`) removes trailing whitespace and extra
-blank lines. The constants of `src/fmt/rules.rs` configure the printer.
+printer writes the document from the AST without a paragraph wrap and without
+table alignment (`MarkdownFmtRenderer::new(usize::MAX, false)`). `post_process`
+(`src/fmt/engine.rs`) removes the printer markers, trailing whitespace, and
+extra blank lines. Then `format_source_quietly` formats the text with the rules
+of the engine.
+
+`docbake build -f markdown` prints the warning line for each block that is not
+formatted. The file is the output file, and the line is a line of the output
+file. A format error stops the build.
 
 ## Module Layout
 
@@ -190,4 +198,6 @@ blank lines. The constants of `src/fmt/rules.rs` configure the printer.
   (`#[cfg(test)]`): the check of the two conditions (same fingerprints, stable
   second format), the corpus of known inputs, and the input generator.
 - `src/fmt/engine.rs`, `src/fmt/renderer/`, `src/fmt/rules.rs`: the printer of
-  the graph output, and `reject_meta_block` of the engine.
+  the graph output, and `reject_meta_block` of the engine. The constants of
+  `src/fmt/rules.rs` that only the printer tests use are test-only
+  (`#[cfg(test)]`).

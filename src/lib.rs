@@ -795,7 +795,17 @@ pub(crate) fn build_output(
 
         let renderer = render_markdown::MarkdownRenderer::new(render_profile.clone());
         let markdown = renderer.render_document(&mut build)?;
-        fs::write(&output_file, markdown)
+        for block in &markdown.not_formatted {
+            eprintln!(
+                "{}",
+                crate::fmt::not_formatted_warning(
+                    output_file.display(),
+                    markdown.output_line(block.line),
+                    &block.reason
+                )
+            );
+        }
+        fs::write(&output_file, &markdown.text)
             .with_context(|| format!("failed to write {}", output_file.display()))?;
         logger.log(format!("wrote {}", output_file.display()));
         return Ok(());
