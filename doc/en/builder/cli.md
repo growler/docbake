@@ -520,17 +520,34 @@ The command makes these changes:
 
 - It wraps paragraphs at 80 columns. The 80 columns include the indent and the
   marker of a list item, a block quote, a definition, or a footnote.
-- It does not wrap a paragraph that contains a hard line break.
+- It keeps each hard line break of a paragraph and wraps the text between them.
+  It also keeps a line break in a code span, in inline HTML, in a link title,
+  and in an attribute value.
+- It changes a run of spaces and tabs between the words of a paragraph to one
+  space. DOCX output and Google Docs show each space of such a run, so the
+  format changes the output of the paragraph in these formats.
 - It aligns the columns of pipe tables.
-- It writes each heading in the form with `#` characters.
-- It gives sequential numbers to the items of an ordered list.
-- It removes spaces at the end of lines. The two spaces of a hard line break
-  stay.
-- It keeps at most one empty line between blocks, and no empty line between the
-  front matter and the first block.
+- It removes spaces and tabs at the end of paragraph lines, `#` heading lines,
+  and pipe table rows. The spaces of a hard line break stay.
+- It changes a line of only spaces and tabs to an empty line. It keeps at most
+  one empty line between blocks, and no empty line between the front matter and
+  the first block.
 - It ends the file with one line break.
 
-The command does not change the content of fenced code blocks.
+The command changes no other text, for example code blocks, HTML blocks, grid
+tables, multiline tables, the numbers of list items, and the form of headings. A
+file with CRLF line ends keeps them.
+
+The command makes sure that the formatted file is the same document as the
+source. When it cannot format a block in this way, the block stays as it is, and
+the command writes this line to `stderr`:
+
+~~~text
+warning: <file>:<line>: the block is not formatted: <reason>
+~~~
+
+`<line>` is the line of the block in the file after the command. The warning
+does not change the exit status, also with the `--check` flag.
 
 With the `--check` flag, the command writes no files. It prints a diff to
 `stdout` for each file that needs a change, and then the exit status is 1. Use
@@ -541,10 +558,9 @@ not formatted:
 $ docbake fmt --check draft.md
 --- a/draft.md
 +++ b/draft.md
-@@ -1,12 +1,12 @@
--Tools
--=====
-+# Tools
+@@ -1,12 +1,13 @@
+ Tools
+ =====
  
 -Each new team member gets access to the tools of the team on the first day at work.
 +Each new team member gets access to the tools of the team on the first day at
@@ -560,8 +576,7 @@ $ docbake fmt --check draft.md
 +| Docbake | Documentation  |
  
  1. Ask your mentor
--1. Open the tools page
-+2. Open the tools page
+ 1. Open the tools page
 Error: fmt --check failed: 1 file(s) need formatting
 ~~~
 
@@ -574,36 +589,6 @@ fmt: 1 file(s) formatted
 $ docbake fmt --check draft.md
 fmt --check: all files are properly formatted
 ~~~
-
-### Constructs that `fmt` damages {#cli-fmt-hazards}
-
-The `fmt` command changes the meaning of the constructs in this list. Before you
-format a file that has one of them, look at the diff of `fmt --check`.
-
-- Two or more terms for one definition. `fmt` puts an empty line between the
-  terms, and the first term becomes a paragraph. Refer to
-  [Lists](../markdown/lists.md#definition-lists).
-- A task item in an ordered list. `fmt` removes the checkbox. Refer to
-  [Lists](../markdown/lists.md#task-lists).
-- A nested list or a second paragraph in a task item. `fmt` changes the indent,
-  and the block is then not a part of the item.
-- An admonition in a list item or in a block quote. `fmt` changes the indent of
-  the `:::` lines and adds a line with the text `@@FMT_PRESERVE_BLANK_RUN@@`.
-  Refer to [Lists](../markdown/lists.md#lists-blocks).
-- An ordered list that starts at `0.`. `fmt` changes the first number to `1.`.
-- The characters `\|` in a code span of a pipe table. `fmt` removes the
-  backslash, and the `|` character then divides the cell. Refer to
-  [Tables](../markdown/tables.md#pipe-tables).
-- A `<br>` tag in a multiline table or a grid table. `fmt` replaces the tag with
-  a backslash and a line break. After a tag at the end of a cell line of a
-  multiline table, `fmt` adds an empty line, and the row becomes two rows. Refer
-  to [Tables](../markdown/tables.md#tables-line-breaks).
-- A grid table with a syntax error. Docbake reads it as a paragraph, and `fmt`
-  joins its lines. Refer to [Tables](../markdown/tables.md#tables-grid-rules).
-
-One more construct makes `fmt --check` fail after `fmt`: a full reference link
-(`[text][label]`) with a line break in its text. A second `fmt` then leaves a
-line that is longer than 80 columns. Keep the text of such a link on one line.
 
 ## Read a document parameter (`meta`) {#meta}
 

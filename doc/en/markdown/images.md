@@ -176,7 +176,7 @@ HTML output writes each other attribute to the `<img>` element. For the rules of
 attributes, refer to [Identifiers and attributes](links.md#labels).
 
 You can write a value with or without quotation marks: `width=50%` and
-`width="50%"` are the same. The `fmt` command writes the quotation marks.
+`width="50%"` are the same.
 
 ### Width {#images-width}
 

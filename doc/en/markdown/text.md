@@ -110,8 +110,7 @@ characters sets the heading level.
   Refer to [File inclusion](../document.md#include).
 
 Docbake also reads the CommonMark headings that have a line of `=` or `-`
-characters below the text. The `fmt` command changes these headings to the `#`
-form.
+characters below the text.
 
 ### Heading identifiers {#text-heading-ids}
 
@@ -294,8 +293,7 @@ Text after the break.
 :::
 
 Put an empty line before a line of `-` characters. Without the empty line,
-Docbake reads the text line before it as a heading. The `fmt` command writes
-each thematic break as `---`.
+Docbake reads the text line before it as a heading.
 
 ## Bracketed spans {#text-spans}
 

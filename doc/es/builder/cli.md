@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/cli.md 20a27e6709a1acc5080a267180026f4a4f61620d
+source: ../../en/builder/cli.md 343a0f50f056eb30a9da4eb7469b9da0862ef206
 ---
 # Línea de comandos {#command-line}
 
@@ -551,17 +551,37 @@ El comando realiza estos cambios:
 - Ajusta los párrafos a 80 columnas. Las 80 columnas incluyen la sangría y el
   marcador de un elemento de lista, una cita en bloque, una definición o una
   nota al pie.
-- No ajusta un párrafo que contiene un salto de línea forzado.
+- Conserva cada salto de línea forzado de un párrafo y ajusta el texto entre
+  ellos. También conserva un salto de línea en un fragmento de código, en el
+  HTML en línea, en un atributo title de un enlace y en un valor de atributo.
+- Cambia una secuencia de espacios y tabulaciones entre las palabras de un
+  párrafo por un espacio. La salida DOCX y Google Docs muestran cada espacio de
+  esa secuencia, por lo que el formato cambia la salida del párrafo en estos
+  formatos.
 - Alinea las columnas de las tablas con barras verticales.
-- Escribe cada encabezado en la forma con caracteres `#`.
-- Asigna números consecutivos a los elementos de una lista ordenada.
-- Elimina los espacios al final de las líneas. Los dos espacios de un salto de
-  línea forzado se conservan.
-- Mantiene como máximo una línea vacía entre bloques y ninguna línea vacía entre
+- Elimina los espacios y las tabulaciones al final de las líneas de párrafo, de
+  las líneas de encabezado con `#` y de las filas de las tablas con barras
+  verticales. Los espacios de un salto de línea forzado se conservan.
+- Cambia una línea que solo tiene espacios y tabulaciones por una línea vacía.
+  Mantiene como máximo una línea vacía entre bloques y ninguna línea vacía entre
   los metadatos iniciales y el primer bloque.
 - Termina el archivo con un salto de línea.
 
-El comando no cambia el contenido de los bloques de código delimitados.
+El comando no cambia otro texto, por ejemplo los bloques de código, los bloques
+HTML, las tablas de cuadrícula, las tablas multilínea, los números de los
+elementos de lista y la forma de los encabezados. Un archivo con finales de
+línea CRLF los conserva.
+
+El comando comprueba que el archivo formateado es el mismo documento que la
+fuente. Cuando no puede formatear un bloque de esta manera, el bloque se queda
+como está y el comando escribe esta línea en `stderr`:
+
+~~~text
+warning: <file>:<line>: the block is not formatted: <reason>
+~~~
+
+`<line>` es la línea del bloque en el archivo después del comando. La
+advertencia no cambia el código de salida, tampoco con la opción `--check`.
 
 Con la opción `--check`, el comando no escribe archivos. Imprime un diff en
 `stdout` por cada archivo que necesita un cambio y, a continuación, el código de
@@ -572,10 +592,9 @@ el archivo `draft.md` no está formateado:
 $ docbake fmt --check draft.md
 --- a/draft.md
 +++ b/draft.md
-@@ -1,12 +1,12 @@
--Tools
--=====
-+# Tools
+@@ -1,12 +1,13 @@
+ Tools
+ =====
  
 -Each new team member gets access to the tools of the team on the first day at work.
 +Each new team member gets access to the tools of the team on the first day at
@@ -591,8 +610,7 @@ $ docbake fmt --check draft.md
 +| Docbake | Documentation  |
  
  1. Ask your mentor
--1. Open the tools page
-+2. Open the tools page
+ 1. Open the tools page
 Error: fmt --check failed: 1 file(s) need formatting
 ~~~
 
@@ -605,44 +623,6 @@ fmt: 1 file(s) formatted
 $ docbake fmt --check draft.md
 fmt --check: all files are properly formatted
 ~~~
-
-### Construcciones que `fmt` daña {#cli-fmt-hazards}
-
-El comando `fmt` cambia el significado de las construcciones de esta lista.
-Antes de formatear un archivo que tenga alguna de ellas, revisa el diff de `fmt
---check`.
-
-- Dos o más términos para una definición. `fmt` coloca una línea vacía entre los
-  términos y el primer término se convierte en un párrafo. Consulta la sección
-  [Listas de definición](../markdown/lists.md#definition-lists).
-- Un elemento de tarea en una lista ordenada. `fmt` elimina la casilla de
-  verificación. Consulta la sección [Listas de
-  tareas](../markdown/lists.md#task-lists).
-- Una lista anidada o un segundo párrafo en un elemento de tarea. `fmt` cambia
-  la sangría y el bloque deja de formar parte del elemento.
-- Un aviso en un elemento de lista o en una cita de bloque. `fmt` cambia la
-  sangría de las líneas `:::` y añade una línea con el texto
-  `@@FMT_PRESERVE_BLANK_RUN@@`. Consulta la sección [Bloques en un elemento de
-  lista](../markdown/lists.md#lists-blocks).
-- Una lista ordenada que comienza en `0.`. `fmt` cambia el primer número a `1.`.
-- Los caracteres `\|` en un fragmento de código de una tabla con barras
-  verticales. `fmt` elimina la barra inversa y el carácter `|` divide entonces
-  la celda. Consulta la sección [Tablas de
-  barras](../markdown/tables.md#pipe-tables).
-- Una etiqueta `<br>` en una tabla multilínea o una tabla de cuadrícula. `fmt`
-  sustituye la etiqueta por una barra inversa y un salto de línea. Después de
-  una etiqueta al final de una línea de celda de una tabla multilínea, `fmt`
-  añade una línea vacía y la fila se convierte en dos filas. Consulta la sección
-  [Saltos de línea forzados en
-  celdas](../markdown/tables.md#tables-line-breaks).
-- Una tabla de cuadrícula con un error de sintaxis. Docbake la lee como un
-  párrafo y `fmt` une sus líneas. Consulta la sección [Reglas para las tablas de
-  cuadrícula](../markdown/tables.md#tables-grid-rules).
-
-Otra construcción hace que `fmt --check` falle después de `fmt`: un enlace de
-referencia completo (`[text][label]`) con un salto de línea en su texto. Una
-segunda ejecución de `fmt` deja entonces una línea de más de 80 columnas. Mantén
-el texto de un enlace de este tipo en una sola línea.
 
 ## Leer un parámetro del documento (`meta`) {#meta}
 

@@ -1231,6 +1231,16 @@ contains the hash of the source text.
 If Docbake cannot read or format a target file, it writes a warning and keeps
 the file. The file stays in the `translated` count.
 
+When the formatter cannot format a block of a target file, the block stays as it
+is, and Docbake writes this warning:
+
+~~~text
+warning: <target>:<line>: the block is not formatted: <reason>
+~~~
+
+`<line>` is the line of the block in the formatted target file. The file stays
+in the `translated` count, and the warning count includes the warning.
+
 ### Link check of the target document {#translate-link-check}
 
 After all files, Docbake runs the link check of `docbake check` on the target
@@ -1401,7 +1411,8 @@ Docbake writes the lines of a run in this order:
 3. For each file to translate, in include order: its `translate:` line, its
    findings, its `error:` lines and warnings, and its agent output.
 4. The lines of the link repair, with the same lines for each file.
-5. A warning for each target file that Docbake cannot format.
+5. A warning for each target file that Docbake cannot format, and for each block
+   of a target file that the formatter does not format.
 6. The `orphan:` lines.
 7. The lines of the link check: the `broken link` lines and the `error:` lines,
    or one `note:` line.

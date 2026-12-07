@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/markdown/images.md 27c0fbb38a9226ca8f0d3648cde3acfa12d6afe0
+source: ../../en/markdown/images.md 5965268cf56f950607b56716c80124221d745da0
 ---
 # Изображения {#images}
 
@@ -185,7 +185,7 @@ DOCX
 атрибуты](links.md#labels).
 
 Значение можно указать с кавычками или без них: `width=50%` и `width="50%"`
-равнозначны. Команда `fmt` добавляет кавычки.
+равнозначны.
 
 ### Ширина {#images-width}
 

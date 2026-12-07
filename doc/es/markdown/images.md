@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/images.md 27c0fbb38a9226ca8f0d3648cde3acfa12d6afe0
+source: ../../en/markdown/images.md 5965268cf56f950607b56716c80124221d745da0
 ---
 # Imágenes {#images}
 
@@ -188,7 +188,7 @@ Para conocer las reglas de los atributos, consulta la sección [Identificadores 
 atributos](links.md#labels).
 
 Puedes escribir un valor con o sin comillas: `width=50%` y `width="50%"` son
-equivalentes. El comando `fmt` escribe las comillas.
+equivalentes.
 
 ### Anchura {#images-width}
 

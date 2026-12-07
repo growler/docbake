@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/tables.md 3f143955c55b017cd4adacf4a76879e16448a1a6
+source: ../../en/markdown/tables.md 9533f848f4d89a205c9a05d7963ef5b55c0f2872
 ---
 # Tablas {#tables}
 
@@ -65,12 +65,6 @@ Para incluir el carácter `|` en una celda, escribe `\|`. Solo la salida HTML
 elimina la barra invertida. Consulta la sección [Escapes con barra
 invertida](text.md#text-escapes) del capítulo «Texto». En una tabla multilínea,
 el carácter `|` es texto simple en todos los formatos de salida.
-
-:::warning
-No escribas `\|` en un fragmento de código de una tabla de barras. El comando
-`fmt` elimina la barra invertida. Consulta la sección `fmt` del capítulo [Línea
-de comandos](../builder/cli.md#fmt).
-:::
 
 ## Tablas multilínea {#multiline-tables}
 
@@ -449,13 +443,6 @@ Parámetro            Descripción
 
 El salto de línea es visible en las salidas HTML, PDF y DOCX y en una página de
 Confluence.
-
-:::warning
-Utiliza `<br>` solo en tablas de barras. En las tablas multilínea y de
-cuadrícula, el comando `fmt` sustituye la etiqueta y puede dividir la fila.
-Consulta la sección `fmt` del capítulo [Línea de
-comandos](../builder/cli.md#fmt).
-:::
 
 ## Tablas en cada formato de salida {#tables-output}
 

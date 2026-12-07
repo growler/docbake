@@ -39,9 +39,10 @@ Most of the rules below exist to keep anchors stable and links valid.
 2. Read one or two neighbouring files first. Match their language, tone, and
    heading depth.
 3. Match the formatting the `fmt` command produces: paragraphs wrapped at 80
-   columns, aligned pipe tables, ATX headings, renumbered ordered lists, no
-   trailing whitespace, single blank lines, no blank line after the front
-   matter. Run `fmt` on the files you change.
+   columns, aligned pipe tables, no trailing whitespace, single blank lines, no
+   blank line after the front matter. `fmt` keeps the heading form and the
+   numbers of ordered lists, so write ATX headings yourself. Run `fmt` on the
+   files you change.
 4. Verify your changes before you report them as done:
 
 ```bash

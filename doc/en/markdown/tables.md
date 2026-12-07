@@ -60,11 +60,6 @@ backslash. Refer to [Backslash escapes](text.md#text-escapes) in the chapter
 Text. In a multiline table, the `|` character is plain text in all output
 formats.
 
-:::warning
-Do not write `\|` in a code span of a pipe table. The `fmt` command removes the
-backslash. Refer to the `fmt` section of [Command line](../builder/cli.md#fmt).
-:::
-
 ## Multiline tables {#multiline-tables}
 
 In a multiline table, the text of a cell can use more than one line of the
@@ -431,12 +426,6 @@ Parameter            Description
 
 The line break is visible in HTML, PDF, and DOCX output and on a Confluence
 page.
-
-:::warning
-Use `<br>` only in pipe tables. In multiline tables and grid tables, the `fmt`
-command replaces the tag and can divide the row. Refer to the `fmt` section of
-[Command line](../builder/cli.md#fmt).
-:::
 
 ## Tables in each output format {#tables-output}
 

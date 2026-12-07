@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/translate.md 8620596efb4793f270b31cac5bef8d32f68f466f
+source: ../../en/builder/translate.md 32b5144a706153aa99488747a37ae4994b16eb90
 ---
 # Traducción {#translation}
 
@@ -1330,6 +1330,17 @@ Si Docbake no puede leer o dar formato a un archivo de destino, escribe una
 advertencia y conserva el archivo. El archivo permanece en el recuento de
 `translated`.
 
+Cuando el formateador no puede dar formato a un bloque de un archivo de destino,
+el bloque se queda como está y Docbake escribe esta advertencia:
+
+~~~text
+warning: <target>:<line>: the block is not formatted: <reason>
+~~~
+
+`<line>` es la línea del bloque en el archivo de destino formateado. El archivo
+permanece en el recuento de `translated` y el recuento de advertencias incluye
+la advertencia.
+
 ### Comprobación de enlaces del documento de destino {#translate-link-check}
 
 Después de todos los archivos, Docbake ejecuta la comprobación de enlaces de
@@ -1524,7 +1535,8 @@ Docbake escribe las líneas de una ejecución en este orden:
 4. Las líneas de la reparación de enlaces, con las mismas líneas para cada
    archivo.
 5. Una advertencia por cada archivo de destino al que Docbake no puede dar
-   formato.
+   formato y por cada bloque de un archivo de destino al que el formateador no
+   da formato.
 6. Las líneas `orphan:`.
 7. Las líneas de la comprobación de enlaces: las líneas `broken link` y las
    líneas `error:`, o una línea `note:`.

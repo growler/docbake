@@ -65,11 +65,17 @@ docbake fmt --check doc/en
 ```
 
 `fmt` takes a file or a directory. It wraps ordinary paragraphs at 80 columns,
-aligns pipe tables, changes setext headings to ATX headings, renumbers ordered
-lists, strips trailing whitespace except for hard line breaks, collapses
-repeated blank lines, and ensures a final newline. `--check` prints a diff for
-each file that needs formatting and exits non-zero. Use it in CI and pre-commit
-hooks.
+changes a run of spaces and tabs between the words of a paragraph to one space,
+aligns pipe tables, strips trailing whitespace from paragraph lines, ATX heading
+lines, and pipe table rows (the spaces of a hard line break stay), makes a
+whitespace-only line empty, collapses repeated blank lines, removes empty lines
+before the first block, and ensures a final newline. It keeps all other text,
+for example setext headings, list numbers, code blocks, and grid tables. When it
+cannot format a block without a change of the parsed document, it leaves the
+block as it is and prints
+`warning: <file>:<line>: the block is not formatted: <reason>` to stderr; the
+warning does not change the exit status. `--check` prints a diff for each file
+that needs formatting and exits non-zero. Use it in CI and pre-commit hooks.
 
 ## Preview and watch
 

@@ -68,8 +68,7 @@ effect.
 Confluence
 :   The list starts at 1. A Confluence page does not keep the start number.
 
-The `fmt` command writes the numbers in sequence into the source file, as it did
-in the source of the result above.
+The `fmt` command keeps the numbers of the source.
 
 The `.` and `)` characters give the same output. Use the same character for all
 items of a list. A different character starts a new list.
@@ -145,9 +144,7 @@ spaces below a bullet marker. Put an empty line before each block.
 A block with a smaller indent ends the list, and the next item starts a new
 list.
 
-An admonition in a step uses the same indent. This example has no result box,
-because the `fmt` command damages this construct and all files of this guide go
-through `fmt`.
+An admonition in a step uses the same indent.
 
 ~~~markdown
 2. Install the update.
@@ -156,11 +153,6 @@ through `fmt`.
    Do not stop the installer.
    :::
 ~~~
-
-:::warning
-Do not use the `fmt` command on a file that has an admonition in a list item.
-Refer to the `fmt` section of [Command line](../builder/cli.md#fmt).
-:::
 
 ## Tight and loose lists {#lists-loose}
 
@@ -296,8 +288,7 @@ One term can have more than one definition. Start each definition with a colon.
 :::
 
 One definition can apply to more than one term. Write each term on its own line,
-with no empty line between them. This example has no result box, because the
-`fmt` command damages this construct.
+with no empty line between them.
 
 ~~~markdown
 `page`
@@ -310,11 +301,6 @@ PDF
 
 Confluence
 :   The definition shows in the row of each term.
-
-:::warning
-Do not use the `fmt` command on a file that has two terms for one definition.
-Refer to the `fmt` section of [Command line](../builder/cli.md#fmt).
-:::
 
 ## Task lists {#task-lists}
 
@@ -348,12 +334,6 @@ DOCX
 Confluence
 :   A Confluence task list. Refer to
     [Confluence](../builder/publish.md#confluence) in the chapter Publishing.
-
-:::warning
-Write task items only in a bullet list, and put no other block in a task item.
-The `fmt` command damages the other forms. Refer to the `fmt` section of
-[Command line](../builder/cli.md#fmt).
-:::
 
 ## Related topics {#lists-related}
 

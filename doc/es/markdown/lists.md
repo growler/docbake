@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/lists.md 3989b78028b24b13e07c0ff9f18cec40b62c1b06
+source: ../../en/markdown/lists.md 113900804178d0baa7456cb60d5d2281503306a3
 ---
 # Listas {#lists}
 
@@ -73,8 +73,7 @@ Confluence
 :   La lista comienza en 1. Una página de Confluence no conserva el número
     inicial.
 
-El comando `fmt` escribe los números en secuencia en el archivo fuente, como
-hizo en el código fuente del resultado anterior.
+El comando `fmt` conserva los números del código fuente.
 
 Los caracteres `.` y `)` producen el mismo resultado. Usa el mismo carácter para
 todos los elementos de una lista. Un carácter distinto inicia una lista nueva.
@@ -152,9 +151,7 @@ en blanco antes de cada bloque.
 Un bloque con una sangría menor termina la lista y el siguiente elemento inicia
 una lista nueva.
 
-Un aviso en un paso usa la misma sangría. Este ejemplo no tiene un cuadro de
-resultado, porque el comando `fmt` daña esta estructura y todos los archivos de
-esta guía pasan por `fmt`.
+Un aviso en un paso usa la misma sangría.
 
 ~~~markdown
 2. Instala la actualización.
@@ -163,12 +160,6 @@ esta guía pasan por `fmt`.
    No detengas el instalador.
    :::
 ~~~
-
-:::warning
-No uses el comando `fmt` en un archivo que tenga un aviso en un elemento de
-lista. Consulta la sección `fmt` del capítulo [Línea de
-comandos](../builder/cli.md#fmt).
-:::
 
 ## Listas compactas y espaciadas {#lists-loose}
 
@@ -310,8 +301,7 @@ puntos.
 :::
 
 Una definición puede aplicarse a más de un término. Escribe cada término en su
-propia línea, sin líneas en blanco entre ellos. Este ejemplo no tiene un cuadro
-de resultado, porque el comando `fmt` daña esta estructura.
+propia línea, sin líneas en blanco entre ellos.
 
 ~~~markdown
 `page`
@@ -324,12 +314,6 @@ PDF
 
 Confluence
 :   La definición aparece en la fila de cada término.
-
-:::warning
-No uses el comando `fmt` en un archivo que tenga dos términos para una
-definición. Consulta la sección `fmt` del capítulo [Línea de
-comandos](../builder/cli.md#fmt).
-:::
 
 ## Listas de tareas {#task-lists}
 
@@ -365,13 +349,6 @@ DOCX
 Confluence
 :   Una lista de tareas de Confluence. Consulta la sección
     [Confluence](../builder/publish.md#confluence) del capítulo «Publicación».
-
-:::warning
-Escribe elementos de tarea solo en una lista con viñetas y no incluyas ningún
-otro bloque en un elemento de tarea. El comando `fmt` daña las demás formas.
-Consulta la sección `fmt` del capítulo [Línea de
-comandos](../builder/cli.md#fmt).
-:::
 
 ## Temas relacionados {#lists-related}
 

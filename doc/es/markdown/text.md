@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/text.md 39a9d168a602acec2803ae1a893e151ca9daf568
+source: ../../en/markdown/text.md a6b9935142396bf5d079a3bd4763eccd9998b040
 ---
 # Texto {#text}
 
@@ -118,8 +118,7 @@ número de caracteres `#` determina el nivel del encabezado.
   archivos](../document.md#include).
 
 Docbake también interpreta los encabezados de CommonMark que tienen una línea de
-caracteres `=` o `-` debajo del texto. El comando `fmt` cambia estos encabezados
-a la forma con `#`.
+caracteres `=` o `-` debajo del texto.
 
 ### Identificadores de encabezado {#text-heading-ids}
 
@@ -311,8 +310,7 @@ Texto después de la separación.
 :::
 
 Pon una línea vacía antes de una línea de caracteres `-`. Sin la línea vacía,
-Docbake interpreta la línea de texto anterior como un encabezado. El comando
-`fmt` escribe cada separación temática como `---`.
+Docbake interpreta la línea de texto anterior como un encabezado.
 
 ## Fragmentos entre corchetes {#text-spans}
 
