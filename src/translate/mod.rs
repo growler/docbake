@@ -459,8 +459,10 @@ fn repair_links(
 /// returns the number of `warning:` lines that it wrote to `out`.
 ///
 /// When docbake cannot read or format a target file, the function writes a
-/// warning and keeps the file. An error of the write of a target file is an
-/// error of the function.
+/// warning and keeps the file. For each block that the formatter does not
+/// format, the function writes a warning with the line of the block in the
+/// written file. An error of the write of a target file is an error of the
+/// function.
 fn format_files(base_dir: &Path, translated: &[&SourceFile], out: &mut dyn Write) -> Result<usize> {
     let mut warnings = 0;
     for file in translated {
@@ -479,8 +481,20 @@ fn format_files(base_dir: &Path, translated: &[&SourceFile], out: &mut dyn Write
                 continue;
             }
         };
-        if formatted != text {
-            write_file(&file.target, formatted.as_bytes())
+        for block in &formatted.not_formatted {
+            writeln!(
+                out,
+                "{}",
+                crate::fmt::not_formatted_warning(
+                    task_path(base_dir, &file.target),
+                    formatted.output_line(block.line),
+                    &block.reason
+                )
+            )?;
+            warnings += 1;
+        }
+        if formatted.text != text {
+            write_file(&file.target, formatted.text.as_bytes())
                 .with_context(|| format!("failed to write {}", file.target.display()))?;
         }
     }
@@ -3601,6 +3615,40 @@ mod tests {
             );
             assert_eq!(requests, 1);
             assert_eq!(target, target_file(LONG, FORMATTED));
+        }
+
+        /// The formatter does not format the list item with a tab after its
+        /// second marker. The warning names the line of the item in the
+        /// target file after the format of the paragraph before it.
+        #[test]
+        fn translated_block_that_is_not_formatted_gives_a_warning() {
+            if proxy_is_set("translated_block_that_is_not_formatted_gives_a_warning") {
+                return;
+            }
+            let item = "- -\tКаждый запрос клиента идёт в шлюз, и шлюз отправляет его в \
+                        службу, которая владеет путём.\n";
+            let source = format!(
+                "{LONG}\n- -\tEach request of a client goes to the gateway, and the gateway \
+                 sends it to the service that owns the path.\n"
+            );
+
+            let (out, requests, target) =
+                translate_linked(&source, &format!("{LONG_TRANSLATION}\n{item}"));
+
+            assert_eq!(
+                out,
+                "translate: en/a.md -> ru/a.md (create)\n\
+                 warning: ru/a.md:10: the block is not formatted: the rule does not copy a \
+                 tab in this container prefix\n\
+                 summary: translated 1, skipped 0, failed 0, warnings 1, orphans 0, \
+                 link errors 0\n"
+            );
+            assert_eq!(requests, 1);
+            assert_eq!(
+                target,
+                target_file(&source, &format!("{FORMATTED}\n{item}"))
+            );
+            assert_eq!(target.lines().nth(9), item.lines().next());
         }
 
         /// Runs the API translator on the source text `source` of `en/a.md`

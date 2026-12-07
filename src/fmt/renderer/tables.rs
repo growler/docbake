@@ -1274,10 +1274,10 @@ fn render_separator_cell(alignment: TableCellAlignment, width: usize) -> String 
 
 #[cfg(test)]
 mod tests {
-    use crate::fmt::format_markdown;
+    use crate::fmt::engine::print_markdown;
 
     fn fmt(src: &str) -> String {
-        format_markdown(src).expect("format_markdown failed")
+        print_markdown(src).expect("print_markdown failed")
     }
 
     #[test]
@@ -1422,7 +1422,7 @@ mod tests {
         }
     }
 
-    /// With-header multiline table round-trips through format_markdown.
+    /// With-header multiline table round-trips through print_markdown.
     #[test]
     fn multiline_with_header_round_trip() {
         let src = "\

@@ -804,7 +804,7 @@ mod tests {
         case_count, cases, catch_panic, generate, opens_metadata, print_report, run_seeds,
         DEFAULT_CASES,
     };
-    use crate::fmt::edit::{format_source, LF_PARSE, NOT_ONE_PARAGRAPH};
+    use crate::fmt::edit::{LF_PARSE, NOT_ONE_PARAGRAPH};
     use crate::fmt::fingerprint::block_fingerprints;
     use crate::graph::build::split_front_matter;
 
@@ -996,7 +996,7 @@ mod tests {
     #[test]
     fn generated_inputs_pass_the_check() {
         let report = run_seeds(case_count(), |s| {
-            let formatted = format_source(s)?;
+            let formatted = crate::fmt::format_markdown(s)?;
             ensure!(
                 formatted
                     .not_formatted
@@ -1019,7 +1019,7 @@ mod tests {
     #[test]
     #[ignore = "prints the problem count of the current formatter"]
     fn current_formatter_generated_problems() {
-        let report = run_seeds(case_count(), crate::fmt::format_markdown);
+        let report = run_seeds(case_count(), crate::fmt::engine::print_markdown);
         print_report(&report, 10);
         for (kind, count) in &report.kinds {
             println!("generated: {count} problems of kind {kind}");

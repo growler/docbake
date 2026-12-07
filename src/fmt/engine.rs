@@ -1,11 +1,17 @@
 use anyhow::{bail, Result};
-use rushdown::ast::{Arena, KindData, NodeRef};
+#[cfg(test)]
+use rushdown::ast::KindData;
+use rushdown::ast::{Arena, NodeRef};
+#[cfg(test)]
 use rushdown::parser::AstTransformer as _;
+#[cfg(test)]
 use rushdown::text::BasicReader;
 
 use crate::fmt::renderer::MarkdownFmtRenderer;
 use crate::fmt::rules;
-use crate::graph::build::{has_meta_block, starts_with_meta_block, DELIMITERS};
+#[cfg(test)]
+use crate::graph::build::has_meta_block;
+use crate::graph::build::{starts_with_meta_block, DELIMITERS};
 
 pub(crate) fn format_prepared_markdown(
     prepared: &crate::graph::PreparedDocument,
@@ -21,7 +27,10 @@ pub(crate) fn format_prepared_markdown(
     Ok(out)
 }
 
-pub(crate) fn format_markdown(input: &str) -> Result<String> {
+/// Formats `input` with the printer: it parses the file and writes the
+/// document again, with its own wrap and table alignment.
+#[cfg(test)]
+pub(crate) fn print_markdown(input: &str) -> Result<String> {
     let (front_matter, body) = crate::graph::build::split_front_matter(input);
     // An empty line replaces each front matter line, as in the build. Then
     // the parser does not read a metadata block in the body.
@@ -87,6 +96,7 @@ pub(super) fn reject_meta_block(arena: &Arena, doc_ref: NodeRef) -> Result<()> {
 
 /// Returns an error when the parser reads a metadata block at the start of
 /// `out`, a formatted file without front matter.
+#[cfg(test)]
 fn check_no_meta_block(out: &str) -> Result<()> {
     let first_line = out.lines().next().unwrap_or_default().trim();
     if !first_line.is_empty() && first_line.bytes().all(|b| b == b'-') && has_meta_block(out) {
@@ -193,7 +203,7 @@ mod tests {
     #[test]
     fn wraps_plain_paragraphs_to_80_columns() -> Result<()> {
         let src = "word ".repeat(30);
-        let formatted = super::format_markdown(&src)?;
+        let formatted = super::print_markdown(&src)?;
         let longest = formatted
             .lines()
             .map(|line| line.chars().count())
@@ -206,7 +216,7 @@ mod tests {
     #[test]
     fn aligns_pipe_tables() -> Result<()> {
         let src = "| A | Long value |\n|---|---:|\n|1|2|\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("| A   | Long value |"));
         assert!(formatted.contains("| --- | ---------: |"));
         assert!(formatted.contains("| 1   |          2 |"));
@@ -216,7 +226,7 @@ mod tests {
     #[test]
     fn preserves_tables_without_edge_pipes() -> Result<()> {
         let src = "A | Long value\n---|---:\n1|2\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         let lines: Vec<&str> = formatted.lines().take(3).collect();
         assert_eq!(lines.len(), 3);
         for line in lines {
@@ -229,7 +239,7 @@ mod tests {
     #[test]
     fn keeps_text_visually_aligned_for_right_aligned_columns() -> Result<()> {
         let src = "Item | Cost\n:-------|----:\nSRV-001 | 100\nSRV-002 | 200\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains(":------ | ---:"));
         assert!(formatted.contains("SRV-001 |  100"));
         assert!(formatted.contains("SRV-002 |  200"));
@@ -239,7 +249,7 @@ mod tests {
     #[test]
     fn keeps_tight_task_lists_compact() -> Result<()> {
         let src = "- [x] Done\n- [ ] Pending\n- [ ] Next\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("- [x] Done\n- [ ] Pending\n- [ ] Next"));
         assert!(!formatted.contains("- [x] Done\n\n- [ ] Pending"));
         Ok(())
@@ -248,7 +258,7 @@ mod tests {
     #[test]
     fn keeps_loose_task_lists_with_blank_lines() -> Result<()> {
         let src = "- [x] Done\n\n- [ ] Pending\n\n- [ ] Next\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("- [x] Done\n\n- [ ] Pending\n\n- [ ] Next"));
         Ok(())
     }
@@ -256,7 +266,7 @@ mod tests {
     #[test]
     fn preserves_unordered_list_marker_character() -> Result<()> {
         let src = "* Item 1\n* Item 2\n* Item 3\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("* Item 1\n* Item 2\n* Item 3"));
         assert!(!formatted.contains("- Item 1"));
         Ok(())
@@ -265,7 +275,7 @@ mod tests {
     #[test]
     fn preserves_unordered_task_list_marker_character() -> Result<()> {
         let src = "+ [x] Done\n+ [ ] Pending\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("+ [x] Done\n+ [ ] Pending"));
         assert!(!formatted.contains("- [x] Done"));
         Ok(())
@@ -274,7 +284,7 @@ mod tests {
     #[test]
     fn preserves_ordered_list_marker_character_while_renumbering() -> Result<()> {
         let src = "1) Item 1\n   1) Item 1.1\n   1) Item 1.2\n1) Item 2\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
 
         assert!(formatted.contains("1) Item 1"));
         assert!(formatted.contains("   1) Item 1.1"));
@@ -288,7 +298,7 @@ mod tests {
     #[test]
     fn keeps_ordered_list_start_number_zero() -> Result<()> {
         let src = "0. zero\n1. one\n2. two\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("0. zero\n1. one\n2. two"));
         Ok(())
     }
@@ -296,7 +306,7 @@ mod tests {
     #[test]
     fn keeps_definition_list_structure() -> Result<()> {
         let src = "Term\n:  Definition\n\nTerm\n:  Definition\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("Term\n:  Definition"));
         assert!(!formatted.contains("Term : Definition"));
         Ok(())
@@ -308,7 +318,7 @@ mod tests {
             "Apple\nPear\n: A fruit.\n",
             "Apple\nPear\n\n: A fruit.\n\nPlum\n\n: Another.\n",
         ] {
-            let formatted = super::format_markdown(src)?;
+            let formatted = super::print_markdown(src)?;
             assert_eq!(formatted, src);
         }
         Ok(())
@@ -323,7 +333,7 @@ mod tests {
             "1. [ ] one\n2. [x] two\n",
             "1. [ ] task\n\n   More text.\n",
         ] {
-            let formatted = super::format_markdown(src)?;
+            let formatted = super::print_markdown(src)?;
             assert_eq!(formatted, src);
         }
         Ok(())
@@ -332,7 +342,7 @@ mod tests {
     #[test]
     fn keeps_sparse_definition_list_spacing() -> Result<()> {
         let src = "Term\n\n:  Definition\n\n    ```\n    code example\n    ```\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("Term\n\n:  Definition"));
         Ok(())
     }
@@ -340,7 +350,7 @@ mod tests {
     #[test]
     fn preserves_front_matter() -> Result<()> {
         let src = "---\ntitle:  Test  \n---\nSome paragraph with enough text to require line wrapping and trimming.\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.starts_with("---\ntitle:  Test  \n---\n"));
         Ok(())
     }
@@ -358,7 +368,7 @@ mod tests {
             "----\r\ntitle: x\r\n----\r\nmore\r\n",
             "-----------\n  Head\n-----------\nrow\n-----------\n",
         ] {
-            let error = super::format_markdown(src).expect_err(src);
+            let error = super::print_markdown(src).expect_err(src);
             assert!(
                 error.to_string().contains("exactly `---`"),
                 "{src:?}: {error}"
@@ -370,7 +380,7 @@ mod tests {
     fn keeps_dash_lines_after_front_matter() -> Result<()> {
         let expected = "---\na: 1\n---\n---\n\ntext\n";
         for src in [expected, "---\na: 1\n---\n----\n\ntext\n"] {
-            let formatted = super::format_markdown(src)?;
+            let formatted = super::print_markdown(src)?;
             assert_eq!(formatted, expected, "{src:?}");
             assert_eq!(
                 block_kinds(&formatted),
@@ -384,18 +394,18 @@ mod tests {
     #[test]
     fn writes_thematic_break_at_start_as_asterisks() -> Result<()> {
         for src in ["***\n\nfoo\n", "\n---\n\nfoo\n", "___\n\nfoo\n"] {
-            let formatted = super::format_markdown(src)?;
+            let formatted = super::print_markdown(src)?;
             assert_eq!(formatted, "***\n\nfoo\n", "{src:?}");
             assert_eq!(block_kinds(&formatted), ["ThematicBreak", "Paragraph"]);
         }
-        assert_eq!(super::format_markdown("***")?, "***\n");
+        assert_eq!(super::print_markdown("***")?, "***\n");
         Ok(())
     }
 
     #[test]
     fn does_not_write_paragraph_dash_line_as_thematic_break() {
         let src = format!("--- {}\n", "a".repeat(90));
-        match super::format_markdown(&src) {
+        match super::print_markdown(&src) {
             Err(error) => assert!(
                 error.to_string().contains("the formatted text starts with"),
                 "{error}"
@@ -413,7 +423,7 @@ mod tests {
     #[test]
     fn preserves_tilde_fence_opening_line() -> Result<()> {
         let src = "~~~rust {.example}\nfn main() {}\n~~~\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("~~~rust {.example}"));
         assert!(!formatted.contains("```rust {.example}"));
         Ok(())
@@ -422,7 +432,7 @@ mod tests {
     #[test]
     fn preserves_backslash_hard_break_marker() -> Result<()> {
         let src = "\\*not italic\\*\\\n\\# not a heading\\\n\\[not a link\\]\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("\\*not italic\\*\\\n\\# not a heading\\\n\\[not a link\\]"));
         assert!(!formatted.contains("\\*not italic\\*  \n"));
         assert!(!formatted.contains("\\# not a heading  \n"));
@@ -432,7 +442,7 @@ mod tests {
     #[test]
     fn preserves_two_space_hard_break_marker() -> Result<()> {
         let src = "line one  \nline two  \nline three\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("line one  \nline two  \nline three"));
         assert!(!formatted.contains("line one\\\nline two\\\nline three"));
         Ok(())
@@ -441,7 +451,7 @@ mod tests {
     #[test]
     fn preserves_reference_and_shortcut_links() -> Result<()> {
         let src = "See [RFC 7763][rfc]. Also see [Builder].\n\n[rfc]: https://example.com\n[Builder]: builder/index.md\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("See [RFC 7763][rfc]. Also see [Builder]."));
         assert!(!formatted.contains("[RFC 7763](https://example.com)"));
         Ok(())
@@ -450,7 +460,7 @@ mod tests {
     #[test]
     fn preserves_autolink_text_without_mailto_rewrite() -> Result<()> {
         let src = "<https://example.com>\n<someone@somewhere.net>\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("<https://example.com>"));
         assert!(formatted.contains("<someone@somewhere.net>"));
         assert!(!formatted.contains("mailto:"));
@@ -463,7 +473,7 @@ mod tests {
             "[Architecture](<../../assets/High Level Design.drawio>)\n\n",
             "![Architecture](<../../assets/High Level Design.drawio>)\n",
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("](<../../assets/High Level Design.drawio>)"));
         Ok(())
     }
@@ -471,7 +481,7 @@ mod tests {
     #[test]
     fn preserves_fenced_div_opening_spacing() -> Result<()> {
         let src = "::: important\nText\n:::\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.starts_with("::: important\n"));
         Ok(())
     }
@@ -479,7 +489,7 @@ mod tests {
     #[test]
     fn preserves_fenced_div_closing_fence_length() -> Result<()> {
         let src = ":::: {.confluence}\nText\n\n:::::\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("\n:::::\n"));
         Ok(())
     }
@@ -496,7 +506,7 @@ mod tests {
             "Two\n",
             ":::\n",
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains(":::\n\n\n:::beta"));
         Ok(())
     }
@@ -511,7 +521,7 @@ mod tests {
             ":::\n",
             ":::::::::::::::::::::::::::::::::::::::::\n",
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("This is text\n\n:::warning"));
         Ok(())
     }
@@ -519,7 +529,7 @@ mod tests {
     #[test]
     fn preserves_lowercase_caption_prefix() -> Result<()> {
         let src = "table: Example\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.starts_with("table: Example\n\n"));
         Ok(())
     }
@@ -527,7 +537,7 @@ mod tests {
     #[test]
     fn keeps_include_headings_compact() -> Result<()> {
         let src = ":::include\n## [One](one.md)\n## [Two](two.md)\n:::\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains(":::include\n## [One](one.md)\n## [Two](two.md)\n:::\n"));
         Ok(())
     }
@@ -539,7 +549,7 @@ mod tests {
             "without turning into a loose list item or collapsing into one overlong line.\n",
             "- Second item\n"
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains(
             "- This is a very long tight list item that should still wrap according to the\n"
         ));
@@ -555,7 +565,7 @@ mod tests {
             ":  The document language in RFC 5646 format, with a description that is long ",
             "enough to wrap to the next line by the line length rule of the formatter.\n"
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains(":  The document language"));
         assert!(formatted.contains("\n   enough to wrap to the next line"));
         assert!(!formatted.contains("\n    enough to wrap to the next line"));
@@ -565,7 +575,7 @@ mod tests {
     #[test]
     fn preserves_explicit_codespan_padding_spaces() -> Result<()> {
         let src = "`` \\ ` * _ { } [ ] ( ) # + - . ! | ~ ``\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("`` \\ ` * _ { } [ ] ( ) # + - . ! | ~ ``"));
         assert!(!formatted.contains("``\\ ` * _ { } [ ] ( ) # + - . ! | ~``"));
         Ok(())
@@ -574,7 +584,7 @@ mod tests {
     #[test]
     fn preserves_space_runs_inside_code_spans() -> Result<()> {
         let src = "The separator line `+              +    +` shows that.\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(
             formatted.contains("`+              +    +`"),
             "code span spaces changed: {formatted:?}"
@@ -589,7 +599,7 @@ mod tests {
             "This paragraph has words before the code span to push it over ",
             "the limit: `+              +    +` and more words after it.\n",
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         let joined = formatted.replace('\n', " ");
         assert!(
             joined.contains("`+              +    +`"),
@@ -607,7 +617,7 @@ mod tests {
             "![Una persona en las\n",
             "montañas](../../assets/illustration-small.png){height=\"3cm\"}\n",
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         let joined = formatted.replace('\n', " ");
         assert!(
             joined.contains(concat!(
@@ -626,7 +636,7 @@ mod tests {
     #[test]
     fn preserves_tilde_fence_inside_list_item() -> Result<()> {
         let src = "* Item 1\n\n* Item 2\n\n  ~~~\n  code\n  ~~~\n\n* Item 3\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert_eq!(formatted, src);
         Ok(())
     }
@@ -642,7 +652,7 @@ mod tests {
             "   :::\n",
             "   ~~~\n",
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert_eq!(formatted, src);
         Ok(())
     }
@@ -650,7 +660,7 @@ mod tests {
     #[test]
     fn preserves_loose_list_block_indent() -> Result<()> {
         let src = "- Point\n\n    ~~~\n  code\n    ~~~\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert_eq!(formatted, src);
         Ok(())
     }
@@ -662,7 +672,7 @@ mod tests {
             ":   A fruit of evergreen trees of the genus Citrus. The fruit has an orange skin\n",
             "    and a round shape.\n",
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert_eq!(formatted, src);
         Ok(())
     }
@@ -682,7 +692,7 @@ mod tests {
             "Term\n:        Text\n\n          code\n",
             "Term\n:       Text\n\n            code\n",
         ] {
-            assert_eq!(super::format_markdown(src)?, src);
+            assert_eq!(super::print_markdown(src)?, src);
         }
         Ok(())
     }
@@ -696,10 +706,10 @@ mod tests {
             "after each run.\n\n",
             "        verbatim\n",
         );
-        let once = super::format_markdown(src)?;
+        let once = super::print_markdown(src)?;
         assert_ne!(once, src);
         assert!(once.ends_with("\n\n        verbatim\n"), "{once:?}");
-        assert_eq!(super::format_markdown(&once)?, once);
+        assert_eq!(super::print_markdown(&once)?, once);
         Ok(())
     }
 
@@ -712,11 +722,11 @@ mod tests {
             "- Item\n  - sub\n\n  Term\n  :   Text\n",
             "- > q\n\n  Term\n  :   Text\n",
         ] {
-            assert_eq!(super::format_markdown(src)?, src);
+            assert_eq!(super::print_markdown(src)?, src);
         }
-        let once = super::format_markdown("- # H\n  Term\n  :   Text\n")?;
+        let once = super::print_markdown("- # H\n  Term\n  :   Text\n")?;
         assert_eq!(once, "- # H\n\n  Term\n  :   Text\n");
-        assert_eq!(super::format_markdown(&once)?, once);
+        assert_eq!(super::print_markdown(&once)?, once);
         Ok(())
     }
 
@@ -729,7 +739,7 @@ mod tests {
             "Term\n:         code\n\n      Para\n",
             "> Term\n> :         code\n",
         ] {
-            assert_eq!(super::format_markdown(src)?, src);
+            assert_eq!(super::print_markdown(src)?, src);
         }
         Ok(())
     }
@@ -737,9 +747,9 @@ mod tests {
     #[test]
     fn formats_definition_with_indented_code_on_next_line_once() -> Result<()> {
         let src = "Term\n:   \n        code\n";
-        let once = super::format_markdown(src)?;
+        let once = super::print_markdown(src)?;
         assert_eq!(once, "Term\n:         code\n");
-        assert_eq!(super::format_markdown(&once)?, once);
+        assert_eq!(super::print_markdown(&once)?, once);
         Ok(())
     }
 
@@ -758,9 +768,9 @@ mod tests {
                 "> Term\n> :   Text\n>\n>     para\n",
             ),
         ] {
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert_eq!(once, want, "{src:?}");
-            assert_eq!(super::format_markdown(&once)?, once);
+            assert_eq!(super::print_markdown(&once)?, once);
         }
         Ok(())
     }
@@ -773,7 +783,7 @@ mod tests {
             "> Term\n> :   Text\n>\n>     > quote\n",
             "> - Term\n>   :   Text\n>\n>       Para two\n",
         ] {
-            assert_eq!(super::format_markdown(src)?, src);
+            assert_eq!(super::print_markdown(src)?, src);
         }
         Ok(())
     }
@@ -786,7 +796,7 @@ mod tests {
             "    This is a footnote with more than one paragraph.\n\n",
             "    Indent each paragraph with four spaces.\n",
         );
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert_eq!(formatted, src);
         Ok(())
     }
@@ -794,7 +804,7 @@ mod tests {
     #[test]
     fn ignores_footnote_like_text_inside_fenced_code() -> Result<()> {
         let src = "```markdown\n[^fake]: not a footnote definition\n```\n";
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert_eq!(formatted, src);
         Ok(())
     }
@@ -806,7 +816,7 @@ mod tests {
             "- Item\n\n  :::note\n  Text.\n  :::\n\n- Next\n",
             "> :::warning\n> Text.\n> :::\n>\n> After.\n",
         ] {
-            let formatted = super::format_markdown(src)?;
+            let formatted = super::print_markdown(src)?;
             assert!(!formatted.contains(marker), "{formatted:?}");
         }
         Ok(())
@@ -819,9 +829,9 @@ mod tests {
             "- Some words before a [reference link text that is\n  broken][label] here.\n\n[label]: https://example.com\n",
             "> Some words before a [reference link text that is\n> broken][label] here.\n\n[label]: https://example.com\n",
         ] {
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert!(!once.contains("is\n"), "{once:?}");
-            assert_eq!(super::format_markdown(&once)?, once);
+            assert_eq!(super::print_markdown(&once)?, once);
         }
         Ok(())
     }
@@ -842,9 +852,9 @@ mod tests {
                 "> A [text > b][label] here.\n",
             ),
         ] {
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert!(once.starts_with(want), "{once:?}");
-            assert_eq!(super::format_markdown(&once)?, once);
+            assert_eq!(super::print_markdown(&once)?, once);
         }
         Ok(())
     }
@@ -855,7 +865,7 @@ mod tests {
             "- Item\n\n  :::note\n  Text.\n  :::\n\n- Next\n",
             "Text.[^1]\n\n[^1]: Note.\n\n    :::note\n    Body.\n    :::\n",
         ] {
-            assert_eq!(super::format_markdown(src)?, src);
+            assert_eq!(super::print_markdown(src)?, src);
         }
         Ok(())
     }
@@ -864,7 +874,7 @@ mod tests {
     fn keeps_user_lines_that_contain_the_blank_run_marker() -> Result<()> {
         let marker = crate::fmt::renderer::PRESERVE_BLANK_RUN_MARKER;
         let src = format!("> {marker}\n\n```\n> {marker}\n  {marker}\n```\n");
-        let formatted = super::format_markdown(&src)?;
+        let formatted = super::print_markdown(&src)?;
         assert_eq!(formatted, src);
         Ok(())
     }
@@ -873,7 +883,7 @@ mod tests {
     /// starts with `marker` followed by a space or the line end, or output
     /// that changes when it is formatted again.
     fn wrap_marker_problems(src: &str, marker: &str) -> Result<Vec<String>> {
-        let once = super::format_markdown(src)?;
+        let once = super::print_markdown(src)?;
         let mut problems = Vec::new();
         let starts_line = once.lines().any(|line| {
             line.trim_start()
@@ -883,7 +893,7 @@ mod tests {
         if starts_line {
             problems.push(format!("{marker:?} starts a line: {once:?}"));
         }
-        let twice = super::format_markdown(&once)?;
+        let twice = super::print_markdown(&once)?;
         if twice != once {
             problems.push(format!("{marker:?} not idempotent: {twice:?}"));
         }
@@ -923,7 +933,7 @@ mod tests {
         let prefix = "a".repeat(79);
         for word in ["<length>", "<https://example.com>", "<span>", "<divx>"] {
             let src = format!("{prefix} {word} x\n");
-            let formatted = super::format_markdown(&src)?;
+            let formatted = super::print_markdown(&src)?;
             assert_eq!(formatted, format!("{prefix}\n{word} x\n"));
         }
         Ok(())
@@ -979,10 +989,10 @@ mod tests {
         .into_iter()
         .chain(contained)
         {
-            let once = super::format_markdown(&src)?;
+            let once = super::print_markdown(&src)?;
             assert_eq!(once, want, "{src:?}");
             assert_eq!(divs(&once), divs(&src), "{src:?}");
-            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+            assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
         }
         Ok(())
     }
@@ -1026,10 +1036,10 @@ mod tests {
                     format!("Text[^1].\n\n[^1]: {before} {word} b more words\n"),
                     format!("Term\n:   {before} {word} b more words\n"),
                 ] {
-                    let formatted = super::format_markdown(&src)?;
+                    let formatted = super::print_markdown(&src)?;
                     assert_tail_on_one_line(&formatted, &format!("{word} b"));
                     assert_eq!(parsed_text(&formatted), parsed_text(&src), "{formatted}");
-                    assert_eq!(super::format_markdown(&formatted)?, formatted);
+                    assert_eq!(super::print_markdown(&formatted)?, formatted);
                 }
             }
         }
@@ -1048,7 +1058,7 @@ mod tests {
     /// columns, prefixes included, and that a second format gives the same
     /// text.
     fn assert_wraps_within_width(src: &str) -> Result<()> {
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         for line in formatted.lines() {
             assert!(
                 line.chars().count() <= 80,
@@ -1061,7 +1071,7 @@ mod tests {
             .max()
             .unwrap_or(0);
         assert!(longest >= 79, "longest line {longest} chars\n{formatted}");
-        assert_eq!(super::format_markdown(&formatted)?, formatted);
+        assert_eq!(super::print_markdown(&formatted)?, formatted);
         let units = formatted.split_whitespace().filter(|w| *w == "a").count();
         assert_eq!(units, 120, "{formatted}");
         Ok(())
@@ -1153,8 +1163,8 @@ mod tests {
     #[test]
     fn formats_deeply_nested_paragraph_once() -> Result<()> {
         let src = format!("{}{}\n", "> ".repeat(45), forty_words());
-        let formatted = super::format_markdown(&src)?;
-        assert_eq!(super::format_markdown(&formatted)?, formatted);
+        let formatted = super::print_markdown(&src)?;
+        assert_eq!(super::print_markdown(&formatted)?, formatted);
         assert_eq!(formatted.matches("word").count(), 40, "{formatted}");
         Ok(())
     }
@@ -1162,13 +1172,13 @@ mod tests {
     /// Checks that the word `[^z]:` never starts an output line and that a
     /// second format gives the same text.
     fn assert_footnote_label_word_not_at_line_start(src: &str) -> Result<()> {
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert!(formatted.contains("[^z]:"), "{formatted}");
         for line in formatted.lines() {
             let content = line.trim_start().trim_start_matches("- ");
             assert!(!content.starts_with("[^z]:"), "{formatted}");
         }
-        assert_eq!(super::format_markdown(&formatted)?, formatted);
+        assert_eq!(super::print_markdown(&formatted)?, formatted);
         Ok(())
     }
 
@@ -1192,9 +1202,9 @@ mod tests {
     fn keeps_footnote_label_word_with_text_after_colon_off_line_start() -> Result<()> {
         let a76 = "a".repeat(76);
         let src = format!("{a76} [^x]:foo more\n\n[^x]: note\n");
-        let once = super::format_markdown(&src)?;
+        let once = super::print_markdown(&src)?;
         assert_eq!(once, format!("{a76} [^x]:foo\nmore\n\n[^x]: note\n"));
-        assert_eq!(super::format_markdown(&once)?, once);
+        assert_eq!(super::print_markdown(&once)?, once);
         Ok(())
     }
 
@@ -1209,18 +1219,18 @@ mod tests {
             "Text[^1].\n\n[^1]: <?x ?>\n",
             "Text[^1].\n\n[^1]:\n    <div> x\n",
         ] {
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert_eq!(once, src);
-            assert_eq!(super::format_markdown(&once)?, once);
+            assert_eq!(super::print_markdown(&once)?, once);
         }
         Ok(())
     }
 
     #[test]
     fn formats_html_block_after_footnote_colon_once() -> Result<()> {
-        let once = super::format_markdown("Text[^1].\n\n[^1]:<div> x\n")?;
+        let once = super::print_markdown("Text[^1].\n\n[^1]:<div> x\n")?;
         assert_eq!(once, "Text[^1].\n\n[^1]: <div> x\n");
-        assert_eq!(super::format_markdown(&once)?, once);
+        assert_eq!(super::print_markdown(&once)?, once);
         Ok(())
     }
 
@@ -1231,40 +1241,40 @@ mod tests {
             "Text[^1].\n\n[^1]:     code\n",
             "Text[^1].\n\n[^1]:     code\n        more\n",
         ] {
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert_eq!(once, src);
-            assert_eq!(super::format_markdown(&once)?, once);
+            assert_eq!(super::print_markdown(&once)?, once);
         }
         Ok(())
     }
 
     #[test]
     fn formats_tab_indented_code_on_footnote_marker_line_once() -> Result<()> {
-        let once = super::format_markdown("Text[^1].\n\n[^1]:\t\tcode\n")?;
+        let once = super::print_markdown("Text[^1].\n\n[^1]:\t\tcode\n")?;
         assert_eq!(once, "Text[^1].\n\n[^1]:       code\n");
-        assert_eq!(super::format_markdown(&once)?, once);
+        assert_eq!(super::print_markdown(&once)?, once);
         Ok(())
     }
 
     #[test]
     fn formats_html_block_in_list_item_once() -> Result<()> {
         for src in ["- <div> x\n", "1. <div> x\n"] {
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert_eq!(once, src);
-            assert_eq!(super::format_markdown(&once)?, once);
+            assert_eq!(super::print_markdown(&once)?, once);
         }
-        let once = super::format_markdown("-   <div> x\n")?;
+        let once = super::print_markdown("-   <div> x\n")?;
         assert_eq!(once, "- <div> x\n");
-        assert_eq!(super::format_markdown(&once)?, once);
+        assert_eq!(super::print_markdown(&once)?, once);
         Ok(())
     }
 
     #[test]
     fn keeps_html_block_in_block_quote() -> Result<()> {
         for src in ["> <div> x\n", ">  <div> x\n", ">   <div> x\n"] {
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert_eq!(once, src);
-            assert_eq!(super::format_markdown(&once)?, once);
+            assert_eq!(super::print_markdown(&once)?, once);
         }
         Ok(())
     }
@@ -1275,9 +1285,9 @@ mod tests {
             "- Text[^1].\n\n  [^1]: <div> x\n",
             "> Text[^1].\n>\n> [^1]: <div> x\n",
         ] {
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert_eq!(once, src);
-            assert_eq!(super::format_markdown(&once)?, once);
+            assert_eq!(super::print_markdown(&once)?, once);
         }
         Ok(())
     }
@@ -1351,10 +1361,10 @@ mod tests {
     /// Checks that one format of `src` gives `want`, that the parsed blocks
     /// do not change, and that a second format gives the same text.
     fn assert_formats_to_same_blocks(src: &str, want: &str) -> Result<()> {
-        let once = super::format_markdown(src)?;
+        let once = super::print_markdown(src)?;
         assert_eq!(once, want, "{src:?}");
         assert_eq!(block_values(&once), block_values(src), "{src:?}");
-        assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
         Ok(())
     }
 
@@ -1437,9 +1447,9 @@ mod tests {
 
     #[test]
     fn keeps_marker_line_of_list_with_empty_first_item_stable() -> Result<()> {
-        let once = super::format_markdown("Text[^1].\n\n[^1]: -\n\n    - b\n")?;
+        let once = super::print_markdown("Text[^1].\n\n[^1]: -\n\n    - b\n")?;
         assert!(once.contains("[^1]:\n    "), "{once:?}");
-        assert_eq!(super::format_markdown(&once)?, once);
+        assert_eq!(super::print_markdown(&once)?, once);
         Ok(())
     }
 
@@ -1507,9 +1517,9 @@ mod tests {
             ),
         ] {
             let want = want.unwrap_or(src);
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert_eq!(once, want, "{src:?}");
-            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+            assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
         }
         Ok(())
     }
@@ -1550,9 +1560,9 @@ mod tests {
     /// Formats `src`, checks that the parsed inline values do not change and
     /// that a second format gives the same text, and returns the output.
     fn assert_keeps_inline_values(src: &str) -> Result<String> {
-        let formatted = super::format_markdown(src)?;
+        let formatted = super::print_markdown(src)?;
         assert_eq!(inline_values(&formatted), inline_values(src), "{formatted}");
-        assert_eq!(super::format_markdown(&formatted)?, formatted);
+        assert_eq!(super::print_markdown(&formatted)?, formatted);
         Ok(formatted)
     }
 
@@ -1636,10 +1646,10 @@ mod tests {
                 format!("![i](x.png {title})\n"),
                 format!("See [r].\n\n[r]: http://y {title}\n"),
             ] {
-                let formatted = super::format_markdown(&src)?;
+                let formatted = super::print_markdown(&src)?;
                 assert!(!title_values(&src).is_empty(), "{src}");
                 assert_eq!(title_values(&formatted), title_values(&src), "{formatted}");
-                assert_eq!(super::format_markdown(&formatted)?, formatted);
+                assert_eq!(super::print_markdown(&formatted)?, formatted);
             }
         }
         Ok(())
@@ -1653,7 +1663,7 @@ mod tests {
             "See [r].\n\n",
             "[r]: http://y \"q \\\"z\\\"\"\n",
         );
-        assert_eq!(super::format_markdown(src)?, src);
+        assert_eq!(super::print_markdown(src)?, src);
         Ok(())
     }
 
@@ -1714,8 +1724,8 @@ mod tests {
             format!("{} [l](  \"b c d e f g h\") end\n", "a".repeat(60)),
             format!("{} a](x\t\"b c d e\") end\n", "a".repeat(70)),
         ] {
-            let formatted = super::format_markdown(&src)?;
-            assert_eq!(super::format_markdown(&formatted)?, formatted, "{src:?}");
+            let formatted = super::print_markdown(&src)?;
+            assert_eq!(super::print_markdown(&formatted)?, formatted, "{src:?}");
         }
         Ok(())
     }
@@ -1795,7 +1805,7 @@ mod tests {
             format!("{words} a](b \"c  \nd\") {words}\n"),
             format!("{words} a](b\\\n\"c\") {words}\n"),
         ] {
-            assert_eq!(super::format_markdown(&src)?, src);
+            assert_eq!(super::print_markdown(&src)?, src);
         }
         Ok(())
     }
@@ -1846,12 +1856,12 @@ mod tests {
     /// keeps each whitespace character other than space, tab, CR, and LF, and
     /// that a second format gives the same text.
     fn assert_keeps_unicode_spaces(src: &str, want: &str) -> Result<()> {
-        let once = super::format_markdown(src)?;
+        let once = super::print_markdown(src)?;
         assert_eq!(once, want, "{src:?}");
         let spaces = parsed_unicode_spaces(src);
         assert!(!spaces.is_empty(), "{src:?}");
         assert_eq!(parsed_unicode_spaces(&once), spaces, "{src:?}");
-        assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
         Ok(())
     }
 
@@ -1952,7 +1962,7 @@ mod tests {
             }
         }
         assert_eq!(
-            super::format_markdown("[x\r\ny][r]\r\n\r\n[r]: /u\r\n")?,
+            super::print_markdown("[x\r\ny][r]\r\n\r\n[r]: /u\r\n")?,
             "[x y][r]\n\n[r]: /u\n"
         );
         Ok(())
@@ -2029,7 +2039,7 @@ mod tests {
     #[test]
     fn keeps_code_span_with_only_spaces_and_tab() -> Result<()> {
         for src in ["` \t ` x\n", "`  \t  ` x\n"] {
-            assert_eq!(super::format_markdown(src)?, src, "{src:?}");
+            assert_eq!(super::print_markdown(src)?, src, "{src:?}");
         }
         Ok(())
     }
@@ -2051,9 +2061,9 @@ mod tests {
     /// second format gives the same text, and that no code line marker stays
     /// in the output.
     fn assert_keeps_block_values(src: &str) -> Result<()> {
-        let once = super::format_markdown(src)?;
+        let once = super::print_markdown(src)?;
         assert_eq!(block_values(&once), block_values(src), "{src:?}\n{once:?}");
-        assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
         let marker = crate::fmt::renderer::CODE_LINE_MARKER;
         assert!(!once.contains(marker), "{once:?}");
         Ok(())
@@ -2115,8 +2125,8 @@ mod tests {
             "Term\n:   ```\n    one\n      \n    two\n    ```\n",
             "> A[^c].\n>\n> [^c]: Code:\n>\n>     ```\n>     one\n>       \n>     two\n>     ```\n",
         ] {
-            let once = super::format_markdown(src)?;
-            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+            let once = super::print_markdown(src)?;
+            assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
         }
         Ok(())
     }
@@ -2164,7 +2174,7 @@ mod tests {
     #[test]
     fn keeps_value_of_fenced_code_in_loose_nested_list() -> Result<()> {
         let src = "- a\n  - b\n\n    ```\n    one   \n\n\n    two\n    ```\n";
-        let once = super::format_markdown(src)?;
+        let once = super::print_markdown(src)?;
         assert_eq!(block_values(&once), block_values(src), "{once:?}");
         Ok(())
     }
@@ -2173,7 +2183,7 @@ mod tests {
     fn keeps_code_lines_that_contain_the_code_line_marker() -> Result<()> {
         let marker = crate::fmt::renderer::CODE_LINE_MARKER;
         let src = format!("```\n{marker}x  \n  {marker}\n```\n");
-        assert_eq!(super::format_markdown(&src)?, src);
+        assert_eq!(super::print_markdown(&src)?, src);
         Ok(())
     }
 
@@ -2262,10 +2272,10 @@ mod tests {
     /// Checks that one format of `src` gives `want`, that `wrap_values` does
     /// not change, and that a second format gives the same text.
     fn assert_wraps_to_same_values(src: &str, want: &str) -> Result<()> {
-        let once = super::format_markdown(src)?;
+        let once = super::print_markdown(src)?;
         assert_eq!(once, want, "{src:?}");
         assert_eq!(wrap_values(&once), wrap_values(src), "{src:?}");
-        assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+        assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
         Ok(())
     }
 
@@ -2424,8 +2434,8 @@ mod tests {
                 "<!-- a\t\nb -->",
             ] {
                 let src = format!("{a} {unit} end more words here\n");
-                let once = super::format_markdown(&src)?;
-                assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+                let once = super::print_markdown(&src)?;
+                assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
             }
         }
         Ok(())
@@ -2485,11 +2495,11 @@ mod tests {
         for n in 1..=40 {
             let before = vec!["word"; n].join(" ");
             let src = format!("{before} <div\nclass=\"x\">y</div> {words}\n");
-            let once = super::format_markdown(&src)?;
+            let once = super::print_markdown(&src)?;
             let starts_line = once.lines().any(|line| line.starts_with("<div"));
             assert!(!starts_line, "{once:?}");
             assert_eq!(wrap_values(&once), wrap_values(&src), "{src:?}");
-            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+            assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
         }
         Ok(())
     }
@@ -2501,10 +2511,10 @@ mod tests {
             let before = vec!["word"; n].join(" ");
             for tag in ["<div", "<pre"] {
                 let src = format!("{before} {tag}\r\nclass=\"x\">y</div> {words}\r\n");
-                let once = super::format_markdown(&src)?;
+                let once = super::print_markdown(&src)?;
                 let starts_line = once.lines().any(|line| line.starts_with(tag));
                 assert!(!starts_line, "{once:?}");
-                assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+                assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
             }
         }
         Ok(())
@@ -2725,10 +2735,10 @@ mod tests {
                 "> a\n> :   Def\n>\n> \\- b\n> :   Def2\n",
             ),
         ] {
-            let once = super::format_markdown(src)?;
+            let once = super::print_markdown(src)?;
             assert_eq!(once, want, "{src:?}");
             assert_eq!(node_kinds(&once), node_kinds(src), "{src:?}");
-            assert_eq!(super::format_markdown(&once)?, once, "{src:?}");
+            assert_eq!(super::print_markdown(&once)?, once, "{src:?}");
         }
         Ok(())
     }

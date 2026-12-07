@@ -51,6 +51,7 @@ impl MarkdownFmtRenderer {
         }
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn render_document(
         &self,
         arena: &Arena,

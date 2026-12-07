@@ -2460,7 +2460,7 @@ mod tests {
                 eprintln!("skipped: {}: {reason}", case.name);
             }
         }
-        let (ran, failed) = run(crate::fmt::format_markdown);
+        let (ran, failed) = run(crate::fmt::engine::print_markdown);
         for (case, problems) in &failed {
             eprintln!("{}: {:?}", case.name, case.input);
             for problem in problems {

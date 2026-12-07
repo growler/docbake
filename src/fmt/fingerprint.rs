@@ -39,15 +39,21 @@ thread_local! {
 
 /// Parses `source` with the project parser and applies the caption transform.
 pub(super) fn parse(source: &str) -> (Arena, NodeRef) {
-    PARSER.with(|parser| parse_with(parser, source))
+    PARSER.with(|parser| parse_with(parser, source, CaptionAstTransformer::quiet()))
 }
 
-/// Parses `source` with `parser` and applies the caption transform.
-fn parse_with(parser: &Parser, source: &str) -> (Arena, NodeRef) {
+/// Parses `source` as `parse` does, and writes the warnings of the caption
+/// transform to stderr.
+pub(super) fn parse_with_warnings(source: &str) -> (Arena, NodeRef) {
+    PARSER.with(|parser| parse_with(parser, source, CaptionAstTransformer::new()))
+}
+
+/// Parses `source` with `parser` and applies `captions`.
+fn parse_with(parser: &Parser, source: &str, captions: CaptionAstTransformer) -> (Arena, NodeRef) {
     let (mut arena, doc_ref) = parser.parse(source, ParseOptions::default());
     let mut reader = BasicReader::new(source);
     let mut ctx = rushdown::parser::Context::new();
-    CaptionAstTransformer::quiet().transform(&mut arena, doc_ref, &mut reader, &mut ctx);
+    captions.transform(&mut arena, doc_ref, &mut reader, &mut ctx);
     (arena, doc_ref)
 }
 
@@ -239,6 +245,7 @@ mod tests {
 
     use super::{block_fingerprints, parse, parse_with, tree_fingerprints};
     use crate::build::markdown_parser;
+    use crate::caption::CaptionAstTransformer;
     use crate::fmt::corpus;
     use crate::fmt::discovery::discover_markdown_files;
     use crate::fmt::generate::{case_count, generate};
@@ -407,7 +414,8 @@ mod tests {
         for input in &inputs {
             let (arena, root) = parse(input);
             let reused = tree_fingerprints(&arena, root, input);
-            let (arena, root) = parse_with(&markdown_parser(), input);
+            let (arena, root) =
+                parse_with(&markdown_parser(), input, CaptionAstTransformer::quiet());
             assert_eq!(reused, tree_fingerprints(&arena, root, input), "{input:?}");
         }
     }

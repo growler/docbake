@@ -2,6 +2,10 @@
 //! engine applies the edits and does the document check: it parses the
 //! result and removes the edits of each top-level block that the edits
 //! change.
+//!
+//! Only the first parse of the source writes the warnings of the caption
+//! transform to stderr. The parses of the candidates, the line parses, and
+//! the paragraph checks write no warning.
 
 mod lines;
 mod reflow;
@@ -44,6 +48,24 @@ pub(crate) struct Formatted {
     pub(crate) text: String,
     /// The blocks that are not formatted, in line order.
     pub(crate) not_formatted: Vec<NotFormatted>,
+    /// For each applied edit that changes the number of lines: the first
+    /// 0-based source line after the edit, and the change of the number of
+    /// lines.
+    line_shifts: Vec<(usize, isize)>,
+}
+
+impl Formatted {
+    /// Returns the 1-based line of `text` that holds the start of the source
+    /// line `line` (1-based) of a block that is not formatted.
+    pub(crate) fn output_line(&self, line: usize) -> usize {
+        let shift: isize = self
+            .line_shifts
+            .iter()
+            .filter(|&&(after, _)| after < line)
+            .map(|&(_, shift)| shift)
+            .sum();
+        line.saturating_add_signed(shift)
+    }
 }
 
 /// The edits of one rule, and the blocks that the rule does not format.
@@ -99,6 +121,17 @@ impl<'a> Document<'a> {
     /// Gives an error when the start lines of the top-level blocks do not
     /// increase.
     fn new(text: &'a str) -> Result<Self> {
+        Self::parse(text, fingerprint::parse)
+    }
+
+    /// Parses the source `text` as `new` does, and writes the warnings of the
+    /// caption transform to stderr.
+    fn source(text: &'a str) -> Result<Self> {
+        Self::parse(text, fingerprint::parse_with_warnings)
+    }
+
+    /// Parses `text` with `parse`. See `new`.
+    fn parse(text: &'a str, parse: fn(&str) -> (Arena, NodeRef)) -> Result<Self> {
         let (_, body) = split_front_matter(text);
         let body_start = text.len() - body.len();
         let mut parse_source: String = text.as_bytes()[..body_start]
@@ -107,7 +140,7 @@ impl<'a> Document<'a> {
             .collect();
         parse_source.push_str(body);
 
-        let (arena, root) = fingerprint::parse(&parse_source);
+        let (arena, root) = parse(&parse_source);
         let fingerprints = fingerprint::tree_fingerprints(&arena, root, &parse_source);
         let lines = LineIndex::new(text);
         let protected = protected_lines(&arena, root, &lines, body_start);
@@ -205,14 +238,15 @@ fn block_start(arena: &Arena, node_ref: NodeRef) -> Option<usize> {
         .min()
 }
 
-/// Formats `input` with the rules of the engine.
+/// Formats `input` with the rules of the engine. Writes the warnings of the
+/// caption transform for `input` to stderr.
 pub(crate) fn format_source(input: &str) -> Result<Formatted> {
     format_with(input, RULES)
 }
 
 /// Formats `input` with `rules`, and does the document check.
 fn format_with(input: &str, rules: &[Rule]) -> Result<Formatted> {
-    let source = Document::new(input)?;
+    let source = Document::source(input)?;
     reject_meta_block(&source.arena, source.root)?;
     let (mut applied, mut not_formatted) = collect(&source, rules)?;
 
@@ -256,10 +290,30 @@ fn format_with(input: &str, rules: &[Rule]) -> Result<Formatted> {
     };
 
     not_formatted.sort_by_key(|block| block.line);
+    let line_shifts = applied
+        .iter()
+        .filter_map(|(_, edit)| {
+            let shift =
+                newlines(&edit.text) as isize - newlines(&input[edit.range.clone()]) as isize;
+            let line = source.lines.line_of(edit.range.end);
+            let after = if source.lines.start(line) == edit.range.end {
+                line
+            } else {
+                line + 1
+            };
+            (shift != 0).then_some((after, shift))
+        })
+        .collect();
     Ok(Formatted {
         text,
         not_formatted,
+        line_shifts,
     })
+}
+
+/// Returns the number of `\n` bytes in `text`.
+fn newlines(text: &str) -> usize {
+    text.bytes().filter(|&b| b == b'\n').count()
 }
 
 /// Runs `rules` on `doc`. Returns each edit that changes the text, in source
@@ -819,9 +873,39 @@ mod tests {
         }
     }
 
+    /// The output line of a block moves with the line breaks that the edits
+    /// before it add or remove. Edits after the block do not move it.
+    #[test]
+    fn output_line_counts_the_line_changes_of_earlier_edits() {
+        let item = format!("- -\t{}\n", ["word"; 20].join(" "));
+        let long = ["Alpha"; 41].join(" ");
+        for (input, source_line, output_line) in [
+            (item.clone(), 1, 1),
+            (item.trim_end().to_string(), 1, 1),
+            (format!("{long}\n\n{item}"), 3, 6),
+            (format!("{item}\n{long}\n"), 1, 1),
+            (format!("a\nb\nc\n\n\n\n{item}"), 7, 3),
+            (format!("\n\n# H  \n\n{item}"), 5, 3),
+            (format!("a\r\nb\r\n\r\n{item}"), 4, 3),
+        ] {
+            let formatted = format(&input);
+            let [block] = formatted.not_formatted.as_slice() else {
+                panic!("{input:?}: {:?}", formatted.not_formatted);
+            };
+            assert_eq!(block.line, source_line, "{input:?}");
+            let line = formatted.output_line(block.line);
+            assert_eq!(line, output_line, "{input:?}");
+            assert_eq!(
+                formatted.text.lines().nth(line - 1),
+                item.lines().next(),
+                "{input:?}"
+            );
+        }
+    }
+
     #[test]
     fn corpus_has_no_problem() {
-        let (ran, failed) = corpus::run(|s| format_source(s).map(|f| f.text));
+        let (ran, failed) = corpus::run(|s| crate::fmt::format_markdown(s).map(|f| f.text));
         for (case, problems) in &failed {
             eprintln!("{}: {:?}", case.name, case.input);
             for problem in problems {
@@ -870,7 +954,7 @@ mod tests {
             if let corpus::Expect::Skip(_) = case.expect {
                 continue;
             }
-            let Ok(formatted) = format_source(&case.input) else {
+            let Ok(formatted) = crate::fmt::format_markdown(&case.input) else {
                 continue;
             };
             let report = &formatted.not_formatted;
@@ -900,9 +984,9 @@ mod tests {
     fn doc_files_have_no_problem() {
         for file in doc_files() {
             let text = std::fs::read_to_string(&file).unwrap();
-            let problems = check_format(&text, |s| format_source(s).map(|f| f.text));
+            let problems = check_format(&text, |s| crate::fmt::format_markdown(s).map(|f| f.text));
             assert!(problems.is_empty(), "{}: {problems:?}", file.display());
-            let formatted = format_source(&text).unwrap();
+            let formatted = crate::fmt::format_markdown(&text).unwrap();
             assert!(
                 formatted.not_formatted.is_empty(),
                 "{}: {:?}",
@@ -1028,7 +1112,7 @@ mod tests {
         let mut index = Vec::new();
         for (relative, name, text) in inputs {
             let relative = relative.as_path();
-            let current = crate::fmt::format_markdown(&text);
+            let current = crate::fmt::engine::print_markdown(&text);
             let engine = format_source(&text);
             let mut entry = serde_json::json!({
                 "file": relative,
@@ -1079,7 +1163,7 @@ mod tests {
         for _ in 0..5 {
             let start = Instant::now();
             for text in &texts {
-                let _ = crate::fmt::format_markdown(text);
+                let _ = crate::fmt::engine::print_markdown(text);
             }
             current = current.min(start.elapsed());
             let start = Instant::now();
@@ -1090,7 +1174,7 @@ mod tests {
         }
         let bytes: usize = texts.iter().map(String::len).sum();
         let timing = format!(
-            "doc/: {} files, {bytes} bytes; best of 5 runs: format_markdown {current:?}, format_source {engine:?}\n",
+            "doc/: {} files, {bytes} bytes; best of 5 runs: print_markdown {current:?}, format_source {engine:?}\n",
             texts.len()
         );
         std::fs::write(out.join("timing.txt"), &timing).unwrap();

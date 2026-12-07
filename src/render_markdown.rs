@@ -150,6 +150,18 @@ mod tests {
     use crate::graph::{prepare_document_with_options, PrepareOptions};
     use crate::DebugDumper;
 
+    /// Formats `text` with the formatter of the `fmt` command, and checks
+    /// that the formatter formats each block.
+    fn fmt_text(text: &str) -> Result<String> {
+        let formatted = crate::fmt::format_markdown(text)?;
+        assert!(
+            formatted.not_formatted.is_empty(),
+            "{:?}",
+            formatted.not_formatted
+        );
+        Ok(formatted.text)
+    }
+
     fn write(path: &Path, text: &str) {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).unwrap();
@@ -355,7 +367,7 @@ mod tests {
                 .any(|line| line.contains("[link](http://x \"title words here and more\")")),
             "{rendered}"
         );
-        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        assert_eq!(fmt_text(&rendered)?, rendered);
 
         Ok(())
     }
@@ -405,7 +417,7 @@ mod tests {
             )),
             "{rendered}"
         );
-        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        assert_eq!(fmt_text(&rendered)?, rendered);
 
         Ok(())
     }
@@ -463,7 +475,7 @@ mod tests {
             let rendered = render_markdown(root)?;
 
             assert!(rendered.ends_with(body), "{rendered:?}");
-            assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+            assert_eq!(fmt_text(&rendered)?, rendered);
         }
 
         Ok(())
@@ -487,7 +499,7 @@ mod tests {
             rendered.contains("[^a]: | a   | b   |\n    | --- | --- |\n    | 1   | 2   |\n"),
             "{rendered:?}"
         );
-        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        assert_eq!(fmt_text(&rendered)?, rendered);
 
         Ok(())
     }
@@ -512,7 +524,7 @@ mod tests {
             let rendered = render_markdown(root)?;
 
             assert!(rendered.contains(expected), "{rendered:?}");
-            assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+            assert_eq!(fmt_text(&rendered)?, rendered);
         }
 
         Ok(())
@@ -594,7 +606,7 @@ mod tests {
             )),
             "{rendered}"
         );
-        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        assert_eq!(fmt_text(&rendered)?, rendered);
 
         Ok(())
     }
@@ -637,7 +649,7 @@ mod tests {
             )),
             "{rendered}"
         );
-        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        assert_eq!(fmt_text(&rendered)?, rendered);
 
         Ok(())
     }
@@ -686,7 +698,7 @@ mod tests {
 
             let rendered = render_markdown(root)?;
             assert_eq!(rendered, expected, "{index:?}");
-            assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+            assert_eq!(fmt_text(&rendered)?, rendered);
         }
         Ok(())
     }
@@ -730,7 +742,7 @@ mod tests {
             let rendered = renderer.render_document(&mut prepared)?;
 
             assert!(rendered.ends_with(&format!("[^a]: x{s}\n")), "{rendered:?}");
-            assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+            assert_eq!(fmt_text(&rendered)?, rendered);
         }
         Ok(())
     }
@@ -772,7 +784,7 @@ mod tests {
 
         let rendered = render_markdown(root)?;
         assert!(rendered.contains("- b\n\n```\ncode\n```\n"), "{rendered:?}");
-        assert_eq!(crate::fmt::format_markdown(&rendered)?, rendered);
+        assert_eq!(fmt_text(&rendered)?, rendered);
         Ok(())
     }
 
@@ -850,11 +862,7 @@ mod tests {
 
             let rendered = render_markdown(root)?;
             assert!(rendered.contains(expected), "{index:?}\n{rendered:?}");
-            assert_eq!(
-                crate::fmt::format_markdown(&rendered)?,
-                rendered,
-                "{index:?}"
-            );
+            assert_eq!(fmt_text(&rendered)?, rendered, "{index:?}");
         }
         Ok(())
     }
