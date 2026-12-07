@@ -159,7 +159,7 @@ pub(super) fn trailing_space(doc: &Document<'_>) -> RuleOutput {
 
 #[cfg(test)]
 mod tests {
-    use crate::fmt::edit::{format_source, Formatted};
+    use crate::fmt::edit::{format_source, Formatted, NotFormatted, NOT_ONE_PARAGRAPH};
     use crate::fmt::generate::prefix_lines;
 
     fn format(input: &str) -> Formatted {
@@ -240,9 +240,24 @@ mod tests {
         assert_stays_in_each_container(&["```", "x", "", "", "   ", "y", "```"]);
     }
 
+    /// In a fenced div, the parser makes the `:::` line after an indented
+    /// code block a paragraph. In a fenced div alone, that line closes the
+    /// div, so the reflow rule reports the paragraph.
     #[test]
     fn indented_code_blank_lines_stay_in_each_container() {
-        assert_stays_in_each_container(&["    a", "", "", "      ", "    b"]);
+        for (container, input) in in_each_container(&["    a", "", "", "      ", "    b"]) {
+            let formatted = format(&input);
+            assert_eq!(formatted.text, input, "{container}");
+            let want = if container == "fenced div" {
+                vec![NotFormatted {
+                    line: 9,
+                    reason: NOT_ONE_PARAGRAPH.to_string(),
+                }]
+            } else {
+                Vec::new()
+            };
+            assert_eq!(formatted.not_formatted, want, "{container}");
+        }
     }
 
     #[test]

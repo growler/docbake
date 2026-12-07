@@ -1,20 +1,26 @@
-//! The reflow rule: a paragraph whose parent is the Document is wrapped to
-//! the line width.
+//! The reflow rule: a paragraph in the Document or in a container is wrapped
+//! to the line width.
 //!
 //! The rule divides the paragraph content into words, wrap points, and fixed
 //! breaks. A wrap point is a run of spaces and tabs in the range of a Text
 //! node, or a soft line break. A fixed break is each other line end. The rule
 //! fills each line with words, and the parser decides which line starts are
-//! permitted.
+//! permitted. Each line after the first gets the continuation prefix of the
+//! containers.
 
 use std::any::Any;
 use std::ops::Range;
 
 use rushdown::ast::{Arena, KindData, LinkKind, NodeRef, TextQualifier, TypeData};
+use rushdown::matches_extension_kind;
 use rushdown::text::{Index, Segment, Value};
+use rushdown_definition_list::{DefinitionList, TermDefinition};
+use rushdown_fenced_div::FencedDiv;
+use rushdown_footnote::FootnoteDefinition;
 
-use super::{Document, Edit, NotFormatted, RuleOutput};
+use super::{block_start, Document, Edit, NotFormatted, RuleOutput};
 use crate::bracketed_span::BracketedSpan;
+use crate::caption::Caption;
 use crate::fmt::fingerprint;
 
 /// The line width in characters.
@@ -26,10 +32,14 @@ const NO_LINE_START: &str = "the paragraph has no permitted line start";
 pub(crate) const LF_PARSE: &str = "the paragraph parses differently with LF line ends";
 pub(super) const PARSE_CHANGED: &str = "the paragraph parses differently after the reflow";
 const CHARACTER_CHANGED: &str = "the reflow changes a character of the paragraph";
+const CONTAINER: &str = "the paragraph is in a block that the rule does not wrap";
+const TAB_PREFIX: &str = "the rule does not copy a tab in this container prefix";
 
 /// The reasons of the reflow rule for a paragraph that gets no edit.
 #[cfg(test)]
 const REASONS: &[&str] = &[
+    CONTAINER,
+    TAB_PREFIX,
     NO_RANGE,
     NOT_ONE_PARAGRAPH,
     NO_LINE_START,
@@ -70,23 +80,29 @@ struct TextRange {
     wraps: bool,
 }
 
-/// The reflow rule. Each paragraph whose parent is the Document gets one
-/// edit, or a report when the rule cannot wrap it. The edit replaces the text
-/// from the start of the first segment to the end of the spaces and tabs
-/// after the last segment.
+/// The reflow rule. Each paragraph of the tree gets one edit, or a report
+/// when the rule cannot wrap it. The edit replaces the text from the start of
+/// the first segment to the end of the spaces and tabs after the last
+/// segment, before its line end.
 pub(super) fn reflow(doc: &Document<'_>) -> RuleOutput {
     let mut output = RuleOutput::default();
-    for child in doc.arena[doc.root].children(&doc.arena) {
-        let node = &doc.arena[child];
+    let mut stack = vec![doc.root];
+    while let Some(node_ref) = stack.pop() {
+        let node = &doc.arena[node_ref];
         let (KindData::Paragraph(_), TypeData::Block(block)) = (node.kind_data(), node.type_data())
         else {
+            stack.extend(node.children(&doc.arena));
             continue;
         };
         let segments = block.source();
         let Some(first) = segments.first() else {
             continue;
         };
-        match paragraph_edit(doc, child, segments) {
+        let result = match container_ancestors(&doc.arena, node_ref) {
+            Some(in_div) => paragraph_edit(doc, node_ref, segments, in_div),
+            None => Err(CONTAINER),
+        };
+        match result {
             Ok(edit) => output.edits.push(edit),
             Err(reason) => output.not_formatted.push(NotFormatted {
                 line: doc.lines.line_of(first.start()) + 1,
@@ -97,19 +113,60 @@ pub(super) fn reflow(doc: &Document<'_>) -> RuleOutput {
     output
 }
 
+/// Returns `Some(in_div)` when each ancestor of `node_ref` is a Document,
+/// Blockquote, List, ListItem, FencedDiv, FootnoteDefinition,
+/// DefinitionList, TermDefinition, or Caption. `in_div` is true when an
+/// ancestor is a FencedDiv. Returns `None` for each other ancestor.
+fn container_ancestors(arena: &Arena, node_ref: NodeRef) -> Option<bool> {
+    let mut in_div = false;
+    let mut parent = arena[node_ref].parent();
+    while let Some(node_ref) = parent {
+        match arena[node_ref].kind_data() {
+            KindData::Document(_)
+            | KindData::Blockquote(_)
+            | KindData::List(_)
+            | KindData::ListItem(_) => {}
+            KindData::Extension(_) if matches_extension_kind!(arena, node_ref, FencedDiv) => {
+                in_div = true;
+            }
+            KindData::Extension(_)
+                if matches_extension_kind!(arena, node_ref, FootnoteDefinition)
+                    || matches_extension_kind!(arena, node_ref, DefinitionList)
+                    || matches_extension_kind!(arena, node_ref, TermDefinition)
+                    || matches_extension_kind!(arena, node_ref, Caption) => {}
+            _ => return None,
+        }
+        parent = arena[node_ref].parent();
+    }
+    Some(in_div)
+}
+
 /// Returns the edit of one paragraph, or the reason when the paragraph gets
 /// no edit. The paragraph content after an empty line must be one Paragraph,
-/// also with LF line ends.
+/// also with LF line ends. `in_div` is true when the paragraph is in a
+/// FencedDiv: then the content must also be one Paragraph in a FencedDiv.
 fn paragraph_edit(
     doc: &Document<'_>,
     node_ref: NodeRef,
     segments: &[Segment],
+    in_div: bool,
 ) -> Result<Edit, &'static str> {
     let source = doc.source;
     let start = segments[0].start();
-    let stop = segments[segments.len() - 1].stop();
-    let old = &source[start..stop];
-    if !is_one_paragraph(&format!("\n{old}")) {
+    let last_stop = segments[segments.len() - 1].stop();
+    let stop = content_stop(source, segments);
+    // The run of spaces and tabs before a segment after the first stays in
+    // the old content: without it, the line can start a block.
+    let mut old = String::from(&source[start..segments[0].stop()]);
+    for seg in &segments[1..] {
+        let indent = source[..seg.start()]
+            .bytes()
+            .rev()
+            .take_while(|b| matches!(b, b' ' | b'\t'))
+            .count();
+        old.push_str(&source[seg.start() - indent..seg.stop()]);
+    }
+    if !is_one_paragraph(&format!("\n{old}")) || (in_div && !is_one_paragraph_in_div(&old)) {
         return Err(NOT_ONE_PARAGRAPH);
     }
     if old.contains("\r\n") && !is_one_paragraph(&format!("\n{}", old.replace("\r\n", "\n"))) {
@@ -117,12 +174,38 @@ fn paragraph_edit(
     }
     let content = split(doc, node_ref, segments)?;
 
-    let prefix = &source[doc.lines.start(doc.lines.line_of(start))..start];
-    let available = WIDTH.saturating_sub(prefix.chars().count());
-    let lines = fill(source, &content, available);
-    let lines = fix_line_starts(source, &content, lines).ok_or(NO_LINE_START)?;
-    let text = render(doc, &content, &lines, prefix);
-    check_paragraph(old, &text, doc.lines.line_of(start) == 0)?;
+    let (first_prefix, rest_prefix) = prefixes(doc, node_ref, start);
+    let available = |prefix: &str| WIDTH.saturating_sub(prefix.chars().count());
+    let lines = fill(
+        source,
+        &content,
+        available(first_prefix),
+        available(&rest_prefix),
+    );
+    let lines = fix_line_starts(source, &content, lines, in_div).ok_or(NO_LINE_START)?;
+    let line_start = start - first_prefix.len();
+    if lines.len() > 1 && tab_prefix(doc, node_ref, line_start, first_prefix) {
+        return Err(TAB_PREFIX);
+    }
+    // The line parse has no paragraph before the line: a first line `: b`
+    // after a paragraph and an empty line makes that paragraph a term.
+    let first_line = line_text(source, &content, lines[0]);
+    let source_line = source[start..]
+        .split(['\r', '\n'])
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches([' ', '\t']);
+    if first_line != source_line
+        && !is_paragraph_after_paragraph(&first_line)
+        && is_paragraph_after_paragraph(source_line)
+    {
+        return Err(NO_LINE_START);
+    }
+    let text = render(doc, &content, &lines, &rest_prefix);
+    // The old content ends with the line end of the last segment, when the
+    // segment has one. The new content gets the same line end.
+    let new = render(doc, &content, &lines, "") + &source[stop..last_stop];
+    check_paragraph(&old, &new, doc.lines.line_of(start) == 0)?;
 
     let trailing = source[stop..]
         .bytes()
@@ -132,6 +215,116 @@ fn paragraph_edit(
         range: start..stop + trailing,
         text,
     })
+}
+
+/// Returns the prefix of the first line and the continuation prefix of the
+/// paragraph whose first segment starts at `start`. The first prefix is the
+/// source text before `start` on its line. In the continuation prefix, each
+/// `>` and each tab stays, and each other character becomes a space. A `>`
+/// whose next character is not a space or a tab gets a space after it. For
+/// each FootnoteDefinition that starts on the line, 4 spaces replace the
+/// characters from its `pos()` to the start of its first child. When that
+/// child is a List, 4 spaces replace only the label text `[^label]:`.
+fn prefixes<'s>(doc: &Document<'s>, node_ref: NodeRef, start: usize) -> (&'s str, String) {
+    let line_start = doc.lines.start(doc.lines.line_of(start));
+    let first = &doc.source[line_start..start];
+
+    let mut footnotes = Vec::new();
+    let mut parent = doc.arena[node_ref].parent();
+    while let Some(node_ref) = parent {
+        let node = &doc.arena[node_ref];
+        if let KindData::Extension(ext) = node.kind_data() {
+            if let Some(definition) =
+                (ext.as_ref() as &dyn Any).downcast_ref::<FootnoteDefinition>()
+            {
+                let child = node.first_child();
+                let mut child_start = child.and_then(|child| block_start(&doc.arena, child));
+                let label = format!("[^{}]:", definition.label().str(doc.source));
+                if let (Some(child), Some(pos)) = (child, node.pos()) {
+                    if matches!(doc.arena[child].kind_data(), KindData::List(_))
+                        && doc.source[pos..].starts_with(&label)
+                    {
+                        child_start = Some(pos + label.len());
+                    }
+                }
+                if let (Some(pos), Some(child_start)) = (node.pos(), child_start) {
+                    if line_start <= pos {
+                        footnotes.push(pos..child_start);
+                    }
+                }
+            }
+        }
+        parent = node.parent();
+    }
+
+    let mut rest = String::new();
+    for (index, character) in first.char_indices() {
+        let offset = line_start + index;
+        if let Some(span) = footnotes.iter().find(|span| span.contains(&offset)) {
+            if offset == span.start {
+                rest.push_str("    ");
+            }
+            continue;
+        }
+        rest.push(if matches!(character, '>' | '\t') {
+            character
+        } else {
+            ' '
+        });
+        if character == '>' && !quote_space_follows(first, index) {
+            rest.push(' ');
+        }
+    }
+    (first, rest)
+}
+
+/// Returns true when the character after the `>` at byte `index` of `text`
+/// is a space or a tab.
+fn quote_space_follows(text: &str, index: usize) -> bool {
+    matches!(text[index + 1..].chars().next(), Some(' ' | '\t'))
+}
+
+/// Returns true when the rule does not copy a tab of `first`, the text before
+/// the paragraph on its first line: `first` has a tab, and a ListItem or
+/// TermDefinition ancestor starts on the line after the line start, or a `>`
+/// of `first` has a next character that is not a space or a tab. After a
+/// nested list or definition marker, the parser counts a tab stop from the
+/// container content, and a space after a `>` moves a later tab stop.
+fn tab_prefix(doc: &Document<'_>, node_ref: NodeRef, line_start: usize, first: &str) -> bool {
+    if !first.contains('\t') {
+        return false;
+    }
+    if first
+        .char_indices()
+        .any(|(index, character)| character == '>' && !quote_space_follows(first, index))
+    {
+        return true;
+    }
+    let line = doc.lines.line_of(line_start);
+    let mut parent = doc.arena[node_ref].parent();
+    while let Some(node_ref) = parent {
+        let node = &doc.arena[node_ref];
+        let marker = matches!(node.kind_data(), KindData::ListItem(_))
+            || matches_extension_kind!(doc.arena, node_ref, TermDefinition);
+        if let (true, Some(pos)) = (marker, node.pos()) {
+            if pos > line_start && doc.lines.line_of(pos) == line {
+                return true;
+            }
+        }
+        parent = node.parent();
+    }
+    false
+}
+
+/// Returns true when `line` after a paragraph and an empty line gives two
+/// Paragraphs.
+fn is_paragraph_after_paragraph(line: &str) -> bool {
+    let (arena, root) = fingerprint::parse(&format!("p\n\n{line}"));
+    let children: Vec<NodeRef> = arena[root].children(&arena).collect();
+    children.len() == 2
+        && children
+            .iter()
+            .all(|&child| matches!(arena[child].kind_data(), KindData::Paragraph(_)))
 }
 
 /// Collects each Text node in the subtree of `node_ref`. Gives an error when
@@ -189,7 +382,22 @@ fn url_index(parent: &KindData) -> Option<&Index> {
     }
 }
 
-/// Divides the paragraph content into words and separators.
+/// Returns the end of the paragraph content: the end of the last segment
+/// before its line end.
+fn content_stop(source: &str, segments: &[Segment]) -> usize {
+    let last = &segments[segments.len() - 1];
+    let text = &source[last.start()..last.stop()];
+    let line_end = if text.ends_with("\r\n") {
+        2
+    } else {
+        usize::from(text.ends_with('\n'))
+    };
+    last.stop() - line_end
+}
+
+/// Divides the paragraph content into words and separators. Gives an error
+/// when a segment is empty, or when a segment before the last does not end
+/// with a line end.
 fn split(
     doc: &Document<'_>,
     node_ref: NodeRef,
@@ -197,14 +405,22 @@ fn split(
 ) -> Result<Content, &'static str> {
     let source = doc.source;
     let start = segments[0].start();
-    let stop = segments[segments.len() - 1].stop();
+    let stop = content_stop(source, segments);
+    if segments.iter().any(|seg| seg.start() == seg.stop())
+        || segments[..segments.len() - 1]
+            .iter()
+            .any(|seg| !source[seg.start()..seg.stop()].ends_with('\n'))
+    {
+        return Err(NO_RANGE);
+    }
 
     let mut nodes = Vec::new();
     texts(&doc.arena, source, node_ref, true, &mut nodes)?;
     let in_segment = |range: &Range<usize>| {
-        segments
-            .iter()
-            .any(|seg| seg.start() <= range.start && range.end <= seg.stop())
+        range.end <= stop
+            && segments
+                .iter()
+                .any(|seg| seg.start() <= range.start && range.end <= seg.stop())
     };
     if !nodes.iter().all(|text| in_segment(&text.range)) {
         return Err(NO_RANGE);
@@ -336,15 +552,21 @@ fn width(source: &str, word: &Range<usize>) -> usize {
     source[word.clone()].chars().count()
 }
 
-/// Fills each line with words up to `available` characters. A fixed break
-/// always starts a new line. A word that is longer than `available` stays
+/// Fills each line with words: the first line up to `first_width`
+/// characters, each other line up to `rest_width` characters. A fixed break
+/// always starts a new line. A word that is longer than the width stays
 /// alone on its line.
-fn fill(source: &str, content: &Content, available: usize) -> Vec<Line> {
+fn fill(source: &str, content: &Content, first_width: usize, rest_width: usize) -> Vec<Line> {
     let mut lines = Vec::new();
     let mut start = 0;
     let mut used = width(source, &content.words[0]);
     for (index, word) in content.words.iter().enumerate().skip(1) {
         let word_width = width(source, word);
+        let available = if lines.is_empty() {
+            first_width
+        } else {
+            rest_width
+        };
         if content.breaks[index - 1] == Break::Wrap && used + 1 + word_width <= available {
             used += 1 + word_width;
             continue;
@@ -379,19 +601,46 @@ fn is_one_paragraph(text: &str) -> bool {
     )
 }
 
+/// Returns true when `text` after the opening line of a fenced div and an
+/// empty line gives one FencedDiv with one Paragraph: a line of `text` does
+/// not close the div.
+fn is_one_paragraph_in_div(text: &str) -> bool {
+    let (arena, root) = fingerprint::parse(&format!("::: d\n\n{text}"));
+    let mut children = arena[root].children(&arena);
+    let (Some(div), None) = (children.next(), children.next()) else {
+        return false;
+    };
+    let mut inner = arena[div].children(&arena);
+    matches_extension_kind!(arena, div, FencedDiv)
+        && matches!(
+            (inner.next(), inner.next()),
+            (Some(child), None) if matches!(arena[child].kind_data(), KindData::Paragraph(_))
+        )
+}
+
 /// Returns true when line `index` of `lines` can start a line of the
 /// paragraph: the line after an empty line is one Paragraph, and the line
 /// before and the line, after an empty line, are one Paragraph. A line after
 /// a fixed break starts with the same word as in the source, so only the
-/// second parse applies to it.
+/// second parse applies to it. When `in_div` is true, the line must also not
+/// close a fenced div.
 ///
 /// When the line before follows a fixed break, the second parse can also
 /// start at line k: the last line before the line that is the first line or
 /// follows a wrap point. Line k starts a paragraph alone, so the lines after
 /// it are in the paragraph, as in the document.
-fn is_permitted(source: &str, content: &Content, lines: &[Line], index: usize) -> bool {
+fn is_permitted(
+    source: &str,
+    content: &Content,
+    lines: &[Line],
+    index: usize,
+    in_div: bool,
+) -> bool {
     let follows_wrap = |i: usize| i == 0 || content.breaks[lines[i].start - 1] == Break::Wrap;
     let text = line_text(source, content, lines[index]);
+    if in_div && !is_one_paragraph_in_div(&text) {
+        return false;
+    }
     if follows_wrap(index) && !is_one_paragraph(&format!("\n{text}")) {
         return false;
     }
@@ -418,10 +667,15 @@ fn is_permitted(source: &str, content: &Content, lines: &[Line], index: usize) -
 /// wrap point is not permitted, its first word moves to the line before it.
 /// When the first line or a line after a fixed break is not permitted, the
 /// next word joins it. Returns `None` when no word can join such a line.
-fn fix_line_starts(source: &str, content: &Content, mut lines: Vec<Line>) -> Option<Vec<Line>> {
+fn fix_line_starts(
+    source: &str,
+    content: &Content,
+    mut lines: Vec<Line>,
+    in_div: bool,
+) -> Option<Vec<Line>> {
     let mut index = 0;
     while index < lines.len() {
-        if is_permitted(source, content, &lines, index) {
+        if is_permitted(source, content, &lines, index, in_div) {
             index += 1;
             continue;
         }
@@ -500,16 +754,20 @@ fn check_paragraph(old: &str, new: &str, first_line: bool) -> Result<(), &'stati
 
 #[cfg(test)]
 mod tests {
-    use rushdown::ast::{KindData, TypeData};
+    use rushdown::ast::{KindData, NodeRef, TypeData};
+    use rushdown::text::Segment;
 
     use super::{
-        check_paragraph, is_one_paragraph, reflow, texts, CHARACTER_CHANGED, LF_PARSE,
-        NOT_ONE_PARAGRAPH, NO_LINE_START, NO_RANGE, PARSE_CHANGED, REASONS,
+        check_paragraph, is_one_paragraph, is_one_paragraph_in_div, reflow, texts,
+        CHARACTER_CHANGED, LF_PARSE, NOT_ONE_PARAGRAPH, NO_LINE_START, NO_RANGE, PARSE_CHANGED,
+        REASONS, TAB_PREFIX,
     };
     use crate::fmt::check::check_format;
-    use crate::fmt::edit::{format_source, Document, Formatted, NotFormatted};
+    use crate::fmt::edit::{
+        format_source, format_with, Document, Formatted, NotFormatted, CHANGED, UNSTABLE,
+    };
     use crate::fmt::fingerprint;
-    use crate::fmt::generate::{case_count, generate, BLOCK_START};
+    use crate::fmt::generate::{case_count, generate, prefix_lines, BLOCK_START};
 
     /// The line width of the tests.
     const WIDTH: usize = 80;
@@ -807,20 +1065,6 @@ mod tests {
     }
 
     #[test]
-    fn container_paragraph_gets_no_edit() {
-        let words = forty_words().join(" ");
-        for input in [
-            format!("> {words}\n"),
-            format!("- {words}\n"),
-            "> a\n> b\n".to_string(),
-        ] {
-            let formatted = format(&input);
-            assert_eq!(formatted.text, input);
-            assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
-        }
-    }
-
-    #[test]
     fn reports_paragraph_with_failed_check() {
         let input = "Para.\r\n\r\na | b\r\n--- | ---\r\n1 | 2\r\n";
         let formatted = format(input);
@@ -1023,14 +1267,11 @@ mod tests {
     }
 
     #[test]
-    fn generated_top_level_paragraphs_get_an_edit_or_a_report() {
+    fn generated_paragraphs_get_an_edit_or_a_report() {
         for seed in 0..case_count() {
             let input = generate(seed);
             let doc = Document::new(&input).unwrap_or_else(|error| panic!("{input:?}: {error:#}"));
-            let paragraphs = doc.arena[doc.root]
-                .children(&doc.arena)
-                .filter(|&child| matches!(doc.arena[child].kind_data(), KindData::Paragraph(_)))
-                .count();
+            let paragraphs = paragraphs(&doc).len();
             let output = reflow(&doc);
             assert_eq!(
                 output.edits.len() + output.not_formatted.len(),
@@ -1052,25 +1293,739 @@ mod tests {
         }
     }
 
-    /// Returns true when the content of the top-level paragraph at 1-based
-    /// line `line`, with LF line ends and after an empty line, has a Table.
+    /// Returns true when the content of the paragraph at 1-based line
+    /// `line`, with LF line ends and after an empty line, has a Table.
     fn lf_content_has_table(doc: &Document<'_>, line: usize) -> bool {
-        let segments = doc.arena[doc.root]
-            .children(&doc.arena)
-            .find_map(|child| match doc.arena[child].type_data() {
-                TypeData::Block(block)
-                    if matches!(doc.arena[child].kind_data(), KindData::Paragraph(_))
-                        && doc.lines.line_of(block.source()[0].start()) + 1 == line =>
-                {
-                    Some(block.source())
-                }
-                _ => None,
-            })
+        let segments = paragraphs(doc)
+            .into_iter()
+            .map(|node| segments(doc, node))
+            .find(|segments| doc.lines.line_of(segments[0].start()) + 1 == line)
             .unwrap();
-        let content = &doc.source[segments[0].start()..segments[segments.len() - 1].stop()];
+        let content: String = segments
+            .iter()
+            .map(|seg| &doc.source[seg.start()..seg.stop()])
+            .collect();
         let text = format!("\n{}", content.replace("\r\n", "\n"));
         let (arena, root) = fingerprint::parse(&text);
         let mut children = arena[root].children(&arena);
         children.any(|child| matches!(arena[child].kind_data(), KindData::Table(_)))
+    }
+
+    /// Returns each Paragraph of the tree of `doc`, in source order.
+    fn paragraphs(doc: &Document<'_>) -> Vec<NodeRef> {
+        let mut out = Vec::new();
+        let mut stack = vec![doc.root];
+        while let Some(node_ref) = stack.pop() {
+            if matches!(doc.arena[node_ref].kind_data(), KindData::Paragraph(_)) {
+                out.push(node_ref);
+            }
+            let children: Vec<NodeRef> = doc.arena[node_ref].children(&doc.arena).collect();
+            stack.extend(children.into_iter().rev());
+        }
+        out
+    }
+
+    /// Returns the line segments of the paragraph `node_ref`.
+    fn segments<'d>(doc: &'d Document<'_>, node_ref: NodeRef) -> &'d [Segment] {
+        match doc.arena[node_ref].type_data() {
+            TypeData::Block(block) => block.source(),
+            _ => panic!("not a block"),
+        }
+    }
+
+    /// Returns the kind names of the ancestors of `node_ref` below the
+    /// Document, from the top.
+    fn ancestor_kinds(doc: &Document<'_>, node_ref: NodeRef) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        let mut parent = doc.arena[node_ref].parent();
+        while let Some(node_ref) = parent {
+            if node_ref != doc.root {
+                out.push(doc.arena[node_ref].kind_data().kind_name());
+            }
+            parent = doc.arena[node_ref].parent();
+        }
+        out.reverse();
+        out
+    }
+
+    /// Returns the source text before each segment of the paragraph
+    /// `node_ref` on its line.
+    fn line_prefixes<'s>(doc: &Document<'s>, node_ref: NodeRef) -> Vec<&'s str> {
+        segments(doc, node_ref)
+            .iter()
+            .map(|seg| &doc.source[doc.lines.start(doc.lines.line_of(seg.start()))..seg.start()])
+            .collect()
+    }
+
+    /// Returns the paragraph of `doc` whose first segment starts with `word`.
+    fn paragraph_with(doc: &Document<'_>, word: &str) -> NodeRef {
+        paragraphs(doc)
+            .into_iter()
+            .find(|&node| doc.source[segments(doc, node)[0].start()..].starts_with(word))
+            .unwrap_or_else(|| panic!("no paragraph {word:?} in {:?}", doc.source))
+    }
+
+    /// A container of the generator.
+    struct Container {
+        name: &'static str,
+        /// The line before the children, or an empty text.
+        head: &'static str,
+        /// The prefix of the first line and of the other lines of the
+        /// children.
+        first: &'static str,
+        rest: &'static str,
+        /// The line after the children, or an empty text.
+        tail: &'static str,
+        /// The continuation prefix of a paragraph on the first line.
+        continuation: &'static str,
+        /// The kind names of the container nodes.
+        kinds: &'static [&'static str],
+        /// The lines before the children when the container holds another
+        /// container.
+        outer_lead: &'static [&'static str],
+    }
+
+    const CONTAINERS: &[Container] = &[
+        Container {
+            name: "block quote",
+            head: "",
+            first: "> ",
+            rest: "> ",
+            tail: "",
+            continuation: "> ",
+            kinds: &["Blockquote"],
+            outer_lead: &[],
+        },
+        Container {
+            name: "bullet list",
+            head: "",
+            first: "- ",
+            rest: "  ",
+            tail: "",
+            continuation: "  ",
+            kinds: &["List", "ListItem"],
+            outer_lead: &[],
+        },
+        Container {
+            name: "ordered list",
+            head: "",
+            first: "10. ",
+            rest: "    ",
+            tail: "",
+            continuation: "    ",
+            kinds: &["List", "ListItem"],
+            outer_lead: &[],
+        },
+        // A task box followed by a block is paragraph text, so an outer task
+        // item starts with a paragraph.
+        Container {
+            name: "task list",
+            head: "",
+            first: "- [ ] ",
+            rest: "  ",
+            tail: "",
+            continuation: "      ",
+            kinds: &["List", "ListItem"],
+            outer_lead: &["t", ""],
+        },
+        Container {
+            name: "footnote",
+            head: "",
+            first: "[^1]: ",
+            rest: "    ",
+            tail: "",
+            continuation: "    ",
+            kinds: &["FootnoteDefinition"],
+            // `[^1]: ::: note` is a paragraph, and a footnote of the generator
+            // starts with a paragraph.
+            outer_lead: &["t", ""],
+        },
+        Container {
+            name: "definition",
+            head: "Term",
+            first: ":   ",
+            rest: "    ",
+            tail: "",
+            continuation: "    ",
+            kinds: &["DefinitionList", "TermDefinition"],
+            outer_lead: &[],
+        },
+        Container {
+            name: "short definition",
+            head: "Term",
+            first: ": ",
+            rest: "  ",
+            tail: "",
+            continuation: "  ",
+            kinds: &["DefinitionList", "TermDefinition"],
+            outer_lead: &[],
+        },
+        Container {
+            name: "fenced div",
+            head: "::: note",
+            first: "",
+            rest: "",
+            tail: ":::",
+            continuation: "",
+            kinds: &["FencedDiv"],
+            outer_lead: &[],
+        },
+    ];
+
+    /// Lines with a paragraph: the lines, the index of the first line of the
+    /// paragraph, and its expected continuation prefix.
+    type Wrapped = (Vec<String>, usize, String);
+
+    /// Puts `inner` into `container`. `outer` tells that `inner` holds a
+    /// container.
+    fn wrap(container: &Container, inner: Wrapped, outer: bool) -> Wrapped {
+        let (lines, line, continuation) = inner;
+        let mut children: Vec<String> = Vec::new();
+        if outer {
+            children.extend(container.outer_lead.iter().map(|line| line.to_string()));
+        }
+        let line = line + children.len();
+        children.extend(lines);
+        let own = if line == 0 {
+            container.continuation
+        } else {
+            container.rest
+        };
+        let mut out: Vec<String> = Vec::new();
+        if !container.head.is_empty() {
+            out.push(container.head.to_string());
+        }
+        let line = line + out.len();
+        out.extend(prefix_lines(children, container.first, container.rest));
+        if !container.tail.is_empty() {
+            out.push(container.tail.to_string());
+        }
+        (out, line, format!("{own}{continuation}"))
+    }
+
+    /// Checks the format of `lines`: no report, each line fits, the
+    /// paragraph of `forty_words` has the ancestors `kinds`, its first line
+    /// keeps its source prefix, each other line has the prefix
+    /// `continuation`, and a second format gives the same text.
+    fn assert_wraps_in_container(name: &str, wrapped: &Wrapped, kinds: &[&str]) {
+        let (lines, line, continuation) = wrapped;
+        let input = lines.join("\n") + "\n";
+        let formatted = format(&input);
+        assert!(formatted.not_formatted.is_empty(), "{name}: {formatted:?}");
+        assert_fits(&formatted.text);
+        assert_eq!(format(&formatted.text).text, formatted.text, "{name}");
+        let problems = check_format(&input, |s| format_source(s).map(|f| f.text));
+        assert!(problems.is_empty(), "{name}: {problems:?}");
+
+        let doc = Document::new(&formatted.text).unwrap();
+        let paragraph = paragraph_with(&doc, "w1x ");
+        assert_eq!(ancestor_kinds(&doc, paragraph), kinds, "{name}: {input:?}");
+        let prefixes = line_prefixes(&doc, paragraph);
+        assert!(prefixes.len() > 1, "{name}: {formatted:?}");
+        let source_first = &lines[*line][..lines[*line].find("w1x ").unwrap()];
+        assert_eq!(prefixes[0], source_first, "{name}: {formatted:?}");
+        for prefix in &prefixes[1..] {
+            assert_eq!(prefix, continuation, "{name}: {formatted:?}");
+        }
+    }
+
+    #[test]
+    fn wraps_paragraph_in_each_container() {
+        // A task box followed by a quote marker is paragraph text.
+        let doc = Document::new("- [ ] > alpha\n").unwrap();
+        let paragraph = paragraph_with(&doc, "> alpha");
+        assert_eq!(ancestor_kinds(&doc, paragraph), ["List", "ListItem"]);
+
+        let paragraph = || -> Wrapped { (vec![forty_words().join(" ")], 0, String::new()) };
+        for container in CONTAINERS {
+            let wrapped = wrap(container, paragraph(), false);
+            assert_wraps_in_container(container.name, &wrapped, container.kinds);
+        }
+        for outer in CONTAINERS {
+            for inner in CONTAINERS {
+                let wrapped = wrap(outer, wrap(inner, paragraph(), false), true);
+                let kinds = [outer.kinds, inner.kinds].concat();
+                let name = format!("{} in {}", inner.name, outer.name);
+                assert_wraps_in_container(&name, &wrapped, &kinds);
+            }
+        }
+    }
+
+    #[test]
+    fn footnote_lines_use_their_own_widths() {
+        let words = |count: usize| vec!["a"; count].join(" ");
+        let input = format!("Text[^long-label].\n\n[^long-label]: {}\n", words(120));
+        // The first line has 65 columns after the prefix of 15 characters,
+        // and each other line has 76 columns after 4 spaces.
+        let want = format!(
+            "Text[^long-label].\n\n[^long-label]: {}\n    {}\n    {}\n    {}\n",
+            words(33),
+            words(38),
+            words(38),
+            words(11)
+        );
+        assert_formats(&input, &want);
+        assert_eq!(want.lines().nth(2).unwrap().len(), 80);
+        assert_eq!(want.lines().nth(3).unwrap().len(), 79);
+    }
+
+    #[test]
+    fn lazy_line_gets_continuation_prefix() {
+        let words = forty_words();
+        let (a, b) = (words[..20].join(" "), words[20..].join(" "));
+        for (input, continuation) in [
+            (format!("> {a}\n{b}\n"), "> "),
+            (format!("- {a}\n{b}\n"), "  "),
+            (format!("> - {a}\n{b}\n"), ">   "),
+            (format!("[^1]: {a}\n{b}\n"), "    "),
+            (format!("Term\n:   {a}\n{b}\n"), "    "),
+            (format!("> > {a}\n> {b}\n"), "> > "),
+        ] {
+            let formatted = format(&input);
+            assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+            assert_eq!(format(&formatted.text).text, formatted.text);
+            let doc = Document::new(&formatted.text).unwrap();
+            let prefixes = line_prefixes(&doc, paragraph_with(&doc, "w1x "));
+            assert!(prefixes.len() > 1, "{formatted:?}");
+            for prefix in &prefixes[1..] {
+                assert_eq!(*prefix, continuation, "{formatted:?}");
+            }
+        }
+    }
+
+    /// The prefix of each footnote that starts on the line becomes 4 spaces.
+    /// A quote marker and a tab stay. A `>` line after the first line with
+    /// the continuation prefix starts a block quote in the innermost
+    /// container of the paragraph: the continuation lines are not lazy.
+    #[test]
+    fn continuation_prefix_keeps_quote_markers_and_tabs() {
+        let words = forty_words().join(" ");
+        for (input, continuation) in [
+            (format!("[^1]: [^2]: {words}\n"), "        "),
+            (format!("[^1]: > {words}\n"), "    > "),
+            (format!("- [^1]: {words}\n"), "      "),
+            (format!("[^1]: - {words}\n"), "       "),
+            (format!("[^1]: - > {words}\n"), "       > "),
+            (format!("[^1]: 1. > {words}\n"), "        > "),
+            (format!("- [^1]: - {words}\n"), "         "),
+            (format!(">[^1]: > {words}\n"), ">     > "),
+            (format!(">1)  >{words}\n"), ">     > "),
+            (format!("[^1]: - >{words}\n"), "       > "),
+            (format!("-\t{words}\n"), " \t"),
+            (format!(">\t{words}\n"), ">\t"),
+        ] {
+            let formatted = format(&input);
+            assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+            assert_eq!(format(&formatted.text).text, formatted.text);
+            let doc = Document::new(&formatted.text).unwrap();
+            let paragraph = paragraph_with(&doc, "w1x ");
+            let prefixes = line_prefixes(&doc, paragraph);
+            assert!(prefixes.len() > 1, "{formatted:?}");
+
+            let first = formatted.text.lines().next().unwrap();
+            let probe = format!("{first}\n{}> probe\n", prefixes[1]);
+            let probe_doc = Document::new(&probe).unwrap();
+            let mut want = ancestor_kinds(&doc, paragraph);
+            want.push("Blockquote");
+            let quote = paragraph_with(&probe_doc, "probe");
+            assert_eq!(ancestor_kinds(&probe_doc, quote), want, "{probe:?}");
+
+            for prefix in &prefixes[1..] {
+                assert_eq!(*prefix, continuation, "{formatted:?}");
+            }
+        }
+    }
+
+    /// The Text nodes of a grid table cell are children of the TableCell.
+    #[test]
+    fn keeps_grid_table_cell_text() {
+        let text = vec!["word"; 18].join(" ");
+        let rule = |c: &str| format!("+{}+", c.repeat(text.len() + 2));
+        let table = [
+            rule("-"),
+            format!("| {:width$} |", "h", width = text.len()),
+            rule("="),
+            format!("| {text} |"),
+            rule("-"),
+        ];
+        for prefix in ["", "> "] {
+            let input = prefix_lines(table.to_vec(), prefix, prefix).join("\n") + "\n";
+            let doc = Document::new(&input).unwrap();
+            assert!(paragraphs(&doc).is_empty(), "{input:?}");
+            let mut stack = vec![doc.root];
+            let mut cells = 0;
+            while let Some(node_ref) = stack.pop() {
+                let node = &doc.arena[node_ref];
+                if matches!(node.kind_data(), KindData::TableCell(_)) {
+                    cells += 1;
+                    assert!(node
+                        .children(&doc.arena)
+                        .all(|child| matches!(doc.arena[child].kind_data(), KindData::Text(_))));
+                }
+                stack.extend(node.children(&doc.arena));
+            }
+            assert_eq!(cells, 2, "{input:?}");
+            let output = reflow(&doc);
+            assert!(output.edits.is_empty() && output.not_formatted.is_empty());
+            assert_formats(&input, &input);
+        }
+    }
+
+    #[test]
+    fn wraps_tight_list_item() {
+        let input = format!("- {}\n- b\n", forty_words().join(" "));
+        let formatted = format(&input);
+        assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+        let lines: Vec<&str> = formatted.text.lines().collect();
+        assert!(lines.len() > 2, "{lines:?}");
+        assert!(lines.iter().all(|line| !line.is_empty()), "{lines:?}");
+        assert_fits(&formatted.text);
+        let doc = Document::new(&formatted.text).unwrap();
+        let mut children = doc.arena[doc.root].children(&doc.arena);
+        let (Some(list), None) = (children.next(), children.next()) else {
+            panic!("{formatted:?}");
+        };
+        let KindData::List(list) = doc.arena[list].kind_data() else {
+            panic!("{formatted:?}");
+        };
+        assert!(list.is_tight(), "{formatted:?}");
+    }
+
+    /// The inputs with a paragraph of 120 words `a` in a container, with the
+    /// available width of the first line and of the other lines.
+    fn container_inputs() -> Vec<(String, usize, usize)> {
+        let words = vec!["a"; 120].join(" ");
+        [
+            ("{}\n", 80, 80),
+            (":::note\n{}\n:::\n", 80, 80),
+            ("- {}\n- x\n", 78, 78),
+            ("- {}\n\n- x\n", 78, 78),
+            ("> {}\n", 78, 78),
+            ("Term\n:  {}\n", 77, 77),
+            ("10. {}\n", 76, 76),
+            ("- x\n  - {}\n", 76, 76),
+            ("> > {}\n", 76, 76),
+            ("> - {}\n", 76, 76),
+            ("- [ ] {}\n", 74, 74),
+            ("Text[^1].\n\n[^1]: {}\n", 74, 76),
+            ("Text[^long-label].\n\n[^long-label]: {}\n", 65, 76),
+            ("Term\n:  x\n\n   {}\n", 77, 77),
+            ("- x\n\n  {}\n", 78, 78),
+            ("Text[^1].\n\n[^1]:\n    {}\n", 76, 76),
+        ]
+        .into_iter()
+        .map(|(form, first, rest)| (form.replace("{}", &words), first, rest))
+        .collect()
+    }
+
+    /// A container input with CRLF line ends gives the output of the input
+    /// with LF line ends, with CRLF line ends.
+    #[test]
+    fn wraps_container_inputs_with_crlf() {
+        for (input, _, _) in container_inputs() {
+            let crlf = input.replace('\n', "\r\n");
+            let formatted = format(&crlf);
+            assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+            assert_eq!(
+                formatted.text,
+                format(&input).text.replace('\n', "\r\n"),
+                "{crlf:?}"
+            );
+            assert_eq!(format(&formatted.text).text, formatted.text, "{crlf:?}");
+        }
+    }
+
+    /// Returns the available width after `prefix`.
+    fn available(prefix: &str) -> usize {
+        WIDTH.saturating_sub(prefix.chars().count())
+    }
+
+    #[test]
+    fn wraps_container_inputs_to_their_widths() {
+        for (input, first, rest) in container_inputs() {
+            let formatted = format(&input);
+            assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+            assert_fits(&formatted.text);
+            assert_eq!(format(&formatted.text).text, formatted.text, "{input:?}");
+            let doc = Document::new(&formatted.text).unwrap();
+            for paragraph in paragraphs(&doc) {
+                let segments = segments(&doc, paragraph);
+                for seg in &segments[..segments.len() - 1] {
+                    let line = doc.lines.line_of(seg.start());
+                    let text = &doc.source[doc.lines.start(line)..seg.stop()];
+                    let width = text.trim_end_matches(['\r', '\n']).chars().count();
+                    assert!(width >= WIDTH - 1, "{text:?} in {:?}", formatted.text);
+                }
+            }
+            let prefixes = line_prefixes(&doc, paragraph_with(&doc, "a a "));
+            assert!(prefixes.len() > 1, "{formatted:?}");
+            assert_eq!(available(prefixes[0]), first, "{formatted:?}");
+            for prefix in &prefixes[1..] {
+                assert_eq!(available(prefix), rest, "{formatted:?}");
+            }
+        }
+        // The prefix is wider than the line: each word is on its own line.
+        let input = format!("{}{}\n", "> ".repeat(45), vec!["word"; 40].join(" "));
+        let formatted = format(&input);
+        assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+        assert_eq!(format(&formatted.text).text, formatted.text);
+        let doc = Document::new(&formatted.text).unwrap();
+        let prefixes = line_prefixes(&doc, paragraph_with(&doc, "word"));
+        assert_eq!(prefixes.len(), 40, "{formatted:?}");
+        assert!(prefixes.iter().all(|prefix| available(prefix) == 0));
+    }
+
+    /// A line of only `:::` closes a fenced div, so the fill does not put
+    /// `:::` alone on a line.
+    #[test]
+    fn in_div_line_does_not_close_the_div() {
+        for (text, permitted) in [
+            (":::", false),
+            ("::::", false),
+            ("::: alpha beta", true),
+            ("alpha", true),
+        ] {
+            assert_eq!(is_one_paragraph_in_div(text), permitted, "{text:?}");
+        }
+        let last = at_column(":::", 81);
+        let long = "y".repeat(90);
+        for line in [last[..84].to_string(), format!("{last} {long}")] {
+            let input = format!("::: note\n{line}\n:::\n");
+            let formatted = format(&input);
+            assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+            assert_eq!(format(&formatted.text).text, formatted.text);
+            let doc = Document::new(&formatted.text).unwrap();
+            let children: Vec<NodeRef> = doc.arena[doc.root].children(&doc.arena).collect();
+            assert_eq!(children.len(), 1, "{formatted:?}");
+            assert_eq!(paragraphs(&doc).len(), 1, "{formatted:?}");
+            assert_eq!(
+                ancestor_kinds(&doc, paragraphs(&doc)[0]),
+                ["FencedDiv"],
+                "{formatted:?}"
+            );
+        }
+    }
+
+    /// The paragraph content alone, or in a fenced div, is not one paragraph:
+    /// a setext underline of a lazy line, task text that starts a block,
+    /// and a `:::` line after an indented code block in a fenced div.
+    #[test]
+    fn reports_container_paragraph_whose_content_alone_is_not_one_paragraph() {
+        for (input, line) in [
+            ("> alpha\n===\n", 1),
+            ("- [ ] > alpha\n", 1),
+            ("- [ ] - alpha\n", 1),
+            ("::: note\nx\n\n    code\n:::\n", 5),
+        ] {
+            let formatted = format(input);
+            assert_eq!(formatted.text, input);
+            assert_eq!(
+                formatted.not_formatted,
+                [NotFormatted {
+                    line,
+                    reason: NOT_ONE_PARAGRAPH.to_string(),
+                }],
+                "{input:?}"
+            );
+        }
+    }
+
+    /// The spaces before a continuation line stop the line from starting a
+    /// block or from being a setext underline, so the content check keeps
+    /// them.
+    #[test]
+    fn continuation_indent_is_part_of_the_old_content() {
+        let label = "\n\n[label]: https://example.com\n";
+        for (input, want) in [
+            (
+                format!("A [text\n    > b][label] here.{label}"),
+                format!("A [text > b][label] here.{label}"),
+            ),
+            (
+                format!("> A [text\n>     > b][label] here.{label}"),
+                format!("> A [text > b][label] here.{label}"),
+            ),
+            (
+                "1.  Ordered item\n\n    -------------------\n   Name   Value\n    \
+                 -----  -----------\n"
+                    .to_string(),
+                "1.  Ordered item\n\n    -------------------\n   Name Value ----- \
+                 -----------\n"
+                    .to_string(),
+            ),
+            ("- a\n      ===\n".to_string(), "- a ===\n".to_string()),
+            (
+                "- [ ] a\n      > b\n".to_string(),
+                "- [ ] a > b\n".to_string(),
+            ),
+            (
+                "::: note\n> a\n> :::\n> b\n:::\n".to_string(),
+                "::: note\n> a ::: b\n:::\n".to_string(),
+            ),
+            (
+                "::: note\n- a\n  :::\n  b\n:::\n".to_string(),
+                "::: note\n- a ::: b\n:::\n".to_string(),
+            ),
+            (
+                "::: note\nx\n  :::\ny\n:::\n".to_string(),
+                "::: note\nx ::: y\n:::\n".to_string(),
+            ),
+            (
+                "::: note\nx\n    :::\ny\n:::\n".to_string(),
+                "::: note\nx ::: y\n:::\n".to_string(),
+            ),
+        ] {
+            assert_formats(&input, &want);
+        }
+    }
+
+    /// A task box alone on its line gives the paragraph an empty first
+    /// segment.
+    #[test]
+    fn reports_paragraph_with_empty_segment() {
+        let words = vec!["word"; 60].join(" ");
+        for input in [
+            "- [ ]\nhello\nworld here\n".to_string(),
+            "- [ ]\nab   cd\n".to_string(),
+            format!("- [x]\n{words}\n"),
+        ] {
+            let formatted = format(&input);
+            assert_eq!(formatted.text, input);
+            assert_eq!(
+                formatted.not_formatted,
+                [NotFormatted {
+                    line: 2,
+                    reason: NO_RANGE.to_string(),
+                }],
+                "{input:?}"
+            );
+        }
+    }
+
+    /// The last segment of a grid table candidate ends with a line end. The
+    /// edit stops before it, so the indent of the next line stays.
+    #[test]
+    fn edit_stops_before_line_end_of_last_segment() {
+        for input in [
+            "- +-+\n b\n",
+            "> +-+\n    b\n",
+            "+-+\n d\n",
+            "+-+\n    d\n",
+            "- x\n\n  +-+\n    b\n",
+        ] {
+            assert_formats(input, input);
+        }
+    }
+
+    /// A `>` without a space after it gets a space in the continuation
+    /// prefix. A list on the line of a footnote marker keeps the columns
+    /// after `]:`.
+    #[test]
+    fn continuation_prefix_of_quote_without_space_and_footnote_list() {
+        let y = |count: usize| "y".repeat(count);
+        for (input, word, continuation) in [
+            (format!(">[^1]: > alpha {}\n", y(70)), "alpha", ">     > "),
+            (format!(">1)  >{} {}\n", y(59), y(15)), "y", ">     > "),
+            (
+                format!("[^a]: - >delta {} {}\n", y(38), y(38)),
+                "delta",
+                "       > ",
+            ),
+            (format!("[^a]: - > delta {}\n", y(70)), "delta", "       > "),
+            (format!("[^a]: 1. > d {}\n", y(70)), "d\n", "        > "),
+            (
+                format!("- [^1]: - x {}\n", forty_words().join(" ")),
+                "x ",
+                "         ",
+            ),
+        ] {
+            let formatted = format(&input);
+            assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+            assert_eq!(format(&formatted.text).text, formatted.text);
+            let doc = Document::new(&formatted.text).unwrap();
+            let prefixes = line_prefixes(&doc, paragraph_with(&doc, word));
+            assert!(prefixes.len() > 1, "{formatted:?}");
+            for prefix in &prefixes[1..] {
+                assert_eq!(*prefix, continuation, "{formatted:?}");
+            }
+        }
+        // A `>` before `_` at a line start is the character before `_`.
+        assert_formats(
+            &format!(">alpha {} _b\\\n_\n", y(70)),
+            &format!(">alpha {}\n> _b\\\n> _\n", y(70)),
+        );
+    }
+
+    /// The parser counts the tab stop after a nested list or definition
+    /// marker from the container content.
+    #[test]
+    fn reports_paragraph_with_tab_after_nested_marker() {
+        let y = "y".repeat(70);
+        let words = forty_words().join(" ");
+        for (input, line) in [
+            (format!("- -\t> alpha {y}\n"), 1),
+            (format!("> -\t> alpha {y}\n"), 1),
+            (format!("- t\n  :\t > longerword {words} Term Figure:\n"), 2),
+            (format!(">>\t-    > a {words}\n"), 1),
+        ] {
+            let formatted = format(&input);
+            assert_eq!(formatted.text, input);
+            assert_eq!(
+                formatted.not_formatted,
+                [NotFormatted {
+                    line,
+                    reason: TAB_PREFIX.to_string(),
+                }],
+                "{input:?}"
+            );
+        }
+    }
+
+    /// A first line `: b` after a paragraph and an empty line makes that
+    /// paragraph a term.
+    #[test]
+    fn first_line_does_not_make_a_definition() {
+        for input in [
+            "a\n\n:\nb\n",
+            "- 1) a\n\n     :\n]\n",
+            "[^l]:- y\n\n      :\nd\n",
+            "x\n\n:\n    b\n",
+        ] {
+            let formatted = format(input);
+            assert_eq!(formatted.text, input);
+            assert_eq!(
+                formatted.not_formatted,
+                [NotFormatted {
+                    line: 3,
+                    reason: NO_LINE_START.to_string(),
+                }],
+                "{input:?}"
+            );
+        }
+        // `p` and an empty line before the source line also give a
+        // definition: the line check does not apply.
+        let input = format!(
+            "* ***\n\n  a text\n\n  :   format node {}\n",
+            forty_words().join(" ")
+        );
+        let formatted = format(&input);
+        assert_ne!(formatted.text, input);
+        assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+    }
+
+    /// The document check removes no edit of the reflow rule.
+    #[test]
+    fn generated_paragraphs_have_no_removed_edit() {
+        for seed in 0..case_count() {
+            let input = generate(seed);
+            let formatted = format_with(&input, &[reflow])
+                .unwrap_or_else(|error| panic!("seed {seed}: {input:?}: {error:#}"));
+            for report in &formatted.not_formatted {
+                assert!(
+                    report.reason != CHANGED && report.reason != UNSTABLE,
+                    "seed {seed}: {report:?}: {input:?}"
+                );
+            }
+        }
     }
 }

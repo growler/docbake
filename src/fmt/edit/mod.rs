@@ -224,16 +224,25 @@ fn format_with(input: &str, rules: &[Rule]) -> Result<Formatted> {
         if bad.is_empty() {
             break text;
         }
-        let removable: Vec<(usize, &str)> = bad
+        let mut removable: Vec<(usize, &str)> = bad
             .iter()
             .copied()
             .filter(|(unit, _)| applied.iter().any(|(u, _)| u == unit))
             .collect();
+        // A bad unit without applied edits is changed by an edit of another
+        // unit: the next unit after it with applied edits, or else the
+        // nearest unit before it with applied edits.
         if removable.is_empty() {
-            bail!(
-                "the format changes the block at line {}, and that block has no edit",
-                source.report_line(bad[0].0)
-            );
+            let unit = bad[0].0;
+            let next = applied.iter().map(|(u, _)| *u).find(|&u| u > unit);
+            let before = applied.iter().map(|(u, _)| *u).rfind(|&u| u < unit);
+            let Some(other) = next.or(before) else {
+                bail!(
+                    "the format changes the block at line {}, and no block has an edit",
+                    source.report_line(unit)
+                );
+            };
+            removable.push((other, CHANGED));
         }
         for (unit, reason) in removable {
             applied.retain(|(u, _)| *u != unit);
@@ -688,14 +697,30 @@ mod tests {
         assert_eq!(formatted.not_formatted, [not_formatted(3, CHANGED)]);
     }
 
+    /// The edit of the thematic break makes the paragraph before it a
+    /// setext heading.
     #[test]
-    fn change_of_block_without_edit_gives_an_error() {
+    fn change_of_block_without_edit_removes_edits_of_next_unit() {
         let rule: Rule = |doc| {
             let start = doc.source.find("***").unwrap();
             edits(vec![edit(start..start + 3, "===")])
         };
-        let error = format_with("a\n***\n", &[rule]).unwrap_err();
-        assert!(error.to_string().contains("line 1"), "{error}");
+        let formatted = format_with("a\n***\n", &[rule]).unwrap();
+        assert_eq!(formatted.text, "a\n***\n");
+        assert_eq!(formatted.not_formatted, [not_formatted(2, CHANGED)]);
+    }
+
+    /// The edit of the empty line adds a block quote before the paragraph
+    /// `b`, and no unit after `b` has an edit.
+    #[test]
+    fn change_of_block_without_edit_removes_edits_of_unit_before() {
+        let rule: Rule = |doc| {
+            let start = doc.source.find("\n\n").unwrap() + 1;
+            edits(vec![edit(start..start + 1, "\n>\n")])
+        };
+        let formatted = format_with("a\n\nb\n", &[rule]).unwrap();
+        assert_eq!(formatted.text, "a\n\nb\n");
+        assert_eq!(formatted.not_formatted, [not_formatted(1, CHANGED)]);
     }
 
     #[test]
@@ -749,8 +774,8 @@ mod tests {
     }
 
     /// After an empty task box, the parser gives the Text of the next line a
-    /// range that can start inside a character. The file gets its other
-    /// edits.
+    /// range that can start inside a character. The paragraph gets no edit,
+    /// and the file gets its other edits.
     #[test]
     fn text_range_inside_a_character_keeps_the_file() {
         for input in [
@@ -762,14 +787,18 @@ mod tests {
             let formatted = format(input);
             let want = format!("{}\n", input.trim_end_matches('\n'));
             assert_eq!(formatted.text, want, "{input:?}");
-            assert!(
-                formatted.not_formatted.is_empty(),
-                "{input:?}: {formatted:?}"
+            assert_eq!(
+                formatted.not_formatted,
+                [not_formatted(2, reflow::NO_RANGE)],
+                "{input:?}"
             );
         }
         let formatted = format("- [ ]\nПривет мир\n\n# H  \n");
         assert_eq!(formatted.text, "- [ ]\nПривет мир\n\n# H\n");
-        assert!(formatted.not_formatted.is_empty(), "{formatted:?}");
+        assert_eq!(
+            formatted.not_formatted,
+            [not_formatted(2, reflow::NO_RANGE)]
+        );
     }
 
     /// A line of only `---` is a thematic break, so the long word stays on
@@ -816,10 +845,20 @@ mod tests {
     }
 
     /// The corpus cases with a paragraph that the reflow rule does not
-    /// format, and the reason.
-    const REFLOW_REPORTS: &[(&str, &str)] = &[
+    /// format, the 1-based line of the paragraph, and the reason.
+    const REFLOW_REPORTS: &[(&str, usize, &str)] = &[
         // The joined lines of a grid table with a bad row parse differently.
-        ("malformed grid table", reflow::PARSE_CHANGED),
+        ("malformed grid table", 1, reflow::PARSE_CHANGED),
+        (
+            "malformed grid table in a list item",
+            1,
+            reflow::PARSE_CHANGED,
+        ),
+        (
+            "malformed grid table in a block quote",
+            1,
+            reflow::PARSE_CHANGED,
+        ),
     ];
 
     #[test]
@@ -833,8 +872,11 @@ mod tests {
                 continue;
             };
             let report = &formatted.not_formatted;
-            if let Some(&(_, reason)) = REFLOW_REPORTS.iter().find(|(name, _)| *name == case.name) {
-                assert_eq!(report, &[not_formatted(1, reason)], "{}", case.name);
+            if let Some(&(_, line, reason)) = REFLOW_REPORTS
+                .iter()
+                .find(|(name, _, _)| *name == case.name)
+            {
+                assert_eq!(report, &[not_formatted(line, reason)], "{}", case.name);
                 reflow_reports.push(case.name.clone());
                 continue;
             }
