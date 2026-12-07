@@ -1015,20 +1015,4 @@ mod tests {
             report.seeds
         );
     }
-
-    #[test]
-    #[ignore = "prints the problem count of the current formatter"]
-    fn current_formatter_generated_problems() {
-        let report = run_seeds(case_count(), crate::fmt::engine::print_markdown);
-        print_report(&report, 10);
-        for (kind, count) in &report.kinds {
-            println!("generated: {count} problems of kind {kind}");
-        }
-        println!(
-            "generated: {} seeds, {} with a problem, {} parser panics",
-            report.seeds,
-            report.failed.len(),
-            report.parser_panics.len()
-        );
-    }
 }

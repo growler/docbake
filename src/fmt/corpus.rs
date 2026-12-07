@@ -2394,7 +2394,7 @@ mod tests {
 
     use anyhow::bail;
 
-    use super::{cases, run, run_cases, Case, Corpus, Expect};
+    use super::{cases, run_cases, Case, Corpus, Expect};
     use crate::fmt::check::check_format;
 
     #[test]
@@ -2450,23 +2450,5 @@ mod tests {
         let mut corpus = Corpus::default();
         corpus.same("first", ["Text.\n"]);
         corpus.error("second", "x", ["Text.\n"]);
-    }
-
-    #[test]
-    #[ignore = "prints the problem count of the current formatter"]
-    fn current_formatter_corpus_problems() {
-        for case in cases() {
-            if let Expect::Skip(reason) = case.expect {
-                eprintln!("skipped: {}: {reason}", case.name);
-            }
-        }
-        let (ran, failed) = run(crate::fmt::engine::print_markdown);
-        for (case, problems) in &failed {
-            eprintln!("{}: {:?}", case.name, case.input);
-            for problem in problems {
-                eprintln!("  {problem}");
-            }
-        }
-        println!("corpus: {} of {ran} cases have a problem", failed.len());
     }
 }

@@ -198,6 +198,5 @@ file. A format error stops the build.
   (`#[cfg(test)]`): the check of the two conditions (same fingerprints, stable
   second format), the corpus of known inputs, and the input generator.
 - `src/fmt/engine.rs`, `src/fmt/renderer/`, `src/fmt/rules.rs`: the printer of
-  the graph output, and `reject_meta_block` of the engine. The constants of
-  `src/fmt/rules.rs` that only the printer tests use are test-only
-  (`#[cfg(test)]`).
+  the graph output, and `reject_meta_block` of the engine. `src/fmt/rules.rs`
+  has the constants of `post_process`.

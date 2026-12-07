@@ -9,7 +9,6 @@ use rushdown_footnote::FootnoteDefinition;
 use super::source_recovery::footnote_has_inline_body;
 use super::{FootnoteLabels, MarkdownFmtRenderer, CODE_LINE_MARKER};
 use crate::caption::{Caption, CaptionPosition, CaptionText};
-use crate::table_source::source_tail_at_pos;
 
 impl MarkdownFmtRenderer {
     pub(super) fn render_footnote_definition(
@@ -120,57 +119,4 @@ pub(super) fn write_footnote_definition(
         writeln!(out, "[^{label}]:")?;
     }
     Ok(())
-}
-
-pub(super) fn collect_footnote_labels(
-    arena: &Arena,
-    doc_ref: NodeRef,
-    source: &str,
-) -> Result<FootnoteLabels> {
-    let mut nodes = Vec::new();
-    collect_footnote_nodes(arena, doc_ref, &mut nodes);
-
-    let mut map = FootnoteLabels::new();
-    for node_ref in nodes {
-        let Some(label) = footnote_label_from_source_at_node(arena, node_ref, source) else {
-            let pos = arena[node_ref].pos().unwrap_or_default();
-            bail!("failed to read footnote label from source at byte offset {pos}");
-        };
-        map.push((node_ref, label));
-    }
-    Ok(map)
-}
-
-fn footnote_label_from_source_at_node(
-    arena: &Arena,
-    node_ref: NodeRef,
-    source: &str,
-) -> Option<String> {
-    let pos = arena[node_ref].pos()?;
-    let tail = source_tail_at_pos(source, pos)?;
-    parse_footnote_label_from_line(tail)
-}
-
-fn parse_footnote_label_from_line(line: &str) -> Option<String> {
-    let line = line.trim_start_matches([' ', '\t']);
-    let rest = line.strip_prefix("[^")?;
-    let end = rest.find(']')?;
-    if end == 0 {
-        return None;
-    }
-    let label = &rest[..end];
-    let tail = rest[end + 1..].trim_start_matches([' ', '\t']);
-    if !tail.starts_with(':') {
-        return None;
-    }
-    Some(label.to_string())
-}
-
-fn collect_footnote_nodes(arena: &Arena, node_ref: NodeRef, out: &mut Vec<NodeRef>) {
-    if rushdown::matches_extension_kind!(arena, node_ref, FootnoteDefinition) {
-        out.push(node_ref);
-    }
-    for child in arena[node_ref].children(arena) {
-        collect_footnote_nodes(arena, child, out);
-    }
 }

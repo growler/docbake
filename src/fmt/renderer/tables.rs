@@ -1274,10 +1274,10 @@ fn render_separator_cell(alignment: TableCellAlignment, width: usize) -> String 
 
 #[cfg(test)]
 mod tests {
-    use crate::fmt::engine::print_markdown;
+    use crate::fmt::engine::graph_markdown;
 
     fn fmt(src: &str) -> String {
-        print_markdown(src).expect("print_markdown failed")
+        graph_markdown(src).expect("graph output failed")
     }
 
     #[test]
@@ -1422,7 +1422,7 @@ mod tests {
         }
     }
 
-    /// With-header multiline table round-trips through print_markdown.
+    /// With-header multiline table round-trips through the graph output.
     #[test]
     fn multiline_with_header_round_trip() {
         let src = "\
@@ -1515,7 +1515,7 @@ Second       row             5.0 Another row.
     #[test]
     fn multiline_one_line_rows_round_trip() {
         let src = "\
-# Heading
+# Heading {#heading}
 
 -----------------
   Name    Value

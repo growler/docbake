@@ -4,10 +4,10 @@ use std::ops::Range;
 
 use anyhow::Result;
 use rushdown::as_extension_data;
-use rushdown::ast::{Arena, KindData, NodeRef};
+use rushdown::ast::{KindData, NodeRef};
 use rushdown_footnote::FootnoteReference;
 
-use super::footnotes::{collect_footnote_labels, needs_block_form, write_footnote_definition};
+use super::footnotes::{needs_block_form, write_footnote_definition};
 use super::source_recovery::find_backtick_closing_run;
 use super::{FootnoteLabels, MarkdownFmtRenderer, HARD_BREAK_SPACES_MARKER};
 use crate::conditional::RenderProfile;
@@ -49,21 +49,6 @@ impl MarkdownFmtRenderer {
             graph_footnote_labels: Default::default(),
             graph_used_footnote_labels: Default::default(),
         }
-    }
-
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn render_document(
-        &self,
-        arena: &Arena,
-        doc_ref: NodeRef,
-        source: &str,
-    ) -> Result<String> {
-        let mut out = String::new();
-        let footnote_labels = collect_footnote_labels(arena, doc_ref, source)?;
-        for child in arena[doc_ref].children(arena) {
-            self.render_block(&mut out, arena, child, source, &footnote_labels, 0)?;
-        }
-        Ok(out)
     }
 
     pub(crate) fn render_prepared_document(&self, prepared: &PreparedDocument) -> Result<String> {
