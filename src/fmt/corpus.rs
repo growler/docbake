@@ -1,8 +1,9 @@
 //! Markdown inputs for the format check.
 //!
-//! Each case is an input of a formatter test, byte for byte. When a test
-//! compares the first output with an expected text, that text is a case too,
-//! in a group with the name `<name>, formatted`.
+//! Each case is an input of a test of the formatter or of its paragraph and
+//! table scanners, byte for byte. A case for a time test has a short input.
+//! When a test compares the first format output with an expected text, that
+//! text is a case too, in a group with the name `<name>, formatted`.
 
 use std::collections::HashMap;
 
@@ -170,6 +171,11 @@ pub(crate) fn cases() -> Vec<Case> {
     attribute_cases(&mut c);
     raw_html_cases(&mut c);
     late_block_cases(&mut c);
+    paragraph_scan_cases(&mut c);
+    table_cases(&mut c);
+    table_rule_cases(&mut c);
+    command_cases(&mut c);
+    graph_output_cases(&mut c);
     c.cases
 }
 
@@ -1607,6 +1613,744 @@ fn late_block_cases(c: &mut Corpus) {
             "a\n    - b\n:   Def\n",
             "a\n    - b\n:   Def\n",
             "[^1]: a\n        - b\n    :   Def\n\nText[^1].\n",
+        ],
+    );
+}
+
+fn paragraph_scan_cases(c: &mut Corpus) {
+    c.same(
+        "link tail text in a paragraph",
+        [
+            r#"[l](http://x "a \"b\" c") end"#,
+            r#"[l](http://x "a b \\") end"#,
+            r#"[l](<a\>b c> "t") end"#,
+            r#"[l](http://x/a(b)c "t t") end"#,
+            r#"[a](x) and ![b](y "c d")."#,
+            r#"`[l](x "a b")` end"#,
+            r#"[l](http://x "a b"#,
+            "[l](http://x \"a\nb\") end",
+            r#"[a\]b](x "t t") end"#,
+            r#"\](x "a b") end"#,
+            "[l](<a\nb>) x",
+            r#"[l](<x>"a b") end"#,
+            r#"[l](a\)b "t t") end"#,
+            r#"[l](a\)) end"#,
+            r#"[l](a\) end"#,
+            r#"[l](x  "a b") end"#,
+            "[l](x\t\"a b\") end",
+            "[l](x\n\"a b\") end",
+            r#"[l](x "a b" ) end"#,
+            "[l](x \"a b\"\n) end",
+            "[l](x \"a\\\nb\") end",
+            "[l](x \"a\\\\\nb\") end",
+            "[l](x \"a@@FMT_HARD_BREAK_SPACE@@\nb\") end",
+            r#"a](x "t t") end"#,
+            r#"[l] a](x "t t") end"#,
+        ],
+    );
+    c.same(
+        "attribute block text in a paragraph",
+        [
+            r#"[s]{.k title="a b"} x"#,
+            r#"![i](x.png){title="a b"} x"#,
+            r#"<http://x>{.c t="a b"} x"#,
+            r#"[s]{t="a } b"} x"#,
+            r#"[s]{t='a "b" c'} x"#,
+            r#"[s]{d=a"b'c t="x y"} z"#,
+            r#"[s]{k=a="b'} x "y z} w"#,
+            r#"[s]{k=a="b'} x"#,
+            r#"`[s]{t="a b"}` x"#,
+            r#"\]{t="a b"} x"#,
+            r#"[s] {t="a b"} x"#,
+            r#"[s]{t="a b" x"#,
+            "[s]{t=\"a\nb\"} x",
+            "[s]{.a\n.b} x",
+            "[s]{t=\"a@@FMT_HARD_BREAK_SPACE@@\nb\"} x",
+            r#"[s]{t="a\" .k} x"#,
+            r#"[a](x){t="p q"} and [b]{u="r s"}"#,
+            "[s]{t=\"a\tb\"} x",
+            r#"[s]{t='a } "b c"'} x"#,
+            r#"<b x="]{k='p q'}">t"#,
+            r#"<!-- ]{k="p q"} -->"#,
+            "<b>{.a b=c}",
+            "[s]{t=\"`\"} `x  y`",
+            r#"a]{t="x y"} b){t="x y"} c >{t="x y"}"#,
+            r#"[s] a]{t="x y"}"#,
+            r#"<?a>{t="x y"} <b>>{t="x y"}"#,
+            r#"<a@b.c>{t="x y"}"#,
+            r#"<ab:c>{t="x y"} <@a@b>{t="x y"}"#,
+            r#"<a:b>{t="x y"} <a\@>{t="x y"} <(@b>{t="x y"} <((a@b>{t="x y"}"#,
+            r#"<a@-b>{t="x y"} <a@b->{t="x y"} <a@b..c>{t="x y"}"#,
+            r#"<1a:b>{t="x y"} <@b>{t="x y"}"#,
+            r#"[s]{a= "x y"} z"#,
+            r#"[s]{a "b"} [t]{a/b} [u]{t="x"<y} [v]{a'b} [w]{a>b} z"#,
+        ],
+    );
+    c.same(
+        "repeated attribute block start without an end",
+        ["]{a ", "){t=\"a b\" ", ">{a ", "]{t='a ", "]{a="]
+            .map(|start| format!("x{}", start.repeat(3))),
+    );
+    c.same(
+        "raw HTML text in a paragraph",
+        [
+            r#"x <span title="a b">y"#,
+            "<span\nclass=\"x\">",
+            "<a b='c d'>",
+            "<a b=c d>",
+            "<a b=c`d>",
+            "<a\r\nb>",
+            "<a _b :c>",
+            "<a x:y.z_w>",
+            "<a b= \"c\" d e>",
+            r#"<a b="c>"#,
+            "<a b=>",
+            r#"<a b="c"d="e">"#,
+            r#"<a b = "c"d="e">"#,
+            "<a />",
+            "<a\n/>",
+            "<a/ >",
+            "<a-1>",
+            "<1a>",
+            "</span >",
+            "</span x>",
+            "</a/>",
+            "<!--> a -->",
+            "<!---> a -->",
+            "<!-- c\nd -->",
+            "<!---- f",
+            "<?> a ?>",
+            "<? a ?>",
+            "<!DOCTYPE html>",
+            "<![CDATA[ a ]]>",
+            "<!1 a>",
+            "<http://x.y> <a@b.c>",
+            r#"`<a b="c">`"#,
+            r#"\<a b="c">"#,
+            "<span title='](x \"a\nb\")'>t",
+            r#"[<b c="](x)">](y)"#,
+            r#"[l](x "a <b c>")"#,
+            "<a title=\"`\">t</a> `y  z`",
+            "<!-- a --> <!-- b <? c ?>",
+        ],
+    );
+    c.same(
+        "code span after a backtick in another construct",
+        [
+            "`a  b` c",
+            "x <a title=\"`\">t</a> and `x  y` end",
+            "x [s]{title=\"`\"} and `x  y` end",
+            "x [l](http://x \"a`b\") and `d  e` end",
+            "x <!-- ` --> and `d  e` end",
+            "`<a b=\"`\">`",
+            "[<b c=\"](x)\">](y)",
+        ],
+    );
+    c.same(
+        "repeated raw HTML start without an end",
+        [
+            "<!-- ",
+            "<? ",
+            "<!a ",
+            "<![CDATA[ ",
+            "<a b=\"x ",
+            "<a b='x ",
+        ]
+        .map(|start| format!("x{}", start.repeat(3))),
+    );
+    c.same(
+        "Unicode space and code span words",
+        [
+            "x\u{a0}y",
+            "x\u{202f}y x\u{2009}y",
+            "a \u{a0} b",
+            "a \u{a0}b",
+            "a\tb\nc",
+            "`a\u{a0} b` c",
+            "`a  b` c",
+            "a](x\u{a0}\"b c\") end",
+            "a [s]{t=\"b\tc d\"} e",
+        ],
+    );
+    c.same(
+        "backslash run at the wrap column",
+        [
+            format!("{} a\\ b c", a(76)),
+            format!("{} a\\\\ b c", a(76)),
+            format!("{} a\\\\\\ b c", a(74)),
+            format!("{} \\ \\ b c", a(76)),
+            format!("<span title=\"`\">x</span> {} a\\ b c `", a(76)),
+        ],
+    );
+    c.same(
+        "Unicode space at the paragraph ends",
+        [" \u{a0}x\u{2009}\t\n", "\u{202f}"],
+    );
+}
+
+fn table_cases(c: &mut Corpus) {
+    c.same(
+        "pipe table with upper-case headers",
+        ["| A | B |\n|---|---|\n| 1 | 2 |\n"],
+    );
+    c.pairs(
+        "pipe table in a container",
+        [
+            (
+                "> | a | b |\n> |---|---|\n> | 1 | 2 |\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "- | a | b |\n  |---|---|\n  | 1 | 2 |\n",
+                "- | a   | b   |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                "> - | a | b |\n>   |---|---|\n>   | 1 | 2 |\n",
+                "> - | a   | b   |\n>   | --- | --- |\n>   | 1   | 2   |\n",
+            ),
+            (
+                "x[^a]\n\n[^a]: | a | b |\n    |---|---|\n    | 1 | 2 |\n",
+                "x[^a]\n\n[^a]: | a   | b   |\n    | --- | --- |\n    | 1   | 2   |\n",
+            ),
+            (
+                "> a | b\n> ---|---\n> 1 | 2\n",
+                "> a   | b\n> --- | ---\n> 1   | 2\n",
+            ),
+            (
+                "- a | b\n  ---|---\n  1 | 2\n",
+                "- a   | b\n  --- | ---\n  1   | 2\n",
+            ),
+            (
+                "> - a | b\n>   ---|---\n>   1 | 2\n",
+                "> - a   | b\n>   --- | ---\n>   1   | 2\n",
+            ),
+            (
+                "x[^a]\n\n[^a]: a | b\n    ---|---\n    1 | 2\n",
+                "x[^a]\n\n[^a]: a   | b\n    --- | ---\n    1   | 2\n",
+            ),
+            (
+                "> | | b |\n> |---|---|\n> | 1 | 2 |\n",
+                "> |     | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "- | | b |\n  |---|---|\n  | 1 | 2 |\n",
+                "- |     | b   |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                "> q\n|---|---|\n| 1 | 2 |\n",
+                "> | q   |     |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "- q\n  |---|---|\n  | 1 | 2 |\n",
+                "- | q   |     |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                "Term\n: | a | b |\n  |---|---|\n  | 1 | 2 |\n",
+                "Term\n: | a   | b   |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                ">\t| a | b |\n>\t|---|---|\n>\t| 1 | 2 |\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "-\t| a | b |\n\t|---|---|\n\t| 1 | 2 |\n",
+                "- | a   | b   |\n  | --- | --- |\n  | 1   | 2   |\n",
+            ),
+            (
+                "> | a | b |\n|---|---|\n| 1 | 2 |\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "> | a | b |\n> |---|---|\n| 1 | 2 |\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+            (
+                "> | a | b |\n> |---|---|\n1 | 2\n",
+                "> | a   | b   |\n> | --- | --- |\n> | 1   | 2   |\n",
+            ),
+        ],
+    );
+    c.same(
+        "escaped pipe in a pipe table cell",
+        [
+            "`a\\|b`",
+            "*`a\\|b`*",
+            "**`a\\|b`**",
+            "[`a\\|b`](#t)",
+            "`a\\\\\\|b`",
+            "a\\|b",
+        ]
+        .map(|cell| format!("| A | B |\n|---|---|\n| {cell} | x |\n")),
+    );
+    c.same(
+        "multiline table with a header",
+        ["\
+# Heading
+
+-------------------------------------------------------------------
+  Centered    Default          Right Left
+  Header      Aligned       Aligned Aligned
+------------ --------- ------- ------------------------------------
+   First     row          12.0 Example of a row that spans
+                               two physical lines.
+
+   Second    row           5.0 Another row.
+-------------------------------------------------------------------
+"],
+    );
+    c.same(
+        "multiline table without a header",
+        ["\
+# Heading
+
+------------ ----------- ------- ------------------------------------
+First        row            12.0 First-row content that wraps onto
+                                 two physical lines.
+
+Second       row             5.0 Another row.
+------------ ----------- ------- ------------------------------------
+"],
+    );
+    c.same(
+        "multiline table with one-line rows",
+        ["\
+# Heading
+
+-----------------
+  Name    Value
+-------- --------
+ alpha     one
+
+  beta     two
+-----------------
+"],
+    );
+    c.same(
+        "multiline table with Cyrillic cells",
+        ["\
+# Heading
+
+-------------------------------------------------------------------
+  Выровнен   По         Вправо Влево
+  по центру  умолчанию
+------------ --------- ------- ------------------------------------
+   Первая    строка       12.0 Пример строки, которая
+                               занимает несколько физических строк.
+
+   Вторая    строка        5.0 Ещё одна строка.
+-------------------------------------------------------------------
+"],
+    );
+    c.same(
+        "multiline table and a pipe table",
+        ["\
+# Heading
+
+------------ --------- ------- ------------------------------------
+First        row          12.0 Single line.
+------------ --------- ------- ------------------------------------
+
+| A | B |
+|---|---|
+| 1 | 2 |
+"],
+    );
+    c.same(
+        "grid table with a header",
+        ["\
+# Heading
+
++----------+----------+
+| Header 1 | Header 2 |
++==========+==========+
+| a        | b        |
++----------+----------+
+| c        | d        |
++----------+----------+
+"],
+    );
+    c.same(
+        "grid table with alignment and no header",
+        ["\
+# Heading
+
++:----+----:+:--:+
+| a   | b   | c  |
++-----+-----+----+
+| d   | e   | f  |
++-----+-----+----+
+"],
+    );
+    c.same(
+        "grid table with a column span in the header",
+        ["\
+# Heading
+
++------+------+------+
+| Group 1     | Solo |
++======+======+======+
+| a    | b    | c    |
++------+------+------+
+"],
+    );
+    c.same(
+        "grid table with a column span in the body",
+        ["\
++------+------+------+
+| Hdr1 | Hdr2 | Hdr3 |
++======+======+======+
+| both columns | x   |
++------+------+------+
+| a    | b    | c    |
++------+------+------+
+"],
+    );
+    c.same(
+        "grid table with a row span",
+        ["\
++------+------+
+| A    | B    |
++      +------+
+|      | C    |
++------+------+
+"],
+    );
+    c.same(
+        "grid table with a row and column span",
+        ["\
++----+----+----+
+| Big     | X  |
++    +    +----+
+|         | Y  |
++----+----+----+
+| a  | b  | c  |
++----+----+----+
+"],
+    );
+    c.same(
+        "grid table with multi-line cells",
+        ["\
++--------------+----------+
+| spans        | single   |
+| multiple     |          |
++==============+==========+
+| also wraps   | fits one |
+| across lines |          |
++--------------+----------+
+"],
+    );
+    c.same(
+        "multiline table with wide column rules",
+        ["\
+# Heading
+
+-------------------------------------------------------------------
+  A          B               C    D
+------------ --------- ------- ------------------------------------
+   x         y                z    w
+-------------------------------------------------------------------
+"],
+    );
+    c.same(
+        "multiline table cell with a trailing backslash",
+        ["\
+# Heading
+
+-----------  -----------
+ First       Second
+ line\\       cell text
+ continued   here
+-----------  -----------
+"],
+    );
+    c.same(
+        "multiline table cell with `<br>`",
+        ["\
+# Heading
+
+-----------  -----------
+ First       Second
+ a<br>b      cell text
+-----------  -----------
+"],
+    );
+    c.same(
+        "pipe table cell with `<br>`",
+        ["# Heading\n\n| A | B |\n|---|---|\n| a<br>b | c |\n"],
+    );
+    c.same(
+        "hard break backslash in a multiline table cell",
+        ["\
+# Heading
+
+-----------  -----------
+ First       Second
+ line\\       cell text
+ continued   here
+-----------  -----------
+"],
+    );
+    c.same(
+        "multiline table cell line that ends with `<br>`",
+        ["\
+# Heading
+
+-----------  -----------
+ one<br>     cell text
+ more        here
+-----------  -----------
+"],
+    );
+    c.same(
+        "grid table cell line that ends with `<br>`",
+        ["\
++------------+-------+
+| one<br>    | x     |
+| more       | y     |
++------------+-------+
+"],
+    );
+    c.same(
+        "malformed grid table",
+        ["\
++-----+------+
+| A   | B    |
++=====+======+
+| 1   | 2    |
++-----+------+
+| x |
++-----+------+
+"],
+    );
+    c.same(
+        "malformed grid table in a list item",
+        ["\
+- +-----+------+
+  | A   | B    |
+  +-----+------+
+  | x |
+  +-----+------+
+"],
+    );
+    c.same(
+        "malformed grid table in a block quote",
+        ["\
+> +-----+------+
+> | A   | B    |
+> +-----+------+
+> | x |
+> +-----+------+
+"],
+    );
+}
+
+fn table_rule_cases(c: &mut Corpus) {
+    c.same(
+        "grid table with unequal column widths",
+        ["+----+--------+\n| a  | b      |\n+----+--------+\n"],
+    );
+    c.same(
+        "grid table in a block quote",
+        ["> +--+------+\n> | a | b   |\n> +--+------+\n"],
+    );
+    c.error(
+        "multiline table at the first line",
+        "exactly `---`",
+        ["\
+--------------------
+Name      Value
+------    ----------
+one       1
+
+two       2
+--------------------
+"],
+    );
+    c.same(
+        "multiline table without a header at the first line",
+        ["---  ------\none  1\n---  ------\n"],
+    );
+    c.error(
+        "dash line, empty line, and a column rule",
+        "exactly `---`",
+        ["\
+-----
+
+---  ------
+"],
+    );
+    c.same(
+        "multiline table in a block quote",
+        [
+            "\
+> -------------------
+> Name   Value
+> -----  -----------
+> one    1
+> -------------------
+",
+            "\
+> -------------------
+>Name   Value
+>-----  -----------
+>one    1
+> -------------------
+",
+            "\
+> > -------------------
+>> Name   Value
+> >-----  -----------
+> > one    1
+> > -------------------
+",
+        ],
+    );
+    c.same(
+        "multiline table in an ordered list item",
+        ["\
+1.  Ordered item
+
+    -------------------
+    Name   Value
+    -----  -----------
+    one    1
+    -------------------
+"],
+    );
+    c.same(
+        "multiline table in a definition",
+        ["\
+Term
+:   Definition.
+
+    -------------------
+    Name   Value
+    -----  -----------
+    one    1
+    -------------------
+"],
+    );
+    c.same(
+        "multiline table rule after a short container prefix",
+        [
+            "\
+1.  Ordered item
+
+    -------------------
+   Name   Value
+    -----  -----------
+",
+            "\
+> -------------------
+Name   Value
+> -----  -----------
+",
+        ],
+    );
+    c.same(
+        "pipe table without padding",
+        ["| a | b |\n|---|---|\n| 1 | 2 |\n"],
+    );
+}
+
+fn command_cases(c: &mut Corpus) {
+    c.same(
+        "long paragraph on one line",
+        ["This is a very long paragraph that should be wrapped by the formatter because it exceeds the configured width and needs normalization.\n"],
+    );
+    c.same(
+        "short line with trailing spaces",
+        ["A short line with trailing spaces.   \n"],
+    );
+    let name = "translated file with front matter and a long paragraph";
+    c.same(
+        name,
+        ["---\nlang: ru-RU\nsource: ../en/a.md c5c7abaa935ff78e15cfd37a55c6ccbc9137a8c0\n---\n# Привет\n\nШлюз принимает запросы клиентов и отправляет каждый запрос в службу, которая владеет этим путём.\n"],
+    );
+    c.formatted(
+        name,
+        ["---\nlang: ru-RU\nsource: ../en/a.md c5c7abaa935ff78e15cfd37a55c6ccbc9137a8c0\n---\n# Привет\n\nШлюз принимает запросы клиентов и отправляет каждый запрос в службу, которая\nвладеет этим путём.\n"],
+    );
+}
+
+fn graph_output_cases(c: &mut Corpus) {
+    c.same(
+        "markdown build output: reference link title at the wrap column",
+        ["# Root {#root}\n\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n[link](http://x \"title words here and more\") end of the text.\n"],
+    );
+    c.same(
+        "markdown build output: footnotes of a repeated include",
+        ["# Root {#root}\n\nOne[^a] two[^b].\n\n## Part {#part}\n\nPart[^p].\n\n## Part {#part-1}\n\nPart[^p-2].\n\n[^a]: First note.\n\n[^b]: Second note.\n\n    Second paragraph of the second note.\n\n[^p]: Part note.\n\n[^p-2]: Part note.\n"],
+    );
+    c.same(
+        "markdown build output: code block lines in a footnote",
+        [
+            "# Root {#root}\n\nA[^c].\n\n[^c]: Code:\n\n    ```\n    one   \n\n\n    two\n    ```\n",
+            "# Root {#root}\n\nA[^c].\n\n[^c]: Code:\n\n        one\n\n\n        two   \n",
+            "# Root {#root}\n\nA[^c].\n\n[^c]: Code:\n\n    <pre>\n    one\n\n\n    two   \n",
+        ],
+    );
+    c.same(
+        "markdown build output: pipe table in a footnote",
+        ["# Root {#root}\n\nA[^a] B[^b].\n\n[^a]: | a   | b   |\n    | --- | --- |\n    | 1   | 2   |\n\n[^b]: B.\n"],
+    );
+    c.same(
+        "markdown build output: HTML block that ends with empty lines",
+        [
+            "# Root {#root}\n\n- <pre>\n  one\n\n\n- b\n",
+            "# Root {#root}\n\nA[^c] B[^d].\n\n[^c]: <pre>\n    one\n\n\n[^d]: x\n",
+            "# Root {#root}\n\nTerm\n:   <pre>\n    one\n\n\nTerm2\n:   x\n",
+        ],
+    );
+    c.same(
+        "markdown build output: blocks below a footnote marker line",
+        ["# Root {#root}\n\nText[^f][^l][^d][^i][^c][^v][^p].\n\n[^f]:\n    ```python\n    def f():\n        return 1\n    ```\n\n[^l]:\n    - a\n\n      b\n\n    - c\n\n      - nested\n\n[^d]:\n    :::{if-format=\"markdown\"}\n    md only\n    :::\n\n    shared\n\n[^i]:\n    - a\n      - nested\n\n[^c]:\n    ```python\n    def f():\n       return 1\n    ```\n\n[^v]:\n    :::note\n    inside\n    :::\n\n[^p]: Plain note.\n"],
+    );
+    c.same(
+        "markdown build output: footnote form from the first written block",
+        ["# Root {#root}\n\nText[^r][^h][^c] [a](http://x).\n\n[^r]:\n    ```\n    code\n      more\n    ```\n\n[^h]: shared\n\n[^c]:\n    ```\n    code\n      more\n    ```\n"],
+    );
+    c.same(
+        "markdown build output: thematic break at the start",
+        [
+            "***\n\nfoo\n",
+            "***\n",
+            "***\n\nfoo [r](http://u)\n",
+            "***\n\nchild\n",
+            "***\n\nchild\n",
+        ],
+    );
+    c.same(
+        "markdown build output: Unicode space at a footnote end",
+        [
+            "# Root {#root}\n\nText[^a].\n\n[^a]: x\u{a0}\n",
+            "# Root {#root}\n\nText[^a].\n\n[^a]: x\u{202f}\n",
+            "# Root {#root}\n\nText[^a].\n\n[^a]: x\u{2009}\n",
+        ],
+    );
+    c.same(
+        "markdown build output: fenced code after a list",
+        ["# Root {#root}\n\n- b\n\n```\ncode\n```\n"],
+    );
+    c.same(
+        "markdown build output: container with a child without output",
+        [
+            ":::note\nText[^a].\n:::\n\nAfter.\n\n[^a]: Note in div.\n",
+            ":::note\nText [r](http://u).\n:::\n",
+            ":::note\nText.\n:::\n",
+            "x[^a] [r](http://u)\n\n:::note\n:::\n\n[^a]: Note.\n",
+            "x[^a]\n\n:::note\nIn.\n:::\n\n[^a]: N.\n",
+            "x [r](http://u)\n\n:::note\n# A\n# B {#b}\n:::\n",
+            "> :::note\n> Text [r](http://u).\n> :::\n",
+            "> :::note\n> In [r](http://u).\n>\n> More.\n> :::\n",
+            "- :::note\n  Text [r](http://u).\n  :::\n- b\n",
+            "> Text[^a].\n\n[^a]: Note.\n",
+            "- Text[^a].\n\n- b\n\n[^a]: Note.\n",
+            "x [r](http://u)\n\n> - a\n>\n>   c\n>\n> - b\n",
+            "x [r](http://u)\n\n> - a\n>\n> - Text.\n",
+            "x [r](http://u)\n\n- a\n- Term\n  :   def\n- b\n",
+            "x [r](http://u)\n\n> Term\n> :   Text.\n>\n>     More.\n",
+            "Term\n:   :::note\n    In [r](http://u).\n    :::\n",
         ],
     );
 }
