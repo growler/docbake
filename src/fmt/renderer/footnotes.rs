@@ -1,51 +1,11 @@
 use std::fmt::Write as _;
 
-use anyhow::{bail, Result};
 use rushdown::as_extension_data;
 use rushdown::ast::{Arena, CodeBlockKind, KindData, NodeRef};
 use rushdown_fenced_div::FencedDiv;
-use rushdown_footnote::FootnoteDefinition;
 
-use super::source_recovery::footnote_has_inline_body;
-use super::{FootnoteLabels, MarkdownFmtRenderer, CODE_LINE_MARKER};
+use super::CODE_LINE_MARKER;
 use crate::caption::{Caption, CaptionPosition, CaptionText};
-
-impl MarkdownFmtRenderer {
-    pub(super) fn render_footnote_definition(
-        &self,
-        out: &mut String,
-        arena: &Arena,
-        node_ref: NodeRef,
-        source: &str,
-        footnote_labels: &FootnoteLabels,
-        heading_shift: usize,
-    ) -> Result<()> {
-        let _footnote = as_extension_data!(arena, node_ref, FootnoteDefinition);
-        let Some(label) = footnote_labels
-            .iter()
-            .find_map(|(nr, label)| (*nr == node_ref).then_some(label.as_str()))
-        else {
-            let pos = arena[node_ref].pos().unwrap_or_default();
-            bail!("no footnote label for the footnote definition at byte offset {pos}");
-        };
-        let inline_first_line = !needs_block_form(arena, arena[node_ref].first_child())
-            && footnote_has_inline_body(arena, node_ref, source).unwrap_or(true);
-        let mut body = String::new();
-        for child in arena[node_ref].children(arena) {
-            self.render_block(
-                &mut body,
-                arena,
-                child,
-                source,
-                footnote_labels,
-                heading_shift,
-            )?;
-        }
-        write_footnote_definition(out, label, body.trim_end_matches('\n'), inline_first_line)?;
-        out.push('\n');
-        Ok(())
-    }
-}
 
 /// Returns true when a footnote definition that starts with the block `first`
 /// needs the label alone on the marker line. A block on the marker line starts

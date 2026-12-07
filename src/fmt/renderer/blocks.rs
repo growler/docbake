@@ -1,11 +1,8 @@
-use std::fmt::Write as _;
-
 use anyhow::Result;
 use rushdown::as_extension_data;
 use rushdown::ast::{Arena, CodeBlockKind, KindData, NodeRef, Task, TextQualifier};
 use rushdown_definition_list::{DefinitionList, Term, TermDefinition};
 use rushdown_fenced_div::FencedDiv;
-use rushdown_footnote::FootnoteDefinition;
 
 use super::core::{starts_block, WRAP_SPACE};
 use super::source_recovery::{
@@ -15,7 +12,7 @@ use super::source_recovery::{
     render_node_attrs, verbatim_fenced_code_block_from_source,
 };
 use super::{
-    FootnoteLabels, MarkdownFmtRenderer, CODE_LINE_MARKER, HTML_BLOCK_END_BLANK_LINE_MARKER,
+    MarkdownFmtRenderer, CODE_LINE_MARKER, HTML_BLOCK_END_BLANK_LINE_MARKER,
     PRESERVE_BLANK_RUN_MARKER,
 };
 
@@ -26,7 +23,6 @@ impl MarkdownFmtRenderer {
         arena: &Arena,
         node_ref: NodeRef,
         source: &str,
-        footnote_labels: &FootnoteLabels,
         heading_shift: usize,
     ) -> Result<()> {
         match arena[node_ref].kind_data() {
@@ -130,14 +126,7 @@ impl MarkdownFmtRenderer {
             KindData::Blockquote(_) => {
                 let mut inner = String::new();
                 for child in arena[node_ref].children(arena) {
-                    self.render_block(
-                        &mut inner,
-                        arena,
-                        child,
-                        source,
-                        footnote_labels,
-                        heading_shift,
-                    )?;
+                    self.render_block(&mut inner, arena, child, source, heading_shift)?;
                 }
                 let inner = inner.trim_end_matches('\n');
                 for line in inner.lines() {
@@ -195,7 +184,6 @@ impl MarkdownFmtRenderer {
                                     arena,
                                     child,
                                     source,
-                                    footnote_labels,
                                     heading_shift,
                                 )?;
                             }
@@ -268,72 +256,28 @@ impl MarkdownFmtRenderer {
                 }
                 out.push('\n');
             }
-            KindData::LinkReferenceDefinition(def) => {
-                if self.suppress_link_reference_definitions {
-                    return Ok(());
-                }
-                write!(
-                    out,
-                    "[{}]: {}",
-                    def.label().str(source),
-                    def.destination().str(source)
-                )?;
-                if let Some(title) = def.title().as_option() {
-                    write!(
-                        out,
-                        " \"{}\"",
-                        super::source_recovery::escape_md_title(&title.str(source))
-                    )?;
-                }
-                out.push_str("\n\n");
-            }
             KindData::Extension(_)
                 if rushdown::matches_extension_kind!(arena, node_ref, DefinitionList) =>
             {
-                self.render_definition_list(
-                    out,
-                    arena,
-                    node_ref,
-                    source,
-                    footnote_labels,
-                    heading_shift,
-                )?;
+                self.render_definition_list(out, arena, node_ref, source, heading_shift)?;
             }
             KindData::Extension(_)
                 if rushdown::matches_extension_kind!(arena, node_ref, FencedDiv) =>
             {
-                if let Some(profile) = self.graph_profile.as_ref() {
-                    if !crate::conditional::fenced_div_is_visible(arena, node_ref, source, profile)?
-                    {
-                        return Ok(());
-                    }
-                }
-                if self.suppress_include_fenced_divs {
-                    let classes = arena[node_ref]
-                        .attributes()
-                        .get("class")
-                        .map(|value| value.str(source))
-                        .unwrap_or_default();
-                    if classes
-                        .split_whitespace()
-                        .any(|class_name| class_name == "include")
-                    {
-                        return Ok(());
-                    }
-                }
-                self.render_fenced_div(
-                    out,
+                if !crate::conditional::fenced_div_is_visible(
                     arena,
                     node_ref,
                     source,
-                    footnote_labels,
-                    heading_shift,
-                )?;
+                    &self.graph_profile,
+                )? {
+                    return Ok(());
+                }
+                self.render_fenced_div(out, arena, node_ref, source, heading_shift)?;
             }
             KindData::Extension(_)
                 if rushdown::matches_extension_kind!(arena, node_ref, crate::caption::Caption) =>
             {
-                self.render_caption(out, arena, node_ref, source, footnote_labels, heading_shift)?;
+                self.render_caption(out, arena, node_ref, source, heading_shift)?;
             }
             KindData::Extension(_)
                 if rushdown::matches_extension_kind!(
@@ -348,21 +292,6 @@ impl MarkdownFmtRenderer {
                 if rushdown::matches_extension_kind!(arena, node_ref, crate::diagram::Diagram) =>
             {
                 self.render_diagram_block(out, arena, node_ref, source)?;
-            }
-            KindData::Extension(_)
-                if rushdown::matches_extension_kind!(arena, node_ref, FootnoteDefinition) =>
-            {
-                if self.suppress_footnote_definitions {
-                    return Ok(());
-                }
-                self.render_footnote_definition(
-                    out,
-                    arena,
-                    node_ref,
-                    source,
-                    footnote_labels,
-                    heading_shift,
-                )?;
             }
             KindData::Extension(_) => {}
             _ => {}
@@ -412,7 +341,6 @@ impl MarkdownFmtRenderer {
         arena: &Arena,
         node_ref: NodeRef,
         source: &str,
-        footnote_labels: &FootnoteLabels,
         heading_shift: usize,
     ) -> Result<()> {
         let caption = as_extension_data!(arena, node_ref, crate::caption::Caption);
@@ -457,12 +385,12 @@ impl MarkdownFmtRenderer {
                 out.push_str(caption_line.trim_end_matches([' ', '\t']));
                 out.push_str("\n\n");
                 if let Some(block) = block_child {
-                    self.render_block(out, arena, block, source, footnote_labels, heading_shift)?;
+                    self.render_block(out, arena, block, source, heading_shift)?;
                 }
             }
             crate::caption::CaptionPosition::After => {
                 if let Some(block) = block_child {
-                    self.render_block(out, arena, block, source, footnote_labels, heading_shift)?;
+                    self.render_block(out, arena, block, source, heading_shift)?;
                 }
                 out.push_str(caption_line.trim_end_matches([' ', '\t']));
                 out.push_str("\n\n");
@@ -477,7 +405,6 @@ impl MarkdownFmtRenderer {
         arena: &Arena,
         node_ref: NodeRef,
         source: &str,
-        footnote_labels: &FootnoteLabels,
         heading_shift: usize,
     ) -> Result<()> {
         let opening = fenced_div_opening(arena, node_ref, source);
@@ -487,14 +414,7 @@ impl MarkdownFmtRenderer {
         let mut previous: Option<NodeRef> = None;
         for child in arena[node_ref].children(arena) {
             let mut rendered = String::new();
-            self.render_block(
-                &mut rendered,
-                arena,
-                child,
-                source,
-                footnote_labels,
-                heading_shift,
-            )?;
+            self.render_block(&mut rendered, arena, child, source, heading_shift)?;
             let rendered = rendered.trim_end_matches('\n');
             // A child can have no output, for example a link reference
             // definition in a build. It gets no separator.
@@ -552,7 +472,6 @@ impl MarkdownFmtRenderer {
         arena: &Arena,
         node_ref: NodeRef,
         source: &str,
-        footnote_labels: &FootnoteLabels,
         heading_shift: usize,
     ) -> Result<()> {
         let tight = crate::definition_list_is_tight(arena, node_ref);
@@ -636,7 +555,6 @@ impl MarkdownFmtRenderer {
                     arena,
                     *first_child,
                     source,
-                    footnote_labels,
                     heading_shift,
                 )?;
                 let first_rendered = first_rendered.trim_end_matches('\n');
@@ -677,14 +595,7 @@ impl MarkdownFmtRenderer {
                         " ".repeat(recovered.len().max(content_width))
                     };
                     let mut rendered = String::new();
-                    self.render_block(
-                        &mut rendered,
-                        arena,
-                        *child,
-                        source,
-                        footnote_labels,
-                        heading_shift,
-                    )?;
+                    self.render_block(&mut rendered, arena, *child, source, heading_shift)?;
                     let rendered = rendered.trim_end_matches('\n');
                     if rendered.is_empty() {
                         continue;

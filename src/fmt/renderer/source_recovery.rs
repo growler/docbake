@@ -574,18 +574,3 @@ pub(super) fn definition_child_indent_from_source(
 
     Some(" ".repeat(child_indent.saturating_sub(def_indent)))
 }
-
-pub(super) fn footnote_has_inline_body(
-    arena: &Arena,
-    node_ref: NodeRef,
-    source: &str,
-) -> Option<bool> {
-    let pos = arena[node_ref].pos()?;
-    let tail = source_tail_at_pos(source, pos)?;
-    let colon = tail.find(':')?;
-    Some(
-        !tail[colon + 1..]
-            .trim_matches([' ', '\t', '\r', '\n'])
-            .is_empty(),
-    )
-}

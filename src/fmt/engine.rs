@@ -14,8 +14,7 @@ pub(crate) fn format_prepared_markdown(
     prepared: &crate::graph::PreparedDocument,
     profile: &crate::conditional::RenderProfile,
 ) -> Result<Formatted> {
-    let base_renderer = MarkdownFmtRenderer::new();
-    let graph_renderer = base_renderer.for_graph(profile.clone());
+    let graph_renderer = MarkdownFmtRenderer::for_graph(profile.clone());
     let rendered = graph_renderer.render_prepared_document(prepared)?;
     edit::format_source_quietly(&post_process(&rendered))
         .context("failed to format the markdown output")
