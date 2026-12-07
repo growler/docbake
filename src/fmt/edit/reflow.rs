@@ -176,16 +176,43 @@ fn paragraph_edit(
     let content = split(doc, node_ref, segments)?;
 
     let (first_prefix, rest_prefix) = prefixes(doc, node_ref, start);
-    let available = |prefix: &str| WIDTH.saturating_sub(prefix.chars().count());
-    let lines = fill(
+    let prefix_widths = (first_prefix.chars().count(), rest_prefix.chars().count());
+    let filled = || {
+        fill(
+            source,
+            &content,
+            0,
+            WIDTH.saturating_sub(prefix_widths.0),
+            WIDTH.saturating_sub(prefix_widths.1),
+        )
+    };
+    let line_start = start - first_prefix.len();
+    let tab = tab_prefix(doc, node_ref, line_start, first_prefix);
+    // With a tab in the prefix, a second line gets a report. An earlier
+    // line break only adds lines.
+    let (mut lines, broke) = fix_line_starts(
         source,
         &content,
-        available(first_prefix),
-        available(&rest_prefix),
-    );
-    let lines = fix_line_starts(source, &content, lines, in_div).ok_or(NO_LINE_START)?;
-    let line_start = start - first_prefix.len();
-    if lines.len() > 1 && tab_prefix(doc, node_ref, line_start, first_prefix) {
+        filled(),
+        in_div,
+        (!tab).then_some(prefix_widths),
+    )
+    .ok_or(NO_LINE_START)?;
+    // The lines after an earlier line break can join later words. Keep them
+    // only when their longest line is not longer and they have fewer
+    // characters over the width than the lines without the break.
+    if broke {
+        if let Some((joined, _)) = fix_line_starts(source, &content, filled(), in_div, None) {
+            let (new, old) = (
+                overflow(source, &content, &lines, prefix_widths),
+                overflow(source, &content, &joined, prefix_widths),
+            );
+            if new.0 > old.0 || new.1 >= old.1 {
+                lines = joined;
+            }
+        }
+    }
+    if lines.len() > 1 && tab {
         return Err(TAB_PREFIX);
     }
     // The line parse has no paragraph before the line: a first line `: b`
@@ -560,15 +587,21 @@ fn width(source: &str, word: &Range<usize>) -> usize {
     source[word.clone()].chars().count()
 }
 
-/// Fills each line with words: the first line up to `first_width`
-/// characters, each other line up to `rest_width` characters. A fixed break
-/// always starts a new line. A word that is longer than the width stays
-/// alone on its line.
-fn fill(source: &str, content: &Content, first_width: usize, rest_width: usize) -> Vec<Line> {
+/// Fills each line with words from word `from`: the first line up to
+/// `first_width` characters, each other line up to `rest_width` characters.
+/// A fixed break always starts a new line. A word that is longer than the
+/// width stays alone on its line.
+fn fill(
+    source: &str,
+    content: &Content,
+    from: usize,
+    first_width: usize,
+    rest_width: usize,
+) -> Vec<Line> {
     let mut lines = Vec::new();
-    let mut start = 0;
-    let mut used = width(source, &content.words[0]);
-    for (index, word) in content.words.iter().enumerate().skip(1) {
+    let mut start = from;
+    let mut used = width(source, &content.words[from]);
+    for (index, word) in content.words.iter().enumerate().skip(from + 1) {
         let word_width = width(source, word);
         let available = if lines.is_empty() {
             first_width
@@ -673,14 +706,22 @@ fn is_permitted(
 
 /// Changes the lines until each line start is permitted. When a line after a
 /// wrap point is not permitted, its first word moves to the line before it.
-/// When the first line or a line after a fixed break is not permitted, the
-/// next word joins it. Returns `None` when no word can join such a line.
+/// When `prefix_widths` has the prefix widths of the first line and of the
+/// other lines, and that line fits the line width before the move and not
+/// after it, a line break before an earlier word of that line is tried
+/// first, one time for each line start (`break_earlier`). When the first
+/// line or a line after a fixed break is not permitted, the next word joins
+/// it. Returns the lines, and true when a break of `break_earlier` is used.
+/// Returns `None` when no word can join such a line.
 fn fix_line_starts(
     source: &str,
     content: &Content,
     mut lines: Vec<Line>,
     in_div: bool,
-) -> Option<Vec<Line>> {
+    prefix_widths: Option<(usize, usize)>,
+) -> Option<(Vec<Line>, bool)> {
+    let mut moved = vec![false; content.words.len()];
+    let mut broke = false;
     let mut index = 0;
     while index < lines.len() {
         if is_permitted(source, content, &lines, index, in_div) {
@@ -689,6 +730,23 @@ fn fix_line_starts(
         }
         let start = lines[index].start;
         if start > 0 && content.breaks[start - 1] == Break::Wrap {
+            if let Some((first, rest)) = prefix_widths {
+                let prefix = if index == 1 { first } else { rest };
+                let before = prefix + line_text(source, content, lines[index - 1]).chars().count();
+                let joined = before + 1 + width(source, &content.words[start]);
+                if before <= WIDTH && joined > WIDTH && !moved[start] {
+                    moved[start] = true;
+                    let rest_width = WIDTH.saturating_sub(rest);
+                    if let Some(earlier) =
+                        break_earlier(source, content, &lines, index, in_div, rest_width)
+                    {
+                        lines = earlier;
+                        broke = true;
+                        index += 1;
+                        continue;
+                    }
+                }
+            }
             lines[index - 1].end += 1;
             lines[index].start += 1;
             if lines[index].start == lines[index].end {
@@ -707,7 +765,51 @@ fn fix_line_starts(
             lines.remove(index + 1);
         }
     }
-    Some(lines)
+    Some((lines, broke))
+}
+
+/// Returns the largest width of `lines` with their prefixes, and the sum of
+/// the characters over the line width of each line.
+fn overflow(
+    source: &str,
+    content: &Content,
+    lines: &[Line],
+    prefix_widths: (usize, usize),
+) -> (usize, usize) {
+    let widths = lines.iter().enumerate().map(|(index, line)| {
+        let prefix = if index == 0 {
+            prefix_widths.0
+        } else {
+            prefix_widths.1
+        };
+        prefix + line_text(source, content, *line).chars().count()
+    });
+    widths.fold((0, 0), |(max, over), width| {
+        (max.max(width), over + width.saturating_sub(WIDTH))
+    })
+}
+
+/// Returns the lines with a line break before a word of line `index - 1`
+/// other than its first word, and the words from that word filled again:
+/// the last such break after which lines `index - 1` and `index` are
+/// permitted.
+fn break_earlier(
+    source: &str,
+    content: &Content,
+    lines: &[Line],
+    index: usize,
+    in_div: bool,
+    rest_width: usize,
+) -> Option<Vec<Line>> {
+    let before = lines[index - 1];
+    (before.start + 1..before.end).rev().find_map(|start| {
+        let mut candidate = lines[..index].to_vec();
+        candidate[index - 1].end = start;
+        candidate.extend(fill(source, content, start, rest_width, rest_width));
+        (is_permitted(source, content, &candidate, index - 1, in_div)
+            && is_permitted(source, content, &candidate, index, in_div))
+        .then_some(candidate)
+    })
 }
 
 /// Returns the output text of the paragraph from the start of its first
@@ -1022,14 +1124,177 @@ mod tests {
         }
     }
 
+    /// Returns the values of the RawHtml nodes of `text`.
+    fn raw_html_values(text: &str) -> Vec<String> {
+        let (arena, root) = fingerprint::parse(text);
+        let mut values = Vec::new();
+        let mut stack = vec![root];
+        while let Some(node_ref) = stack.pop() {
+            if let KindData::RawHtml(raw) = arena[node_ref].kind_data() {
+                values.push(raw.str(text).to_string());
+            }
+            stack.extend(arena[node_ref].children(&arena));
+        }
+        values
+    }
+
+    #[test]
+    fn breaks_before_word_before_raw_html_with_line_end() {
+        let after = vec!["word"; 20].join(" ");
+        for n in 0..=40 {
+            let before = "word ".repeat(n);
+            let input = format!("{before}c <!-- a\nb --> {after}\n");
+            let formatted = format(&input);
+            assert!(formatted.not_formatted.is_empty(), "n={n}: {formatted:?}");
+            assert_fits(&formatted.text);
+            assert_eq!(
+                raw_html_values(&formatted.text),
+                raw_html_values(&input),
+                "n={n}"
+            );
+            assert_eq!(format(&formatted.text).text, formatted.text, "n={n}");
+        }
+    }
+
+    #[test]
+    fn breaks_before_word_before_line_start_that_is_not_permitted() {
+        let words = "word ".repeat(15);
+        for (input, want) in [
+            (
+                format!("{words}word # tail\n"),
+                format!("{}\nword # tail\n", words.trim_end()),
+            ),
+            (
+                format!("{words}c <!-- a --> tail\n"),
+                format!("{}\nc <!-- a --> tail\n", words.trim_end()),
+            ),
+            (
+                format!("{words}- <!-- a\nb --> tail\n"),
+                format!(
+                    "{}\nword - <!-- a\nb --> tail\n",
+                    "word ".repeat(14).trim_end()
+                ),
+            ),
+        ] {
+            assert_formats(&input, &want);
+        }
+    }
+
+    /// The first line of a footnote has 74 columns after `[^n]: `, and each
+    /// other line has 76 columns after 4 spaces. The second input joins to a
+    /// first line of 75 columns after the prefix.
+    #[test]
+    fn breaks_before_word_before_raw_html_on_first_line_of_footnote() {
+        let words = |count: usize| vec!["word"; count].join(" ");
+        for (count, word) in [(14, "c"), (13, "ccc")] {
+            let input = format!(
+                "[^n]: {} {word} <!-- a\nb --> {}\n",
+                words(count),
+                words(14)
+            );
+            let want = format!(
+                "[^n]: {}\n    {word} <!-- a\n    b --> {}\n",
+                words(count),
+                words(14)
+            );
+            assert_formats(&input, &want);
+        }
+    }
+
+    /// A word before inline raw HTML that starts its line stays with the raw
+    /// HTML: no line start gives a shorter line. The first input has no
+    /// earlier line break. In the second input, each earlier line break
+    /// starts a line with `#`, a heading.
+    #[test]
+    fn keeps_long_line_when_no_earlier_break_is_permitted() {
+        let long = "x".repeat(75);
+        for input in [
+            format!("{long} <!-- a\nb --> tail\n"),
+            format!("{long} # # <!-- a\nb --> tail\n"),
+        ] {
+            assert_formats(&input, &input);
+        }
+    }
+
+    /// A line break before `ccc` leaves `===` alone on its line, a setext
+    /// underline under the line before it.
+    #[test]
+    fn keeps_long_line_when_earlier_break_leaves_setext_underline() {
+        let words = vec!["word"; 16].join(" ");
+        let input = format!("{words}\n=== {} <!-- a\nb --> tail\n", "c".repeat(73));
+        assert_formats(&input, &input);
+    }
+
+    /// A line break before `b` leaves the raw HTML alone on the next line,
+    /// so the raw HTML joins `b` on a line with a wider prefix: 88 columns
+    /// after `>>>a`, 87 columns without the break. After `>>a`, both lines
+    /// have 86 columns.
+    #[test]
+    fn keeps_long_line_when_earlier_break_gives_no_shorter_line() {
+        for quote in [">>>", ">>"] {
+            let input = format!("{quote}a b <!--{}-->\n", "x".repeat(73));
+            assert_formats(&input, &input);
+        }
+    }
+
+    /// The raw HTML from `<!-- word` to `-->` does not fit one line. The
+    /// line break before `ab` gives a line of 82 columns; without it, the
+    /// line has 94 columns.
+    #[test]
+    fn breaks_earlier_when_new_line_is_shorter_but_over_the_width() {
+        let words = "<!-- word column > привет ab <!-- parser 日本語 x привет привет привет <!--";
+        assert_formats(
+            &format!("x[^n]\n\n[^n]: - $$ é naïve ab {words}\n      --> a 日本語 > é\n"),
+            &format!("x[^n]\n\n[^n]: - $$ é naïve\n       ab {words}\n       --> a 日本語 > é\n"),
+        );
+    }
+
+    /// The line before `<!--` has exactly 80 columns before the join.
+    #[test]
+    fn breaks_earlier_when_line_before_has_the_width() {
+        let words = vec!["word"; 15].join(" ");
+        assert_formats(
+            &format!("{words} ccccc <!-- a\nb --> tail\n"),
+            &format!("{words}\nccccc <!-- a\nb --> tail\n"),
+        );
+    }
+
+    /// With a tab in this container prefix, a second line gets a report.
+    #[test]
+    fn keeps_long_line_when_tab_prefix_permits_one_line_only() {
+        let input = format!("- -\t{}c <!-- a -->\n", "word ".repeat(14));
+        assert_formats(&input, &input);
+    }
+
+    /// The second `#` joins a line of 78 columns and gives a line of exactly
+    /// 80 columns.
+    #[test]
+    fn joins_word_when_joined_line_has_the_width() {
+        let long = "x".repeat(79);
+        let words = "yy ".repeat(25);
+        assert_formats(
+            &format!("{long} # {words}yyy # tail\n"),
+            &format!("{long} #\n{words}yyy #\ntail\n"),
+        );
+    }
+
+    /// Each `#` after the first joins a line that is longer than the width
+    /// before the join, so no earlier line break is tried for it.
+    #[test]
+    fn breaks_once_before_run_of_words_that_do_not_start_a_line() {
+        let hashes = "# ".repeat(200);
+        assert_formats(
+            &format!("x x x x x x x x x x {hashes}tail\n"),
+            &format!("x x x x x x x x x\nx {}\ntail\n", hashes.trim_end()),
+        );
+    }
+
     #[test]
     fn setext_underline_word_does_not_start_a_line() {
         let long = "a".repeat(77);
         for underline in ["===", "--", "="] {
-            assert_formats(
-                &format!("{long}\nb {underline}\n"),
-                &format!("{long} b {underline}\n"),
-            );
+            let input = format!("{long}\nb {underline}\n");
+            assert_formats(&input, &input);
         }
     }
 
@@ -1205,10 +1470,14 @@ mod tests {
     #[test]
     fn block_start_word_after_hard_break_context_does_not_start_a_line() {
         let words = "w ".repeat(39);
-        for tail in ["=", "==", "-", "--", "==="] {
+        for tail in ["=", "==", "-", "--"] {
             let input = format!("intro  \n2024.  \n{words}{tail}\n");
             assert_formats(&input, &input);
         }
+        assert_formats(
+            &format!("intro  \n2024.  \n{words}===\n"),
+            &format!("intro  \n2024.  \n{}\nw ===\n", "w ".repeat(38).trim_end()),
+        );
         for tail in ["- x", "# x", "> x", "1) x", "+ x"] {
             let input = format!("intro  \n2024.  \n{words}{tail}\n");
             let want = format!("intro  \n2024.  \n{words}{}\n", tail.replace(' ', "\n"));
