@@ -27,6 +27,13 @@ const ROW_CHANGED: &str = "a table row has text outside its cells";
 const DELIMITER_CHANGED: &str = "the delimiter row does not agree with the column alignment";
 const PARSE_CHANGED: &str = "the table parses differently after the alignment";
 
+/// A pipe table: its Table node, its header row, and its body rows.
+struct PipeTable {
+    table: NodeRef,
+    header: NodeRef,
+    body: Vec<NodeRef>,
+}
+
 /// One header row or body row of a pipe table.
 struct Row {
     /// The 0-based line of the row.
@@ -47,32 +54,28 @@ struct Row {
 /// report.
 pub(super) fn table(doc: &Document<'_>) -> RuleOutput {
     let mut aligned = Vec::new();
-    // The edits that remove an indent, with the rows of their tables.
+    // The edits that remove an indent, with their tables.
     let mut removals = Vec::new();
-    let mut stack = vec![doc.root];
-    while let Some(node_ref) = stack.pop() {
-        if !matches!(doc.arena[node_ref].kind_data(), KindData::Table(_)) {
-            stack.extend(doc.arena[node_ref].children(&doc.arena));
-            continue;
-        }
-        let Some((header, body)) = pipe_table_rows(&doc.arena, node_ref) else {
-            continue;
-        };
-        match align(doc, header, &body, true) {
+    for table in pipe_tables(&doc.arena, doc.root) {
+        match align(doc, table.header, &table.body, true) {
             Ok((edit, false)) => aligned.push(Ok(edit)),
-            Ok((edit, true)) => removals.push((edit, header, body)),
-            Err(_) => aligned.push(align(doc, header, &body, false).map(|(edit, _)| edit)),
+            Ok((edit, true)) => removals.push((edit, table)),
+            Err(_) => {
+                aligned.push(align(doc, table.header, &table.body, false).map(|(edit, _)| edit))
+            }
         }
     }
     // When the removal of an indent changes the document, the table gets
     // the edit without the removal.
-    let edits: Vec<&Edit> = removals.iter().map(|(edit, ..)| edit).collect();
+    removals.sort_by_key(|(edit, _)| edit.range.start);
+    let edits: Vec<(&Edit, &PipeTable)> =
+        removals.iter().map(|(edit, table)| (edit, table)).collect();
     let keep = keeps_document(doc, &edits);
-    for ((edit, header, body), keep) in removals.into_iter().zip(keep) {
+    for ((edit, table), keep) in removals.into_iter().zip(keep) {
         aligned.push(if keep {
             Ok(edit)
         } else {
-            align(doc, header, &body, false).map(|(edit, _)| edit)
+            align(doc, table.header, &table.body, false).map(|(edit, _)| edit)
         });
     }
 
@@ -90,55 +93,144 @@ pub(super) fn table(doc: &Document<'_>) -> RuleOutput {
 }
 
 /// Returns, for each edit of `edits`, true when the table keeps the edit.
-/// Each edit removes an indent and keeps the lines of the text. The parse
-/// check of `align` parses the rows without their line prefixes, so it
-/// cannot see a row that leaves its container: a header row in a list item
-/// whose delimiter row is a lazy continuation line. Thus a parse of the text
-/// with all edits finds the units whose blocks change. A unit of `doc` stays
-/// when this parse gives a block with the start line and the fingerprint of
-/// the unit, and the next block starts on the start line of the next unit.
-/// An edit in another unit is not kept. A second parse checks the kept
-/// edits together. When it gives other blocks, no edit is kept. Thus the
-/// check does at most two parses for each document.
-fn keeps_document(doc: &Document<'_>, edits: &[&Edit]) -> Vec<bool> {
-    let parse = |keep: &[bool]| {
-        let mut kept: Vec<&Edit> = edits
+/// The edits are in source order. Each edit removes an indent and keeps the
+/// lines of the text. The parse check of `align` parses the rows without
+/// their line prefixes, so it cannot see a row that leaves its container: a
+/// header row in a list item whose delimiter row is a lazy continuation
+/// line. Thus a parse of the text with all edits finds the units whose
+/// blocks change (see `unit_stays`).
+///
+/// The check judges each table. In a unit that does not stay, the first
+/// table whose place (see `table_place`) changes loses its edit. The parse
+/// is in source order, so the tables before it did not change the unit. The
+/// tables after it cannot be judged in this parse, so they keep their edits.
+/// When no table of the unit changes its place, no table of the unit keeps
+/// its edit. A second parse checks the kept edits, and each table in a unit
+/// that does not stay loses its edit. A third parse checks the kept edits
+/// together. When it gives other blocks, no edit is kept. When a parse gives
+/// an error, no edit of that parse is kept. When the second or the third
+/// parse would parse the text of the parse before it, it would give the same
+/// blocks, so the check keeps no edit and does not do that parse. Thus the
+/// check does at most three parses for each document.
+fn keeps_document(doc: &Document<'_>, edits: &[(&Edit, &PipeTable)]) -> Vec<bool> {
+    let text_with = |keep: &[bool]| {
+        let kept = edits
             .iter()
             .zip(keep)
             .filter(|(_, &keep)| keep)
-            .map(|(&edit, _)| edit)
-            .collect();
-        kept.sort_by_key(|edit| edit.range.start);
-        let text = super::apply(doc.source, kept);
-        Document::new(&text)
-            .ok()
-            .map(|candidate| (candidate.block_lines, candidate.fingerprints))
+            .map(|((edit, _), _)| *edit);
+        super::apply(doc.source, kept)
     };
+    let units: Vec<usize> = edits
+        .iter()
+        .map(|(edit, _)| doc.unit_of(edit.range.start))
+        .collect();
     let mut keep = vec![true; edits.len()];
     if edits.is_empty() {
         return keep;
     }
-    let Some((lines, fingerprints)) = parse(&keep) else {
+
+    let text = text_with(&keep);
+    let Ok(candidate) = Document::new(&text) else {
         return vec![false; edits.len()];
     };
-    if fingerprints == doc.fingerprints {
+    if candidate.fingerprints == doc.fingerprints {
         return keep;
     }
-    for (keep, edit) in keep.iter_mut().zip(edits) {
-        let unit = doc.unit_of(edit.range.start);
-        *keep = lines
-            .binary_search(&doc.block_lines[unit])
-            .is_ok_and(|index| {
-                fingerprints[index] == doc.fingerprints[unit]
-                    && lines.get(index + 1) == doc.block_lines.get(unit + 1)
-            });
+    let mut places: Vec<(usize, String)> = pipe_tables(&candidate.arena, candidate.root)
+        .iter()
+        .map(|table| table_place(&candidate, table))
+        .collect();
+    places.sort();
+    let mut start = 0;
+    for group in units.chunk_by(|a, b| a == b) {
+        let range = start..start + group.len();
+        start = range.end;
+        if unit_stays(doc, &candidate, group[0]) {
+            continue;
+        }
+        match edits[range.clone()]
+            .iter()
+            .position(|(_, table)| places.binary_search(&table_place(doc, table)).is_err())
+        {
+            Some(index) => keep[range.start + index] = false,
+            None => keep[range].fill(false),
+        }
     }
-    if keep.contains(&true)
-        && parse(&keep).is_none_or(|(_, fingerprints)| fingerprints != doc.fingerprints)
+    if !keep.contains(&true) || !keep.contains(&false) {
+        return vec![false; edits.len()];
+    }
+
+    let text = text_with(&keep);
+    let Ok(candidate) = Document::new(&text) else {
+        return vec![false; edits.len()];
+    };
+    if candidate.fingerprints == doc.fingerprints {
+        return keep;
+    }
+    let before = keep.clone();
+    for (keep, &unit) in keep.iter_mut().zip(&units) {
+        *keep = *keep && unit_stays(doc, &candidate, unit);
+    }
+    if keep == before
+        || (keep.contains(&true)
+            && Document::new(&text_with(&keep))
+                .map_or(true, |candidate| candidate.fingerprints != doc.fingerprints))
     {
         keep.fill(false);
     }
     keep
+}
+
+/// Returns true when unit `unit` of `doc` stays in `candidate`: `candidate`
+/// has a block with the start line and the fingerprint of the unit, and the
+/// next block starts on the start line of the next unit.
+fn unit_stays(doc: &Document<'_>, candidate: &Document<'_>, unit: usize) -> bool {
+    candidate
+        .block_lines
+        .binary_search(&doc.block_lines[unit])
+        .is_ok_and(|index| {
+            candidate.fingerprints[index] == doc.fingerprints[unit]
+                && candidate.block_lines.get(index + 1) == doc.block_lines.get(unit + 1)
+        })
+}
+
+/// Returns the place of a pipe table: the line of its header row, and the
+/// kinds of its ancestors and its number of body rows.
+fn table_place(doc: &Document<'_>, table: &PipeTable) -> (usize, String) {
+    let arena = &doc.arena;
+    let header = arena[table.header]
+        .pos()
+        .expect("a pipe table row has a position");
+    let mut place = String::new();
+    let mut parent = arena[table.table].parent();
+    while let Some(node_ref) = parent {
+        place.push_str(arena[node_ref].kind_data().kind_name());
+        place.push(' ');
+        parent = arena[node_ref].parent();
+    }
+    place.push_str(&table.body.len().to_string());
+    (doc.lines.line_of(header), place)
+}
+
+/// Returns the pipe tables under `root`.
+fn pipe_tables(arena: &Arena, root: NodeRef) -> Vec<PipeTable> {
+    let mut tables = Vec::new();
+    let mut stack = vec![root];
+    while let Some(node_ref) = stack.pop() {
+        if !matches!(arena[node_ref].kind_data(), KindData::Table(_)) {
+            stack.extend(arena[node_ref].children(arena));
+            continue;
+        }
+        if let Some((header, body)) = pipe_table_rows(arena, node_ref) {
+            tables.push(PipeTable {
+                table: node_ref,
+                header,
+                body,
+            });
+        }
+    }
+    tables
 }
 
 /// Returns the header row and the body rows of a pipe table. A table is a
@@ -1032,5 +1124,50 @@ mod tests {
             }
         }
         assert!(edits > 0);
+    }
+
+    /// The table `column` keeps the indent of its header row, because its
+    /// delimiter row is a lazy continuation line. The other tables of the
+    /// item lose their indent, before and after it.
+    #[test]
+    fn other_tables_of_a_block_lose_their_indent() {
+        for (input, want) in [
+            (
+                "- x\n\n  | column | column\n|-:|-----\n| 1 | 2\n\n   | c | d |\n  |---|---|\n  | 3 | 4 |\n",
+                "- x\n\n  | column | column\n| -----: | ------\n|      1 | 2\n\n  | c   | d   |\n  | --- | --- |\n  | 3   | 4   |\n",
+            ),
+            (
+                "- x\n\n   | c | d |\n  |---|---|\n  | 3 | 4 |\n\n  | column | column\n|-:|-----\n| 1 | 2\n",
+                "- x\n\n  | c   | d   |\n  | --- | --- |\n  | 3   | 4   |\n\n  | column | column\n| -----: | ------\n|      1 | 2\n",
+            ),
+            (
+                "- x\n\n   | c | d |\n  |---|---|\n  | 3 | 4 |\n\n  | column | column\n|-:|-----\n| 1 | 2\n\n   | e | f |\n  |---|---|\n  | 5 | 6 |\n",
+                "- x\n\n  | c   | d   |\n  | --- | --- |\n  | 3   | 4   |\n\n  | column | column\n| -----: | ------\n|      1 | 2\n\n  | e   | f   |\n  | --- | --- |\n  | 5   | 6   |\n",
+            ),
+        ] {
+            assert_formats(input, want);
+        }
+    }
+
+    /// Two tables of the item keep the indent of their header rows. The
+    /// check judges the first of them in the first parse only, so each table
+    /// of the item keeps its indent.
+    #[test]
+    fn block_with_two_tables_that_keep_their_indent_keeps_each_indent() {
+        assert_formats(
+            "- x\n\n  | a |\n|---|\n| 1 |\n\n  | b |\n|---|\n| 2 |\n\n   | c | d |\n  |---|---|\n  | 3 | 4 |\n",
+            "- x\n\n  | a   |\n| --- |\n| 1   |\n\n  | b   |\n| --- |\n| 2   |\n\n   | c   | d   |\n  | --- | --- |\n  | 3   | 4   |\n",
+        );
+    }
+
+    /// The item has two tables that must keep their indent, so each table of
+    /// the item keeps its indent. The second parse removes only the edits of
+    /// the item, so the table of the other block loses its indent.
+    #[test]
+    fn other_block_loses_its_indent_after_a_block_that_keeps_each_indent() {
+        assert_formats(
+            "- x\n\n  | a |\n|---|\n| 1 |\n\n  | b |\n|---|\n| 2 |\n\n   | c | d |\n  |---|---|\n  | 3 | 4 |\n\nText.\n\n| a | b |\n|---|---|\n   | 1 | 2 |\n",
+            "- x\n\n  | a   |\n| --- |\n| 1   |\n\n  | b   |\n| --- |\n| 2   |\n\n   | c   | d   |\n  | --- | --- |\n  | 3   | 4   |\n\nText.\n\n| a   | b   |\n| --- | --- |\n| 1   | 2   |\n",
+        );
     }
 }
