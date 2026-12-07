@@ -62,7 +62,7 @@ const REFERENCE_LABELS: &[&str] = &["ref-1", "ref-2", "ref-3", "ref-4"];
 
 /// Puts `first` before line 0 and `rest` before each other line. An empty
 /// line gets the prefix without its trailing spaces.
-fn prefix_lines(lines: Vec<String>, first: &str, rest: &str) -> Vec<String> {
+pub(crate) fn prefix_lines(lines: Vec<String>, first: &str, rest: &str) -> Vec<String> {
     lines
         .into_iter()
         .enumerate()
@@ -738,6 +738,8 @@ mod tests {
     use std::env::VarError;
     use std::ffi::OsString;
 
+    use anyhow::ensure;
+
     use super::{
         case_count, cases, catch_panic, generate, opens_metadata, print_report, run_seeds,
         DEFAULT_CASES,
@@ -899,7 +901,15 @@ mod tests {
 
     #[test]
     fn generated_inputs_pass_the_check() {
-        let report = run_seeds(case_count(), |s| format_source(s).map(|f| f.text));
+        let report = run_seeds(case_count(), |s| {
+            let formatted = format_source(s)?;
+            ensure!(
+                formatted.not_formatted.is_empty(),
+                "blocks are not formatted: {:?}",
+                formatted.not_formatted
+            );
+            Ok(formatted.text)
+        });
         print_report(&report, usize::MAX);
         assert!(
             report.failed.is_empty(),

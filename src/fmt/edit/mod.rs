@@ -4,6 +4,7 @@
 //! change.
 
 mod lines;
+mod whitespace;
 
 use std::any::Any;
 use std::ops::Range;
@@ -11,7 +12,7 @@ use std::ops::Range;
 use anyhow::{bail, Result};
 use rushdown::ast::{Arena, KindData, NodeRef, TypeData};
 
-use self::lines::LineIndex;
+use self::lines::{protected_lines, LineIndex};
 use crate::caption::Caption;
 use crate::fmt::engine::reject_meta_block;
 use crate::fmt::fingerprint;
@@ -55,7 +56,11 @@ type UnitEdit = (usize, Edit);
 type Rule = fn(&Document<'_>) -> RuleOutput;
 
 /// The rules of `format_source`.
-const RULES: &[Rule] = &[final_line_end];
+const RULES: &[Rule] = &[
+    whitespace::final_line_end,
+    whitespace::blank_line,
+    whitespace::trailing_space,
+];
 
 /// The reason for a block whose parse changes after the format.
 const CHANGED: &str = "the format changes the parsed block";
@@ -72,6 +77,8 @@ struct Document<'a> {
     lines: LineIndex,
     /// The offset of the first byte after the front matter, or 0.
     body_start: usize,
+    /// The protected lines, one entry for each line.
+    protected: Vec<bool>,
     /// The line end for a new line break: the line end of the first line, or
     /// `\n` when the text has no line end.
     line_end: &'static str,
@@ -97,6 +104,7 @@ impl<'a> Document<'a> {
         let (arena, root) = fingerprint::parse(&parse_source);
         let fingerprints = fingerprint::tree_fingerprints(&arena, root, &parse_source);
         let lines = LineIndex::new(text);
+        let protected = protected_lines(&arena, root, &lines, body_start);
 
         let mut block_lines: Vec<usize> = Vec::new();
         for child in arena[root].children(&arena) {
@@ -130,6 +138,7 @@ impl<'a> Document<'a> {
             root,
             lines,
             body_start,
+            protected,
             line_end,
             block_lines,
             fingerprints,
@@ -343,47 +352,6 @@ fn bad_units(
     Ok(unstable.into_iter().map(|unit| (unit, UNSTABLE)).collect())
 }
 
-/// Returns true when `line` has only spaces, tabs, and line end bytes. The
-/// parser reads a line of these bytes as a blank line.
-fn is_blank(line: &str) -> bool {
-    line.bytes()
-        .all(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
-}
-
-/// The final-line-end rule: the text ends with one line end. The blank lines
-/// at the end of the text are removed.
-fn final_line_end(doc: &Document<'_>) -> RuleOutput {
-    let source = doc.source;
-    let lines = &doc.lines;
-    let last = (0..lines.count())
-        .rev()
-        .find(|&line| !is_blank(&source[lines.start(line)..lines.end(line)]));
-    let edit = match last {
-        None => Edit {
-            range: 0..source.len(),
-            text: doc.line_end.to_string(),
-        },
-        Some(line) => {
-            let end = lines.end(line);
-            if source[..end].ends_with('\n') {
-                Edit {
-                    range: end..source.len(),
-                    text: String::new(),
-                }
-            } else {
-                Edit {
-                    range: end..end,
-                    text: doc.line_end.to_string(),
-                }
-            }
-        }
-    };
-    RuleOutput {
-        edits: vec![edit],
-        not_formatted: Vec::new(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::ops::Range;
@@ -391,8 +359,9 @@ mod tests {
 
     use rushdown::ast::{KindData, TypeData};
 
+    use super::lines::is_blank;
     use super::{
-        apply, format_source, format_with, is_blank, Document, Edit, Formatted, NotFormatted, Rule,
+        apply, format_source, format_with, Document, Edit, Formatted, NotFormatted, Rule,
         RuleOutput, CHANGED, UNSTABLE,
     };
     use crate::fmt::check::check_format;
@@ -672,35 +641,6 @@ mod tests {
     }
 
     #[test]
-    fn final_line_end() {
-        for (input, want) in [
-            ("a", "a\n"),
-            ("a\n", "a\n"),
-            ("a\n\n\n", "a\n"),
-            ("a\n  \n\t\n", "a\n"),
-            ("a  ", "a  \n"),
-            ("", "\n"),
-            ("  \n\n", "\n"),
-            ("\r\n\r\n", "\r\n"),
-            ("a\n\r", "a\n"),
-        ] {
-            let formatted = format(input);
-            assert_eq!(formatted.text, want, "{input:?}");
-            assert!(formatted.not_formatted.is_empty(), "{input:?}");
-            assert_eq!(format(want).text, want, "{input:?}");
-        }
-    }
-
-    #[test]
-    fn keeps_empty_lines_of_unclosed_code_block_at_end() {
-        for input in ["Para.\n\n```\ncode\n\n\n", "Para.\n\n<pre>\nx\n\n\n"] {
-            let formatted = format(input);
-            assert_eq!(formatted.text, input);
-            assert_eq!(formatted.not_formatted, [not_formatted(3, CHANGED)]);
-        }
-    }
-
-    #[test]
     fn keeps_edits_of_other_units_when_a_block_changes() {
         let input = "One two\nthree.\n\nFour five\nsix.\n\nSeven eight\nnine.\n";
         let want = "One two three.\n\nFour five\nsix.\n\nSeven eight nine.\n";
@@ -717,8 +657,11 @@ mod tests {
 
     #[test]
     fn removes_edits_that_change_on_second_format() {
-        let formatted =
-            format_with("a\nb\n\nc\n\n\n", &[add_space, super::final_line_end]).unwrap();
+        let formatted = format_with(
+            "a\nb\n\nc\n\n\n",
+            &[add_space, super::whitespace::final_line_end],
+        )
+        .unwrap();
         assert_eq!(formatted.text, "a\nb\n\nc\n");
         assert_eq!(formatted.not_formatted, [not_formatted(1, UNSTABLE)]);
     }
@@ -820,12 +763,53 @@ mod tests {
         assert!(failed.is_empty(), "{} of {ran} cases fail", failed.len());
     }
 
+    /// Returns true when `report` is the report of an HTML block at the end
+    /// of `input` without a final line end: the added line end goes into the
+    /// block value, so the final-line-end edit changes the block.
+    fn is_html_block_at_end_report(input: &str, report: &[NotFormatted]) -> bool {
+        let doc = Document::new(input).unwrap_or_else(|error| panic!("{input:?}: {error:#}"));
+        let last = doc.arena[doc.root].children(&doc.arena).next_back();
+        !input.ends_with('\n')
+            && last
+                .is_some_and(|node| matches!(doc.arena[node].kind_data(), KindData::HtmlBlock(_)))
+            && doc
+                .block_lines
+                .last()
+                .is_some_and(|&line| report == [not_formatted(line + 1, CHANGED)])
+    }
+
+    #[test]
+    fn corpus_reports_only_html_block_at_end() {
+        for case in corpus::cases() {
+            if let corpus::Expect::Skip(_) = case.expect {
+                continue;
+            }
+            let Ok(formatted) = format_source(&case.input) else {
+                continue;
+            };
+            let report = &formatted.not_formatted;
+            assert!(
+                report.is_empty() || is_html_block_at_end_report(&case.input, report),
+                "{}: {:?}: {report:?}",
+                case.name,
+                case.input
+            );
+        }
+    }
+
     #[test]
     fn doc_files_have_no_problem() {
         for file in doc_files() {
             let text = std::fs::read_to_string(&file).unwrap();
             let problems = check_format(&text, |s| format_source(s).map(|f| f.text));
             assert!(problems.is_empty(), "{}: {problems:?}", file.display());
+            let formatted = format_source(&text).unwrap();
+            assert!(
+                formatted.not_formatted.is_empty(),
+                "{}: {:?}",
+                file.display(),
+                formatted.not_formatted
+            );
         }
     }
 }
