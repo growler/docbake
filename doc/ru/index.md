@@ -2,9 +2,9 @@
 title: Руководство пользователя Docbake
 subtitle: Создание документов HTML, PDF и DOCX из Markdown
 lang: ru-RU
-version: 0.4.1
+version: 0.5.0
 logo: ../assets/logo.svg
-source: ../en/index.md e88e1fed3f22b182260627169162866aa7d4ef07
+source: ../en/index.md 4c45ec949298a6c65f24923947af4205996d5b38
 ---
 ::: {.warning if-format="confluence"}
 Не редактируйте эту страницу. Docbake создаёт её из исходных файлов Markdown.

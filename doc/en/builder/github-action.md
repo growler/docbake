@@ -20,7 +20,7 @@ other runner, the action stops with an error.
 
 The examples build the `handbook` project of the [Quick
 start](../quick-start.md). The project is the directory `handbook` of the
-repository. The examples use the release tag `v0.4.1`. Replace it with the
+repository. The examples use the release tag `v0.5.0`. Replace it with the
 release tag that you use.
 
 ## Build a PDF file {#github-action-pdf}
@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: docbake
-        uses: growler/docbake@v0.4.1
+        uses: growler/docbake@v0.5.0
         with:
           format: pdf
           input: handbook/index.md
@@ -83,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: growler/docbake@v0.4.1
+      - uses: growler/docbake@v0.5.0
         with:
           format: site
           input: handbook/index.md
@@ -136,7 +136,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: growler/docbake@v0.4.1
+      - uses: growler/docbake@v0.5.0
         with:
           format: page
           input: handbook/index.md
@@ -188,7 +188,7 @@ The other inputs have defaults:
    The default is `true`.
 
 `version`
-:  The release tag of Docbake to download, for example `v0.4.1`. The default is
+:  The release tag of Docbake to download, for example `v0.5.0`. The default is
    the tag in the `uses:` line.
 
 `binary`
@@ -224,7 +224,7 @@ to a commit, set the `version` input:
 ~~~yaml
 - uses: growler/docbake@main
   with:
-    version: v0.4.1
+    version: v0.5.0
     format: page
     input: handbook/index.md
     output: out/handbook.html
@@ -278,7 +278,7 @@ builds the site with the action and then adds a PDF file to the site:
 ~~~yaml
 steps:
   - uses: actions/checkout@v7
-  - uses: growler/docbake@v0.4.1
+  - uses: growler/docbake@v0.5.0
     with:
       format: site
       input: handbook/index.md
@@ -303,7 +303,7 @@ checksum, and builds the document in the `site` output format. The job needs
 docs:site:
   stage: build
   variables:
-    DOCBAKE_URL: https://github.com/growler/docbake/releases/download/v0.4.1
+    DOCBAKE_URL: https://github.com/growler/docbake/releases/download/v0.5.0
   before_script:
     - curl -fsSLO "$DOCBAKE_URL/docbake-linux-amd64.tar.gz"
     - curl -fsSLO "$DOCBAKE_URL/SHA256SUMS"

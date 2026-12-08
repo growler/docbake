@@ -1,3 +1,19 @@
+docbake (0.5.0) unstable; urgency=medium
+
+  * feat(fmt)!: format files with a source-edit engine; the output of
+    docbake fmt can be different from 0.4.x
+  * feat(fmt): wrap paragraphs, align pipe tables, and remove extra
+    blank lines and trailing spaces; keep all other text as it is, and
+    write a warning for a block that the command cannot format
+  * feat(build): format the markdown output with the edit engine
+  * feat(html): load the search index from assets on demand; the search
+    theme parameter selects on, inline, or off
+  * fix(fmt): many fixes in line wrap, tables, footnotes, code, and
+    attribute blocks
+  * docs: translate the new sections to Spanish and Russian
+
+ -- Alexey Naidyonov <alexey.naidyonov@gmail.com>  Tue, 08 Dec 2026 07:56:48 +0100
+
 docbake (0.4.1) unstable; urgency=medium
 
   * fix(fmt): wrap container paragraphs within 80 columns with the prefix

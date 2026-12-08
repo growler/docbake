@@ -139,7 +139,7 @@ Docbake flake as an input. Then add the overlay `overlays.default` to
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    docbake.url = "github:growler/docbake/v0.4.1";
+    docbake.url = "github:growler/docbake/v0.5.0";
     docbake.inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -165,7 +165,7 @@ Docbake flake as an input. Then add the overlay `overlays.default` to
 
 The overlay builds Docbake with the Rust toolchain of your nixpkgs. The line
 `docbake.inputs.nixpkgs.follows` makes the Docbake flake use the same nixpkgs as
-your system. Replace `myhost` with the host name of your system, and `v0.4.1`
+your system. Replace `myhost` with the host name of your system, and `v0.5.0`
 with the release tag that you use.
 
 ### Debian package {#install-debian}
@@ -180,7 +180,7 @@ In a checkout of the source repository, run this command:
 $ make debian-package
 ~~~
 
-The command writes the file `docbake_0.4.1_amd64.deb` into the `target`
+The command writes the file `docbake_0.5.0_amd64.deb` into the `target`
 directory. The package installs `/usr/bin/docbake`. It does not install the
 external tools.
 
@@ -190,7 +190,7 @@ Run this command:
 
 ~~~
 $ docbake --version
-docbake 0.4.1
+docbake 0.5.0
 ~~~
 
 If the shell does not find the command, make sure that the directory of the

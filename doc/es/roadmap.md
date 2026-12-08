@@ -1,10 +1,10 @@
 ---
 lang: es-ES
-source: ../en/roadmap.md fcc6e93321e922f3e49d57ae2ca9b7c6fd1d586b
+source: ../en/roadmap.md 1142093013033ed1452c250efb5f2a51078364c2
 ---
 # Funcionalidades previstas {#roadmap}
 
-Este capítulo enumera las funcionalidades de las que Docbake 0.4.1 aún no
+Este capítulo enumera las funcionalidades de las que Docbake 0.5.0 aún no
 dispone. El proyecto tiene previsto añadirlas. La última sección enumera los
 capítulos que explican las limitaciones de esta versión.
 

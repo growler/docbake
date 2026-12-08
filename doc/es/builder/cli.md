@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/cli.md 343a0f50f056eb30a9da4eb7469b9da0862ef206
+source: ../../en/builder/cli.md adf2be920243999c615c9c471b88bdd82f177abb
 ---
 # Línea de comandos {#command-line}
 
@@ -134,7 +134,7 @@ $ docbake build -h
 $ docbake build --help
 $ docbake help build
 $ docbake -V
-docbake 0.4.1
+docbake 0.5.0
 ~~~
 
 ## Generar un documento {#build}
