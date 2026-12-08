@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/formats.md ba8831c73363837ce2415e374e7575d91855cdb7
+source: ../../en/builder/formats.md bd88da5ac3b996fdfcaf5906a9f168d9db028ad4
 ---
 # Formatos de salida {#output-formats}
 
@@ -82,7 +82,9 @@ $ docbake build -f page -i index.md -o out/handbook.html
 ~~~
 
 Este comando genera el archivo `out/handbook.html`. El archivo contiene el texto
-de todos los archivos fuente, los estilos, los scripts y el índice de búsqueda.
+de todos los archivos fuente, los estilos y los scripts. El índice de búsqueda
+se encuentra en el archivo `out/assets/search-index.js`. Consulte la sección
+[Índice y búsqueda](#formats-html-toc).
 
 ### Sitio {#formats-site}
 
@@ -213,10 +215,11 @@ HTML.
    desde el [directorio base](../document.md#base-dir).
 
 `assets`
-:  Los archivos del tema: el directorio `assets` de un tema personalizado y los
-   archivos que necesitan los parámetros del tema seleccionado. El tema
-   integrado solo genera este directorio con `--theme-set web-fonts=bundled`. En
-   ese caso, contiene los archivos de fuentes en `assets/fonts`.
+:  Los archivos del tema: el directorio `assets` de un tema personalizado, los
+   archivos que necesitan los parámetros del tema seleccionado y el índice de
+   búsqueda. El tema integrado genera el índice de búsqueda en
+   `assets/search-index.js`. Con `--theme-set web-fonts=bundled`, también genera
+   los archivos de fuentes en `assets/fonts`.
 
 Por ejemplo, el manual recibe la imagen `images/office.png` y el logotipo
 `assets/logo.svg`. La generación de `site` produce entonces estos archivos:
@@ -225,6 +228,8 @@ Por ejemplo, el manual recibe la imagen `images/office.png` y el logotipo
 out/site/
   index.html
   first-day.html
+  assets/
+    search-index.js
   static/
     assets/
       logo.svg
@@ -247,6 +252,15 @@ La cabecera de cada página tiene un campo de búsqueda. La búsqueda encuentra
 secciones por su encabezado, por su leyenda y por su texto. En el formato de
 salida `site`, la búsqueda encuentra secciones en todas las páginas. Para ir al
 campo de búsqueda, pulsa `/`.
+
+Todas las páginas utilizan un único índice de búsqueda, el archivo
+`assets/search-index.js`. Una página carga el índice y la biblioteca Fuse.js
+cuando el campo de búsqueda recibe el foco. La búsqueda también funciona cuando
+el lector abre el archivo HTML desde el disco.
+
+Para insertar el índice de búsqueda en cada página, establezca el parámetro del
+tema `search` en `inline`. Para generar la salida sin búsqueda, establézcalo en
+`off`. Consulte la sección [Búsqueda](themes.md#themes-search).
 
 ### Diagramas en HTML {#formats-html-diagrams}
 
@@ -523,7 +537,9 @@ recursos en el navegador del lector:
 - Las fuentes, desde Google Fonts. Con `--theme-set web-fonts=bundled`, la
   página utiliza los archivos de fuentes de `assets/fonts`.
 - La biblioteca Fuse.js para la búsqueda, versión 6.6.2, desde la red de
-  distribución de contenidos (CDN) jsDelivr.
+  distribución de contenidos (CDN) jsDelivr. La página la carga solo cuando el
+  campo de búsqueda recibe el foco. Con `--theme-set search=inline`, la página
+  la carga al abrirse. Con `--theme-set search=off`, la página no la carga.
 - La biblioteca Mermaid, versión 12.4.0, desde la misma CDN, solo en una página
   con un diagrama de Mermaid.
 

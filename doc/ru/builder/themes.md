@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/themes.md 1731a68b4cf85f74a62fd0c622d55f6919335c89
+source: ../../en/builder/themes.md 4d7097889d1edc7aff06d50fe2455a629a41bd02
 ---
 # Темы {#themes}
 
@@ -122,8 +122,9 @@ DOCX
 - Для параметра темы, не заданного флагом `--theme-set`, используется значение
   по умолчанию.
 
-Встроенная тема имеет три параметра: `fonts`, `web-fonts` и `toc-depth`.
-Пользовательская тема может иметь другие параметры или не иметь их вовсе.
+Встроенная тема имеет четыре параметра: `fonts`, `web-fonts`, `search` и
+`toc-depth`. Пользовательская тема может иметь другие параметры или не иметь их
+вовсе.
 
 ### Наборы шрифтов {#themes-font-sets}
 
@@ -172,6 +173,34 @@ $ ls out/site/assets/fonts
 neutral
 ~~~
 
+### Поиск {#themes-search}
+
+Параметр темы `search` задаёт расположение поискового индекса при выводе в HTML
+или отключает поиск. Значение по умолчанию — `on`.
+
+`on`
+:  Docbake записывает поисковый индекс в `assets/search-index.js` в выходном
+   каталоге. На каждой странице отображается поле поиска. Страница загружает
+   поисковый индекс и библиотеку Fuse.js, когда поле поиска получает фокус.
+   Опубликуйте каталог `assets` вместе с HTML-файлами.
+
+`inline`
+:  Docbake записывает поисковый индекс в каждую HTML-страницу. На каждой
+   странице отображается поле поиска, а библиотека Fuse.js загружается при
+   открытии страницы. Docbake не записывает `assets/search-index.js`. При выводе
+   в `site` каждая страница содержит поисковый индекс всех страниц.
+
+`off`
+:  Docbake не записывает поисковый индекс. На страницах нет поля поиска.
+
+Пользовательская тема без параметра `search` получает поисковый индекс.
+
+Эта команда создаёт HTML-сайт без поиска:
+
+~~~
+$ docbake --theme-set search=off build -f site -i handbook/index.md -o out/site
+~~~
+
 ### Глубина оглавления {#themes-toc-depth}
 
 Параметр темы `toc-depth` задаёт количество уровней заголовков в оглавлении
@@ -190,7 +219,7 @@ Docbake завершает работу с сообщением об ошибк�
 
 ~~~
 $ docbake --theme-set color=red check -f html -i handbook/index.md
-Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, toc-depth
+Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth
 ~~~
 
 Сообщение о неизвестном значении содержит список значений параметра темы. Если

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/theme-dev.md 1b6cc30d863a53f7c156bf1c69725e2e32c9fd1f
+source: ../../en/builder/theme-dev.md e763663c171d098a58e4de01a0d07c8ab968bbf4
 ---
 # Temas personalizados {#custom-themes}
 
@@ -537,9 +537,21 @@ del documento con el mismo nombre.
    style | safe }}` no imprime nada y no provoca ningún error.
 
 `search_index`
-:  Un array JSON para la función de búsqueda. Cada elemento tiene los campos
+:  La ruta del archivo del índice de búsqueda, relativa a la raíz de salida:
+   `assets/search-index.js`. El archivo es un script. Establece la variable
+   global `DOCBAKE_SEARCH_INDEX` como un array. Cada elemento tiene los campos
    `title`, `href`, `body` y `snippet`. El campo `href` es relativo a la raíz de
-   salida.
+   salida. Para cargar el archivo, añada un elemento `<script>` con el atributo
+   `src` `{{ asset_prefix }}{{ search_index }}`. Docbake solo establece la
+   variable cuando el parámetro del tema `search` tiene el valor `on` o cuando
+   el tema no tiene el parámetro `search`.
+
+`search_index_data`
+:  El índice de búsqueda como un array JSON, con los mismos elementos que el
+   archivo de `search_index`. Docbake solo establece la variable cuando el
+   parámetro del tema `search` tiene el valor `inline`. En el JSON, cada
+   carácter `<` aparece como `\u003c`, por lo que puede imprimirlo en un
+   elemento `<script>` con `{{ search_index_data | safe }}`.
 
 `asset_prefix`
 :  La ruta relativa desde la página actual hasta la raíz de salida. Es una

@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/themes.md 1731a68b4cf85f74a62fd0c622d55f6919335c89
+source: ../../en/builder/themes.md 4d7097889d1edc7aff06d50fe2455a629a41bd02
 ---
 # Temas {#themes}
 
@@ -127,8 +127,9 @@ capítulo. Docbake 0.3.0 y las versiones posteriores disponen de esta opción.
 - Un parámetro de tema sin una opción `--theme-set` tiene su valor
   predeterminado.
 
-El tema integrado tiene tres parámetros de tema: `fonts`, `web-fonts` y
-`toc-depth`. Un tema personalizado puede tener otros parámetros o ninguno.
+El tema integrado tiene cuatro parámetros de tema: `fonts`, `web-fonts`,
+`search` y `toc-depth`. Un tema personalizado puede tener otros parámetros o
+ninguno.
 
 ### Conjuntos de fuentes {#themes-font-sets}
 
@@ -180,6 +181,37 @@ $ ls out/site/assets/fonts
 neutral
 ~~~
 
+### Búsqueda {#themes-search}
+
+El parámetro de tema `search` establece la ubicación del índice de búsqueda en
+la salida HTML o desactiva la búsqueda. El valor predeterminado es `on`.
+
+`on`
+:  Docbake escribe el índice de búsqueda en `assets/search-index.js` dentro del
+   directorio de salida. Cada página muestra un campo de búsqueda. La página
+   carga el índice de búsqueda y la biblioteca Fuse.js cuando el campo de
+   búsqueda recibe el foco. Publique el directorio `assets` junto con los
+   archivos HTML.
+
+`inline`
+:  Docbake escribe el índice de búsqueda en cada página HTML. Cada página
+   muestra un campo de búsqueda y carga la biblioteca Fuse.js al abrirse.
+   Docbake no escribe `assets/search-index.js`. En la salida `site`, cada página
+   contiene el índice de búsqueda de todas las páginas.
+
+`off`
+:  Docbake no escribe el índice de búsqueda. Las páginas no tienen campo de
+   búsqueda.
+
+Un tema personalizado sin el parámetro de tema `search` recibe el índice de
+búsqueda.
+
+Este comando crea un sitio HTML sin búsqueda:
+
+~~~
+$ docbake --theme-set search=off build -f site -i handbook/index.md -o out/site
+~~~
+
 ### Profundidad del índice {#themes-toc-depth}
 
 El parámetro de tema `toc-depth` establece el número de niveles de encabezado en
@@ -199,7 +231,7 @@ correcta. El mensaje para una clave desconocida enumera los parámetros del tema
 
 ~~~
 $ docbake --theme-set color=red check -f html -i handbook/index.md
-Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, toc-depth
+Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth
 ~~~
 
 El mensaje para un valor desconocido enumera los valores del parámetro de tema.
