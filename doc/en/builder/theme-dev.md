@@ -514,9 +514,21 @@ with the same name.
    | safe }}` then prints nothing and causes no error.
 
 `search_index`
-:  A JSON array for the search function. Each item has the fields `title`,
-   `href`, `body`, and `snippet`. The `href` field is relative to the output
-   root.
+:  The path of the search index file, relative to the output root:
+   `assets/search-index.js`. The file is a script. It sets the global variable
+   `DOCBAKE_SEARCH_INDEX` to an array. Each item has the fields `title`, `href`,
+   `body`, and `snippet`. The `href` field is relative to the output root. To
+   load the file, add a `<script>` element with the `src` attribute
+   `{{ asset_prefix }}{{ search_index }}`. Docbake sets the variable only when
+   the `search` theme parameter has the value `on`, or when the theme has no
+   `search` theme parameter.
+
+`search_index_data`
+:  The search index as a JSON array, with the same items as the file of
+   `search_index`. Docbake sets the variable only when the `search` theme
+   parameter has the value `inline`. The JSON has each `<` character as
+   `\u003c`, so you can print it in a `<script>` element with `{{
+   search_index_data | safe }}`.
 
 `asset_prefix`
 :  The relative path from the current page to the output root. It is an empty

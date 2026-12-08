@@ -236,6 +236,17 @@ measure text with the installed system fonts.
 Template context variables are documented in comments at the top of each default
 template file.
 
+The `search` parameter of the default theme (`on` (default), `inline`, `off`)
+controls the search. With `on`, page/site/serve write the index once per output
+root to `assets/search-index.js` (`search_index::output_search_index`; a script
+that sets `window.DOCBAKE_SEARCH_INDEX`, so it loads from `file://` pages too)
+and set Tera `search_index` to that path. The templates load the index and
+Fuse.js when the search field gets the focus. With `inline`, Tera
+`search_index_data` is the JSON (each `<` as `\u003c`, so `</script>` in the
+text is safe), each page holds it, and Fuse.js loads in `<head>`. Rust reads
+`theme.search.name` (`search_index::search_placement`); a theme without the
+parameter gets `on`.
+
 The default HTML templates show a PDF link in the header, left of the colour
 mode switch, when the `pdf` metadata key is set (usually `--meta`, since it is
 presentation). The value is a path, or a map language code -> path (`--meta

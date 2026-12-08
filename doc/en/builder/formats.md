@@ -71,7 +71,9 @@ $ docbake build -f page -i index.md -o out/handbook.html
 ~~~
 
 This command writes the file `out/handbook.html`. The file contains the text of
-all source files, the styles, the scripts, and the search index.
+all source files, the styles, and the scripts. The search index is in the file
+`out/assets/search-index.js`. Refer to [Table of contents and
+search](#formats-html-toc).
 
 ### Site {#formats-site}
 
@@ -194,9 +196,10 @@ are in the output directory. For `page`, they are next to the HTML file.
 
 `assets`
 :  The files of the theme: the `assets` directory of a custom theme, and the
-   files that the selected theme parameters need. The built-in theme writes this
-   directory only for `--theme-set web-fonts=bundled`. It then contains the font
-   files in `assets/fonts`.
+   files that the selected theme parameters need, and the search index. The
+   built-in theme writes the search index to `assets/search-index.js`. With
+   `--theme-set web-fonts=bundled`, it also writes the font files to
+   `assets/fonts`.
 
 For example, the handbook gets the image `images/office.png` and the logo
 `assets/logo.svg`. The `site` build then writes these files:
@@ -205,6 +208,8 @@ For example, the handbook gets the image `images/office.png` and the logo
 out/site/
   index.html
   first-day.html
+  assets/
+    search-index.js
   static/
     assets/
       logo.svg
@@ -225,6 +230,14 @@ headings of one page. To remove a heading from these lists, refer to
 The header of each page has a search field. The search finds sections by their
 heading, by their caption, and by their text. In the `site` output format, the
 search finds sections on all pages. To go to the search field, press `/`.
+
+All pages use one search index, the file `assets/search-index.js`. A page loads
+the index and the Fuse.js library when the search field gets the focus. The
+search also works when the reader opens the HTML file from the disk.
+
+To put the search index into each page, set the `search` theme parameter to
+`inline`. To make the output without the search, set it to `off`. Refer to
+[Search](themes.md#themes-search).
 
 ### Diagrams in HTML {#formats-html-diagrams}
 
@@ -486,7 +499,9 @@ the reader:
 - The fonts, from Google Fonts. With `--theme-set web-fonts=bundled`, the page
   uses the font files in `assets/fonts`.
 - The Fuse.js library for the search, version 6.6.2, from the jsDelivr content
-  delivery network (CDN).
+  delivery network (CDN). The page loads it only when the search field gets the
+  focus. With `--theme-set search=inline`, the page loads it when it opens. With
+  `--theme-set search=off`, the page does not load it.
 - The Mermaid library, version 12.4.0, from the same CDN, only on a page with a
   Mermaid diagram.
 

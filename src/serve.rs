@@ -266,10 +266,12 @@ fn rebuild(
     theme.copy_parameter_assets_to(output_dir)?;
 
     let style = theme.style_css()?;
+    let theme_parameters = theme.parameters()?;
     let mut template_context =
-        build_template_context(&metadata, style.as_deref(), &theme.parameters()?, &labels)?;
+        build_template_context(&metadata, style.as_deref(), &theme_parameters, &labels)?;
     Logo::insert_into(logo.as_ref(), &mut template_context);
     template_context.insert("live_update", LIVE_UPDATE_JS);
+    let search = crate::search_index::search_placement(&theme_parameters);
 
     let diagram_themes = DiagramThemes {
         plantuml: theme.plantuml_theme()?,
@@ -281,8 +283,15 @@ fn rebuild(
         OutputFormat::Html => {
             let template = theme.template_for(format)?;
             let toc = build_toc(build.graph(), &render_profile)?;
-            let search_json = crate::search_index::build_search_index(&build, &render_profile)?;
-            template_context.insert("search_index", &search_json);
+            if let Some(placement) = search {
+                let search_json = crate::search_index::build_search_index(&build, &render_profile)?;
+                crate::search_index::output_search_index(
+                    placement,
+                    output_dir,
+                    &search_json,
+                    &mut template_context,
+                )?;
+            }
             let html = build_html_document(
                 &template,
                 &template_context,
@@ -312,9 +321,16 @@ fn rebuild(
                 root_source_dir,
                 base_dir,
             )?;
-            let search_json =
-                crate::search_index::build_search_index_multi(&build, &render_profile, &plan)?;
-            template_context.insert("search_index", &search_json);
+            if let Some(placement) = search {
+                let search_json =
+                    crate::search_index::build_search_index_multi(&build, &render_profile, &plan)?;
+                crate::search_index::output_search_index(
+                    placement,
+                    output_dir,
+                    &search_json,
+                    &mut template_context,
+                )?;
+            }
             let pages = build_multi_page_html(
                 &template,
                 &template_context,

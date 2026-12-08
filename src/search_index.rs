@@ -5,8 +5,17 @@
 // by an ID-bearing element (heading, captioned figure/table, or named
 // code block).
 //
-// The index is embedded directly into the HTML template via a Tera
-// variable (`search_index`).
+// The theme parameter `search` selects the placement of the index:
+//
+// - `on` (or no parameter): `output_search_index` writes the index to
+//   `assets/search-index.js`, one file for all pages of the output.  The
+//   script sets the global variable `DOCBAKE_SEARCH_INDEX`.  The page
+//   loads it when the reader starts a search.  A `<script>` element loads
+//   also from a `file://` page, where `fetch` fails.  The Tera variable
+//   `search_index` is the path of the file, relative to the output root.
+// - `inline`: the Tera variable `search_index_data` is the JSON, which the
+//   template writes into each page.
+// - `off`: no index.
 //
 // Entry structure:
 //
@@ -17,12 +26,19 @@
 // - `body`    – full cleaned plain text of the section (searched by Fuse.js)
 // - `snippet` – first ~200 chars of `body` (displayed in search results)
 
+use std::fs;
+use std::path::Path;
+
+use anyhow::Context;
 use rushdown::ast::{self, Arena, CodeBlock, CodeBlockKind, KindData, NodeRef, WalkStatus};
 use serde::Serialize;
 
 use crate::conditional::RenderProfile;
 use crate::graph::{DocumentGraph, PreparedDocument};
 use crate::html_site::MultiPagePlan;
+
+/// Path of the search index script, relative to the output root.
+pub(crate) const SEARCH_INDEX_PATH: &str = "assets/search-index.js";
 
 /// Maximum length (in chars) of the display snippet.
 const SNIPPET_MAX_CHARS: usize = 200;
@@ -77,6 +93,65 @@ pub(crate) fn build_search_index_multi(
     let graph = prepared.graph();
     let entries = collect_entries(graph, profile, Some(plan))?;
     Ok(serde_json::to_string(&entries).expect("search index serialisation must not fail"))
+}
+
+// ---------------------------------------------------------------------------
+// Output
+// ---------------------------------------------------------------------------
+
+/// Placement of the search index in HTML output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SearchPlacement {
+    /// One file, `SEARCH_INDEX_PATH`, for all pages.
+    Assets,
+    /// In each page.
+    Inline,
+}
+
+/// The placement from the theme parameter `search`: `None` for `off`,
+/// `Inline` for `inline`, else `Assets`.  A theme without the parameter
+/// has the search.
+pub(crate) fn search_placement(
+    theme: &serde_json::Map<String, serde_json::Value>,
+) -> Option<SearchPlacement> {
+    match theme
+        .get("search")
+        .and_then(|value| value.get("name"))
+        .and_then(|name| name.as_str())
+    {
+        Some("off") => None,
+        Some("inline") => Some(SearchPlacement::Inline),
+        _ => Some(SearchPlacement::Assets),
+    }
+}
+
+/// Put the index `json` into the output.  `Assets` writes it to
+/// `SEARCH_INDEX_PATH` in `output_dir` and sets the Tera variable
+/// `search_index` to this path.  `Inline` sets the Tera variable
+/// `search_index_data` to the JSON, with each `<` as `\u003c`, so that
+/// a `</script>` in the text does not end the `<script>` element.
+pub(crate) fn output_search_index(
+    placement: SearchPlacement,
+    output_dir: &Path,
+    json: &str,
+    context: &mut tera::Context,
+) -> anyhow::Result<()> {
+    match placement {
+        SearchPlacement::Assets => {
+            let path = output_dir.join(SEARCH_INDEX_PATH);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)
+                    .with_context(|| format!("failed to create {}", parent.display()))?;
+            }
+            fs::write(&path, format!("window.DOCBAKE_SEARCH_INDEX = {json};\n"))
+                .with_context(|| format!("failed to write {}", path.display()))?;
+            context.insert("search_index", SEARCH_INDEX_PATH);
+        }
+        SearchPlacement::Inline => {
+            context.insert("search_index_data", &json.replace('<', "\\u003c"));
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

@@ -115,8 +115,8 @@ later have this flag.
 - If you give the same key twice, the last value applies.
 - A theme parameter without a `--theme-set` flag has its default value.
 
-The built-in theme has three theme parameters: `fonts`, `web-fonts`, and
-`toc-depth`. A custom theme can have other theme parameters, or none.
+The built-in theme has four theme parameters: `fonts`, `web-fonts`, `search`,
+and `toc-depth`. A custom theme can have other theme parameters, or none.
 
 ### Font sets {#themes-font-sets}
 
@@ -165,6 +165,34 @@ $ ls out/site/assets/fonts
 neutral
 ~~~
 
+### Search {#themes-search}
+
+The `search` theme parameter sets the location of the search index in HTML
+output, or turns the search off. The default value is `on`.
+
+`on`
+:  Docbake writes the search index to `assets/search-index.js` in the output
+   directory. Each page shows a search field. The page loads the search index
+   and the Fuse.js library when the search field gets the focus. Publish the
+   `assets` directory together with the HTML files.
+
+`inline`
+:  Docbake writes the search index into each HTML page. Each page shows a search
+   field and loads the Fuse.js library when it opens. Docbake does not write
+   `assets/search-index.js`. In `site` output, each page contains the search
+   index of all pages.
+
+`off`
+:  Docbake does not write the search index. The pages have no search field.
+
+A custom theme without the `search` theme parameter gets the search index.
+
+This command makes an HTML site without the search:
+
+~~~
+$ docbake --theme-set search=off build -f site -i handbook/index.md -o out/site
+~~~
+
 ### Table of contents depth {#themes-toc-depth}
 
 The `toc-depth` theme parameter sets the number of heading levels in the table
@@ -183,7 +211,7 @@ The message for an unknown key lists the theme parameters of the theme:
 
 ~~~
 $ docbake --theme-set color=red check -f html -i handbook/index.md
-Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, toc-depth
+Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth
 ~~~
 
 The message for an unknown value lists the values of the theme parameter. A flag

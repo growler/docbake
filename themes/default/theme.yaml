@@ -67,6 +67,16 @@ parameters:
       cdn: {}
       bundled:
         assets: ["fonts/{{ theme.fonts.name }}"]
+  # Search field in HTML output.
+  #   on      -- write the search index to assets/search-index.js; the
+  #              page loads it and Fuse.js when the search field gets
+  #              the focus
+  #   inline  -- write the search index into each page; the page loads
+  #              Fuse.js in <head>
+  #   off     -- no search index and no search field
+  search:
+    default: "on"
+    values: ["on", "inline", "off"]
   # Number of heading levels in the table of contents of PDF output.
   toc-depth:
     default: "3"

@@ -900,9 +900,11 @@ pub(crate) fn build_output(
     }
 
     let style = theme.style_css()?;
+    let theme_parameters = theme.parameters()?;
     let mut template_context =
-        build_template_context(&metadata, style.as_deref(), &theme.parameters()?, &labels)?;
+        build_template_context(&metadata, style.as_deref(), &theme_parameters, &labels)?;
     Logo::insert_into(logo.as_ref(), &mut template_context);
+    let search = search_index::search_placement(&theme_parameters);
     if let Some(language) = language {
         template_context.insert("lang_code", language.code());
     }
@@ -918,8 +920,15 @@ pub(crate) fn build_output(
         OutputFormat::Html => {
             let template = theme.template_for(format)?;
             let toc = build_toc(build.graph(), &render_profile)?;
-            let search_json = search_index::build_search_index(&build, &render_profile)?;
-            template_context.insert("search_index", &search_json);
+            if let Some(placement) = search {
+                let search_json = search_index::build_search_index(&build, &render_profile)?;
+                search_index::output_search_index(
+                    placement,
+                    &work_dir,
+                    &search_json,
+                    &mut template_context,
+                )?;
+            }
             if let Some(language) = language {
                 let page = output_file.strip_prefix(&output_dir)?;
                 template_context.insert("languages", &language.links(page));
@@ -952,9 +961,16 @@ pub(crate) fn build_output(
                 root_source_dir,
                 &base_dir,
             )?;
-            let search_json =
-                search_index::build_search_index_multi(&build, &render_profile, &plan)?;
-            template_context.insert("search_index", &search_json);
+            if let Some(placement) = search {
+                let search_json =
+                    search_index::build_search_index_multi(&build, &render_profile, &plan)?;
+                search_index::output_search_index(
+                    placement,
+                    &work_dir,
+                    &search_json,
+                    &mut template_context,
+                )?;
+            }
             let pages = build_multi_page_html_with_languages(
                 &template,
                 &template_context,
@@ -1940,6 +1956,122 @@ mod tests {
         let site = std::fs::read_to_string(dir.path().join("site/index.html")).unwrap();
         assert!(site.contains("<title>Heading</title>"), "{site}");
         assert!(!site.contains("<h1 class=\"title\">"), "{site}");
+    }
+
+    /// Page and site output write the search index to one script in
+    /// `assets/`; the pages load it by path. `--theme-set search=off`
+    /// writes no index and no search field.
+    #[test]
+    fn build_html_search_index_in_assets() {
+        use crate::cli::OutputFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(
+            &input,
+            "---\ntitle: Guide\n---\n# Intro\n\nUniqueword.\n\n\
+             ```html\n<script>x()</script>\n```\n\n\
+             :::include\n# [Part](a/part.md)\n:::\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.path().join("a")).unwrap();
+        std::fs::write(dir.path().join("a/part.md"), "# Part\n\nText.\n").unwrap();
+        let cache = crate::cache::Cache::new(None, true).unwrap();
+        let build = |sets: &[&str], format, output: &std::path::Path| {
+            let sets: Vec<String> = sets.iter().map(|s| s.to_string()).collect();
+            let theme = crate::theme::Theme::resolve(None, &sets).unwrap();
+            super::build_command(
+                &super::DebugDumper::new(false),
+                &cache,
+                &theme,
+                super::BuildCommandOptions {
+                    format,
+                    input: &input,
+                    output,
+                    base: None,
+                    broken_links: crate::cli::BrokenLinkMode::Warn,
+                    meta_drops: &[],
+                    meta_overrides: &[],
+                    meta_file: None,
+                    language: None,
+                },
+            )
+            .unwrap();
+        };
+        let read = |path: std::path::PathBuf| std::fs::read_to_string(path).unwrap();
+
+        let site = dir.path().join("site");
+        build(&[], OutputFormat::HtmlMulti, &site);
+        let index = read(site.join("assets/search-index.js"));
+        assert!(
+            index.starts_with("window.DOCBAKE_SEARCH_INDEX = [{"),
+            "{index}"
+        );
+        assert!(index.contains("Uniqueword"), "{index}");
+        let part = read(site.join("a/part.html"));
+        assert!(part.contains("class=\"search-input\""), "{part}");
+        assert!(
+            part.contains("    ASSET_PREFIX + 'assets/search-index.js'\n"),
+            "{part}"
+        );
+        assert!(part.contains("var ASSET_PREFIX = '../';"), "{part}");
+        assert!(!part.contains("Uniqueword"), "{part}");
+
+        let page = dir.path().join("page/out.html");
+        build(&[], OutputFormat::Html, &page);
+        let index = read(dir.path().join("page/assets/search-index.js"));
+        assert!(index.contains("\"href\":\"#intro\""), "{index}");
+        let html = read(page.clone());
+        assert!(html.contains("    'assets/search-index.js'\n"), "{html}");
+        assert!(!html.contains("\"snippet\""), "{html}");
+
+        // `inline`: each page holds the index; a `</script>` in the text
+        // does not end the `<script>` element.
+        for (format, output, html) in [
+            (
+                OutputFormat::HtmlMulti,
+                "inline-site",
+                "inline-site/a/part.html",
+            ),
+            (
+                OutputFormat::Html,
+                "inline-page/out.html",
+                "inline-page/out.html",
+            ),
+        ] {
+            let output = dir.path().join(output);
+            build(&["search=inline"], format, &output);
+            let root = dir.path().join(html.split('/').next().unwrap());
+            assert!(!root.join("assets/search-index.js").exists(), "{html}");
+            let html = read(dir.path().join(html));
+            assert!(html.contains("class=\"search-input\""), "{html}");
+            assert!(html.contains(
+                "<script src=\"https://cdn.jsdelivr.net/npm/fuse.js@6.6.2/dist/fuse.min.js\">"
+            ));
+            assert!(html.contains("window.DOCBAKE_SEARCH_INDEX = [{"), "{html}");
+            assert!(html.contains("Uniqueword"), "{html}");
+            assert!(html.contains("\\u003c/script>"), "{html}");
+            assert_eq!(
+                html.matches("</script>").count(),
+                html.matches("<script").count()
+            );
+        }
+
+        for (format, output, html) in [
+            (OutputFormat::HtmlMulti, "off-site", "off-site/index.html"),
+            (OutputFormat::Html, "off-page/out.html", "off-page/out.html"),
+        ] {
+            let output = dir.path().join(output);
+            build(&["search=off"], format, &output);
+            let root = if matches!(format, OutputFormat::Html) {
+                output.parent().unwrap().to_path_buf()
+            } else {
+                output
+            };
+            assert!(!root.join("assets/search-index.js").exists(), "{html}");
+            let html = read(dir.path().join(html));
+            assert!(!html.contains("class=\"search-input\""), "{html}");
+            assert!(!html.contains("fuse.js"), "{html}");
+        }
     }
 
     fn write_language_set(root: &std::path::Path) -> Vec<std::path::PathBuf> {

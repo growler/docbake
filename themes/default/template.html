@@ -6,7 +6,12 @@
      style          — CSS content from style.css (use {{ style | safe }})
      body           — rendered document body HTML
      toc            — table of contents HTML (nested <ul>/<li>/<a>)
-     search_index   — JSON array of search entries for Fuse.js
+     search_index   — path of the search index script, relative to
+                      the output root; set only when the theme
+                      parameter search is on
+     search_index_data — JSON array of search entries for Fuse.js;
+                      set only when the theme parameter search is
+                      inline
      asset_prefix   — relative path prefix to reach the output root
                       (always empty for single-page; used by multi-page)
      logo           — logo path relative to the output root; not set if
@@ -40,6 +45,10 @@
      theme["web-fonts"].name  — cdn: load the fonts from Google Fonts;
                                 bundled: load the font files from
                                 assets/fonts/<set>/
+     theme.search.name        — on: the search index is in
+                                assets/search-index.js; inline: the
+                                search index is in each page; off: no
+                                search index and no search field
 
    A key with a dash needs the bracket form: theme["web-fonts"].
 
@@ -91,7 +100,9 @@
     document.documentElement.setAttribute('data-theme', mode);
   })();
   </script>
+  {% if search_index_data is defined %}
   <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2/dist/fuse.min.js"></script>
+  {% endif %}
   <style>{{ style | safe }}</style>
   <style>
   {% if theme["web-fonts"].name == "bundled" %}
@@ -136,7 +147,7 @@
           {% if date is defined %}<p class="date">{{ date | str | escape }}</p>{% endif %}
         </div>
       </div>
-      {% if search_index is defined %}
+      {% if search_index is defined or search_index_data is defined %}
       <div class="search-wrap title-search">
         <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="8.5" cy="8.5" r="5.5"/><line x1="13" y1="13" x2="18" y2="18"/>
@@ -195,26 +206,64 @@
   </div>
 
 {# ── Search script ───────────────────────────────────────────────────── #}
-{% if search_index is defined %}
+{% if search_index is defined or search_index_data is defined %}
 <script>
 (function() {
-  var SEARCH_DATA = {{ search_index | safe }};
   var ASSET_PREFIX = '';  /* single-page: hrefs are fragment-only */
+{% if search_index_data is defined %}
+  /* Inline index; Fuse.js loads in <head>. */
+  window.DOCBAKE_SEARCH_INDEX = {{ search_index_data | safe }};
+  var SCRIPTS = [];
+{% else %}
+  var SCRIPTS = [
+    'https://cdn.jsdelivr.net/npm/fuse.js@6.6.2/dist/fuse.min.js',
+    '{{ asset_prefix | default(value="") }}{{ search_index }}'
+  ];
+{% endif %}
 
   var input = document.querySelector('.search-input');
   var results = document.querySelector('.search-results');
   var shortcutBadge = document.querySelector('.search-shortcut');
   if (!input || !results) return;
 
-  var fuse = new Fuse(SEARCH_DATA, {
-    keys: [
-      { name: 'title', weight: 2 },
-      { name: 'body',  weight: 1 }
-    ],
-    threshold: 0.35,
-    ignoreLocation: true,
-    includeMatches: true,
-    minMatchCharLength: 2
+  /* ── Load Fuse.js and the index when the search starts ───────────── */
+  var loading = null;
+
+  function loadScript(src) {
+    return new Promise(function(resolve, reject) {
+      var script = document.createElement('script');
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = function() { script.remove(); reject(new Error(src)); };
+      document.head.appendChild(script);
+    });
+  }
+
+  /* Returns a promise of the Fuse instance.  After a failed load, the
+     next call tries again. */
+  function load() {
+    if (!loading) {
+      loading = Promise.all(SCRIPTS.map(loadScript)).then(function() {
+        return new Fuse(window.DOCBAKE_SEARCH_INDEX, {
+          keys: [
+            { name: 'title', weight: 2 },
+            { name: 'body',  weight: 1 }
+          ],
+          threshold: 0.35,
+          ignoreLocation: true,
+          includeMatches: true,
+          minMatchCharLength: 2
+        });
+      }, function(err) {
+        loading = null;
+        throw err;
+      });
+    }
+    return loading;
+  }
+
+  input.addEventListener('focus', function() {
+    load().catch(function() {});
   });
 
   var selectedIdx = -1;
@@ -259,8 +308,11 @@
     var q = input.value.trim();
     if (q.length < 2) { close(); return; }
     debounceTimer = setTimeout(function() {
-      var hits = fuse.search(q);
-      render(hits);
+      load().then(function(fuse) {
+        /* The query changed while the index loaded. */
+        if (input.value.trim() !== q) return;
+        render(fuse.search(q));
+      }, function() {});
     }, 80);
   });
 
