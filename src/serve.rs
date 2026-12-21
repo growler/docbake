@@ -271,6 +271,7 @@ fn rebuild(
     Logo::insert_into(logo.as_ref(), &mut template_context);
     template_context.insert("live_update", LIVE_UPDATE_JS);
     let search = crate::search_index::search_placement(&theme_parameters);
+    let footnotes = crate::html_page::footnote_html(&theme_parameters);
 
     let diagram_themes = DiagramThemes {
         plantuml: theme.plantuml_theme()?,
@@ -300,6 +301,7 @@ fn rebuild(
                 cache,
                 &diagram_themes,
                 &labels,
+                footnotes,
             )?;
             let output_file = output_dir.join("index.html");
             fs::write(&output_file, &html)
@@ -339,6 +341,7 @@ fn rebuild(
                 cache,
                 &diagram_themes,
                 &labels,
+                footnotes,
             )?;
             for page in &pages {
                 let target = output_dir.join(&page.path);
@@ -561,6 +564,47 @@ mod tests {
             symlink(&outside_file, &link).unwrap();
 
             assert!(canonical_request_path(&link, &output_root).is_none());
+        }
+    }
+
+    /// `rebuild` reads the `footnotes` theme parameter for page and site
+    /// output.
+    #[test]
+    fn rebuild_writes_sidenotes_from_theme_parameter() {
+        use crate::cli::{BrokenLinkMode, OutputFormat};
+
+        let dir = tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        let input = base.join("index.md");
+        fs::write(&input, "# Intro\n\nText[^a].\n\n[^a]: Note text.\n").unwrap();
+        let cache = crate::cache::Cache::new(None, true).unwrap();
+        let theme =
+            crate::theme::Theme::resolve(None, &["footnotes=sidenotes".to_string()]).unwrap();
+        for (format, output) in [
+            (OutputFormat::Html, "page"),
+            (OutputFormat::HtmlMulti, "site"),
+        ] {
+            let output = base.join(output);
+            super::rebuild(
+                &crate::debug::DebugDumper::new(false),
+                &cache,
+                &theme,
+                format,
+                &input,
+                &base,
+                &output,
+                BrokenLinkMode::Warn,
+                &[],
+                &[],
+                None,
+            )
+            .unwrap();
+            let html = fs::read_to_string(output.join("index.html")).unwrap();
+            assert!(
+                html.contains("<span class=\"footnote-body\" hidden>Note text.</span>"),
+                "{html}"
+            );
+            assert!(html.contains(".footnote-body[hidden] {"), "{html}");
         }
     }
 }

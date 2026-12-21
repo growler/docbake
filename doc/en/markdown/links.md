@@ -440,7 +440,9 @@ HTML
 :  In the `page` output format, all footnotes are at the end of the document, in
    one number sequence. In the `site` output format, the footnotes of each page
    are at the end of that page. The numbers start from 1 on each page. Each
-   footnote has a link back to its reference.
+   footnote has a link back to its reference. The `footnotes` theme parameter
+   can also show the text of each footnote beside its reference on a wide
+   screen. Refer to [Footnotes](../builder/themes.md#themes-footnotes).
 
 PDF
 :  Each footnote is at the bottom of the page that contains its reference. The

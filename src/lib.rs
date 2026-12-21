@@ -1000,6 +1000,7 @@ pub(crate) fn build_output(
         build_template_context(&metadata, style.as_deref(), &theme_parameters, &labels)?;
     Logo::insert_into(logo.as_ref(), &mut template_context);
     let search = search_index::search_placement(&theme_parameters);
+    let footnotes = html_page::footnote_html(&theme_parameters);
     if let Some(language) = language {
         template_context.insert("lang_code", language.code());
     }
@@ -1037,6 +1038,7 @@ pub(crate) fn build_output(
                 cache,
                 &diagram_themes,
                 &labels,
+                footnotes,
             )?;
             fs::write(&output_file, html)
                 .with_context(|| format!("failed to write {}", output_file.display()))?;
@@ -1075,6 +1077,7 @@ pub(crate) fn build_output(
                 cache,
                 &diagram_themes,
                 &labels,
+                footnotes,
                 language,
             )?;
             for page in &pages {
@@ -2004,6 +2007,142 @@ mod tests {
         let site = std::fs::read_to_string(dir.path().join("site/index.html")).unwrap();
         assert!(site.contains("<title>Heading</title>"), "{site}");
         assert!(!site.contains("<h1 class=\"title\">"), "{site}");
+    }
+
+    /// `--theme-set footnotes=sidenotes` gives page and site output the
+    /// `footnote-body` spans and their CSS. The default gives neither.
+    #[test]
+    fn build_html_sidenotes_from_theme_parameter() {
+        use crate::cli::OutputFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(
+            &input,
+            "# Intro\n\nText[^a].\n\n[^a]: Note text.\n\n\
+             :::include\n# [Part](a/part.md)\n:::\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.path().join("a")).unwrap();
+        std::fs::write(
+            dir.path().join("a/part.md"),
+            "# Part\n\nMore[^b].\n\n[^b]: Part text.\n",
+        )
+        .unwrap();
+        let cache = crate::cache::Cache::new(None, true).unwrap();
+        let build = |sets: &[&str], format, output: &std::path::Path| {
+            let sets: Vec<String> = sets.iter().map(|s| s.to_string()).collect();
+            let theme = crate::theme::Theme::resolve(None, &sets).unwrap();
+            super::build_command(
+                &crate::debug::DebugDumper::new(false),
+                &cache,
+                &theme,
+                super::BuildCommandOptions {
+                    format,
+                    input: &input,
+                    output,
+                    base: None,
+                    broken_links: crate::cli::BrokenLinkMode::Warn,
+                    meta_drops: &[],
+                    meta_overrides: &[],
+                    meta_file: None,
+                    language: None,
+                },
+            )
+            .unwrap();
+        };
+        let read = |path: std::path::PathBuf| std::fs::read_to_string(path).unwrap();
+        let span = |text: &str| format!("<span class=\"footnote-body\" hidden>{text}</span>");
+
+        build(
+            &["footnotes=sidenotes"],
+            OutputFormat::HtmlMulti,
+            &dir.path().join("sn-site"),
+        );
+        for (path, text) in [
+            ("sn-site/index.html", "Note text."),
+            ("sn-site/a/part.html", "Part text."),
+        ] {
+            let html = read(dir.path().join(path));
+            assert!(html.contains(&span(text)), "{html}");
+            assert!(html.contains("(min-width: 100em)"), "{html}");
+            assert!(html.contains(".footnote-body[hidden] {"), "{html}");
+        }
+        build(
+            &["footnotes=sidenotes"],
+            OutputFormat::Html,
+            &dir.path().join("sn-page/out.html"),
+        );
+        let html = read(dir.path().join("sn-page/out.html"));
+        assert!(html.contains(&span("Note text.")), "{html}");
+        assert!(html.contains(&span("Part text.")), "{html}");
+        assert!(html.contains("(min-width: 85em)"), "{html}");
+        assert!(html.contains(".footnote-body[hidden] {"), "{html}");
+
+        build(&[], OutputFormat::HtmlMulti, &dir.path().join("site"));
+        build(&[], OutputFormat::Html, &dir.path().join("page/out.html"));
+        for path in ["site/index.html", "site/a/part.html", "page/out.html"] {
+            let html = read(dir.path().join(path));
+            assert!(html.contains("role=\"doc-noteref\""), "{html}");
+            assert!(!html.contains("footnote-body"), "{html}");
+            // The sidenotes block of the template writes no byte.
+            assert!(html.contains("monospace;\n  }\n  \n  </style>"), "{html}");
+        }
+    }
+
+    /// A custom theme with the default templates and a theme.yaml without
+    /// the `footnotes` parameter gives endnotes.
+    #[test]
+    fn build_html_without_footnotes_parameter_gives_endnotes() {
+        use crate::cli::OutputFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        std::fs::write(&input, "# Intro\n\nText[^a].\n\n[^a]: Note text.\n").unwrap();
+        let default_theme = crate::theme::Theme::embedded("default");
+        let theme_dir = dir.path().join("theme");
+        std::fs::create_dir_all(&theme_dir).unwrap();
+        for (format, name) in [
+            (OutputFormat::Html, "template.html"),
+            (OutputFormat::HtmlMulti, "template-multipage.html"),
+        ] {
+            let template = default_theme.template_for(format).unwrap();
+            std::fs::write(theme_dir.join(name), template).unwrap();
+        }
+        let theme_yaml = include_str!("../themes/default/theme.yaml");
+        let (theme_yaml, _) = theme_yaml
+            .split_once("  # Footnotes in HTML output.\n")
+            .unwrap();
+        std::fs::write(theme_dir.join("theme.yaml"), theme_yaml).unwrap();
+        let theme = crate::theme::Theme::custom(&theme_dir);
+        assert!(theme.parameters().unwrap().get("footnotes").is_none());
+
+        let cache = crate::cache::Cache::new(None, true).unwrap();
+        for (format, output) in [
+            (OutputFormat::HtmlMulti, dir.path().join("site")),
+            (OutputFormat::Html, dir.path().join("page/out.html")),
+        ] {
+            super::build_command(
+                &crate::debug::DebugDumper::new(false),
+                &cache,
+                &theme,
+                super::BuildCommandOptions {
+                    format,
+                    input: &input,
+                    output: &output,
+                    base: None,
+                    broken_links: crate::cli::BrokenLinkMode::Warn,
+                    meta_drops: &[],
+                    meta_overrides: &[],
+                    meta_file: None,
+                    language: None,
+                },
+            )
+            .unwrap();
+        }
+        for path in ["site/index.html", "page/out.html"] {
+            let html = std::fs::read_to_string(dir.path().join(path)).unwrap();
+            assert!(html.contains("role=\"doc-noteref\""), "{html}");
+            assert!(!html.contains("footnote-body"), "{html}");
+        }
     }
 
     /// Page and site output write the search index to one script in

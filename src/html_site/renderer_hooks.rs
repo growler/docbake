@@ -19,8 +19,9 @@ use crate::conditional::RenderProfile;
 use crate::graph::resolve::resolve_base_path;
 use crate::graph::{DocumentGraph, NodeLocation};
 use crate::html::{
-    render_footnote_reference, render_image_tag, render_link_open_tag, ImageRenderData,
-    LinkRenderData, RenderState, SharedFormatFencedDivHtmlRenderer, SharedHeadingHtmlRenderer,
+    footnote_inline_body, render_footnote_reference, render_image_tag, render_link_open_tag,
+    write_footnote_body, ImageRenderData, LinkRenderData, RenderState,
+    SharedFormatFencedDivHtmlRenderer, SharedHeadingHtmlRenderer,
     SuppressFootnoteDefinitionRenderer, TableWrapHtmlRenderer,
 };
 use crate::labels::Labels;
@@ -279,6 +280,9 @@ struct MultiFootnoteReferenceHtmlRenderer<W: TextWrite> {
     _phantom: std::marker::PhantomData<W>,
     state: Rc<RenderState>,
     footnotes: FootnotePlan,
+    /// The inline body of each entry of `footnotes.ordered`, by index. Empty
+    /// when the references get no inline body.
+    bodies: Rc<RefCell<Vec<Option<String>>>>,
 }
 
 impl<W: TextWrite> RenderNode<W> for MultiFootnoteReferenceHtmlRenderer<W> {
@@ -303,6 +307,9 @@ impl<W: TextWrite> RenderNode<W> for MultiFootnoteReferenceHtmlRenderer<W> {
             .copied()
             .ok_or_else(|| rushdown::Error::io("missing footnote render plan", None))?;
         render_footnote_reference(w, index, ref_index)?;
+        if let Some(Some(body)) = self.bodies.borrow().get(index - 1) {
+            write_footnote_body(w, body)?;
+        }
         Ok(WalkStatus::SkipChildren)
     }
 }
@@ -351,6 +358,38 @@ pub(super) fn render_page_footnotes<W: TextWrite>(
     Ok(())
 }
 
+/// Renders the inline body of each entry of `footnotes` of the page document
+/// `doc_id`, in footnote order. Gives `None` for an entry that has all its
+/// references in footnote definitions.
+pub(super) fn render_page_footnote_inline_bodies(
+    renderer: &Renderer<'_, String>,
+    graph: &DocumentGraph,
+    state: &RenderState,
+    doc_id: usize,
+    footnotes: &FootnotePlan,
+) -> rushdown::Result<Vec<Option<String>>> {
+    let doc = graph.document(doc_id);
+    state.current_doc_id.set(doc_id);
+    let mut bodies = Vec::with_capacity(footnotes.ordered.len());
+    for footnote in &footnotes.ordered {
+        if !footnote.in_text {
+            // Each reference is in a footnote definition and gets no span.
+            bodies.push(None);
+            continue;
+        }
+        let definition = doc
+            .footnote_definition(&footnote.label)
+            .ok_or_else(|| rushdown::Error::io("missing footnote body", None))?;
+        bodies.push(footnote_inline_body(
+            renderer,
+            &doc.source,
+            &doc.arena,
+            definition.node_ref,
+        )?);
+    }
+    Ok(bodies)
+}
+
 pub(super) fn multi_format_fenced_div_renderer<'cb, W>(
     profile: RenderProfile,
     labels: Rc<Labels>,
@@ -376,6 +415,7 @@ where
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn multi_page_renderer_extension<'cb, W>(
     graph: &'cb DocumentGraph,
     state: Rc<RenderState>,
@@ -384,6 +424,7 @@ pub(super) fn multi_page_renderer_extension<'cb, W>(
     base_dir: &'cb Path,
     asset_prefix: &'cb str,
     footnotes: FootnotePlan,
+    footnote_bodies: Rc<RefCell<Vec<Option<String>>>>,
 ) -> impl RendererExtension<'cb, W>
 where
     W: TextWrite + 'cb,
@@ -428,6 +469,7 @@ where
                 _phantom: std::marker::PhantomData,
                 state: ref_state.clone(),
                 footnotes: ref_footnotes.clone(),
+                bodies: footnote_bodies.clone(),
             },
             rushdown::renderer::NoRendererOptions,
         );

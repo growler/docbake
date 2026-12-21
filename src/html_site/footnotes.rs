@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use anyhow::{bail, Result};
 use rushdown::as_extension_data;
 use rushdown::ast::{Arena, NodeRef};
-use rushdown_footnote::FootnoteReference;
+use rushdown_footnote::{FootnoteDefinition, FootnoteReference};
 
 use crate::conditional::RenderProfile;
 use crate::graph::{DocumentGraph, NodeLocation};
@@ -13,6 +13,8 @@ pub(super) struct FootnoteEntry {
     pub label: String,
     pub index: usize,
     pub reference_indices: Vec<usize>,
+    /// `true` when a reference is not in a footnote definition.
+    pub in_text: bool,
 }
 
 #[derive(Clone, Default)]
@@ -42,6 +44,7 @@ pub(super) fn build_page_footnote_plan(
         &mut ordered,
         &mut by_label,
         &mut next_ref_index,
+        false,
     )?;
 
     Ok(FootnotePlan { refs, ordered })
@@ -58,6 +61,7 @@ fn collect_footnote_refs(
     ordered: &mut Vec<FootnoteEntry>,
     by_label: &mut HashMap<String, usize>,
     next_ref_index: &mut usize,
+    in_definition: bool,
 ) -> Result<()> {
     let doc = graph.document(doc_id);
     if !crate::conditional::node_is_visible(arena, node_ref, &doc.source, profile)? {
@@ -86,6 +90,7 @@ fn collect_footnote_refs(
                 label: label.clone(),
                 index,
                 reference_indices: Vec::new(),
+                in_text: false,
             });
             by_label.insert(label, index);
             index
@@ -93,10 +98,15 @@ fn collect_footnote_refs(
         let ref_index = *next_ref_index;
         *next_ref_index += 1;
         ordered[index - 1].reference_indices.push(ref_index);
+        if !in_definition {
+            ordered[index - 1].in_text = true;
+        }
         refs.insert(NodeLocation::new(doc_id, node_ref), (index, ref_index));
         return Ok(());
     }
 
+    let in_definition =
+        in_definition || rushdown::matches_extension_kind!(arena, node_ref, FootnoteDefinition);
     for child in arena[node_ref].children(arena) {
         collect_footnote_refs(
             arena,
@@ -108,6 +118,7 @@ fn collect_footnote_refs(
             ordered,
             by_label,
             next_ref_index,
+            in_definition,
         )?;
     }
     Ok(())

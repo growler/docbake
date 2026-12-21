@@ -319,6 +319,18 @@ text is safe), each page holds it, and Fuse.js loads in `<head>`. Rust reads
 `theme.search.name` (`search_index::search_placement`); a theme without the
 parameter gets `on`.
 
+The `footnotes` parameter of the default theme (`endnotes` (default),
+`sidenotes`) controls the HTML footnotes. Rust reads `theme.footnotes.name`
+(`html_page::footnote_html`); a theme without the parameter, or with another
+value, gets endnotes. Page, site, serve, and watch read it; the other formats
+ignore it. With `sidenotes`, a `<span class="footnote-body" hidden>` with the
+inline body follows each footnote reference (`html::FootnoteHtml`). The page
+renderer (`html/body.rs`) and the site renderer (`html_site/renderer_hooks.rs`)
+share the body and span helpers of `html/body.rs`. The footnote list stays in
+both modes. The sidenote CSS is a Tera block in the second `<style>` of both
+templates (page from 85em, site from 100em; a span in `.table-wrap` stays
+hidden). `style.css` has no sidenote rule, so endnotes output does not change.
+
 The default HTML templates show a PDF link in the header, left of the colour
 mode switch, when the `pdf` metadata key is set (usually `--meta`, since it is
 presentation). The value is a path, or a map language code -> path (`--meta

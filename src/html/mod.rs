@@ -25,7 +25,7 @@ mod body;
 pub use crate::cache::Cache;
 pub use crate::diagram::{DiagramDiagnostic, DiagramThemes, MermaidHtmlMode};
 #[cfg(feature = "cli")]
-pub(crate) use body::render_body_with_diagnostics;
+pub(crate) use body::{footnote_inline_body, render_body_with_diagnostics, write_footnote_body};
 pub use body::{render_body, BodyExtension, BodyOptions, DiagramHtml, FootnoteHtml, RenderedBody};
 
 /// Returns `true` when the image at `node_ref` is not the sole child of a

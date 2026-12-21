@@ -49,6 +49,9 @@
                                 assets/search-index.js; inline: the
                                 search index is in each page; off: no
                                 search index and no search field
+     theme.footnotes.name     — endnotes: the footnotes are at the end
+                                of the page; sidenotes: also beside the
+                                text on a wide screen
 
    A key with a dash needs the bracket form: theme["web-fonts"].
 
@@ -121,6 +124,45 @@
   {% if fonts.ligatures %}
   code, pre, kbd, samp { font-variant-ligatures: contextual common-ligatures; }
   {% endif %}
+  {%- if theme.footnotes is defined and theme.footnotes.name == "sidenotes" %}
+  {#- Sidenotes: on a wide screen, the footnote-body span after a footnote
+     reference floats in a column right of the text.  The negative right
+     margin is the width and the gap, so the float takes no line width.
+     The page is 15rem wider: the gap and the width, less the right
+     padding of main, plus 1.5rem space.  On a narrow screen and in print,
+     the span stays hidden and the footnote list holds all footnotes.    #}
+  @media only screen and (min-width: 85em) {
+    body.layout-page {
+      --sidenote-w: 14rem;
+      --sidenote-gap: 2rem;
+      --page-max-w: calc(var(--nav-width) + var(--measure) + 2 * var(--main-pad-x)
+                         + var(--page-pad-x) + 15rem);
+    }
+    .footnote-body[hidden] {
+      display: block;
+      float: right;
+      clear: right;
+      width: var(--sidenote-w);
+      margin: 0.15rem calc(-1 * (var(--sidenote-w) + var(--sidenote-gap))) 0.75rem 0;
+      font: normal 400 0.8125rem/1.45 var(--font-sans);
+      letter-spacing: normal;
+      text-transform: none;
+      text-align: left;
+      color: var(--c-text-secondary);
+    }
+    {#- The padding and the border of the box move the float to the left. #}
+    .admonition .footnote-body[hidden] {
+      margin-right: calc(-1 * (var(--sidenote-w) + var(--sidenote-gap) + 1.1rem + 1px));
+    }
+    .admonition .admonition .footnote-body[hidden] {
+      margin-right: calc(-1 * (var(--sidenote-w) + var(--sidenote-gap) + 2 * (1.1rem + 1px)));
+    }
+    {#- The scroll box of a table clips a float: the footnote list only. #}
+    .table-wrap .footnote-body[hidden] {
+      display: none;
+    }
+  }
+  {%- endif %}
   </style>
 </head>
 <body class="layout-page">

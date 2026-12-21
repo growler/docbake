@@ -9,6 +9,7 @@ use crate::conditional::{EffectiveFormat, RenderProfile};
 use crate::debug::DebugDumper;
 use crate::diagram::DiagramThemes;
 use crate::graph::prepare_document;
+use crate::html::FootnoteHtml;
 
 use super::path_utils::compute_relative_href;
 use super::{build_multi_page_html, build_multi_page_plan, RenderedPage};
@@ -145,6 +146,7 @@ fn rewrites_absolute_markdown_links_with_custom_base() {
         &cache,
         &DiagramThemes::default(),
         &crate::labels::english(),
+        FootnoteHtml::Endnotes,
     )
     .unwrap();
 
@@ -182,6 +184,7 @@ fn renders_page_footnotes_in_multi_page_output() {
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
         &crate::labels::english(),
+        FootnoteHtml::Endnotes,
     )
     .unwrap();
 
@@ -218,6 +221,7 @@ fn wraps_tables_in_scroll_container_in_multi_page_output() {
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
         &crate::labels::english(),
+        FootnoteHtml::Endnotes,
     )
     .unwrap();
 
@@ -257,6 +261,7 @@ fn builds_expanded_and_intra_page_toc_for_current_page() {
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
         &crate::labels::english(),
+        FootnoteHtml::Endnotes,
     )
     .unwrap();
 
@@ -295,6 +300,7 @@ fn expanded_toc_does_not_double_open_heading_lists() {
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
         &crate::labels::english(),
+        FootnoteHtml::Endnotes,
     )
     .unwrap();
 
@@ -349,6 +355,7 @@ fn heading_tocs_handle_level_jumps() {
         &Cache::new(None, true).unwrap(),
         &DiagramThemes::default(),
         &crate::labels::english(),
+        FootnoteHtml::Endnotes,
     )
     .unwrap();
 
@@ -422,6 +429,7 @@ fn writes_root_page_as_index_html() {
         &cache,
         &DiagramThemes::default(),
         &crate::labels::english(),
+        FootnoteHtml::Endnotes,
     )
     .unwrap();
     let ch1_html = page_html(&pages, "ch1.html");
@@ -523,6 +531,7 @@ fn keeps_heading_fragment_of_link_by_title() {
         &cache,
         &DiagramThemes::default(),
         &crate::labels::english(),
+        FootnoteHtml::Endnotes,
     )
     .unwrap();
 
@@ -597,6 +606,7 @@ fn keeps_graph_target_of_link_to_hidden_include_in_warn_mode() {
         &cache,
         &DiagramThemes::default(),
         &crate::labels::english(),
+        FootnoteHtml::Endnotes,
     )
     .unwrap();
 
@@ -604,4 +614,165 @@ fn keeps_graph_target_of_link_to_hidden_include_in_warn_mode() {
     assert_eq!(paths, vec![Path::new("index.html")]);
     let root_html = page_html(&pages, "index.html");
     assert!(!root_html.contains("license.html"), "{root_html}");
+}
+
+/// Builds the site of the files `files` (path, text) in a new project with
+/// the root file `index.md`.
+fn build_site(files: &[(&str, &str)], footnotes: FootnoteHtml) -> Vec<RenderedPage> {
+    let temp = TempDir::new().unwrap();
+    let base_dir = temp.path().canonicalize().unwrap();
+    for (path, text) in files {
+        write(&base_dir.join(path), text);
+    }
+    let prepared = prepare_document(
+        &DebugDumper::new(false),
+        &base_dir,
+        &base_dir.join("index.md"),
+        Some("test"),
+        BrokenLinkMode::Error,
+    )
+    .unwrap();
+    build_multi_page_html(
+        "{{ body }}",
+        &tera::Context::new(),
+        &prepared,
+        &html_profile(),
+        &base_dir,
+        &Cache::new(None, true).unwrap(),
+        &DiagramThemes::default(),
+        &crate::labels::english(),
+        footnotes,
+    )
+    .unwrap()
+}
+
+/// Gives `html` without the `footnote-body` spans.
+fn without_footnote_bodies(html: &str) -> String {
+    const OPEN: &str = "<span class=\"footnote-body\" hidden>";
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(start) = rest.find(OPEN) {
+        out.push_str(&rest[..start]);
+        rest = &rest[start + OPEN.len()..];
+        let mut depth = 1;
+        while depth > 0 {
+            let close = rest.find("</span>").unwrap();
+            match rest.find("<span").filter(|&open| open < close) {
+                Some(open) => {
+                    depth += 1;
+                    rest = &rest[open + "<span".len()..];
+                }
+                None => {
+                    depth -= 1;
+                    rest = &rest[close + "</span>".len()..];
+                }
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+const SIDENOTE_FILES: &[(&str, &str)] = &[
+    (
+        "index.md",
+        "# Root\n\nText[^two] and[^list] and[^ids] and[^outer] and[^loop].\n\n\
+         [^two]: One.\n\n    Two.\n\n\
+         [^list]: Items:\n\n    - a\n    - b\n\n\
+         [^ids]: A [s]{#sp}.\n\n\
+         [^outer]: See[^inner].\n\n\
+         [^inner]: Inner.\n\n\
+         [^loop]: Loop[^two].\n\n\
+         :::include\n# [Part](sub/part.md)\n:::\n",
+    ),
+    (
+        "sub/part.md",
+        "# Part\n\nMore[^p] and again[^p].\n\n\
+         [^p]: Part note, see [Root](../index.md)[^q].\n\n\
+         [^q]: Q note.\n",
+    ),
+];
+
+#[test]
+fn sidenotes_write_inline_bodies_in_multi_page_output() {
+    let pages = build_site(SIDENOTE_FILES, FootnoteHtml::EndnotesWithInlineBodies);
+    let root_html = page_html(&pages, "index.html");
+    let sup = |n: usize| {
+        format!(
+            "<sup id=\"fnref:{n}\"><a href=\"#fn:{n}\" class=\"footnote-ref\" \
+             role=\"doc-noteref\">{n}</a></sup>"
+        )
+    };
+    let (text, list) = root_html
+        .split_once("<div class=\"footnotes\"")
+        .expect(root_html);
+    assert!(
+        text.contains(&format!(
+            "{}<span class=\"footnote-body\" hidden>One.<br>Two.</span>",
+            sup(1)
+        )),
+        "{root_html}"
+    );
+    // A definition with a list has no inline body.
+    assert!(text.contains(&format!("{} and", sup(2))), "{root_html}");
+    // The inline body has no `id`; the footnote list keeps it.
+    assert!(
+        text.contains(&format!(
+            "{}<span class=\"footnote-body\" hidden>A <span>s</span>.</span>",
+            sup(3)
+        )),
+        "{root_html}"
+    );
+    assert_eq!(root_html.matches("id=\"sp\"").count(), 1, "{root_html}");
+    // A nested reference is only its `<sup>`; a footnote with references
+    // only in footnote definitions has no inline body.
+    assert!(
+        text.contains(&format!(
+            "{}<span class=\"footnote-body\" hidden>See<sup><a href=\"#fn:6\" \
+             class=\"footnote-ref\" role=\"doc-noteref\">6</a></sup>.</span>",
+            sup(4)
+        )),
+        "{root_html}"
+    );
+    assert!(
+        text.contains(&format!(
+            "{}<span class=\"footnote-body\" hidden>Loop<sup><a href=\"#fn:1\" \
+             class=\"footnote-ref\" role=\"doc-noteref\">1</a></sup>.</span>",
+            sup(5)
+        )),
+        "{root_html}"
+    );
+    assert!(!text.contains("Inner."), "{root_html}");
+    assert_eq!(text.matches("footnote-body").count(), 4, "{root_html}");
+    assert!(!list.contains("footnote-body"), "{root_html}");
+
+    // An included page numbers its footnotes from 1, and each reference
+    // gets the inline body. A link in the body resolves against the page
+    // and a nested reference uses the page numbers.
+    let part_html = page_html(&pages, "sub/part.html");
+    for ref_index in [1, 2] {
+        let reference = format!(
+            "<sup id=\"fnref:{ref_index}\"><a href=\"#fn:1\" class=\"footnote-ref\" \
+             role=\"doc-noteref\">1</a></sup><span class=\"footnote-body\" hidden>Part note, \
+             see <a href=\"../index.html\">Root</a><sup><a href=\"#fn:2\" \
+             class=\"footnote-ref\" role=\"doc-noteref\">2</a></sup>.</span>"
+        );
+        assert!(part_html.contains(&reference), "{part_html}");
+    }
+}
+
+#[test]
+fn endnotes_output_is_sidenotes_output_without_inline_bodies() {
+    let endnotes = build_site(SIDENOTE_FILES, FootnoteHtml::Endnotes);
+    let sidenotes = build_site(SIDENOTE_FILES, FootnoteHtml::EndnotesWithInlineBodies);
+    assert_eq!(endnotes.len(), sidenotes.len());
+    for (endnote_page, sidenote_page) in endnotes.iter().zip(&sidenotes) {
+        assert_eq!(endnote_page.path, sidenote_page.path);
+        assert!(!endnote_page.html.contains("footnote-body"));
+        assert!(sidenote_page.html.contains("footnote-body"));
+        assert_eq!(
+            endnote_page.html,
+            without_footnote_bodies(&sidenote_page.html)
+        );
+    }
 }

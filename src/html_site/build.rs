@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -16,7 +17,7 @@ use crate::diagram::{
     DiagramThemes,
 };
 use crate::graph::PreparedDocument;
-use crate::html::RenderState;
+use crate::html::{FootnoteHtml, RenderState};
 use crate::labels::Labels;
 use crate::languages::CurrentLanguage;
 
@@ -25,7 +26,7 @@ use super::path_utils::{compute_asset_prefix, compute_relative_href};
 use super::plan::build_multi_page_plan;
 use super::renderer_hooks::{
     multi_format_fenced_div_renderer, multi_page_renderer_extension, render_page_document,
-    render_page_footnotes,
+    render_page_footnote_inline_bodies, render_page_footnotes,
 };
 use super::toc::{build_intra_page_toc, build_page_toc, build_page_toc_expanded};
 
@@ -54,6 +55,7 @@ pub(crate) fn build_multi_page_html(
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
     labels: &Labels,
+    footnotes: FootnoteHtml,
 ) -> Result<Vec<RenderedPage>> {
     build_multi_page_html_with_languages(
         template,
@@ -64,6 +66,7 @@ pub(crate) fn build_multi_page_html(
         cache,
         diagram_themes,
         labels,
+        footnotes,
         None,
     )
 }
@@ -80,8 +83,10 @@ pub(crate) fn build_multi_page_html_with_languages(
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
     labels: &Labels,
+    footnotes: FootnoteHtml,
     language: Option<CurrentLanguage<'_>>,
 ) -> Result<Vec<RenderedPage>> {
+    let inline_bodies = matches!(footnotes, FootnoteHtml::EndnotesWithInlineBodies);
     let labels = Rc::new(labels.clone());
     let graph = prepared.graph();
     let root_doc = graph.root_document();
@@ -103,6 +108,7 @@ pub(crate) fn build_multi_page_html_with_languages(
 
         // Build body HTML.
         let footnotes = build_page_footnote_plan(graph, doc_id, profile)?;
+        let footnote_bodies: Rc<RefCell<Vec<Option<String>>>> = Rc::default();
         let mut body = String::new();
         let state = Rc::new(RenderState::default());
         let diagram_opts = DiagramHtmlRendererOptions {
@@ -133,9 +139,23 @@ pub(crate) fn build_multi_page_html_with_languages(
                     base_dir,
                     &asset_prefix,
                     footnotes.clone(),
+                    footnote_bodies.clone(),
                 )),
         );
-        let rendered = render_page_document(&renderer, &mut body, graph, profile, &state, doc_id)
+        let bodies_rendered = if inline_bodies {
+            render_page_footnote_inline_bodies(&renderer, graph, &state, doc_id, &footnotes)
+                .map(|bodies| *footnote_bodies.borrow_mut() = bodies)
+        } else {
+            Ok(())
+        };
+        let rendered = bodies_rendered
+            .and_then(|()| {
+                render_page_document(&renderer, &mut body, graph, profile, &state, doc_id)
+            })
+            .map(|()| {
+                // The footnote list gets no inline bodies.
+                drop(footnote_bodies.take());
+            })
             .and_then(|()| write_mermaid_script(&mut body, &diagram_opts))
             .and_then(|()| {
                 render_page_footnotes(&renderer, &mut body, graph, &state, doc_id, &footnotes)

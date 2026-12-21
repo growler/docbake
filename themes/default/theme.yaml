@@ -81,3 +81,11 @@ parameters:
   toc-depth:
     default: "3"
     values: ["1", "2", "3", "4", "5", "6"]
+  # Footnotes in HTML output.
+  #   endnotes   -- the footnotes are at the end of the page
+  #   sidenotes  -- also write the text of each footnote after its
+  #                 reference; on a wide screen the page shows it
+  #                 beside the text
+  footnotes:
+    default: endnotes
+    values: [endnotes, sidenotes]

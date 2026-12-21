@@ -746,7 +746,13 @@ The HTML code in the `body` variable uses these classes:
 - `inline-image` on an image in a line of text.
 - `mermaid` on the `<pre>` element of a Mermaid diagram.
 - `footnotes` on the `<div>` element with the footnotes, `footnote-ref` on a
-  link to a footnote, and `footnote-backref` on the link back to the text.
+  link to a footnote, and `footnote-backref` on the link back to the text. When
+  the theme parameter `footnotes` has the value `sidenotes`, Docbake writes the
+  text of some footnotes after their references. The text is in a `<span>`
+  element with the class `footnote-body` and the `hidden` attribute. Refer to
+  [Footnotes](themes.md#themes-footnotes) in the chapter Themes. To use
+  `--theme-set footnotes=sidenotes` with a custom theme, the `theme.yaml` file
+  of the theme must have the `footnotes` parameter.
 
 ### Syntax highlighting {#custom-themes-highlighting}
 

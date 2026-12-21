@@ -10,6 +10,20 @@ use crate::html::{
 };
 use crate::labels::Labels;
 
+/// The footnote form from the theme parameter `footnotes`: inline bodies
+/// for `sidenotes`, else endnotes. A theme without the parameter has
+/// endnotes.
+pub(crate) fn footnote_html(theme: &serde_json::Map<String, serde_json::Value>) -> FootnoteHtml {
+    match theme
+        .get("footnotes")
+        .and_then(|value| value.get("name"))
+        .and_then(|name| name.as_str())
+    {
+        Some("sidenotes") => FootnoteHtml::EndnotesWithInlineBodies,
+        _ => FootnoteHtml::Endnotes,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn build_html_document(
     template: &str,
@@ -20,6 +34,7 @@ pub fn build_html_document(
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
     labels: &Labels,
+    footnotes: FootnoteHtml,
 ) -> Result<String> {
     let options = BodyOptions {
         profile,
@@ -29,7 +44,7 @@ pub fn build_html_document(
             themes: diagram_themes,
             mermaid: MermaidHtmlMode::default(),
         },
-        footnotes: FootnoteHtml::Endnotes,
+        footnotes,
         extensions: Vec::new(),
     };
     let rendered = match render_body_with_diagnostics(prepared, options) {
@@ -149,13 +164,14 @@ mod tests {
     use anyhow::Result;
     use tempfile::TempDir;
 
-    use super::{build_html_document, build_toc};
+    use super::{build_html_document, build_toc, footnote_html};
     use crate::cache::Cache;
     use crate::cli::BrokenLinkMode;
     use crate::conditional::{EffectiveFormat, RenderProfile};
     use crate::debug::DebugDumper;
     use crate::diagram::DiagramThemes;
     use crate::graph::prepare_document;
+    use crate::html::FootnoteHtml;
 
     fn write(path: &Path, text: &str) {
         if let Some(parent) = path.parent() {
@@ -250,6 +266,7 @@ mod tests {
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
             &crate::labels::english(),
+            FootnoteHtml::Endnotes,
         )?;
 
         assert!(html.contains("class=\"footnote-ref\""));
@@ -284,6 +301,7 @@ mod tests {
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
             &crate::labels::english(),
+            FootnoteHtml::Endnotes,
         )?;
 
         assert!(
@@ -336,6 +354,7 @@ mod tests {
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
             &crate::labels::english(),
+            FootnoteHtml::Endnotes,
         )?;
         let index = crate::search_index::build_search_index(&prepared, &profile)?;
         let entries: Vec<serde_json::Value> = serde_json::from_str(&index)?;
@@ -383,6 +402,7 @@ mod tests {
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
             &labels,
+            FootnoteHtml::Endnotes,
         )?;
         assert!(
             html.contains(
@@ -423,10 +443,73 @@ mod tests {
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
             &crate::labels::english(),
+            FootnoteHtml::Endnotes,
         )?;
 
         assert!(
             html.contains("<p class=\"admonition-title\" id=\"tipid\">Tip</p>"),
+            "{html}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn footnote_html_reads_the_footnotes_parameter() {
+        let theme = |name: &str| {
+            let mut map = serde_json::Map::new();
+            map.insert("footnotes".into(), serde_json::json!({ "name": name }));
+            map
+        };
+        for map in [serde_json::Map::new(), theme("endnotes"), theme("popup")] {
+            assert!(matches!(footnote_html(&map), FootnoteHtml::Endnotes));
+        }
+        assert!(matches!(
+            footnote_html(&theme("sidenotes")),
+            FootnoteHtml::EndnotesWithInlineBodies
+        ));
+        let defaults = crate::theme::Theme::embedded("default")
+            .parameters()
+            .unwrap();
+        assert!(matches!(footnote_html(&defaults), FootnoteHtml::Endnotes));
+    }
+
+    #[test]
+    fn renders_footnote_bodies_with_inline_bodies() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        write(
+            &root.join("doc/index.md"),
+            "# Root\n\nText with note[^a].\n\n[^a]: Footnote body\n",
+        );
+
+        let prepared = prepare_document(
+            &DebugDumper::new(false),
+            root,
+            &root.join("doc/index.md"),
+            Some("test"),
+            BrokenLinkMode::Error,
+        )?;
+        let html = build_html_document(
+            "{{ body }}",
+            &tera::Context::new(),
+            &prepared,
+            &html_profile(),
+            "",
+            &Cache::new(None, true)?,
+            &DiagramThemes::default(),
+            &crate::labels::english(),
+            FootnoteHtml::EndnotesWithInlineBodies,
+        )?;
+
+        assert!(
+            html.contains(
+                "role=\"doc-noteref\">1</a></sup><span class=\"footnote-body\" hidden>\
+                 Footnote body</span>"
+            ),
+            "{html}"
+        );
+        assert!(
+            html.contains("<li id=\"fn:1\"><p>Footnote body</p>"),
             "{html}"
         );
         Ok(())

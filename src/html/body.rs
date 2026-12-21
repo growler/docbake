@@ -292,7 +292,9 @@ fn build_footnote_plan(
         let ref_index = next_ref_index;
         next_ref_index += 1;
         ordered[index - 1].reference_indices.push(ref_index);
-        ordered[index - 1].in_text |= !in_footnote_definition(&doc.arena, node_ref);
+        if !ordered[index - 1].in_text {
+            ordered[index - 1].in_text = !in_footnote_definition(&doc.arena, node_ref);
+        }
         refs.insert(NodeLocation::new(doc_id, node_ref), (index, ref_index));
     }
 
@@ -403,12 +405,18 @@ impl<W: TextWrite> RenderNode<W> for GraphFootnoteReferenceHtmlRenderer<W> {
             .ok_or_else(|| rushdown::Error::io("missing footnote render plan", None))?;
         render_footnote_reference(w, index, ref_index)?;
         if let Some(Some(body)) = self.bodies.borrow().get(index - 1) {
-            w.write_str("<span class=\"footnote-body\" hidden>")?;
-            w.write_str(body)?;
-            w.write_str("</span>")?;
+            write_footnote_body(w, body)?;
         }
         Ok(WalkStatus::SkipChildren)
     }
+}
+
+/// Writes the inline body `body` of a footnote as the hidden span that
+/// follows the footnote reference.
+pub(crate) fn write_footnote_body<W: TextWrite>(w: &mut W, body: &str) -> rushdown::Result<()> {
+    w.write_str("<span class=\"footnote-body\" hidden>")?;
+    w.write_str(body)?;
+    w.write_str("</span>")
 }
 
 impl<'cb, W> NodeRenderer<'cb, W> for GraphFootnoteReferenceHtmlRenderer<W>
@@ -492,7 +500,7 @@ fn render_footnote_inline_bodies(
 /// `definition`, with `<br>` between the paragraphs and without `id`
 /// attributes. Gives `None` when the definition has no paragraph or has a
 /// block other than a paragraph. A link reference definition is ignored.
-fn footnote_inline_body(
+pub(crate) fn footnote_inline_body(
     renderer: &Renderer<'_, String>,
     source: &str,
     arena: &Arena,

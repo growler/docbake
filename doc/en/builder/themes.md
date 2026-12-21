@@ -115,8 +115,9 @@ later have this flag.
 - If you give the same key twice, the last value applies.
 - A theme parameter without a `--theme-set` flag has its default value.
 
-The built-in theme has four theme parameters: `fonts`, `web-fonts`, `search`,
-and `toc-depth`. A custom theme can have other theme parameters, or none.
+The built-in theme has five theme parameters: `fonts`, `web-fonts`, `search`,
+`toc-depth`, and `footnotes`. A custom theme can have other theme parameters, or
+none.
 
 ### Font sets {#themes-font-sets}
 
@@ -204,6 +205,44 @@ This command makes a PDF file with two heading levels in the table of contents:
 $ docbake --theme-set toc-depth=2 build -f pdf -i handbook/index.md -o out/handbook.pdf
 ~~~
 
+### Footnotes {#themes-footnotes}
+
+The `footnotes` theme parameter sets the location of the footnote text in HTML
+output. The default value is `endnotes`.
+
+`endnotes`
+:  The footnotes are in a list at the end of the page. Each footnote reference
+   is a link to its footnote in the list.
+
+`sidenotes`
+:  The footnotes are in the list at the end of the page, as with `endnotes`.
+   Docbake also writes the text of the footnote after each reference. On a wide
+   screen, the page shows this text in a column at the right of the text,
+   adjacent to the line with the reference. The sidenote has no number.
+
+A `page` file shows the sidenotes when the browser window is 85em wide or wider
+(1360 pixels at the default font size). A `site` page shows the sidenotes when
+the window is 100em wide or wider (1600 pixels). In a narrower window and in
+print, the page shows only the footnote list.
+
+Some footnotes are only in the footnote list:
+
+- A footnote that has a block other than a paragraph, for example a list, a code
+  block, or a table.
+- A footnote that has references only in other footnotes.
+
+A footnote reference in a table cell gets no sidenote.
+
+The `footnotes` theme parameter changes only the `page` and `site` output
+formats and the `serve` command. The other output formats ignore it. A custom
+theme without the `footnotes` theme parameter gets endnotes.
+
+This command makes an HTML site with sidenotes:
+
+~~~
+$ docbake --theme-set footnotes=sidenotes build -f site -i handbook/index.md -o out/site
+~~~
+
 ### Errors {#themes-parameter-errors}
 
 Docbake stops with an error message when a `--theme-set` flag is not correct.
@@ -211,7 +250,7 @@ The message for an unknown key lists the theme parameters of the theme:
 
 ~~~
 $ docbake --theme-set color=red check -f html -i handbook/index.md
-Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth
+Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth, footnotes
 ~~~
 
 The message for an unknown value lists the values of the theme parameter. A flag
