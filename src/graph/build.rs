@@ -104,7 +104,8 @@ impl GraphBuilder {
             );
         }
 
-        self.logger.log(format!("parsing {}", canonical.display()));
+        self.logger
+            .log(format_args!("parsing {}", canonical.display()));
         let source = fs::read_to_string(&canonical)
             .with_context(|| format!("failed to read {}", canonical.display()))?;
         let (front_matter, body) = split_front_matter(&source);
@@ -407,6 +408,7 @@ pub(crate) const DELIMITERS: &str =
 
 /// Returns true when the Markdown parser reads a metadata block at the
 /// start of `text`.
+#[cfg(feature = "cli")]
 pub(crate) fn has_meta_block(text: &str) -> bool {
     let (arena, doc_ref) = markdown_parser().parse(text, rushdown::parser::ParseOptions::default());
     starts_with_meta_block(&arena, doc_ref)
@@ -457,7 +459,9 @@ fn consume_line_ending(input: &str, prefix_len: usize) -> Option<usize> {
     }
 }
 
-fn collect_footnote_definitions(
+/// Gives the footnote definitions of one document by label. Gives an error
+/// when a label cannot be read.
+pub fn collect_footnote_definitions(
     arena: &Arena,
     doc_ref: NodeRef,
     markdown: &str,

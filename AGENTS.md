@@ -24,12 +24,18 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   theme files or fonts (`copy_assets_to`, `copy_parameter_assets_to`,
   `font_dir`, `export_to`, `logo_asset`) are only in the build with `cli`.
 - **Library API** (`src/lib.rs`): the public modules `markdown`, `conditional`,
-  `labels`, `fmt`, `structure`, and `debug` have `#[doc(hidden)]`. The crate
-  root re-exports `rushdown` and its plugin crates (`rushdown_footnote`,
+  `labels`, `fmt`, `structure`, `debug`, and `graph` have `#[doc(hidden)]`. The
+  crate root re-exports `rushdown` and its plugin crates (`rushdown_footnote`,
   `rushdown_meta`, `rushdown_definition_list`, `rushdown_fenced_div`,
   `rushdown_link_attribute`), also with `#[doc(hidden)]`. Without `cli`, the fmt
   printing path (the caption warnings) and the Markdown printer of the graph
-  output have `#[cfg(any(feature = "cli", test))]`.
+  output have `#[cfg(any(feature = "cli", test))]`. The library entry point of
+  `graph` is `prepare_quietly`: it returns the broken links as `LinkDiagnostic`
+  values and prints nothing. `PrepareOptions::asset_prefix` is the text before
+  the base-relative path of each local asset target (default `ASSET_DIR` and
+  `/`, that is `static/`). Without `cli`, the CLI-only graph functions
+  (`prepare_document`, `prepare_document_with_options`, the dump functions)
+  have `#[cfg]`.
 - **CLI** (`src/cli.rs`): subcommands `build`, `dump`, `meta`, `parse`, `serve`,
   `watch`, `check`, `fmt`, `translate`, `init-theme`, `publish`, `auth`. Uses
   clap derive.

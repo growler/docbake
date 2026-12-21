@@ -30,8 +30,8 @@ mod email_autolink;
 pub mod fmt;
 #[cfg(feature = "cli")]
 pub(crate) mod gdoc;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-pub(crate) mod graph;
+#[doc(hidden)]
+pub mod graph;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod grid_table;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
@@ -878,6 +878,7 @@ pub(crate) fn build_output(
             BrokenLinkMode::Warn,
             crate::graph::PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let mut metadata = build.document_metadata();
@@ -1150,7 +1151,7 @@ fn is_resolved_internal_target(target: &str) -> bool {
         || target.starts_with('#')
         || target.contains("://")
         || target.starts_with("mailto:")
-        || target.starts_with("static/")
+        || crate::graph::resolve::strip_asset_dir(target).is_some()
 }
 
 #[cfg(feature = "cli")]
@@ -1332,7 +1333,7 @@ pub(crate) fn visible_asset_targets_for_profile(
         ) {
             if let Some(target) = graph.link_target(doc_id, node_ref) {
                 let normalized = normalize_target(target);
-                if normalized.starts_with("static/") {
+                if crate::graph::resolve::strip_asset_dir(normalized).is_some() {
                     if let Some(asset) = by_static.get(normalized) {
                         visible_assets.insert(asset.clone());
                     }
@@ -1345,7 +1346,7 @@ pub(crate) fn visible_asset_targets_for_profile(
         ) {
             if let Some(target) = graph.image_target(doc_id, node_ref) {
                 let normalized = normalize_target(target);
-                if normalized.starts_with("static/") {
+                if crate::graph::resolve::strip_asset_dir(normalized).is_some() {
                     if let Some(asset) = by_static.get(normalized) {
                         visible_assets.insert(asset.clone());
                     }

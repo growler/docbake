@@ -19,7 +19,7 @@ use super::DocumentGraph;
 
 /// A single broken-link diagnostic produced during graph resolution.
 #[derive(Debug)]
-pub(crate) struct LinkDiagnostic {
+pub struct LinkDiagnostic {
     /// Source markdown file that contains the broken link.
     pub file: PathBuf,
     /// 1-based line number (0 when the position cannot be determined).
@@ -37,6 +37,7 @@ pub(crate) struct LinkDiagnostic {
 
 impl LinkDiagnostic {
     /// Format the diagnostic with paths shown relative to `base_dir`.
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn display_relative(&self, base_dir: &Path) -> String {
         let rel = self.file.strip_prefix(base_dir).unwrap_or(&self.file);
         let location = if self.line > 0 {
@@ -100,10 +101,11 @@ fn link_text(arena: &Arena, node_ref: NodeRef, source: &str) -> String {
 
 pub(super) fn resolve_document_graph(
     base_dir: &Path,
+    asset_prefix: &str,
     graph: &mut DocumentGraph,
 ) -> Result<Vec<LinkDiagnostic>> {
     collect_and_assign_ids(graph)?;
-    rewrite_graph_targets(base_dir, graph)
+    rewrite_graph_targets(base_dir, asset_prefix, graph)
 }
 
 fn collect_and_assign_ids(graph: &mut DocumentGraph) -> Result<()> {
@@ -386,6 +388,7 @@ struct TargetInfo {
 
 fn rewrite_graph_targets(
     base_dir: &Path,
+    asset_prefix: &str,
     graph: &mut DocumentGraph,
 ) -> Result<Vec<LinkDiagnostic>> {
     let mut diagnostics: Vec<LinkDiagnostic> = Vec::new();
@@ -423,13 +426,9 @@ fn rewrite_graph_targets(
     // Second pass: resolve and insert targets, collecting diagnostics for
     // broken links instead of aborting on the first error.
     for info in &targets {
-        let doc = graph.document(info.doc_id);
-        let source_path = doc.path.clone();
-        let source_text = doc.source.clone();
-        let text = link_text(&doc.arena, info.node_ref, &doc.source);
-
         match rewrite_target(
             base_dir,
+            asset_prefix,
             graph,
             info.doc_id,
             &info.destination,
@@ -445,14 +444,15 @@ fn rewrite_graph_targets(
                 }
             }
             Err(error) => {
+                let doc = graph.document(info.doc_id);
                 let line = info
                     .dest_byte_offset
-                    .map(|off| byte_offset_to_line(&source_text, off))
+                    .map(|off| byte_offset_to_line(&doc.source, off))
                     .unwrap_or(0);
                 diagnostics.push(LinkDiagnostic {
-                    file: source_path,
+                    file: doc.path.clone(),
                     line,
-                    link_text: text,
+                    link_text: link_text(&doc.arena, info.node_ref, &doc.source),
                     target: info.destination.clone(),
                     message: error.message,
                     by_title: error.by_title,
@@ -480,6 +480,17 @@ fn rewrite_graph_targets(
 /// Gives the plain text of the heading at `node_ref`: the text and the
 /// inline code of its descendants. A line break gives a space.
 pub fn heading_text(arena: &Arena, node_ref: NodeRef, source: &str) -> String {
+    inline_text(arena, node_ref, source, false)
+}
+
+/// Gives the text of the inline descendants of `node_ref` as a reader sees
+/// it: backslash escapes are removed and character references are decoded.
+/// Inline code gives its text. A line break gives a space.
+pub(crate) fn decoded_inline_text(arena: &Arena, node_ref: NodeRef, source: &str) -> String {
+    inline_text(arena, node_ref, source, true)
+}
+
+fn inline_text(arena: &Arena, node_ref: NodeRef, source: &str, decode: bool) -> String {
     let mut text = String::new();
     let _ = ast::walk(arena, node_ref, &mut |arena: &Arena,
                                              child_ref: NodeRef,
@@ -493,7 +504,11 @@ pub fn heading_text(arena: &Arena, node_ref: NodeRef, source: &str) -> String {
         }
         match arena[child_ref].kind_data() {
             KindData::Text(value) => {
-                text.push_str(&value.value().str(source));
+                if decode {
+                    text.push_str(&value.value().value(source));
+                } else {
+                    text.push_str(&value.value().str(source));
+                }
                 if value.has_qualifiers(TextQualifier::SOFT_LINE_BREAK)
                     || value.has_qualifiers(TextQualifier::HARD_LINE_BREAK)
                 {
@@ -577,6 +592,7 @@ impl From<String> for TargetError {
 /// [`LinkDiagnostic`].
 fn rewrite_target(
     base_dir: &Path,
+    asset_prefix: &str,
     graph: &mut DocumentGraph,
     source_doc_id: usize,
     raw_target: &str,
@@ -685,8 +701,11 @@ fn rewrite_target(
     }
 
     graph.asset_targets.insert(resolved.clone());
-    let static_path = static_asset_path(base_dir, &resolved).map_err(|e| format!("{e:#}"))?;
-    let rewritten = static_path.to_string_lossy().replace('\\', "/");
+    let relative = base_relative_path(base_dir, &resolved).map_err(|e| format!("{e:#}"))?;
+    let rewritten = format!(
+        "{asset_prefix}{}",
+        relative.to_string_lossy().replace('\\', "/")
+    );
     Ok(if wrapped {
         format!("<{rewritten}>")
     } else {
@@ -720,13 +739,27 @@ pub(crate) fn resolve_base_path(base_dir: &Path, base: &Path, path: &str) -> Res
     Ok(canonical)
 }
 
-pub(crate) fn static_asset_path(base_dir: &Path, asset: &Path) -> Result<PathBuf> {
-    let relative = asset.strip_prefix(base_dir).with_context(|| {
+/// Gives the path of `asset` relative to `base_dir`.
+fn base_relative_path<'a>(base_dir: &Path, asset: &'a Path) -> Result<&'a Path> {
+    asset.strip_prefix(base_dir).with_context(|| {
         format!(
             "asset {} is outside the project root {}",
             asset.display(),
             base_dir.display()
         )
-    })?;
-    Ok(PathBuf::from("static").join(relative))
+    })
+}
+
+/// Gives the output path of `asset`: the path relative to `base_dir` below
+/// [`ASSET_DIR`](super::ASSET_DIR).
+#[cfg(feature = "cli")]
+pub(crate) fn static_asset_path(base_dir: &Path, asset: &Path) -> Result<PathBuf> {
+    Ok(Path::new(super::ASSET_DIR).join(base_relative_path(base_dir, asset)?))
+}
+
+/// Gives `target` without the leading [`ASSET_DIR`](super::ASSET_DIR)
+/// directory, or `None` when `target` does not start with it.
+#[cfg(any(feature = "cli", test))]
+pub(crate) fn strip_asset_dir(target: &str) -> Option<&str> {
+    target.strip_prefix(super::ASSET_DIR)?.strip_prefix('/')
 }

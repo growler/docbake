@@ -38,6 +38,7 @@ pub(crate) fn graph_formatted(input: &str) -> Result<Formatted> {
         &root.join("index.md"),
         crate::graph::PrepareOptions {
             transform_diagram_images: false,
+            ..Default::default()
         },
     )?;
     let profile = crate::conditional::RenderProfile::from_metadata(

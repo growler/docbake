@@ -11,9 +11,9 @@ impl DebugDumper {
         Self { enabled }
     }
 
-    pub(crate) fn log(&self, message: impl AsRef<str>) {
+    pub(crate) fn log(&self, message: impl std::fmt::Display) {
         if self.enabled {
-            eprintln!("{}", message.as_ref());
+            eprintln!("{message}");
         }
     }
 }

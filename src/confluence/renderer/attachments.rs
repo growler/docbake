@@ -70,7 +70,7 @@ impl<'a> ConfluenceRenderer<'a> {
         // `dest` is in the form `static/relative/path.png` after graph
         // resolution. Strip the `static/` prefix to get the relative
         // path, then resolve against base_dir.
-        let relative = dest.strip_prefix("static/").unwrap_or(dest);
+        let relative = crate::graph::resolve::strip_asset_dir(dest).unwrap_or(dest);
         let full_path = self.base_dir.join(relative);
         let source_path = self.resolve_attachment_source_path(dest, &full_path, prepared);
         let key = source_path.to_string_lossy().to_string();

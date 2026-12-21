@@ -5,29 +5,45 @@ pub(crate) mod types;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, bail, Context, Result};
-use rushdown::ast::{KindData, NodeRef};
+#[cfg(any(feature = "cli", test))]
+use anyhow::Context;
+use anyhow::{anyhow, bail, Result};
+#[cfg(feature = "cli")]
+use rushdown::ast::KindData;
+use rushdown::ast::NodeRef;
+#[cfg(any(feature = "cli", test))]
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
-pub(crate) use self::types::{DocumentOccurrence, IncludeEntry, NodeLocation};
+pub use self::build::collect_footnote_definitions;
+pub use self::resolve::LinkDiagnostic;
+pub use self::types::{DocumentOccurrence, FootnoteDefinitionEntry};
+pub(crate) use self::types::{IncludeEntry, NodeLocation};
 use crate::conditional::RenderProfile;
 use crate::debug::DebugDumper;
 
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct PrepareOptions {
-    pub(crate) transform_diagram_images: bool,
+#[derive(Debug, Clone)]
+pub struct PrepareOptions {
+    pub transform_diagram_images: bool,
+    /// The text before the base-relative path in each local asset target of
+    /// the graph. The default is [`ASSET_DIR`] and `/`.
+    pub asset_prefix: String,
 }
 
 impl Default for PrepareOptions {
     fn default() -> Self {
         Self {
             transform_diagram_images: true,
+            asset_prefix: format!("{ASSET_DIR}/"),
         }
     }
 }
 
+/// The output directory of the local assets of a document, relative to the
+/// output directory of the document.
+pub const ASSET_DIR: &str = "static";
+
 #[derive(Debug)]
-pub(crate) struct DocumentGraph {
+pub struct DocumentGraph {
     pub(crate) root_id: usize,
     pub(crate) documents: Vec<DocumentOccurrence>,
     pub(super) rendered_nodes: Vec<(usize, NodeRef, usize)>,
@@ -48,14 +64,16 @@ pub(crate) struct DocumentGraph {
 }
 
 impl DocumentGraph {
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn root_document(&self) -> &DocumentOccurrence {
         &self.documents[self.root_id]
     }
 
-    pub(crate) fn document(&self, doc_id: usize) -> &DocumentOccurrence {
+    pub fn document(&self, doc_id: usize) -> &DocumentOccurrence {
         &self.documents[doc_id]
     }
 
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn document_mut(&mut self, doc_id: usize) -> &mut DocumentOccurrence {
         &mut self.documents[doc_id]
     }
@@ -68,24 +86,26 @@ impl DocumentGraph {
         self.document(doc_id).include_entries(node_ref)
     }
 
-    pub(crate) fn link_target(&self, doc_id: usize, node_ref: NodeRef) -> Option<&str> {
+    pub fn link_target(&self, doc_id: usize, node_ref: NodeRef) -> Option<&str> {
         self.link_targets
             .get(&NodeLocation::new(doc_id, node_ref))
             .map(String::as_str)
     }
 
-    pub(crate) fn image_target(&self, doc_id: usize, node_ref: NodeRef) -> Option<&str> {
+    pub fn image_target(&self, doc_id: usize, node_ref: NodeRef) -> Option<&str> {
         self.image_targets
             .get(&NodeLocation::new(doc_id, node_ref))
             .map(String::as_str)
     }
 
     /// True when the link or image target at this node did not resolve.
+    #[cfg(feature = "cli")]
     pub(crate) fn is_broken_target(&self, doc_id: usize, node_ref: NodeRef) -> bool {
         self.broken_targets
             .contains(&NodeLocation::new(doc_id, node_ref))
     }
 
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn asset_targets(&self) -> &HashSet<PathBuf> {
         &self.asset_targets
     }
@@ -103,6 +123,7 @@ impl DocumentGraph {
     /// Returns the headings and the captions with an automatic ID that a
     /// link with a `#id` fragment targets: the document, the node, and the
     /// ID. The order is not defined.
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn linked_automatic_anchors(&self) -> impl Iterator<Item = (usize, NodeRef, &str)> {
         self.automatic_anchors
             .iter()
@@ -144,7 +165,7 @@ impl DocumentGraph {
         self.rendered_nodes.iter().copied()
     }
 
-    pub(crate) fn rendered_nodes_preorder_visible(
+    pub fn rendered_nodes_preorder_visible(
         &self,
         profile: &RenderProfile,
     ) -> Result<Vec<(usize, NodeRef, usize)>> {
@@ -158,6 +179,7 @@ impl DocumentGraph {
     /// the include path from the root).  This mirrors the effective heading
     /// level each page would have in the single-page flattened document.
     /// Include blocks that `profile` hides are skipped with their subtree.
+    #[cfg(feature = "cli")]
     pub(crate) fn page_order_with_shift(
         &self,
         profile: &RenderProfile,
@@ -167,6 +189,7 @@ impl DocumentGraph {
         Ok(order)
     }
 
+    #[cfg(feature = "cli")]
     fn collect_page_order_with_shift(
         &self,
         doc_id: usize,
@@ -293,27 +316,31 @@ impl DocumentGraph {
 }
 
 #[derive(Debug)]
-pub(crate) struct PreparedDocument {
+pub struct PreparedDocument {
     graph: DocumentGraph,
 }
 
 impl PreparedDocument {
-    pub(crate) fn graph(&self) -> &DocumentGraph {
+    pub fn graph(&self) -> &DocumentGraph {
         &self.graph
     }
 
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn graph_mut(&mut self) -> &mut DocumentGraph {
         &mut self.graph
     }
 
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn asset_targets(&self) -> &HashSet<PathBuf> {
         self.graph.asset_targets()
     }
 
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn document_metadata(&self) -> JsonMap<String, JsonValue> {
         self.graph.root_document().document_metadata()
     }
 
+    #[cfg(feature = "cli")]
     pub(crate) fn dump_graph(&self) -> String {
         let mut out = String::new();
         for doc in &self.graph.documents {
@@ -401,6 +428,7 @@ impl PreparedDocument {
         out
     }
 
+    #[cfg(feature = "cli")]
     pub(crate) fn parse_dump(&self) -> Result<String> {
         use rushdown::ast;
 
@@ -428,6 +456,7 @@ pub enum BrokenLinkMode {
     Error,
 }
 
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn prepare_document(
     logger: &DebugDumper,
     base_dir: &Path,
@@ -443,10 +472,12 @@ pub(crate) fn prepare_document(
         broken_links,
         PrepareOptions {
             transform_diagram_images: true,
+            ..Default::default()
         },
     )
 }
 
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn prepare_document_with_options(
     logger: &DebugDumper,
     base_dir: &Path,
@@ -480,7 +511,7 @@ pub(crate) fn prepare_document_with_options(
     }
 
     if let Some(name) = document_name {
-        logger.log(format!("prepared document `{name}`"));
+        logger.log(format_args!("prepared document `{name}`"));
     }
     Ok(prepared)
 }
@@ -489,12 +520,12 @@ pub(crate) fn prepare_document_with_options(
 /// `prepare_document_with_options`, and returns the links that do not
 /// resolve. Prints nothing. `canonical_root` is the canonical base
 /// directory.
-pub(crate) fn prepare_quietly(
+pub fn prepare_quietly(
     logger: &DebugDumper,
     canonical_root: &Path,
     source_path: &Path,
     options: PrepareOptions,
-) -> Result<(PreparedDocument, Vec<resolve::LinkDiagnostic>)> {
+) -> Result<(PreparedDocument, Vec<LinkDiagnostic>)> {
     let mut graph = if options.transform_diagram_images {
         build::parse_document_graph(canonical_root, logger, source_path)?
     } else {
@@ -507,7 +538,8 @@ pub(crate) fn prepare_quietly(
             },
         )?
     };
-    let diagnostics = resolve::resolve_document_graph(canonical_root, &mut graph)?;
+    let diagnostics =
+        resolve::resolve_document_graph(canonical_root, &options.asset_prefix, &mut graph)?;
     Ok((PreparedDocument { graph }, diagnostics))
 }
 

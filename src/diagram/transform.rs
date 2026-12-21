@@ -133,16 +133,19 @@ pub(crate) fn transform_diagram_images(
             .destination()
             .str(source)
             .into_owned();
-        let diagram_node = if diagram_type == DiagramType::DrawIo {
+        let alt = crate::graph::resolve::decoded_inline_text(arena, image_ref, source);
+        let mut diagram = if diagram_type == DiagramType::DrawIo {
             // Draw.io diagrams store the resolved path for deferred
             // rendering — the actual SVG/PDF conversion happens at render
             // time so that each renderer can choose the appropriate format.
-            arena.new_node(Diagram::from_drawio(file_path, drawio_page, dest))
+            Diagram::from_drawio(file_path, drawio_page, dest)
         } else {
             let content = fs::read_to_string(&file_path)
                 .with_context(|| format!("failed to read diagram file {}", file_path.display()))?;
-            arena.new_node(Diagram::from_file(diagram_type, content, dest))
+            Diagram::from_file(diagram_type, content, dest)
         };
+        diagram.set_alt(Some(alt).filter(|alt| !alt.is_empty()));
+        let diagram_node = arena.new_node(diagram);
         if let Some(pos) = arena[paragraph_ref].pos() {
             arena[diagram_node].set_pos(pos);
         }

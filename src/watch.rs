@@ -144,7 +144,10 @@ fn output_paths(
     let (output_file, output_dir) = crate::resolve_output(output, input, format)?;
     let output_file = normalize(&output_file);
     let output_dir = normalize(&output_dir);
-    let asset_dirs = [output_dir.join("static"), output_dir.join("assets")];
+    let asset_dirs = [
+        output_dir.join(crate::graph::ASSET_DIR),
+        output_dir.join("assets"),
+    ];
     let mut paths = vec![output_file];
     match format {
         OutputFormat::Html => paths.extend(asset_dirs),

@@ -534,6 +534,7 @@ fn link_problems(
         &index,
         PrepareOptions {
             transform_diagram_images: true,
+            ..Default::default()
         },
     )?;
     let mut by_title: HashMap<(PathBuf, usize), Vec<String>> = HashMap::new();
@@ -579,6 +580,7 @@ fn linked_ids(
         index,
         PrepareOptions {
             transform_diagram_images: false,
+            ..Default::default()
         },
     )?;
     let graph = prepared.graph();

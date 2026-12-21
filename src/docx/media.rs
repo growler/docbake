@@ -376,7 +376,7 @@ impl<'a> DocxRenderer<'a> {
             return None;
         }
 
-        let rel = target.strip_prefix("static/").unwrap_or(target);
+        let rel = crate::graph::resolve::strip_asset_dir(target).unwrap_or(target);
         let path = self.base_dir.join(rel);
 
         let data = match std::fs::read(&path) {

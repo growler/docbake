@@ -35,6 +35,9 @@ pub struct Diagram {
     /// The image destination as the document gives it, for a diagram from
     /// an image reference to a diagram file.
     destination: Option<String>,
+    /// The alt text of the image, for a diagram from an image reference to a
+    /// diagram file. `None` when the alt text is empty.
+    alt: Option<String>,
 }
 
 impl Diagram {
@@ -46,6 +49,7 @@ impl Diagram {
             drawio_path: None,
             drawio_page: None,
             destination: None,
+            alt: None,
         }
     }
 
@@ -59,6 +63,7 @@ impl Diagram {
             drawio_path: None,
             drawio_page: None,
             destination: Some(destination),
+            alt: None,
         }
     }
 
@@ -74,6 +79,7 @@ impl Diagram {
             drawio_path: Some(path),
             drawio_page: page,
             destination: Some(destination),
+            alt: None,
         }
     }
 
@@ -108,6 +114,18 @@ impl Diagram {
     /// diagram from an image reference to a diagram file.
     pub fn destination(&self) -> Option<&str> {
         self.destination.as_deref()
+    }
+
+    /// Returns the alt text of the image, for a diagram from an image
+    /// reference to a diagram file. `None` when the alt text is empty. The
+    /// text is plain and not escaped: backslash escapes are removed and
+    /// character references are decoded.
+    pub fn alt(&self) -> Option<&str> {
+        self.alt.as_deref()
+    }
+
+    pub(crate) fn set_alt(&mut self, alt: Option<String>) {
+        self.alt = alt;
     }
 
     /// Sets the diagram source lines (for code-block-based diagrams).

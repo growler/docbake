@@ -287,3 +287,186 @@ fn structure_reports_a_changed_heading_level() {
 
     assert!(structure(source, source).is_empty());
 }
+
+/// Writes `files` (path, text) into a new directory and gives the directory
+/// and its canonical path.
+fn project(files: &[(&str, &str)]) -> (tempfile::TempDir, std::path::PathBuf) {
+    let dir = tempfile::TempDir::new().unwrap();
+    for (path, text) in files {
+        let path = dir.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let root = dir.path().canonicalize().unwrap();
+    (dir, root)
+}
+
+/// Gives the visible nodes of `prepared` for HTML output: the document ID,
+/// the node, and the heading shift.
+fn visible_nodes(prepared: &docbake::graph::PreparedDocument) -> Vec<(usize, NodeRef, usize)> {
+    use docbake::conditional::{EffectiveFormat, RenderProfile};
+
+    let profile = RenderProfile::from_metadata(EffectiveFormat::Html, &Default::default()).unwrap();
+    prepared
+        .graph()
+        .rendered_nodes_preorder_visible(&profile)
+        .unwrap()
+}
+
+/// Gives the resolved targets of the visible images of `prepared`.
+fn image_targets(prepared: &docbake::graph::PreparedDocument) -> Vec<String> {
+    let graph = prepared.graph();
+    visible_nodes(prepared)
+        .into_iter()
+        .filter_map(|(doc_id, node_ref, _)| graph.image_target(doc_id, node_ref))
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn asset_prefix_is_put_before_the_base_relative_asset_path() {
+    use docbake::graph::{prepare_quietly, PrepareOptions, ASSET_DIR};
+
+    let (_dir, root) = project(&[
+        (
+            "index.md",
+            "# Title\n\n![Cat](img/cat.png)\n\n:::include\n# [Part](sub/part.md)\n:::\n",
+        ),
+        ("img/cat.png", "png"),
+        ("sub/part.md", "# Part\n\n![x](pic.png)\n"),
+        ("sub/pic.png", "png"),
+    ]);
+    let dumper = docbake::debug::DebugDumper::new(false);
+    let index = root.join("index.md");
+
+    let (prepared, diagnostics) =
+        prepare_quietly(&dumper, &root, &index, PrepareOptions::default()).unwrap();
+    assert!(diagnostics.is_empty());
+    assert_eq!(ASSET_DIR, "static");
+    assert_eq!(
+        image_targets(&prepared),
+        ["static/img/cat.png", "static/sub/pic.png"]
+    );
+
+    let options = PrepareOptions {
+        asset_prefix: String::new(),
+        ..PrepareOptions::default()
+    };
+    let (prepared, _) = prepare_quietly(&dumper, &root, &index, options).unwrap();
+    assert_eq!(image_targets(&prepared), ["img/cat.png", "sub/pic.png"]);
+}
+
+#[test]
+fn broken_link_gives_a_link_diagnostic() {
+    let (_dir, root) = project(&[("index.md", "# Title\n\nSee [the part](part.md).\n")]);
+    let (_, diagnostics) = docbake::graph::prepare_quietly(
+        &docbake::debug::DebugDumper::new(false),
+        &root,
+        &root.join("index.md"),
+        docbake::graph::PrepareOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(diagnostics.len(), 1);
+    let diagnostic: &docbake::graph::LinkDiagnostic = &diagnostics[0];
+    assert_eq!(diagnostic.file, root.join("index.md"));
+    assert_eq!(diagnostic.line, 3);
+    assert_eq!(diagnostic.target, "part.md");
+    assert_eq!(diagnostic.link_text, "the part");
+    assert!(!diagnostic.by_title);
+}
+
+#[test]
+fn prepare_quietly_prints_nothing_for_a_broken_link() {
+    const CHILD: &str = "DOCBAKE_LIBRARY_TEST_CHILD";
+    const NAME: &str = "prepare_quietly_prints_nothing_for_a_broken_link";
+    if std::env::var_os(CHILD).is_some() {
+        let (_dir, root) = project(&[("index.md", "[x](missing.md)\n")]);
+        let (_, diagnostics) = docbake::graph::prepare_quietly(
+            &docbake::debug::DebugDumper::new(false),
+            &root,
+            &root.join("index.md"),
+            docbake::graph::PrepareOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(diagnostics.len(), 1);
+        return;
+    }
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", NAME, "--nocapture", "--test-threads=1"])
+        .env(CHILD, "1")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("test result: ok. 1 passed;"),
+        "{output:?}"
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+}
+
+#[test]
+fn diagram_image_gives_the_alt_text() {
+    use docbake::markdown::Diagram;
+
+    let (_dir, root) = project(&[
+        (
+            "index.md",
+            "![Flow of *data*](flow.puml)\n\n![](flow.puml)\n\n![a \\* b &amp; c](flow.puml)\n",
+        ),
+        ("flow.puml", "@startuml\nA -> B\n@enduml\n"),
+    ]);
+    let (prepared, _) = docbake::graph::prepare_quietly(
+        &docbake::debug::DebugDumper::new(false),
+        &root,
+        &root.join("index.md"),
+        docbake::graph::PrepareOptions::default(),
+    )
+    .unwrap();
+    let graph = prepared.graph();
+    let alts: Vec<Option<&str>> = visible_nodes(&prepared)
+        .into_iter()
+        .map(|(doc_id, node_ref, _)| (&graph.document(doc_id).arena, node_ref))
+        .filter(|&(arena, node_ref)| {
+            docbake::rushdown::matches_extension_kind!(arena, node_ref, Diagram)
+        })
+        .map(|(arena, node_ref)| {
+            docbake::rushdown::as_extension_data!(arena, node_ref, Diagram).alt()
+        })
+        .collect();
+    assert_eq!(alts, [Some("Flow of data"), None, Some("a * b & c")]);
+}
+
+#[test]
+fn footnote_definitions_of_a_document() {
+    let source = "Text[^a].\n\n[^a]: Body.\n";
+    let (arena, root) = parse(source);
+    let definitions = docbake::graph::collect_footnote_definitions(
+        &arena,
+        root,
+        source,
+        std::path::Path::new("index.md"),
+    )
+    .unwrap();
+    let entry: &docbake::graph::FootnoteDefinitionEntry = &definitions["a"];
+    assert!(docbake::rushdown::matches_extension_kind!(
+        arena,
+        entry.node_ref,
+        docbake::rushdown_footnote::FootnoteDefinition
+    ));
+
+    let (_dir, dir) = project(&[("index.md", source)]);
+    let (prepared, _) = docbake::graph::prepare_quietly(
+        &docbake::debug::DebugDumper::new(false),
+        &dir,
+        &dir.join("index.md"),
+        docbake::graph::PrepareOptions::default(),
+    )
+    .unwrap();
+    let doc_id = visible_nodes(&prepared)[0].0;
+    let doc: &docbake::graph::DocumentOccurrence = prepared.graph().document(doc_id);
+    assert_eq!(doc.id, doc_id);
+    assert_eq!(doc.path, dir.join("index.md"));
+    assert_eq!(doc.source, source);
+    assert!(doc.metadata.is_empty());
+    assert!(doc.footnote_definitions.contains_key("a"));
+}

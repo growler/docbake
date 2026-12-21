@@ -130,10 +130,9 @@ fn rewrite_target_for_output(target: &str) -> String {
         return unwrapped.to_string();
     }
 
-    if unwrapped.starts_with("static/") || unwrapped.starts_with('/') {
-        let base_relative = unwrapped
-            .strip_prefix("static/")
-            .unwrap_or_else(|| unwrapped.trim_start_matches('/'));
+    let asset = crate::graph::resolve::strip_asset_dir(unwrapped);
+    if asset.is_some() || unwrapped.starts_with('/') {
+        let base_relative = asset.unwrap_or_else(|| unwrapped.trim_start_matches('/'));
         return base_relative.replace('\\', "/");
     }
 
@@ -201,6 +200,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -241,6 +241,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -274,6 +275,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -307,6 +309,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -357,6 +360,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -403,6 +407,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -447,6 +452,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -551,6 +557,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -590,6 +597,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -637,6 +645,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -666,6 +675,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
@@ -741,6 +751,7 @@ mod tests {
                 BrokenLinkMode::Error,
                 PrepareOptions {
                     transform_diagram_images: false,
+                    ..Default::default()
                 },
             )?;
             let profile = RenderProfile::from_metadata(
@@ -906,6 +917,7 @@ mod tests {
             BrokenLinkMode::Error,
             PrepareOptions {
                 transform_diagram_images: false,
+                ..Default::default()
             },
         )?;
         let profile =
