@@ -1892,6 +1892,7 @@ mod tests {
         let cache = crate::cache::Cache::new(None, true).unwrap();
         for (format, name) in [
             (OutputFormat::Html, "out.html"),
+            (OutputFormat::HtmlMulti, "site"),
             (OutputFormat::Typst, "out.typ"),
             (OutputFormat::Docx, "out.docx"),
         ] {

@@ -682,3 +682,142 @@ fn diagram_image_inline_in_text_is_an_error() {
         "{err}"
     );
 }
+
+/// Prepares the document graph of `index` in `root` and renders it to HTML
+/// with the diagram renderer. As in the HTML build, each document that an
+/// `:::include` block includes renders in place of the block, and
+/// `current_doc_id` is the document of each rendered node.
+fn render_graph_html(
+    root: &Path,
+    index: &Path,
+) -> (
+    crate::graph::PreparedDocument,
+    Rc<crate::html::RenderState>,
+    String,
+) {
+    fn render_document(
+        renderer: &rd_html::Renderer<'_, String>,
+        html: &mut String,
+        graph: &crate::graph::DocumentGraph,
+        state: &crate::html::RenderState,
+        doc_id: usize,
+    ) {
+        let doc = graph.document(doc_id);
+        for child in doc.arena[doc.doc_ref].children(&doc.arena) {
+            if let Some(entries) = graph.include_entries(doc_id, child) {
+                for entry in entries {
+                    render_document(renderer, html, graph, state, entry.doc_id);
+                }
+                continue;
+            }
+            state.current_doc_id.set(doc_id);
+            renderer
+                .render(
+                    html,
+                    &doc.source,
+                    &doc.arena,
+                    child,
+                    renderer::RenderOptions::default(),
+                )
+                .unwrap();
+        }
+    }
+
+    let (prepared, _) = crate::graph::prepare_quietly(
+        &crate::debug::DebugDumper::new(false),
+        root,
+        index,
+        crate::graph::PrepareOptions::default(),
+    )
+    .unwrap();
+    let state = Rc::new(crate::html::RenderState::default());
+    let renderer = rd_html::Renderer::with_extensions(
+        rd_html::Options::default(),
+        rushdown_fenced_div::fenced_div_html_renderer_extension(
+            rushdown_fenced_div::FencedDivHtmlRendererOptions,
+        )
+        .and(diagram_html_renderer_extension(
+            DiagramHtmlRendererOptions {
+                cache: crate::cache::Cache::new(None, true).unwrap(),
+                state: state.clone(),
+                ..Default::default()
+            },
+        )),
+    );
+    let mut html = String::new();
+    let graph = prepared.graph();
+    render_document(&renderer, &mut html, graph, &state, graph.root_id);
+    (prepared, state, html)
+}
+
+/// The HTML renderer stores a PlantUML diagram that does not render in the
+/// render state and prints nothing. The source is invalid, so the render
+/// fails with or without `plantuml` on PATH.
+#[test]
+fn failed_plantuml_diagram_gives_one_diagnostic_with_the_warning_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let index = root.join("index.md");
+    fs::write(
+        &index,
+        "# Title\n\nText.\n\n```plantuml\n@startuml\nthis is not { valid\n@enduml\n```\n",
+    )
+    .unwrap();
+    take_failures();
+    let (prepared, state, html) = render_graph_html(&root, &index);
+    let graph = prepared.graph();
+    assert_eq!(take_failures(), 0, "the renderer counts no failure");
+
+    let prefix = "<pre class=\"plantuml-error\">Error rendering PlantUML diagram: ";
+    let start = html.find(prefix).expect(&html) + prefix.len();
+    let end = start + html[start..].find("</pre>").expect(&html);
+    let error = &html[start..end];
+
+    let diagnostics = state.take_diagram_diagnostics(graph);
+    assert_eq!(
+        diagnostics,
+        [DiagramDiagnostic {
+            file: index,
+            line: 5,
+            diagram_type: DiagramType::PlantUml,
+            message: error.to_string(),
+        }]
+    );
+    assert_eq!(
+        format!("warning: {}", diagnostics[0]),
+        format!("warning: failed to render PlantUML diagram: {error}")
+    );
+    assert!(state.take_diagram_diagnostics(graph).is_empty());
+}
+
+/// A diagram that does not render in an included document gives the path of
+/// that document and the line of the fence in it. The line count includes the
+/// front matter.
+#[test]
+fn failed_diagram_in_included_document_gives_its_file_and_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let index = root.join("index.md");
+    fs::write(
+        &index,
+        "# Title\n\n:::include\n# [Part](sub/part.md)\n:::\n",
+    )
+    .unwrap();
+    let part = root.join("sub/part.md");
+    fs::create_dir(root.join("sub")).unwrap();
+    fs::write(
+        &part,
+        "---\ntitle: Part\n---\n\n# Part\n\n:::note\nText.\n\n\
+         ```plantuml\n@startuml\nthis is not { valid\n@enduml\n```\n:::\n",
+    )
+    .unwrap();
+
+    let (prepared, state, html) = render_graph_html(&root, &index);
+
+    assert!(html.contains("plantuml-error"), "{html}");
+    let diagnostics = state.take_diagram_diagnostics(prepared.graph());
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert_eq!(diagnostics[0].file, part);
+    assert_eq!(diagnostics[0].line, 10);
+    assert_eq!(diagnostics[0].diagram_type, DiagramType::PlantUml);
+}

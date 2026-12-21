@@ -135,12 +135,15 @@ pub(crate) fn build_multi_page_html_with_languages(
                     footnotes.clone(),
                 )),
         );
-        render_page_document(&renderer, &mut body, graph, profile, &state, doc_id)
+        let rendered = render_page_document(&renderer, &mut body, graph, profile, &state, doc_id)
             .and_then(|()| write_mermaid_script(&mut body, &diagram_opts))
             .and_then(|()| {
                 render_page_footnotes(&renderer, &mut body, graph, &state, doc_id, &footnotes)
-            })
-            .map_err(|error| anyhow::anyhow!("failed to render HTML body: {error:?}"))?;
+            });
+        for diagnostic in state.take_diagram_diagnostics(graph) {
+            crate::diagram::report_failure(diagnostic);
+        }
+        rendered.map_err(|error| anyhow::anyhow!("failed to render HTML body: {error:?}"))?;
 
         // Build TOC variants.
         let toc = build_page_toc(&plan, page_idx, &page_info.output_path);

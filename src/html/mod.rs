@@ -1,5 +1,5 @@
 use std::any::TypeId;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use rushdown::as_extension_data;
@@ -16,6 +16,8 @@ use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
 
 use crate::conditional::RenderProfile;
+use crate::diagram::{DiagramDiagnostic, DiagramType};
+use crate::graph::DocumentGraph;
 use crate::labels::Labels;
 
 /// Returns `true` when the image at `node_ref` is not the sole child of a
@@ -271,6 +273,50 @@ pub(crate) struct RenderState {
     /// Set by the diagram renderer when it writes a client-side Mermaid
     /// diagram.
     pub has_mermaid_diagram: Cell<bool>,
+    /// The diagrams that did not render, in render order.
+    diagram_failures: RefCell<Vec<DiagramFailure>>,
+}
+
+/// A diagram that did not render, in the document of a graph ID.
+#[derive(Debug)]
+struct DiagramFailure {
+    doc_id: usize,
+    line: usize,
+    diagram_type: DiagramType,
+    message: String,
+}
+
+impl RenderState {
+    /// Adds a diagram that did not render in the document of
+    /// `current_doc_id`. `line` is 1-based, or 0 when it is not known.
+    pub(crate) fn add_diagram_failure(
+        &self,
+        line: usize,
+        diagram_type: DiagramType,
+        message: String,
+    ) {
+        self.diagram_failures.borrow_mut().push(DiagramFailure {
+            doc_id: self.current_doc_id.get(),
+            line,
+            diagram_type,
+            message,
+        });
+    }
+
+    /// Removes the diagrams that did not render and returns them in render
+    /// order, with the file path of each document from `graph`.
+    pub(crate) fn take_diagram_diagnostics(&self, graph: &DocumentGraph) -> Vec<DiagramDiagnostic> {
+        self.diagram_failures
+            .take()
+            .into_iter()
+            .map(|failure| DiagramDiagnostic {
+                file: graph.document(failure.doc_id).path.clone(),
+                line: failure.line,
+                diagram_type: failure.diagram_type,
+                message: failure.message,
+            })
+            .collect()
+    }
 }
 
 pub(crate) struct SharedHeadingHtmlRenderer<W: TextWrite> {

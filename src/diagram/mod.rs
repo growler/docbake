@@ -93,6 +93,36 @@ use transform::drawio_page_from_dest;
 #[cfg(test)]
 mod tests;
 
+/// A diagram that did not render.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagramDiagnostic {
+    /// The Markdown file that holds the diagram.
+    pub file: PathBuf,
+    /// The 1-based line of the diagram in `file`, or 0 when the line is not
+    /// known.
+    pub line: usize,
+    /// The type of the diagram.
+    pub diagram_type: DiagramType,
+    /// The error message of the diagram tool.
+    pub message: String,
+}
+
+impl fmt::Display for DiagramDiagnostic {
+    /// Writes `failed to render <type> diagram: <message>`, without the
+    /// file and the line.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let label = match self.diagram_type {
+            DiagramType::Mermaid => "Mermaid",
+            DiagramType::PlantUml => "PlantUML",
+            DiagramType::Typst => "Typst",
+            DiagramType::DrawIo => "Draw.io",
+            DiagramType::D2 => "D2",
+        };
+        write!(f, "failed to render {label} diagram: {}", self.message)
+    }
+}
+
+#[cfg(any(feature = "cli", test))]
 thread_local! {
     /// Number of diagram render failures on this thread since the last
     /// [`take_failures`].
@@ -100,6 +130,7 @@ thread_local! {
 }
 
 /// Print a diagram render failure to stderr as a warning and count it.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn report_failure(message: impl fmt::Display) {
     eprintln!("warning: {message}");
     FAILURES.with(|count| count.set(count.get() + 1));
@@ -107,6 +138,7 @@ pub(crate) fn report_failure(message: impl fmt::Display) {
 
 /// Return the number of diagram render failures on this thread and set it
 /// to zero.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn take_failures() -> usize {
     FAILURES.with(|count| count.replace(0))
 }

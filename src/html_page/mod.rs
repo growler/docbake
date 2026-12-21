@@ -136,10 +136,16 @@ pub fn build_html_document(
             )),
     );
     let root_id = prepared.graph().root_id;
-    render_graph_document(&renderer, &mut body, prepared, profile, &state, root_id, 0)
-        .and_then(|()| write_mermaid_script(&mut body, &diagram_opts))
-        .and_then(|()| render_graph_footnotes(&renderer, &mut body, prepared, &state, &footnotes))
-        .map_err(|error| anyhow::anyhow!("failed to render HTML body: {error:?}"))?;
+    let rendered =
+        render_graph_document(&renderer, &mut body, prepared, profile, &state, root_id, 0)
+            .and_then(|()| write_mermaid_script(&mut body, &diagram_opts))
+            .and_then(|()| {
+                render_graph_footnotes(&renderer, &mut body, prepared, &state, &footnotes)
+            });
+    for diagnostic in state.take_diagram_diagnostics(prepared.graph()) {
+        crate::diagram::report_failure(diagnostic);
+    }
+    rendered.map_err(|error| anyhow::anyhow!("failed to render HTML body: {error:?}"))?;
 
     let mut page = context.clone();
     page.insert("body", &body);

@@ -104,7 +104,8 @@ pub struct DiagramHtmlRendererOptions {
     pub themes: DiagramThemes,
     /// Artifact cache for rendered diagrams.
     pub cache: crate::cache::Cache,
-    /// Page render state. The renderer sets `has_mermaid_diagram` in it.
+    /// Page render state. The renderer sets `has_mermaid_diagram` in it and
+    /// adds each diagram that does not render.
     pub state: Rc<crate::html::RenderState>,
 }
 
@@ -121,6 +122,24 @@ impl<W: TextWrite> DiagramHtmlRenderer<W> {
             _phantom: std::marker::PhantomData,
             options,
         }
+    }
+
+    /// Adds the diagram `node_ref`, which did not render, to the page render
+    /// state, with the line of the node in `source`.
+    fn add_failure(
+        &self,
+        source: &str,
+        arena: &Arena,
+        node_ref: NodeRef,
+        diagram_type: DiagramType,
+        message: String,
+    ) {
+        let line = arena[node_ref].pos().map_or(0, |pos| {
+            crate::graph::resolve::byte_offset_to_line(source, pos)
+        });
+        self.options
+            .state
+            .add_diagram_failure(line, diagram_type, message);
     }
 }
 
@@ -226,11 +245,18 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                             rd_html::write_html(w, &svg)?;
                         }
                         Err(e) => {
-                            report_failure(format!("failed to render PlantUML diagram: {e}"));
-                            rd_html::write_html(w, &format!(
-                                    "<pre class=\"plantuml-error\">Error rendering PlantUML diagram: {e}</pre>"
-                                ),
-                            )?;
+                            let message = e.to_string();
+                            let html = format!(
+                                "<pre class=\"plantuml-error\">Error rendering PlantUML diagram: {message}</pre>"
+                            );
+                            self.add_failure(
+                                source,
+                                arena,
+                                node_ref,
+                                DiagramType::PlantUml,
+                                message,
+                            );
+                            rd_html::write_html(w, &html)?;
                         }
                     }
                 }
@@ -253,11 +279,12 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                             rd_html::write_html(w, &svg)?;
                         }
                         Err(e) => {
-                            report_failure(format!("failed to render Typst diagram: {e}"));
-                            rd_html::write_html(w, &format!(
-                                    "<pre class=\"typst-error\">Error rendering Typst diagram: {e}</pre>"
-                                ),
-                            )?;
+                            let message = e.to_string();
+                            let html = format!(
+                                "<pre class=\"typst-error\">Error rendering Typst diagram: {message}</pre>"
+                            );
+                            self.add_failure(source, arena, node_ref, DiagramType::Typst, message);
+                            rd_html::write_html(w, &html)?;
                         }
                     }
                 }
@@ -287,11 +314,18 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                                 rd_html::write_html(w, &svg)?;
                             }
                             Err(e) => {
-                                report_failure(format!("failed to render Draw.io diagram: {e}"));
-                                rd_html::write_html(w, &format!(
-                                        "<pre class=\"drawio-error\">Error rendering Draw.io diagram: {e}</pre>"
-                                    ),
-                                )?;
+                                let message = e.to_string();
+                                let html = format!(
+                                    "<pre class=\"drawio-error\">Error rendering Draw.io diagram: {message}</pre>"
+                                );
+                                self.add_failure(
+                                    source,
+                                    arena,
+                                    node_ref,
+                                    DiagramType::DrawIo,
+                                    message,
+                                );
+                                rd_html::write_html(w, &html)?;
                             }
                         }
                     }
@@ -313,13 +347,12 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                             rd_html::write_html(w, &svg)?;
                         }
                         Err(e) => {
-                            report_failure(format!("failed to render D2 diagram: {e}"));
-                            rd_html::write_html(
-                                w,
-                                &format!(
-                                    "<pre class=\"d2-error\">Error rendering D2 diagram: {e}</pre>"
-                                ),
-                            )?;
+                            let message = e.to_string();
+                            let html = format!(
+                                "<pre class=\"d2-error\">Error rendering D2 diagram: {message}</pre>"
+                            );
+                            self.add_failure(source, arena, node_ref, DiagramType::D2, message);
+                            rd_html::write_html(w, &html)?;
                         }
                     }
                 }

@@ -28,8 +28,10 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   crate root re-exports `rushdown` and its plugin crates (`rushdown_footnote`,
   `rushdown_meta`, `rushdown_definition_list`, `rushdown_fenced_div`,
   `rushdown_link_attribute`), also with `#[doc(hidden)]`. Without `cli`, the fmt
-  printing path (the caption warnings) and the Markdown printer of the graph
-  output have `#[cfg(any(feature = "cli", test))]`. The library entry point of
+  printing path (the caption warnings), the Markdown printer of the graph
+  output, and the diagram printing path (`diagram::report_failure`,
+  `diagram::take_failures`, and the `FAILURES` counter) have
+  `#[cfg(any(feature = "cli", test))]`. The library entry point of
   `graph` is `prepare_quietly`: it returns the broken links as `LinkDiagnostic`
   values and prints nothing. `PrepareOptions::asset_prefix` is the text before
   the base-relative path of each local asset target (default `ASSET_DIR` and
@@ -45,7 +47,13 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   fenced-div directives, heading ID assignment, link rewriting, footnote
   collection. All tests live in `src/graph/mod.rs`.
 - **HTML renderer** (`src/render_html.rs`): single-page HTML via `rushdown` HTML
-  renderer + Tera templates.
+  renderer + Tera templates. For each diagram that does not render, the HTML
+  diagram renderer adds a failure record to `RenderState`.
+  `RenderState::take_diagram_diagnostics` removes the records and returns them
+  as `DiagramDiagnostic` values. After the render of each page,
+  `build_html_document` (`src/html_page/mod.rs`) and the multi-page build
+  (`src/html_site/build.rs`) print them with `diagram::report_failure`, which
+  also counts them for `build`.
 - **HTML multi-page** (`src/render_html_multi.rs`): multi-page HTML output.
 - **Language set** (`src/languages.rs`): `build -f page|site` with several `-i`
   roots. `build_language_set_command` (`src/lib.rs`) plans each root (language
