@@ -4,8 +4,9 @@ use anyhow::{bail, Result};
 use rushdown::ast::{Arena, NodeRef};
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
+/// An output format that an `if-format` condition can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) enum EffectiveFormat {
+pub enum EffectiveFormat {
     Html,
     Pdf,
     Docx,
@@ -26,14 +27,20 @@ impl EffectiveFormat {
     }
 }
 
+/// The output format and the variants of one render, for the `if-format`
+/// and `if-variant` conditions.
 #[derive(Debug, Clone)]
-pub(crate) struct RenderProfile {
-    pub(crate) format: EffectiveFormat,
-    pub(crate) variants: BTreeSet<String>,
+pub struct RenderProfile {
+    /// The output format.
+    pub format: EffectiveFormat,
+    /// The variants that are on.
+    pub variants: BTreeSet<String>,
 }
 
 impl RenderProfile {
-    pub(crate) fn from_metadata(
+    /// Makes a profile for `format` with the variants of the metadata key
+    /// `variants`. The value of the key must be an array of strings.
+    pub fn from_metadata(
         format: EffectiveFormat,
         metadata: &JsonMap<String, JsonValue>,
     ) -> Result<Self> {
@@ -157,7 +164,14 @@ pub(crate) fn fenced_div_is_visible(
     Ok(conditions.matches(profile))
 }
 
-pub(crate) fn node_is_visible(
+/// Gives true when the node at `node_ref` is in the output of `profile`.
+/// A fenced div with `if-format` is in the output when the format of
+/// `profile` is in the list. A fenced div with `if-variant` is in the
+/// output when one of the listed variants is in `profile`. A fenced div
+/// with the two attributes is in the output when the two conditions are
+/// true. Other nodes are always in the output. An unknown format or an empty attribute is an
+/// error.
+pub fn node_is_visible(
     arena: &Arena,
     node_ref: NodeRef,
     source: &str,

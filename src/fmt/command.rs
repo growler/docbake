@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 
-use super::{diff, discovery, format_markdown};
+use super::{diff, discovery, format_markdown_with_warnings};
 
 /// Returns the warning line for a block at line `line` of `file` that the
 /// formatter does not format.
@@ -34,7 +34,7 @@ fn fmt_files(path: &Path, check: bool, err: &mut dyn Write) -> Result<()> {
     for file in files {
         let original = fs::read_to_string(&file)
             .with_context(|| format!("failed to read {}", file.display()))?;
-        let formatted = format_markdown(&original)
+        let formatted = format_markdown_with_warnings(&original)
             .with_context(|| format!("failed to format {}", file.display()))?;
         for block in &formatted.not_formatted {
             let line = if check {

@@ -468,7 +468,7 @@ fn format_files(base_dir: &Path, translated: &[&SourceFile], out: &mut dyn Write
     for file in translated {
         let formatted = fs::read_to_string(&file.target)
             .map_err(anyhow::Error::from)
-            .and_then(|text| Ok((crate::fmt::format_markdown(&text)?, text)));
+            .and_then(|text| Ok((crate::fmt::format_markdown_with_warnings(&text)?, text)));
         let (formatted, text) = match formatted {
             Ok(result) => result,
             Err(err) => {

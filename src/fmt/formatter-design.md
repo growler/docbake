@@ -8,8 +8,10 @@ expand includes and does not resolve links. Each file is formatted alone.
 
 `docbake fmt` writes the formatted files. `docbake fmt --check` writes no file.
 It prints a diff for each file that needs a format. `docbake translate` formats
-each target file that it writes with the same function, `format_markdown`
-(`src/fmt/mod.rs`).
+each target file that it writes with the same function,
+`format_markdown_with_warnings` (`src/fmt/mod.rs`). This function writes the
+caption warnings to stderr. The public library function `format_markdown` gives
+the same result and writes nothing to stderr.
 
 ## Principles
 
@@ -183,7 +185,8 @@ file. A format error stops the build.
 
 ## Module Layout
 
-- `src/fmt/mod.rs`: `format_markdown`.
+- `src/fmt/mod.rs`: `format_markdown` (public, writes no caption warnings) and
+  `format_markdown_with_warnings` (the `fmt` command and `translate`).
 - `src/fmt/command.rs`: the `fmt` command and the warning line (feature `cli`).
 - `src/fmt/fingerprint.rs`: the parser of the engine and the fingerprints.
 - `src/fmt/edit/mod.rs`: the edit type, the units, the engine steps, the
@@ -199,5 +202,5 @@ file. A format error stops the build.
   (`#[cfg(test)]`): the check of the two conditions (same fingerprints, stable
   second format), the corpus of known inputs, and the input generator.
 - `src/fmt/engine.rs`, `src/fmt/renderer/`, `src/fmt/rules.rs`: the printer of
-  the graph output, and `reject_meta_block` of the engine. `src/fmt/rules.rs`
-  has the constants of `post_process`.
+  the graph output (feature `cli` or test builds), and `reject_meta_block` of
+  the engine. `src/fmt/rules.rs` has the constants of `post_process`.

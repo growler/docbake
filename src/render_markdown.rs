@@ -156,7 +156,7 @@ mod tests {
     /// Formats `text` with the formatter of the `fmt` command, and checks
     /// that the formatter formats each block.
     fn fmt_text(text: &str) -> Result<String> {
-        let formatted = crate::fmt::format_markdown(text)?;
+        let formatted = crate::fmt::format_markdown_with_warnings(text)?;
         assert!(
             formatted.not_formatted.is_empty(),
             "{:?}",

@@ -72,7 +72,7 @@ pub(crate) const ADMONITION_TYPES: &[&str] =
 
 /// Check whether a space-separated class string contains an admonition type.
 /// Returns the first matching admonition type, if any.
-pub(crate) fn admonition_type(classes: &str) -> Option<&'static str> {
+pub fn admonition_type(classes: &str) -> Option<&'static str> {
     classes
         .split_whitespace()
         .find_map(|c| ADMONITION_TYPES.iter().find(|&&t| t == c).copied())
@@ -81,7 +81,7 @@ pub(crate) fn admonition_type(classes: &str) -> Option<&'static str> {
 /// Returns `true` when the heading at `node_ref` is the first child of an
 /// admonition fenced div.  Such headings are rendered as admonition titles
 /// rather than structural headings, so they must be excluded from the TOC.
-pub(crate) fn is_admonition_title_heading(arena: &Arena, node_ref: NodeRef, source: &str) -> bool {
+pub fn is_admonition_title_heading(arena: &Arena, node_ref: NodeRef, source: &str) -> bool {
     if let Some(parent_ref) = arena[node_ref].parent() {
         if rushdown::matches_extension_kind!(arena, parent_ref, FencedDiv) {
             let classes = arena[parent_ref]

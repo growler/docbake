@@ -7,7 +7,15 @@ use rushdown_meta::meta_parser_extension;
 use crate::code_block_attribute::code_block_attribute_parser_extension;
 use crate::diagram::{diagram_parser_extension, DiagramParserOptions};
 
-pub(crate) fn markdown_parser() -> parser::Parser {
+pub use crate::caption::{detect_caption_prefix, CaptionKind};
+pub use crate::diagram::{diagram_type_for_path, Diagram, DiagramType};
+pub use crate::graph::build::split_front_matter;
+pub use crate::graph::resolve::heading_text;
+pub use crate::html::{admonition_type, is_admonition_title_heading};
+
+/// Makes the Markdown parser of docbake: GFM with the docbake extensions.
+/// The parser does not detect captions.
+pub fn markdown_parser() -> parser::Parser {
     parser::Parser::with_extensions(
         parser::Options {
             attributes: true,
@@ -37,6 +45,7 @@ pub(crate) fn markdown_parser() -> parser::Parser {
 
 /// Returns `true` when every definition of the definition list at `node_ref`
 /// is tight. One loose definition makes the full list loose.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn definition_list_is_tight(
     arena: &rushdown::ast::Arena,
     node_ref: rushdown::ast::NodeRef,
@@ -53,6 +62,7 @@ pub(crate) fn definition_list_is_tight(
 /// after the colon counts. Tab stops are 4 columns apart, counted from the
 /// colon. The definition list parser gives 8 or more columns of whitespace
 /// after the colon a content offset of 6 columns.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn definition_content_offset(marker: &str) -> usize {
     debug_assert!(marker.starts_with(':'));
     let after_colon = &marker[1..];

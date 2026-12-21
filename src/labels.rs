@@ -20,7 +20,7 @@ use crate::lang::is_language_tag;
 /// The labels of one language. Each field is a key of `labels.yaml`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Labels {
+pub struct Labels {
     pub note: String,
     pub warning: String,
     pub important: String,
@@ -65,13 +65,13 @@ const KEYS: &[&str] = &[
 pub(crate) const FALLBACK_LANG: &str = "en";
 
 /// A parsed `labels.yaml`: the labels of each language tag, by key.
-pub(crate) type LabelsFile = BTreeMap<String, BTreeMap<String, String>>;
+pub type LabelsFile = BTreeMap<String, BTreeMap<String, String>>;
 
 impl Labels {
-    /// Gives the default title of the admonition type `adm_type`. A type
-    /// that is not in [`crate::html::ADMONITION_TYPES`] gives the title of
-    /// `note`.
-    pub(crate) fn admonition(&self, adm_type: &str) -> &str {
+    /// Gives the default title of the admonition type `adm_type`. The
+    /// types are `note`, `warning`, `important`, `caution`, `tip`, and
+    /// `related`. Another type gives the title of `note`.
+    pub fn admonition(&self, adm_type: &str) -> &str {
         match adm_type {
             "warning" => &self.warning,
             "important" => &self.important,
@@ -86,7 +86,7 @@ impl Labels {
 /// Parses the text of a `labels.yaml` file. Each top-level key must be a
 /// valid language tag, and each label key must be a field of [`Labels`]
 /// with text that is not empty.
-pub(crate) fn parse(text: &str) -> Result<LabelsFile> {
+pub fn parse(text: &str) -> Result<LabelsFile> {
     let file: LabelsFile = serde_yaml::from_str(text)?;
     for (tag, labels) in &file {
         if !is_language_tag(tag) {
@@ -107,7 +107,7 @@ pub(crate) fn parse(text: &str) -> Result<LabelsFile> {
 /// Gives the labels of the language tag `lang` from the theme file `theme`
 /// and the default file `default`, and true when one of the two files
 /// has labels for the full tag or the primary subtag of `lang`.
-pub(crate) fn resolve(
+pub fn resolve(
     lang: &str,
     theme: Option<&LabelsFile>,
     default: &LabelsFile,
@@ -139,12 +139,15 @@ pub(crate) fn resolve(
     Ok((labels, found))
 }
 
-/// The labels of `en` from the embedded default theme.
-#[cfg(test)]
-pub(crate) fn english() -> Labels {
-    crate::theme::Theme::embedded(crate::theme::EMBEDDED_DEFAULT_THEME)
-        .labels("en")
-        .unwrap()
+/// The `labels.yaml` of the embedded default theme.
+const DEFAULT_LABELS: &str = include_str!("../themes/default/labels.yaml");
+
+/// The labels of `en` from the `labels.yaml` of the embedded default theme.
+pub fn english() -> Labels {
+    let default = parse(DEFAULT_LABELS).expect("the embedded default labels.yaml is valid");
+    let (labels, _) = resolve("en", None, &default)
+        .expect("the embedded default labels.yaml has a value for each label in 'en'");
+    labels
 }
 
 /// Gives the labels of the language tag `tag` in `file`. The tags are
@@ -277,5 +280,13 @@ mod tests {
             assert_eq!(labels.admonition(adm_type), format!("ru-{adm_type}"));
         }
         assert_eq!(labels.admonition("unknown"), "ru-note");
+    }
+
+    #[test]
+    fn english_equals_the_en_labels_of_the_default_theme() {
+        let expected = crate::theme::Theme::embedded(crate::theme::EMBEDDED_DEFAULT_THEME)
+            .labels("en")
+            .unwrap();
+        assert_eq!(english(), expected);
     }
 }

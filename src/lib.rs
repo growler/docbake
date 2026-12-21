@@ -1,5 +1,5 @@
-// Without the `cli` feature, no public item uses the modules that have
-// `allow(dead_code)`.
+// Without the `cli` feature, the modules that have `allow(dead_code)` have
+// items that only the CLI code uses.
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod bracketed_span;
 #[cfg(feature = "cli")]
@@ -12,22 +12,22 @@ pub(crate) mod caption;
 pub mod cli;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod code_block_attribute;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-pub(crate) mod conditional;
+#[doc(hidden)]
+pub mod conditional;
 #[cfg(feature = "cli")]
 pub(crate) mod confluence;
 #[cfg(feature = "cli")]
 pub(crate) mod credentials;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-pub(crate) mod debug;
+#[doc(hidden)]
+pub mod debug;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod diagram;
 #[cfg(feature = "cli")]
 mod docx;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 mod email_autolink;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-mod fmt;
+#[doc(hidden)]
+pub mod fmt;
 #[cfg(feature = "cli")]
 pub(crate) mod gdoc;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
@@ -40,16 +40,16 @@ mod html;
 mod html_page;
 #[cfg(feature = "cli")]
 mod html_site;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-pub(crate) mod labels;
+#[doc(hidden)]
+pub mod labels;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod lang;
 #[cfg(feature = "cli")]
 mod languages;
 #[cfg(feature = "cli")]
 mod logo;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-pub(crate) mod markdown;
+#[doc(hidden)]
+pub mod markdown;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod multiline_table;
 #[cfg(feature = "cli")]
@@ -72,8 +72,8 @@ mod render_typst;
 mod search_index;
 #[cfg(feature = "cli")]
 mod serve;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-pub(crate) mod structure;
+#[doc(hidden)]
+pub mod structure;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod table_cell_breaks;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
@@ -84,6 +84,19 @@ pub(crate) mod theme;
 mod translate;
 #[cfg(feature = "cli")]
 mod watch;
+
+#[doc(hidden)]
+pub use rushdown;
+#[doc(hidden)]
+pub use rushdown_definition_list;
+#[doc(hidden)]
+pub use rushdown_fenced_div;
+#[doc(hidden)]
+pub use rushdown_footnote;
+#[doc(hidden)]
+pub use rushdown_link_attribute;
+#[doc(hidden)]
+pub use rushdown_meta;
 
 #[cfg(feature = "cli")]
 use std::fs;

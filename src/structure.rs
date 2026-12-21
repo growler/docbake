@@ -20,28 +20,30 @@ use similar::{capture_diff_slices, Algorithm, DiffTag};
 use crate::caption::{Caption, CaptionAstTransformer, CaptionKind};
 use crate::diagram::{diagram_code_block_language, Diagram, DiagramType};
 use crate::graph::build::split_front_matter;
-use crate::graph::resolve::{automatic_id, byte_offset_to_line};
+use crate::graph::resolve::automatic_id;
+#[cfg(any(feature = "cli", test))]
+use crate::graph::resolve::byte_offset_to_line;
 use crate::markdown::{cell_colspan, markdown_parser};
 
 /// The severity of a finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Severity {
+pub enum Severity {
     Error,
     Warning,
 }
 
 /// A problem that a check found.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Finding {
-    pub(crate) severity: Severity,
-    /// The path of the file as the task text shows it.
-    pub(crate) file: String,
+pub struct Finding {
+    pub severity: Severity,
+    /// The path of the file, from `FileText::path`.
+    pub file: String,
     /// The 1-based line in `file`.
-    pub(crate) line: usize,
+    pub line: usize,
     /// The message, on one line.
-    pub(crate) message: String,
+    pub message: String,
     /// Text from a file for the lines after the message, or an empty string.
-    pub(crate) text: String,
+    pub text: String,
 }
 
 impl fmt::Display for Finding {
@@ -55,10 +57,10 @@ impl fmt::Display for Finding {
 }
 
 /// The path and the text of a file.
-#[derive(Clone, Copy)]
-pub(crate) struct FileText<'a> {
-    pub(crate) path: &'a str,
-    pub(crate) text: &'a str,
+#[derive(Clone, Copy, Debug)]
+pub struct FileText<'a> {
+    pub path: &'a str,
+    pub text: &'a str,
 }
 
 /// A code block of a file.
@@ -137,7 +139,7 @@ pub(crate) struct Items {
 /// multisets: their order can change. A target anchor that is the
 /// automatic ID of a source heading or caption is not compared. The
 /// function reads no files.
-pub(crate) fn structure(source: FileText<'_>, target: FileText<'_>) -> Vec<Finding> {
+pub fn structure(source: FileText<'_>, target: FileText<'_>) -> Vec<Finding> {
     let source_items = items(source.text);
     let target_items = items(target.text);
     let mut findings = Vec::new();
@@ -438,6 +440,7 @@ fn table_shape(arena: &Arena, node_ref: NodeRef, source: &str) -> TableShape {
 /// A caption node has no position. For a caption with no text, the first
 /// node with a position is in the captioned block, so the line is the line
 /// of that block.
+#[cfg(feature = "cli")]
 pub(crate) fn node_line(arena: &Arena, node_ref: NodeRef, source: &str) -> usize {
     first_position(arena, node_ref).map_or(1, |position| byte_offset_to_line(source, position))
 }

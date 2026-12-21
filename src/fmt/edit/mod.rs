@@ -38,18 +38,20 @@ struct Edit {
 
 /// A block that the engine does not format.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct NotFormatted {
+pub struct NotFormatted {
     /// The 1-based line of the start of the block.
-    pub(crate) line: usize,
-    pub(crate) reason: String,
+    pub line: usize,
+    /// The reason why the block is not formatted.
+    pub reason: String,
 }
 
-/// The result of `format_source`.
+/// The result of `format_markdown`.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Formatted {
-    pub(crate) text: String,
+pub struct Formatted {
+    /// The formatted text.
+    pub text: String,
     /// The blocks that are not formatted, in line order.
-    pub(crate) not_formatted: Vec<NotFormatted>,
+    pub not_formatted: Vec<NotFormatted>,
     /// For each applied edit that changes the number of lines: the first
     /// 0-based source line after the edit, and the change of the number of
     /// lines.
@@ -59,7 +61,7 @@ pub(crate) struct Formatted {
 impl Formatted {
     /// Returns the 1-based line of `text` that holds the start of the source
     /// line `line` (1-based) of a block that is not formatted.
-    pub(crate) fn output_line(&self, line: usize) -> usize {
+    pub fn output_line(&self, line: usize) -> usize {
         let shift: isize = self
             .line_shifts
             .iter()
@@ -128,6 +130,7 @@ impl<'a> Document<'a> {
 
     /// Parses the source `text` as `new` does, and writes the warnings of the
     /// caption transform to stderr.
+    #[cfg(any(feature = "cli", test))]
     fn source(text: &'a str) -> Result<Self> {
         Self::parse(text, fingerprint::parse_with_warnings)
     }
@@ -242,6 +245,7 @@ fn block_start(arena: &Arena, node_ref: NodeRef) -> Option<usize> {
 
 /// Formats `input` with the rules of the engine. Writes the warnings of the
 /// caption transform for `input` to stderr.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn format_source(input: &str) -> Result<Formatted> {
     format_with(input, RULES)
 }
@@ -252,6 +256,7 @@ pub(crate) fn format_source_quietly(input: &str) -> Result<Formatted> {
 }
 
 /// Formats `input` with `rules`, and does the document check.
+#[cfg(any(feature = "cli", test))]
 fn format_with(input: &str, rules: &[Rule]) -> Result<Formatted> {
     format_document(Document::source(input)?, rules)
 }
@@ -934,7 +939,8 @@ mod tests {
 
     #[test]
     fn corpus_has_no_problem() {
-        let (ran, failed) = corpus::run(|s| crate::fmt::format_markdown(s).map(|f| f.text));
+        let (ran, failed) =
+            corpus::run(|s| crate::fmt::format_markdown_with_warnings(s).map(|f| f.text));
         for (case, problems) in &failed {
             eprintln!("{}: {:?}", case.name, case.input);
             for problem in problems {
@@ -983,7 +989,7 @@ mod tests {
             if let corpus::Expect::Skip(_) = case.expect {
                 continue;
             }
-            let Ok(formatted) = crate::fmt::format_markdown(&case.input) else {
+            let Ok(formatted) = crate::fmt::format_markdown_with_warnings(&case.input) else {
                 continue;
             };
             let report = &formatted.not_formatted;
@@ -1013,9 +1019,11 @@ mod tests {
     fn doc_files_have_no_problem() {
         for file in doc_files() {
             let text = std::fs::read_to_string(&file).unwrap();
-            let problems = check_format(&text, |s| crate::fmt::format_markdown(s).map(|f| f.text));
+            let problems = check_format(&text, |s| {
+                crate::fmt::format_markdown_with_warnings(s).map(|f| f.text)
+            });
             assert!(problems.is_empty(), "{}: {problems:?}", file.display());
-            let formatted = crate::fmt::format_markdown(&text).unwrap();
+            let formatted = crate::fmt::format_markdown_with_warnings(&text).unwrap();
             assert!(
                 formatted.not_formatted.is_empty(),
                 "{}: {:?}",

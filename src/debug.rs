@@ -1,10 +1,13 @@
+/// Writes debug messages to stderr when it is enabled.
 #[derive(Clone, Debug)]
-pub(crate) struct DebugDumper {
+pub struct DebugDumper {
     enabled: bool,
 }
 
 impl DebugDumper {
-    pub(crate) fn new(enabled: bool) -> Self {
+    /// Makes a dumper. With `enabled` set to `false`, the dumper writes
+    /// nothing.
+    pub fn new(enabled: bool) -> Self {
         Self { enabled }
     }
 

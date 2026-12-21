@@ -420,7 +420,11 @@ pub(crate) fn starts_with_meta_block(arena: &Arena, doc_ref: NodeRef) -> bool {
         .is_some_and(|first| rushdown::matches_extension_kind!(arena, first, MetaBlock))
 }
 
-pub(crate) fn split_front_matter(input: &str) -> (Option<String>, &str) {
+/// Splits `input` into the YAML front matter and the body. The front matter
+/// starts with a `---` line at the start of `input` and ends with the next
+/// `---` line; the returned front matter includes the two `---` lines. When
+/// `input` has no front matter, gives `None` and all of `input`.
+pub fn split_front_matter(input: &str) -> (Option<String>, &str) {
     let Some(_rest) = input.strip_prefix("---") else {
         return (None, input);
     };

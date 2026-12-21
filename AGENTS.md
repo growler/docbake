@@ -16,13 +16,20 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   renderers, `fmt::command`, and others), the CLI items of `lib.rs`, and the
   crates that only they use. The binary target has `required-features =
   ["cli"]`. Without the feature, only the library builds. In this build, the
-  modules that are always on have `allow(dead_code)` in `lib.rs`, and the test
-  build also compiles `render_typst`, `render_markdown`, `fmt::discovery`, and
-  the Mermaid SVG functions of `diagram` (`mermaid-rs-renderer` is also a
-  dev-dependency) for the tests of `graph`, `fmt`, and `diagram`. The theme
-  fonts and the `Theme` functions that copy theme files or fonts
-  (`copy_assets_to`, `copy_parameter_assets_to`, `font_dir`, `export_to`,
-  `logo_asset`) are only in the build with `cli`.
+  modules that are always on and not public have `allow(dead_code)` in `lib.rs`,
+  and the test build also compiles `render_typst`, `render_markdown`,
+  `fmt::discovery`, and the Mermaid SVG functions of `diagram`
+  (`mermaid-rs-renderer` is also a dev-dependency) for the tests of `graph`,
+  `fmt`, and `diagram`. The theme fonts and the `Theme` functions that copy
+  theme files or fonts (`copy_assets_to`, `copy_parameter_assets_to`,
+  `font_dir`, `export_to`, `logo_asset`) are only in the build with `cli`.
+- **Library API** (`src/lib.rs`): the public modules `markdown`, `conditional`,
+  `labels`, `fmt`, `structure`, and `debug` have `#[doc(hidden)]`. The crate
+  root re-exports `rushdown` and its plugin crates (`rushdown_footnote`,
+  `rushdown_meta`, `rushdown_definition_list`, `rushdown_fenced_div`,
+  `rushdown_link_attribute`), also with `#[doc(hidden)]`. Without `cli`, the fmt
+  printing path (the caption warnings) and the Markdown printer of the graph
+  output have `#[cfg(any(feature = "cli", test))]`.
 - **CLI** (`src/cli.rs`): subcommands `build`, `dump`, `meta`, `parse`, `serve`,
   `watch`, `check`, `fmt`, `translate`, `init-theme`, `publish`, `auth`. Uses
   clap derive.
@@ -60,7 +67,11 @@ Typst), or publish the compiled document to Confluence or Google Docs.
 - **Build helpers** (`src/build.rs`): template context building, asset copying,
   Typst compilation.
 - Markdown parser (`src/markdown.rs`): parser construction (`markdown_parser`)
-  and the AST helpers of definition lists and table cells.
+  and the AST helpers of definition lists and table cells. It re-exports the
+  public Markdown helpers (`split_front_matter`, `heading_text`,
+  `detect_caption_prefix`, `Diagram`, `diagram_type_for_path`,
+  `is_admonition_title_heading`, `admonition_type`). The definition list helpers
+  are only in the build with `cli` and in test builds.
 - Debug output (`src/debug.rs`): `DebugDumper`, which writes debug messages to
   stderr when `--debug-dump` is set.
 - Structure check (`src/structure.rs`): `structure`, which compares the
@@ -290,10 +301,15 @@ override with `--cache <dir>` or disable with `--no-cache`.
 
 ## Testing
 
-All tests are `#[cfg(test)]` in `src/graph/mod.rs` and other modules, using
+All unit tests are `#[cfg(test)]` in `src/graph/mod.rs` and other modules, using
 `tempfile` for filesystem fixtures. Tests cover include resolution, link
 rewriting, heading ID de-duplication, front matter stripping, footnotes,
 definition lists, captions, and diagram transforms.
+
+`tests/library.rs` tests the public library API through `docbake::` paths. It
+runs with and without the `cli` feature. With `cli`, one test runs the
+`docbake fmt` binary and compares its output with
+`docbake::fmt::format_markdown`.
 
 ## Cross-Compilation
 

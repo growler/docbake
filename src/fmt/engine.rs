@@ -1,8 +1,13 @@
-use anyhow::{bail, Context, Result};
+#[cfg(any(feature = "cli", test))]
+use anyhow::Context;
+use anyhow::{bail, Result};
 use rushdown::ast::{Arena, NodeRef};
 
+#[cfg(any(feature = "cli", test))]
 use crate::fmt::edit::{self, Formatted};
+#[cfg(any(feature = "cli", test))]
 use crate::fmt::renderer::MarkdownFmtRenderer;
+#[cfg(any(feature = "cli", test))]
 use crate::fmt::rules;
 use crate::graph::build::{starts_with_meta_block, DELIMITERS};
 
@@ -10,6 +15,7 @@ use crate::graph::build::{starts_with_meta_block, DELIMITERS};
 /// paragraph without a wrap and each pipe table without padding. Then formats
 /// the printed text with the rules of the engine. The build writes the caption
 /// warnings of the source files, so the format writes no caption warnings.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn format_prepared_markdown(
     prepared: &crate::graph::PreparedDocument,
     profile: &crate::conditional::RenderProfile,
@@ -59,6 +65,7 @@ pub(super) fn reject_meta_block(arena: &Arena, doc_ref: NodeRef) -> Result<()> {
     Ok(())
 }
 
+#[cfg(any(feature = "cli", test))]
 fn post_process(text: &str) -> String {
     let mut out_lines = Vec::new();
     let mut blank_run = 0usize;
@@ -137,6 +144,7 @@ fn post_process(text: &str) -> String {
         .replace(crate::fmt::renderer::HARD_BREAK_SPACES_MARKER, "  ")
 }
 
+#[cfg(any(feature = "cli", test))]
 fn trim_trailing_whitespace(line: &str) -> String {
     line.trim_end_matches([' ', '\t']).to_string()
 }
@@ -1607,7 +1615,7 @@ mod tests {
                 reported.push(seed);
             }
             let output = formatted.text;
-            let again = crate::fmt::format_markdown(&output)
+            let again = crate::fmt::format_markdown_with_warnings(&output)
                 .with_context(|| format!("seed {seed}"))?
                 .text;
             if again != output {

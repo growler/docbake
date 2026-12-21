@@ -477,7 +477,9 @@ fn rewrite_graph_targets(
     Ok(diagnostics)
 }
 
-pub(crate) fn heading_text(arena: &Arena, node_ref: NodeRef, source: &str) -> String {
+/// Gives the plain text of the heading at `node_ref`: the text and the
+/// inline code of its descendants. A line break gives a space.
+pub fn heading_text(arena: &Arena, node_ref: NodeRef, source: &str) -> String {
     let mut text = String::new();
     let _ = ast::walk(arena, node_ref, &mut |arena: &Arena,
                                              child_ref: NodeRef,

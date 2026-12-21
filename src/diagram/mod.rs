@@ -80,6 +80,7 @@ pub(crate) use backends::{render_d2_png, render_mermaid_png, render_typst_png};
 #[cfg(any(feature = "cli", test))]
 pub(crate) use backends::{render_mermaid_svg_auto, MERMAID_TYPST_CONFIG};
 pub(crate) use theme::{apply_d2_theme, apply_mermaid_theme, apply_plantuml_theme};
+pub use transform::diagram_type_for_path;
 pub(crate) use transform::{paragraph_has_sole_image, transform_diagram_images};
 
 #[cfg(test)]
@@ -87,7 +88,7 @@ use backends::{plantuml_error, plantuml_java_tool_options, render_mermaid_svg};
 #[cfg(test)]
 use parser::diagram_type_for_language;
 #[cfg(test)]
-use transform::{diagram_type_for_path, drawio_page_from_dest};
+use transform::drawio_page_from_dest;
 
 #[cfg(test)]
 mod tests;

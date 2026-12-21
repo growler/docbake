@@ -996,7 +996,7 @@ mod tests {
     #[test]
     fn generated_inputs_pass_the_check() {
         let report = run_seeds(case_count(), |s| {
-            let formatted = crate::fmt::format_markdown(s)?;
+            let formatted = crate::fmt::format_markdown_with_warnings(s)?;
             ensure!(
                 formatted
                     .not_formatted

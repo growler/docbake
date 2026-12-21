@@ -19,7 +19,7 @@ const DIAGRAM_EXTENSIONS: &[(&str, DiagramType)] = &[
 ///
 /// The `dest` string may contain a fragment (e.g. `diagram.drawio#1`);
 /// the fragment is stripped before checking the extension.
-pub(super) fn diagram_type_for_path(dest: &str) -> Option<DiagramType> {
+pub fn diagram_type_for_path(dest: &str) -> Option<DiagramType> {
     let path_part = dest.split('#').next().unwrap_or(dest);
     let ext = path_part.rsplit('.').next()?;
     DIAGRAM_EXTENSIONS

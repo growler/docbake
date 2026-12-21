@@ -44,6 +44,7 @@ pub(super) fn parse(source: &str) -> (Arena, NodeRef) {
 
 /// Parses `source` as `parse` does, and writes the warnings of the caption
 /// transform to stderr.
+#[cfg(any(feature = "cli", test))]
 pub(super) fn parse_with_warnings(source: &str) -> (Arena, NodeRef) {
     PARSER.with(|parser| parse_with(parser, source, CaptionAstTransformer::new()))
 }
