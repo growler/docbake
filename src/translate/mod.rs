@@ -485,7 +485,7 @@ fn format_files(base_dir: &Path, translated: &[&SourceFile], out: &mut dyn Write
             writeln!(
                 out,
                 "{}",
-                crate::fmt::not_formatted_warning(
+                crate::fmt::command::not_formatted_warning(
                     task_path(base_dir, &file.target),
                     formatted.output_line(block.line),
                     &block.reason

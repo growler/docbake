@@ -11,6 +11,18 @@ Typst), or publish the compiled document to Confluence or Google Docs.
 ## Key Architecture
 
 - **Entrypoint**: `src/main.rs` → `docbake::run()` (in `src/lib.rs`)
+- Cargo feature `cli` (`Cargo.toml`): the default feature. It enables the CLI
+  modules (`cli`, `build`, `serve`, `watch`, `publish`, `translate`, the
+  renderers, `fmt::command`, and others), the CLI items of `lib.rs`, and the
+  crates that only they use. The binary target has `required-features =
+  ["cli"]`. Without the feature, only the library builds. In this build, the
+  modules that are always on have `allow(dead_code)` in `lib.rs`, and the test
+  build also compiles `render_typst`, `render_markdown`, `fmt::discovery`, and
+  the Mermaid SVG functions of `diagram` (`mermaid-rs-renderer` is also a
+  dev-dependency) for the tests of `graph`, `fmt`, and `diagram`. The theme
+  fonts and the `Theme` functions that copy theme files or fonts
+  (`copy_assets_to`, `copy_parameter_assets_to`, `font_dir`, `export_to`,
+  `logo_asset`) are only in the build with `cli`.
 - **CLI** (`src/cli.rs`): subcommands `build`, `dump`, `meta`, `parse`, `serve`,
   `watch`, `check`, `fmt`, `translate`, `init-theme`, `publish`, `auth`. Uses
   clap derive.
@@ -119,7 +131,9 @@ valid, status 2), `-b/--base <dir>`, `--translator <name>`, `--translator-config
 `doc/en/builder/translate.md`.
 
 Lint and test with Rust defaults: `cargo fmt --check`, `cargo clippy
---all-targets -- -D warnings`, `cargo test`.
+--all-targets -- -D warnings`, `cargo test`. Lint and test the library without
+the `cli` feature: `cargo clippy --no-default-features --all-targets -- -D
+warnings`, `cargo test --no-default-features`.
 
 ## CI/CD
 
@@ -198,8 +212,13 @@ theme-dir/
   fonts/                     # Font files, given to Typst with --font-path
 ```
 
-Embedded themes are bundled from `themes/` via `include_dir`. Current built-in:
-`default`. Use `init-theme` to export a selected theme for customisation.
+Embedded themes are bundled from `themes/` via `include_dir`. The `fonts/`
+directory of an embedded theme `<name>` is in `theme-fonts/<name>/`, a separate
+`include_dir` tree that only the build with the `cli` feature embeds. The
+`Theme` functions show this tree as the `fonts/` directory of the embedded
+theme: `init-theme` writes it to `fonts/`, and a parameter asset path below
+`fonts/` copies from it. Current built-in: `default`. Use `init-theme` to
+export a selected theme for customisation.
 
 `theme.yaml` has `parameters: {<key>: {default, values}}`. `values` is a list of
 names or a map name -> fields. `Theme::parameters()` builds the `theme`
@@ -233,7 +252,7 @@ Serif/Sans/Mono; `corporate`: IBM Plex; `versatile`: Source Serif 4, Source Sans
 Serif, Noto Sans, Noto Sans Mono) and `web-fonts` (`cdn` (default): Google Fonts
 link; `bundled`: copies `fonts/<set>/` to `assets/fonts/<set>/` and emits
 `@font-face` rules). Font files are static TTF named
-`<role>-<weight>-<style>.ttf` in `themes/default/fonts/<set>/` with one
+`<role>-<weight>-<style>.ttf` in `theme-fonts/default/<set>/` with one
 `LICENSE-<family>.txt` per family. Roles: PDF body serif, headings sans; HTML
 and DOCX body sans; code mono. PDF builds pass `--font-path` (the embedded
 `fonts/` tree is written to a temp dir; a custom theme uses `<theme>/fonts`).

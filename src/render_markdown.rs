@@ -148,9 +148,9 @@ mod tests {
     use anyhow::Result;
     use tempfile::TempDir;
 
-    use crate::cli::BrokenLinkMode;
     use crate::conditional::{EffectiveFormat, RenderProfile};
     use crate::debug::DebugDumper;
+    use crate::graph::BrokenLinkMode;
     use crate::graph::{prepare_document_with_options, PrepareOptions};
 
     /// Formats `text` with the formatter of the `fmt` command, and checks

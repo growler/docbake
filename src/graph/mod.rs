@@ -419,7 +419,8 @@ impl PreparedDocument {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
 pub enum BrokenLinkMode {
     /// Report broken links as warnings and continue.
     Warn,

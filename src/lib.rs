@@ -1,63 +1,125 @@
+// Without the `cli` feature, no public item uses the modules that have
+// `allow(dead_code)`.
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod bracketed_span;
+#[cfg(feature = "cli")]
 pub(crate) mod build;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod cache;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod caption;
+#[cfg(feature = "cli")]
 pub mod cli;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod code_block_attribute;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod conditional;
+#[cfg(feature = "cli")]
 pub(crate) mod confluence;
+#[cfg(feature = "cli")]
 pub(crate) mod credentials;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod debug;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod diagram;
+#[cfg(feature = "cli")]
 mod docx;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 mod email_autolink;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 mod fmt;
+#[cfg(feature = "cli")]
 pub(crate) mod gdoc;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod graph;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod grid_table;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 mod html;
+#[cfg(feature = "cli")]
 mod html_page;
+#[cfg(feature = "cli")]
 mod html_site;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod labels;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod lang;
+#[cfg(feature = "cli")]
 mod languages;
+#[cfg(feature = "cli")]
 mod logo;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod markdown;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod multiline_table;
+#[cfg(feature = "cli")]
 mod publish;
+#[cfg(feature = "cli")]
 mod render_confluence;
+#[cfg(feature = "cli")]
 mod render_html;
+#[cfg(feature = "cli")]
 mod render_html_common;
+#[cfg(feature = "cli")]
 mod render_html_multi;
+#[cfg(any(feature = "cli", test))]
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 mod render_markdown;
+#[cfg(any(feature = "cli", test))]
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 mod render_typst;
+#[cfg(feature = "cli")]
 mod search_index;
+#[cfg(feature = "cli")]
 mod serve;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod structure;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod table_cell_breaks;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 mod table_source;
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod theme;
+#[cfg(feature = "cli")]
 mod translate;
+#[cfg(feature = "cli")]
 mod watch;
 
+#[cfg(feature = "cli")]
 use std::fs;
+#[cfg(feature = "cli")]
 use std::io::BufWriter;
+#[cfg(feature = "cli")]
 use std::path::{Path, PathBuf};
 
+#[cfg(feature = "cli")]
 use crate::build::{build_template_context, compile_typst, copy_assets, render_pdf_template};
+#[cfg(feature = "cli")]
 use crate::cache::Cache;
+#[cfg(feature = "cli")]
 use crate::cli::{BrokenLinkMode, CheckFormat, Cli, OutputFormat};
+#[cfg(feature = "cli")]
 use crate::conditional::{EffectiveFormat, RenderProfile};
+#[cfg(feature = "cli")]
 use crate::debug::DebugDumper;
+#[cfg(feature = "cli")]
 use crate::graph::prepare_document;
+#[cfg(feature = "cli")]
 use crate::html_page::{build_html_document, build_toc};
+#[cfg(feature = "cli")]
 use crate::html_site::build_multi_page_html_with_languages;
+#[cfg(feature = "cli")]
 use crate::logo::Logo;
+#[cfg(feature = "cli")]
 use crate::render_typst::TypstRenderer;
+#[cfg(feature = "cli")]
 use crate::theme::Theme;
+#[cfg(feature = "cli")]
 use anyhow::{anyhow, bail, Context, Result};
+#[cfg(feature = "cli")]
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
+#[cfg(feature = "cli")]
 pub fn run(cli: Cli) -> Result<()> {
     let logger = DebugDumper::new(cli.debug_dump);
     let cache = Cache::new(cli.cache.clone(), cli.no_cache)?;
@@ -176,7 +238,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 meta_file.as_deref(),
             )
         }
-        cli::Command::Fmt { check, ref path } => fmt::fmt_command(path, check),
+        cli::Command::Fmt { check, ref path } => fmt::command::fmt_command(path, check),
         cli::Command::Translate {
             ref lang,
             ref base,
@@ -271,6 +333,7 @@ pub fn run(cli: Cli) -> Result<()> {
 ///
 /// If `token` is `None`, reads the token from standard input.  When stdin
 /// is a terminal, a prompt is printed to stderr first.
+#[cfg(feature = "cli")]
 fn auth_confluence(server: &str, email: Option<&str>, token: Option<&str>) -> Result<()> {
     let token = match token {
         Some(t) => t.to_string(),
@@ -306,6 +369,7 @@ fn auth_confluence(server: &str, email: Option<&str>, token: Option<&str>) -> Re
 ///
 /// With `--service-account <path>`: reads the JSON key file and stores it
 /// in the credential store.
+#[cfg(feature = "cli")]
 fn auth_gdoc(service_account: Option<&Path>) -> Result<()> {
     if let Some(path) = service_account {
         let key_json = fs::read_to_string(path)
@@ -328,6 +392,7 @@ fn auth_gdoc(service_account: Option<&Path>) -> Result<()> {
 }
 
 /// Canonicalize an input path and derive the base directory.
+#[cfg(feature = "cli")]
 pub(crate) fn resolve_input_and_base(
     input: &Path,
     base: Option<&Path>,
@@ -361,6 +426,7 @@ pub(crate) fn resolve_input_and_base(
 ///
 /// Clap's `num_args = 2` guarantees the count is even, so this is an
 /// internal consistency check rather than user-facing validation.
+#[cfg(feature = "cli")]
 fn parse_meta_pairs(raw: &[String]) -> Result<Vec<(String, String)>> {
     debug_assert!(
         raw.len().is_multiple_of(2),
@@ -376,6 +442,7 @@ fn parse_meta_pairs(raw: &[String]) -> Result<Vec<(String, String)>> {
 ///
 /// The file must contain a YAML mapping at the top level.  An empty file is
 /// treated as an empty mapping.
+#[cfg(feature = "cli")]
 fn load_meta_file(path: &Path) -> Result<JsonMap<String, JsonValue>> {
     let content = fs::read_to_string(path)
         .with_context(|| format!("failed to read --meta-file path {}", path.display()))?;
@@ -397,6 +464,7 @@ fn load_meta_file(path: &Path) -> Result<JsonMap<String, JsonValue>> {
 ///
 /// This merge is shallow by design: each matching top-level key replaces the
 /// previous value entirely.
+#[cfg(feature = "cli")]
 pub(crate) fn apply_meta_file_overrides(
     metadata: &mut JsonMap<String, JsonValue>,
     overrides: &JsonMap<String, JsonValue>,
@@ -406,6 +474,7 @@ pub(crate) fn apply_meta_file_overrides(
     }
 }
 
+#[cfg(feature = "cli")]
 pub(crate) fn apply_meta_file_from_path(
     metadata: &mut JsonMap<String, JsonValue>,
     meta_file: Option<&Path>,
@@ -423,6 +492,7 @@ pub(crate) fn apply_meta_file_from_path(
 /// `--meta-drop confluence.path` removes the `path` key from the
 /// `confluence` object.  If any intermediate object does not exist,
 /// the drop is silently ignored.
+#[cfg(feature = "cli")]
 pub(crate) fn apply_meta_drops(metadata: &mut JsonMap<String, JsonValue>, drops: &[String]) {
     'outer: for key in drops {
         let parts: Vec<&str> = key.split('.').collect();
@@ -455,6 +525,7 @@ pub(crate) fn apply_meta_drops(metadata: &mut JsonMap<String, JsonValue>, drops:
 /// `--meta confluence.server https://x.com` sets
 /// `metadata["confluence"]["server"]` to `"https://x.com"`, creating the
 /// intermediate `confluence` object if it does not exist.
+#[cfg(feature = "cli")]
 pub(crate) fn apply_meta_overrides(
     metadata: &mut JsonMap<String, JsonValue>,
     overrides: &[(String, String)],
@@ -493,6 +564,7 @@ pub(crate) fn apply_meta_overrides(
 /// Returns an error if the file has no front matter (or empty front matter).
 /// If the key is not found, prints nothing and returns `Ok(())`.
 /// Dot-separated keys traverse nested objects (e.g. `confluence.server`).
+#[cfg(feature = "cli")]
 fn meta_command(input: &Path, key: &str) -> Result<()> {
     use rushdown_meta::meta_parser_extension;
     use serde_json::Value as JsonValue;
@@ -545,6 +617,7 @@ fn meta_command(input: &Path, key: &str) -> Result<()> {
 /// Resolve the output path from the `-o` flag, the format, and the input
 /// file name.  Returns `(output_file, output_dir)` where `output_dir` is
 /// the directory that should contain assets (static/ and assets/).
+#[cfg(feature = "cli")]
 fn resolve_output(output: &Path, input: &Path, format: OutputFormat) -> Result<(PathBuf, PathBuf)> {
     let stem = input
         .file_stem()
@@ -592,6 +665,7 @@ fn resolve_output(output: &Path, input: &Path, format: OutputFormat) -> Result<(
     }
 }
 
+#[cfg(feature = "cli")]
 #[derive(Clone, Copy)]
 pub(crate) struct BuildCommandOptions<'a> {
     pub format: OutputFormat,
@@ -608,6 +682,7 @@ pub(crate) struct BuildCommandOptions<'a> {
 
 /// Build the document, then fail when a diagram did not render. The output
 /// is written also when a diagram fails.
+#[cfg(feature = "cli")]
 pub(crate) fn build_command(
     logger: &DebugDumper,
     cache: &Cache,
@@ -619,6 +694,7 @@ pub(crate) fn build_command(
     diagram_failures()
 }
 
+#[cfg(feature = "cli")]
 fn diagram_failures() -> Result<()> {
     match crate::diagram::take_failures() {
         0 => Ok(()),
@@ -630,6 +706,7 @@ fn diagram_failures() -> Result<()> {
 /// Build one HTML output for each input into `<output>/<code>/`, then
 /// write `<output>/index.html`, which redirects to the first language.
 /// The `input` of `options` is not used.
+#[cfg(feature = "cli")]
 pub(crate) fn build_language_set_command(
     logger: &DebugDumper,
     cache: &Cache,
@@ -690,6 +767,7 @@ pub(crate) fn build_language_set_command(
 
 /// Read the language tag of an input and find the output paths of its
 /// pages. The paths are relative to the language directory.
+#[cfg(feature = "cli")]
 fn plan_language(
     logger: &DebugDumper,
     options: BuildCommandOptions<'_>,
@@ -739,6 +817,7 @@ fn plan_language(
 
 /// Build the document. A diagram that does not render prints a warning and
 /// does not stop the build.
+#[cfg(feature = "cli")]
 pub(crate) fn build_output(
     logger: &DebugDumper,
     cache: &Cache,
@@ -800,7 +879,7 @@ pub(crate) fn build_output(
         for block in &markdown.not_formatted {
             eprintln!(
                 "{}",
-                crate::fmt::not_formatted_warning(
+                crate::fmt::command::not_formatted_warning(
                     output_file.display(),
                     markdown.output_line(block.line),
                     &block.reason
@@ -1046,10 +1125,12 @@ pub(crate) fn build_output(
     Ok(())
 }
 
+#[cfg(feature = "cli")]
 fn normalize_target(target: &str) -> &str {
     target.trim().trim_matches(['<', '>'])
 }
 
+#[cfg(feature = "cli")]
 fn is_resolved_internal_target(target: &str) -> bool {
     let target = normalize_target(target);
     target.is_empty()
@@ -1059,6 +1140,7 @@ fn is_resolved_internal_target(target: &str) -> bool {
         || target.starts_with("static/")
 }
 
+#[cfg(feature = "cli")]
 pub(crate) fn enforce_visible_target_policy(
     graph: &crate::graph::DocumentGraph,
     base_dir: &Path,
@@ -1098,6 +1180,7 @@ pub(crate) fn enforce_visible_target_policy(
 /// `prepare_document` prints each link that does not resolve to standard
 /// error. When such a link is visible, it is also an issue of this
 /// function.
+#[cfg(feature = "cli")]
 pub(crate) fn visible_target_issues(
     graph: &crate::graph::DocumentGraph,
     base_dir: &Path,
@@ -1110,6 +1193,7 @@ pub(crate) fn visible_target_issues(
 }
 
 /// One issue of `visible_target_issues_in_files`.
+#[cfg(feature = "cli")]
 pub(crate) struct VisibleIssue {
     /// The path of the file in the graph.
     pub(crate) file: PathBuf,
@@ -1122,6 +1206,7 @@ pub(crate) struct VisibleIssue {
 
 /// Returns the issues of `visible_target_issues` with the file and the line
 /// of each issue.
+#[cfg(feature = "cli")]
 pub(crate) fn visible_target_issues_in_files(
     graph: &crate::graph::DocumentGraph,
     base_dir: &Path,
@@ -1209,6 +1294,7 @@ pub(crate) fn visible_target_issues_in_files(
     Ok(issues)
 }
 
+#[cfg(feature = "cli")]
 pub(crate) fn visible_asset_targets_for_profile(
     graph: &crate::graph::DocumentGraph,
     base_dir: &Path,
@@ -1261,6 +1347,7 @@ pub(crate) fn visible_asset_targets_for_profile(
 /// Render a Mermaid diagram the same way the build for `format` does.
 /// DOCX embeds PNG, which only `mmdc` renders; the other formats use SVG
 /// with the built-in renderer as fallback.
+#[cfg(feature = "cli")]
 fn check_render_mermaid(format: CheckFormat, mmdc: Option<&str>, src: &str) -> Result<Vec<u8>> {
     if matches!(format, CheckFormat::Docx) {
         crate::diagram::render_mermaid_png(mmdc, src)
@@ -1270,6 +1357,7 @@ fn check_render_mermaid(format: CheckFormat, mmdc: Option<&str>, src: &str) -> R
     }
 }
 
+#[cfg(feature = "cli")]
 #[allow(clippy::too_many_arguments)]
 fn check_command(
     logger: &DebugDumper,
@@ -1463,7 +1551,7 @@ fn check_command(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "cli"))]
 mod tests {
     use serde_json::{json, Map as JsonMap, Value as JsonValue};
 

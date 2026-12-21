@@ -183,7 +183,8 @@ file. A format error stops the build.
 
 ## Module Layout
 
-- `src/fmt/mod.rs`: `format_markdown`, the `fmt` command, the warning line.
+- `src/fmt/mod.rs`: `format_markdown`.
+- `src/fmt/command.rs`: the `fmt` command and the warning line (feature `cli`).
 - `src/fmt/fingerprint.rs`: the parser of the engine and the fingerprints.
 - `src/fmt/edit/mod.rs`: the edit type, the units, the engine steps, the
   document check.

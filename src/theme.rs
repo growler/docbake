@@ -2,11 +2,15 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context, Result};
-use include_dir::{include_dir, Dir, DirEntry};
+#[cfg(feature = "cli")]
+use include_dir::DirEntry;
+use include_dir::{include_dir, Dir};
 use serde::Deserialize;
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
+#[cfg(feature = "cli")]
 use crate::cli::OutputFormat;
+#[cfg(feature = "cli")]
 use crate::docx::params::DocxParams;
 use crate::labels::{Labels, LabelsFile};
 
@@ -16,6 +20,11 @@ use crate::labels::{Labels, LabelsFile};
 
 static EMBEDDED_THEMES_ROOT: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/themes");
 
+/// The `fonts/` directories of the embedded themes: `<name>/` holds the
+/// files of the `fonts/` directory of the embedded theme `<name>`.
+#[cfg(feature = "cli")]
+static EMBEDDED_THEME_FONTS_ROOT: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/theme-fonts");
+
 pub(crate) const EMBEDDED_DEFAULT_THEME: &str = "default";
 pub(crate) const EMBEDDED_THEME_NAMES: &[&str] = &["default"];
 
@@ -23,17 +32,23 @@ pub(crate) const EMBEDDED_THEME_NAMES: &[&str] = &["default"];
 // Convention file names
 // ============================================================================
 
+#[cfg(feature = "cli")]
 const TEMPLATE_HTML: &str = "template.html";
+#[cfg(feature = "cli")]
 const TEMPLATE_MULTIPAGE_HTML: &str = "template-multipage.html";
+#[cfg(feature = "cli")]
 const TEMPLATE_TYP: &str = "template.typ";
 const STYLE_CSS: &str = "style.css";
 const THEME_PUML: &str = "theme.puml";
 const THEME_MMD: &str = "theme.mmd";
 const THEME_D2: &str = "theme.d2";
+#[cfg(feature = "cli")]
 const DOCX_YAML: &str = "docx.yaml";
 const LABELS_YAML: &str = "labels.yaml";
 const THEME_YAML: &str = "theme.yaml";
+#[cfg(feature = "cli")]
 const ASSETS_DIR: &str = "assets";
+#[cfg(feature = "cli")]
 const FONTS_DIR: &str = "fonts";
 
 // ============================================================================
@@ -298,6 +313,7 @@ impl Theme {
 
     /// Return logo bytes from theme assets (`assets/logo.*`) for the DOCX
     /// title page and page header.
+    #[cfg(feature = "cli")]
     pub fn logo_asset(&self) -> Result<Option<(Vec<u8>, String)>> {
         let candidates = [
             ("logo.svg", "svg"),
@@ -314,6 +330,7 @@ impl Theme {
     }
 
     /// Return the Tera template content for the given output format.
+    #[cfg(feature = "cli")]
     pub fn template_for(&self, format: OutputFormat) -> Result<String> {
         let name = match format {
             OutputFormat::Html => TEMPLATE_HTML,
@@ -358,6 +375,7 @@ impl Theme {
     /// A theme without `docx.yaml` uses the file of the embedded default
     /// theme. The file must define each style that the DOCX renderer
     /// requires.
+    #[cfg(feature = "cli")]
     pub fn docx_params(&self) -> Result<DocxParams> {
         let (owner, text) = self.docx_yaml()?;
         DocxParams::from_theme_yaml(&text)
@@ -365,6 +383,7 @@ impl Theme {
     }
 
     /// Copy the theme's `assets/` directory contents to `output_dir/assets/`.
+    #[cfg(feature = "cli")]
     pub fn copy_assets_to(&self, output_dir: &Path) -> Result<()> {
         let target_dir = output_dir.join(ASSETS_DIR);
         match &self.source {
@@ -387,6 +406,7 @@ impl Theme {
     /// Copy the `assets` paths of the selected parameter values to
     /// `output_dir/assets/`. Each path is a file or a directory relative to
     /// the theme directory, and keeps this relative path below `assets/`.
+    #[cfg(feature = "cli")]
     pub fn copy_parameter_assets_to(&self, output_dir: &Path) -> Result<()> {
         for value in self.parameters()?.values() {
             let Some(JsonValue::Array(paths)) = value.get("assets") else {
@@ -405,8 +425,7 @@ impl Theme {
                     || anyhow!("theme '{}': asset path '{path}' does not exist", self.id());
                 match &self.source {
                     ThemeSource::Embedded(name) => {
-                        let root = embedded_theme_dir(name)?;
-                        let full = format!("{name}/{path}");
+                        let (root, full) = embedded_theme_path(name, rel)?;
                         if let Some(dir) = root.get_dir(&full) {
                             copy_embedded_dir_recursive(dir, &target)?;
                         } else {
@@ -440,11 +459,11 @@ impl Theme {
     ///
     /// An embedded theme writes its `fonts/` tree to a temporary directory.
     /// This directory exists while the returned value is alive.
+    #[cfg(feature = "cli")]
     pub fn font_dir(&self) -> Result<Option<FontDir>> {
         match &self.source {
             ThemeSource::Embedded(name) => {
-                let Some(src) = embedded_theme_dir(name)?.get_dir(format!("{name}/{FONTS_DIR}"))
-                else {
+                let Some(src) = EMBEDDED_THEME_FONTS_ROOT.get_dir(name) else {
                     return Ok(None);
                 };
                 let temp = tempfile::tempdir()
@@ -466,6 +485,7 @@ impl Theme {
     ///
     /// The `--theme-set` values become the defaults in the exported
     /// `theme.yaml`.
+    #[cfg(feature = "cli")]
     pub fn export_to(&self, target_dir: &Path) -> Result<()> {
         if target_dir.exists() {
             bail!("target directory already exists: {}", target_dir.display());
@@ -484,6 +504,9 @@ impl Theme {
             ThemeSource::Embedded(name) => {
                 let src = embedded_theme_dir(name)?;
                 copy_embedded_dir_recursive(src, target_dir)?;
+                if let Some(fonts) = EMBEDDED_THEME_FONTS_ROOT.get_dir(name) {
+                    copy_embedded_dir_recursive(fonts, &target_dir.join(FONTS_DIR))?;
+                }
             }
             ThemeSource::Custom(dir) => {
                 copy_dir_recursive(dir, target_dir)?;
@@ -507,6 +530,7 @@ impl Theme {
     /// file text rendered with Tera against the `theme` namespace of this
     /// owner. The embedded default theme renders with its parameter
     /// defaults when it gives the file to a custom theme.
+    #[cfg(feature = "cli")]
     pub(crate) fn docx_yaml(&self) -> Result<(String, String)> {
         if let Some(text) = self.read_text_file(DOCX_YAML)? {
             return Ok((self.id(), self.render_theme_file(DOCX_YAML, &text)?));
@@ -613,6 +637,7 @@ impl Theme {
         }
     }
 
+    #[cfg(feature = "cli")]
     fn read_bytes_file(&self, rel: &str) -> Result<Option<Vec<u8>>> {
         match &self.source {
             ThemeSource::Embedded(name) => {
@@ -680,11 +705,13 @@ fn top_level_name(path: &Path) -> Option<&str> {
 
 /// A directory with font files. A temporary directory is deleted when the
 /// value is dropped.
+#[cfg(feature = "cli")]
 pub(crate) struct FontDir {
     path: PathBuf,
     _temp: Option<tempfile::TempDir>,
 }
 
+#[cfg(feature = "cli")]
 impl FontDir {
     pub fn path(&self) -> &Path {
         &self.path
@@ -705,6 +732,7 @@ fn embedded_by_name(name: &str) -> Result<ThemeSource> {
 /// parameter in `sets` (`KEY=VALUE` pairs, the last pair of a key wins) set
 /// to the value. The other lines do not change. Each parameter must be a
 /// block mapping with `default:` on its own line.
+#[cfg(feature = "cli")]
 fn set_parameter_defaults(text: &str, sets: &[String]) -> Result<String> {
     let mut defaults: Vec<(&str, &str)> = Vec::new();
     for pair in sets {
@@ -748,6 +776,7 @@ fn set_parameter_defaults(text: &str, sets: &[String]) -> Result<String> {
 
 /// Return the index of the `default:` line of the parameter `key` in the
 /// lines of a `theme.yaml` file.
+#[cfg(feature = "cli")]
 fn default_line(lines: &[String], key: &str) -> Option<usize> {
     let indent = |line: &str| line.len() - line.trim_start().len();
     // The lines that are not empty and not only a comment.
@@ -790,6 +819,7 @@ fn yaml_string(value: &serde_yaml::Value) -> Result<String> {
         .ok_or_else(|| anyhow!("key {value:?} is not a string"))
 }
 
+#[cfg(feature = "cli")]
 fn create_parent_dir(path: &Path) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
@@ -804,7 +834,19 @@ fn embedded_theme_dir(name: &str) -> Result<&'static Dir<'static>> {
         .ok_or_else(|| anyhow!("embedded theme directory '{}' is not bundled", name))
 }
 
+/// Return the embedded tree and the path in this tree of `rel`, a path
+/// relative to the embedded theme `name`. The `fonts/` directory of the
+/// theme is in the fonts tree.
+#[cfg(feature = "cli")]
+fn embedded_theme_path(name: &str, rel: &Path) -> Result<(&'static Dir<'static>, PathBuf)> {
+    match rel.strip_prefix(FONTS_DIR) {
+        Ok(rest) => Ok((&EMBEDDED_THEME_FONTS_ROOT, Path::new(name).join(rest))),
+        Err(_) => Ok((embedded_theme_dir(name)?, Path::new(name).join(rel))),
+    }
+}
+
 /// Recursively copy a directory tree.
+#[cfg(feature = "cli")]
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
     fs::create_dir_all(dst).with_context(|| format!("failed to create {}", dst.display()))?;
     for entry in
@@ -830,6 +872,7 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
 }
 
 /// Recursively copy an embedded directory tree to filesystem.
+#[cfg(feature = "cli")]
 fn copy_embedded_dir_recursive(src: &Dir<'_>, dst: &Path) -> Result<()> {
     fs::create_dir_all(dst).with_context(|| format!("failed to create {}", dst.display()))?;
     for entry in src.entries() {
@@ -874,9 +917,11 @@ fn strip_comment_lines(content: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        Theme, ThemeSource, DOCX_YAML, EMBEDDED_DEFAULT_THEME, EMBEDDED_THEME_NAMES, LABELS_YAML,
-        THEME_MMD, THEME_PUML, THEME_YAML,
+        Theme, ThemeSource, EMBEDDED_DEFAULT_THEME, LABELS_YAML, THEME_MMD, THEME_PUML, THEME_YAML,
     };
+    #[cfg(feature = "cli")]
+    use super::{DOCX_YAML, EMBEDDED_THEME_NAMES};
+    #[cfg(feature = "cli")]
     use crate::docx::params::{
         Border, BorderSpace, EighthPoints, LineSpacing, Rgb, Twips, REQUIRED_STYLES,
     };
@@ -886,6 +931,7 @@ mod tests {
     /// The DOCX style IDs in the embedded `docx.yaml` that the renderer
     /// does not require: the TOC styles below the TOC depth and the base
     /// styles of the admonition styles.
+    #[cfg(feature = "cli")]
     const OPTIONAL_DOCX_STYLE_IDS: &[&str] = &[
         "TOC4",
         "TOC5",
@@ -899,6 +945,7 @@ mod tests {
 
     /// The `docx.yaml` of the default theme, rendered with the parameter
     /// defaults.
+    #[cfg(feature = "cli")]
     fn default_docx_yaml() -> String {
         Theme::embedded(EMBEDDED_DEFAULT_THEME)
             .docx_yaml()
@@ -966,7 +1013,9 @@ mod tests {
             params["web-fonts"]["assets"],
             serde_json::json!(["fonts/corporate"])
         );
+        #[cfg(feature = "cli")]
         let docx = theme.docx_params().unwrap();
+        #[cfg(feature = "cli")]
         assert_eq!(docx.fonts["mono"], "IBM Plex Mono");
     }
 
@@ -1074,6 +1123,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn docx_yaml_escapes_font_names() {
         let dir = tempfile::tempdir().unwrap();
@@ -1180,6 +1230,7 @@ mod tests {
         assert_eq!(out, "bundled off");
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn parameter_assets_are_copied_below_assets() {
         let out = tempfile::tempdir().unwrap();
@@ -1191,6 +1242,7 @@ mod tests {
         assert!(!out.path().join("assets/fonts/academic").exists());
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn cdn_web_fonts_copy_no_assets() {
         let out = tempfile::tempdir().unwrap();
@@ -1200,6 +1252,7 @@ mod tests {
         assert!(!out.path().join("assets").exists());
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn parameter_asset_outside_theme_is_error() {
         let dir = tempfile::tempdir().unwrap();
@@ -1214,6 +1267,7 @@ mod tests {
             .is_err());
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn empty_parameter_asset_path_is_error() {
         let dir = tempfile::tempdir().unwrap();
@@ -1229,6 +1283,7 @@ mod tests {
         assert!(!out.path().join("assets").join(THEME_YAML).exists());
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn embedded_font_dir_has_font_sets() {
         let fonts = Theme::embedded("default").font_dir().unwrap().unwrap();
@@ -1253,6 +1308,7 @@ mod tests {
         assert!(!path.exists());
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn custom_font_dir_is_theme_fonts() {
         let dir = tempfile::tempdir().unwrap();
@@ -1262,6 +1318,7 @@ mod tests {
         assert_eq!(fonts.path(), dir.path().join("fonts"));
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn embedded_themes_have_docx_params() {
         for name in EMBEDDED_THEME_NAMES {
@@ -1282,6 +1339,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn default_docx_params_match_template() {
         let params = Theme::embedded("default").docx_params().unwrap();
@@ -1351,6 +1409,7 @@ mod tests {
         assert_eq!(params.styles["Caption"].size.map(|s| s.0), Some(18));
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn custom_theme_without_docx_yaml_uses_default() {
         let dir = tempfile::tempdir().unwrap();
@@ -1360,6 +1419,7 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[cfg(feature = "cli")]
     #[test]
     fn custom_theme_broken_docx_yaml_symlink_is_error() {
         let dir = tempfile::tempdir().unwrap();
@@ -1369,6 +1429,7 @@ mod tests {
         assert!(theme.docx_params().is_err());
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn custom_theme_docx_yaml_is_used() {
         let dir = tempfile::tempdir().unwrap();
@@ -1378,6 +1439,7 @@ mod tests {
         assert_eq!(params.fonts["mono"], "Courier New");
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn invalid_custom_docx_yaml_names_theme_and_key() {
         let dir = tempfile::tempdir().unwrap();
@@ -1393,6 +1455,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn custom_docx_yaml_rejects_table_header_bold() {
         let dir = tempfile::tempdir().unwrap();
@@ -1409,6 +1472,7 @@ mod tests {
 
     /// Gives the error of a custom theme whose `docx.yaml` is the default
     /// file without the styles `ids`.
+    #[cfg(feature = "cli")]
     fn error_without_styles(ids: &[&str]) -> (Theme, String) {
         let dir = tempfile::tempdir().unwrap();
         let yaml = default_docx_yaml();
@@ -1429,6 +1493,7 @@ mod tests {
         (theme, err)
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn custom_docx_yaml_without_required_styles_names_them() {
         let (theme, err) = error_without_styles(&["CodeBlock", "Hyperlink"]);
@@ -1441,6 +1506,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn custom_docx_yaml_without_normal_names_all_missing_styles() {
         let (theme, err) = error_without_styles(&["Normal", "CodeBlock"]);
@@ -1453,6 +1519,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn export_embedded_theme_writes_docx_yaml() {
         let dir = tempfile::tempdir().unwrap();
@@ -1467,6 +1534,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn export_with_theme_set_writes_defaults() {
         let out = tempfile::tempdir().unwrap();
@@ -1496,8 +1564,10 @@ mod tests {
             .unwrap();
         assert_eq!(params["fonts"]["name"], "corporate");
         assert_eq!(params["web-fonts"]["name"], "cdn");
+        assert!(target.join("fonts/corporate/sans-400-normal.ttf").is_file());
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn export_custom_theme_with_theme_set_keeps_comments() {
         let src = tempfile::tempdir().unwrap();
@@ -1517,6 +1587,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn export_with_theme_set_needs_default_line() {
         let src = tempfile::tempdir().unwrap();
@@ -1540,6 +1611,7 @@ mod tests {
         assert!(!target.exists());
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn export_custom_theme_adds_default_docx_yaml() {
         let src = tempfile::tempdir().unwrap();
@@ -1554,6 +1626,7 @@ mod tests {
         assert!(target.join("style.css").exists());
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn export_custom_theme_keeps_its_docx_yaml() {
         let src = tempfile::tempdir().unwrap();
@@ -1567,6 +1640,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "cli")]
     #[test]
     fn multipage_template_scrolls_sidebar_to_current_page() {
         let template = Theme::embedded(EMBEDDED_DEFAULT_THEME)

@@ -79,6 +79,7 @@ pub(crate) fn drawio_cache_key(path: &Path, page: Option<u32>) -> Vec<u8> {
 }
 
 /// Render a Mermaid diagram to SVG using the `mermaid-rs-renderer` crate.
+#[cfg(any(feature = "cli", test))]
 pub(super) fn render_mermaid_svg(src: &str) -> anyhow::Result<String> {
     mermaid_rs_renderer::render(src)
 }
@@ -92,6 +93,7 @@ pub(crate) const MERMAID_TYPST_CONFIG: &str =
 ///
 /// If `command` is `None`, the binary is located via `which::which("mmdc")`.
 /// `config` is the JSON text of an `mmdc` configuration file.
+#[cfg(any(feature = "cli", test))]
 fn render_mermaid_svg_cli(
     command: Option<&str>,
     src: &str,
@@ -137,6 +139,7 @@ fn render_mermaid_svg_cli(
 
 /// Render a Mermaid diagram to SVG, trying `mmdc` first and falling back
 /// to the built-in `mermaid-rs-renderer`.  `config` goes to `mmdc` only.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn render_mermaid_svg_auto(
     command: Option<&str>,
     src: &str,

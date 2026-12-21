@@ -57,21 +57,28 @@ mod theme;
 mod transform;
 mod types;
 
+#[cfg(any(feature = "cli", test))]
 pub(crate) use html::write_mermaid_script;
 #[allow(unused_imports)]
 pub use html::{
     diagram_html_renderer_extension, DiagramHtmlRendererOptions, DiagramThemes, MermaidHtmlMode,
 };
-pub(crate) use parser::{diagram_code_block_language, diagram_code_block_languages};
+pub(crate) use parser::diagram_code_block_language;
+#[cfg(any(feature = "cli", test))]
+pub(crate) use parser::diagram_code_block_languages;
 pub use parser::{diagram_parser_extension, DiagramParserOptions};
 pub use types::{Diagram, DiagramType};
 
+#[cfg(any(feature = "cli", all(test, unix)))]
+pub(crate) use backends::render_plantuml_png;
 pub(crate) use backends::{
     cached_render_bytes, cached_render_svg, collect_diagram_source, drawio_cache_key,
-    render_d2_png, render_d2_svg, render_drawio, render_mermaid_png, render_mermaid_svg_auto,
-    render_plantuml_png, render_plantuml_svg, render_typst_png, render_typst_svg, DrawioFormat,
-    MERMAID_TYPST_CONFIG,
+    render_d2_svg, render_drawio, render_plantuml_svg, render_typst_svg, DrawioFormat,
 };
+#[cfg(feature = "cli")]
+pub(crate) use backends::{render_d2_png, render_mermaid_png, render_typst_png};
+#[cfg(any(feature = "cli", test))]
+pub(crate) use backends::{render_mermaid_svg_auto, MERMAID_TYPST_CONFIG};
 pub(crate) use theme::{apply_d2_theme, apply_mermaid_theme, apply_plantuml_theme};
 pub(crate) use transform::{paragraph_has_sole_image, transform_diagram_images};
 
