@@ -10,9 +10,9 @@ use std::convert::Infallible;
 
 use rushdown::ast::{walk, Arena, KindData, NodeRef, WalkStatus};
 
-use super::verify::{node_line, parse};
 use crate::caption::Caption;
 use crate::graph::resolve::{automatic_id, byte_offset_to_line};
+use crate::structure::{node_line, parse};
 
 /// A heading or a caption of a file.
 struct Item {

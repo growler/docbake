@@ -29,11 +29,11 @@ use crate::graph::build::{
     has_meta_block, parse_document_graph_with_options, split_front_matter, ParseOptions, DELIMITERS,
 };
 use crate::graph::{DocumentGraph, PrepareOptions};
+use crate::structure::{self, FileText, Finding, Severity};
 
 use front_matter::SourceRef;
 use state::State;
 use task::Mode;
-use verify::{FileText, Finding, Severity};
 
 /// The hash of the `source` value in the text that the checks read when the
 /// target file has no other hash before the run. No file has this blob ID,
@@ -585,7 +585,7 @@ fn linked_ids(
     let mut ids: HashMap<PathBuf, Vec<(usize, String)>> = HashMap::new();
     for (doc_id, node_ref, id) in graph.linked_automatic_anchors() {
         let doc = graph.document(doc_id);
-        let line = verify::node_line(&doc.arena, node_ref, &doc.source);
+        let line = structure::node_line(&doc.arena, node_ref, &doc.source);
         ids.entry(doc.path.clone())
             .or_default()
             .push((line, id.to_string()));
@@ -878,7 +878,7 @@ fn translate_file(
             text: &checked,
         };
         let mut findings: Vec<Finding> = yaml_error.into_iter().collect();
-        findings.extend(verify::structure(source_text, target_text));
+        findings.extend(structure::structure(source_text, target_text));
         if let (Mode::Update { baseline, .. }, Some(before_text)) = (&input.mode, &before) {
             match verify::preservation(baseline, source_text, before_text, target_text, &terms) {
                 Ok(preservation_findings) => findings.extend(preservation_findings),
@@ -2570,7 +2570,7 @@ mod tests {
             "ru/a.md",
         )
         .unwrap();
-        let findings = verify::structure(
+        let findings = structure::structure(
             FileText {
                 path: "en/a.md",
                 text: source,

@@ -51,13 +51,18 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   and the AST helpers of definition lists and table cells.
 - Debug output (`src/debug.rs`): `DebugDumper`, which writes debug messages to
   stderr when `--debug-dump` is set.
+- Structure check (`src/structure.rs`): `structure`, which compares the
+  headings, anchors, code blocks, inline code, link and image targets, fenced
+  divs, tables, and captions of a target file with its source file and gives a
+  `Finding` for each difference. It does not use `translate`.
 - **Translation** (`src/translate/`): the `translate` command. `mod.rs` holds
   `run` and the pipeline of one file; `state.rs` (file states, selection,
   orphans), `front_matter.rs`, `blob.rs` (git blobs, baseline), `glossary.rs`,
   `config.rs` (translator configuration), `task.rs` (task text), `api.rs` (tool
   loop of an OpenAI-compatible API), `agent.rs` (agent process, directory
-  state), `verify.rs` (checks of a target file), `pin.rs` (explicit IDs that
-  keep the linked automatic IDs of headings and captions).
+  state), `verify.rs` (linked file, preservation, and glossary checks of a
+  target file), `pin.rs` (explicit IDs that keep the linked automatic IDs of
+  headings and captions).
 
 ## Markdown Engine
 
