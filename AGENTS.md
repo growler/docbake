@@ -141,8 +141,9 @@ GitHub Actions workflows are in `.github/workflows/`:
 
 - `ci.yml` runs on each push to `main` and on each pull request. It runs fmt and
   clippy (warnings are errors), tests on Linux and macOS, `cargo check` with the
-  MSRV toolchain, and a build for each release target. The `action` job runs the
-  local action (`uses: ./`) with a debug build to make the PDF of
+  MSRV toolchain, and a build for each release target. Clippy and the tests run
+  with the default features and with `--no-default-features`. The `action` job
+  runs the local action (`uses: ./`) with a debug build to make the PDF of
   `doc/en/index.md`.
 - `release.yml` runs when a `vX.Y.Z` tag is pushed. It checks that the tag
   matches the `Cargo.toml` version, builds release binaries on native runners
