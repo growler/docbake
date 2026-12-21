@@ -46,7 +46,12 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   docbake renderer of the same node kind. `DiagramHtml::Caller` adds no
   `Diagram` renderer. `html` re-exports `Cache`, `DiagramThemes`,
   `MermaidHtmlMode`, and `DiagramDiagnostic`; the modules `cache` and `diagram`
-  are not public.
+  are not public. With `FootnoteHtml::EndnotesWithInlineBodies`, `render_body`
+  renders the inline body of each referenced footnote definition one time
+  before the body (paragraphs only, `<br>` between them, `id` attributes
+  removed, a nested footnote reference as its `<sup>` only) and writes it as
+  `<span class="footnote-body" hidden>` after each reference in
+  `RenderedBody::html`; `RenderedBody::footnotes` is the same in both modes.
 - **CLI** (`src/cli.rs`): subcommands `build`, `dump`, `meta`, `parse`, `serve`,
   `watch`, `check`, `fmt`, `translate`, `init-theme`, `publish`, `auth`. Uses
   clap derive.

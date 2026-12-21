@@ -9,7 +9,7 @@ use std::rc::Rc;
 use anyhow::{bail, Result};
 use rushdown::as_extension_data;
 use rushdown::as_kind_data;
-use rushdown::ast::{Arena, Image, Link, NodeRef, WalkStatus};
+use rushdown::ast::{Arena, Image, KindData, Link, NodeRef, WalkStatus};
 use rushdown::context::{ContextKeyRegistry, NodeRefValue};
 use rushdown::renderer;
 use rushdown::renderer::html::{self, Renderer, RendererExtension, RendererExtensionFn};
@@ -18,7 +18,7 @@ use rushdown::renderer::{
 };
 use rushdown_definition_list::definition_list_html_renderer_extension;
 use rushdown_fenced_div::FencedDivHtmlRendererOptions;
-use rushdown_footnote::FootnoteReference;
+use rushdown_footnote::{FootnoteDefinition, FootnoteReference};
 
 use super::{
     render_footnote_reference, render_image_tag, render_link_open_tag, ImageRenderData,
@@ -84,6 +84,21 @@ pub enum FootnoteHtml {
     /// Each reference is a link to the footnote list.
     /// [`RenderedBody::footnotes`] holds the list.
     Endnotes,
+    /// As [`FootnoteHtml::Endnotes`], and in [`RenderedBody::html`] each
+    /// reference to a footnote definition that has an inline body is
+    /// followed by `<span class="footnote-body" hidden>BODY</span>`. BODY is
+    /// the inline content of each paragraph of the definition, with `<br>`
+    /// between the paragraphs and without the `id` attributes that have a
+    /// quoted value. A definition that has a block other than a paragraph,
+    /// or that has no paragraph, has no inline body. A footnote reference in
+    /// BODY is only its `<sup>`. [`RenderedBody::footnotes`] is the same as
+    /// with [`FootnoteHtml::Endnotes`].
+    ///
+    /// [`render_body`] renders the inline bodies before the document body.
+    /// Thus a node renderer from [`BodyOptions::extensions`] gets the inline
+    /// nodes of these footnote paragraphs before the document body, and
+    /// again in the footnote list.
+    EndnotesWithInlineBodies,
 }
 
 /// The result of [`render_body`].
@@ -92,7 +107,9 @@ pub struct RenderedBody {
     /// The HTML of the document. With [`DiagramHtml::Inline`] and a
     /// client-side Mermaid diagram in this HTML, it ends with the Mermaid
     /// script. The script is not written when the only Mermaid diagrams are
-    /// in the footnote list.
+    /// in the footnote list. With [`FootnoteHtml::EndnotesWithInlineBodies`],
+    /// a `footnote-body` span follows each footnote reference to a
+    /// definition that has an inline body.
     pub html: String,
     /// The HTML of the footnote list, or an empty string when the document
     /// has no footnote reference.
@@ -126,7 +143,7 @@ pub(crate) fn render_body_with_diagnostics<'r>(
         footnotes,
         extensions,
     } = opts;
-    let FootnoteHtml::Endnotes = footnotes;
+    let inline_bodies = matches!(footnotes, FootnoteHtml::EndnotesWithInlineBodies);
     let state = Rc::new(RenderState::default());
     let diagram_opts = match diagrams {
         DiagramHtml::Inline {
@@ -143,6 +160,7 @@ pub(crate) fn render_body_with_diagnostics<'r>(
     };
 
     let footnotes = build_footnote_plan(doc, profile).map_err(|error| (error, Vec::new()))?;
+    let footnote_bodies: Rc<RefCell<Vec<Option<String>>>> = Rc::default();
     let diagram_extension = diagram_opts.clone();
     let renderer = Renderer::with_extensions(
         html::Options::default(),
@@ -168,6 +186,7 @@ pub(crate) fn render_body_with_diagnostics<'r>(
                 doc,
                 state.clone(),
                 footnotes.clone(),
+                footnote_bodies.clone(),
             ))
             .and(RendererExtensionFn::new(
                 |renderer: &mut Renderer<'r, String>| {
@@ -180,7 +199,20 @@ pub(crate) fn render_body_with_diagnostics<'r>(
     let mut html = String::new();
     let mut footnote_html = String::new();
     let root_id = doc.graph().root_id;
-    let rendered = render_graph_document(&renderer, &mut html, doc, profile, &state, root_id, 0)
+    let bodies_rendered = if inline_bodies {
+        render_footnote_inline_bodies(&renderer, doc, &state, &footnotes)
+            .map(|bodies| *footnote_bodies.borrow_mut() = bodies)
+    } else {
+        Ok(())
+    };
+    let rendered = bodies_rendered
+        .and_then(|()| {
+            render_graph_document(&renderer, &mut html, doc, profile, &state, root_id, 0)
+        })
+        .map(|()| {
+            // The footnote list gets no inline bodies.
+            drop(footnote_bodies.take());
+        })
         .and_then(|()| match &diagram_opts {
             Some(options) => write_mermaid_script(&mut html, options),
             None => Ok(()),
@@ -211,6 +243,8 @@ struct FootnoteEntry {
     label: String,
     index: usize,
     reference_indices: Vec<usize>,
+    /// `true` when a reference is not in a footnote definition.
+    in_text: bool,
 }
 
 #[derive(Clone, Default)]
@@ -250,6 +284,7 @@ fn build_footnote_plan(
                 label: label.clone(),
                 index,
                 reference_indices: Vec::new(),
+                in_text: false,
             });
             by_key.insert((doc_id, label.clone()), index);
             index
@@ -257,10 +292,23 @@ fn build_footnote_plan(
         let ref_index = next_ref_index;
         next_ref_index += 1;
         ordered[index - 1].reference_indices.push(ref_index);
+        ordered[index - 1].in_text |= !in_footnote_definition(&doc.arena, node_ref);
         refs.insert(NodeLocation::new(doc_id, node_ref), (index, ref_index));
     }
 
     Ok(FootnotePlan { refs, ordered })
+}
+
+/// `true` when `node_ref` is in a footnote definition.
+fn in_footnote_definition(arena: &Arena, node_ref: NodeRef) -> bool {
+    let mut parent = arena[node_ref].parent();
+    while let Some(p) = parent {
+        if rushdown::matches_extension_kind!(arena, p, FootnoteDefinition) {
+            return true;
+        }
+        parent = arena[p].parent();
+    }
+    false
 }
 
 /// Renders the visible children of document `doc_id` and, in place of each
@@ -312,14 +360,22 @@ struct GraphFootnoteReferenceHtmlRenderer<W: TextWrite> {
     _phantom: std::marker::PhantomData<W>,
     state: Rc<RenderState>,
     footnotes: FootnotePlan,
+    /// The inline body of each entry of `footnotes.ordered`, by index. Empty
+    /// when the references get no inline body.
+    bodies: Rc<RefCell<Vec<Option<String>>>>,
 }
 
 impl<W: TextWrite> GraphFootnoteReferenceHtmlRenderer<W> {
-    fn new(state: Rc<RenderState>, footnotes: FootnotePlan) -> Self {
+    fn new(
+        state: Rc<RenderState>,
+        footnotes: FootnotePlan,
+        bodies: Rc<RefCell<Vec<Option<String>>>>,
+    ) -> Self {
         Self {
             _phantom: std::marker::PhantomData,
             state,
             footnotes,
+            bodies,
         }
     }
 }
@@ -346,6 +402,11 @@ impl<W: TextWrite> RenderNode<W> for GraphFootnoteReferenceHtmlRenderer<W> {
             .copied()
             .ok_or_else(|| rushdown::Error::io("missing footnote render plan", None))?;
         render_footnote_reference(w, index, ref_index)?;
+        if let Some(Some(body)) = self.bodies.borrow().get(index - 1) {
+            w.write_str("<span class=\"footnote-body\" hidden>")?;
+            w.write_str(body)?;
+            w.write_str("</span>")?;
+        }
         Ok(WalkStatus::SkipChildren)
     }
 }
@@ -393,6 +454,129 @@ fn render_graph_footnotes<W: TextWrite>(
     }
     w.write_str("</ol>\n</div>\n")?;
     Ok(())
+}
+
+/// Renders the inline body of each entry of `footnotes`, in footnote order.
+/// Gives `None` for an entry that has all its references in footnote
+/// definitions.
+fn render_footnote_inline_bodies(
+    renderer: &Renderer<'_, String>,
+    prepared: &PreparedDocument,
+    state: &RenderState,
+    footnotes: &FootnotePlan,
+) -> rushdown::Result<Vec<Option<String>>> {
+    let mut bodies = Vec::with_capacity(footnotes.ordered.len());
+    for footnote in &footnotes.ordered {
+        if !footnote.in_text {
+            // Each reference is in a footnote definition and gets no span.
+            bodies.push(None);
+            continue;
+        }
+        let doc = prepared.graph().document(footnote.doc_id);
+        let definition = doc
+            .footnote_definition(&footnote.label)
+            .ok_or_else(|| rushdown::Error::io("missing footnote body", None))?;
+        state.current_doc_id.set(footnote.doc_id);
+        state.heading_shift.set(0);
+        bodies.push(footnote_inline_body(
+            renderer,
+            &doc.source,
+            &doc.arena,
+            definition.node_ref,
+        )?);
+    }
+    Ok(bodies)
+}
+
+/// Renders the inline content of each paragraph of the footnote definition
+/// `definition`, with `<br>` between the paragraphs and without `id`
+/// attributes. Gives `None` when the definition has no paragraph or has a
+/// block other than a paragraph. A link reference definition is ignored.
+fn footnote_inline_body(
+    renderer: &Renderer<'_, String>,
+    source: &str,
+    arena: &Arena,
+    definition: NodeRef,
+) -> rushdown::Result<Option<String>> {
+    let mut paragraphs = 0;
+    for child in arena[definition].children(arena) {
+        match arena[child].kind_data() {
+            KindData::Paragraph(_) => paragraphs += 1,
+            KindData::LinkReferenceDefinition(_) => {}
+            _ => return Ok(None),
+        }
+    }
+    if paragraphs == 0 {
+        return Ok(None);
+    }
+    let mut html = String::new();
+    let mut first = true;
+    for child in arena[definition].children(arena) {
+        if !matches!(arena[child].kind_data(), KindData::Paragraph(_)) {
+            continue;
+        }
+        if !first {
+            html.push_str("<br>");
+        }
+        first = false;
+        for inline in arena[child].children(arena) {
+            renderer.render(&mut html, source, arena, inline, RenderOptions::default())?;
+        }
+    }
+    Ok(Some(remove_id_attributes(html)))
+}
+
+/// Gives `html` without the `id="..."` and `id='...'` attributes of its
+/// tags, with the name in any ASCII case. An `id` attribute with an unquoted
+/// value stays. The text outside the tags and the attribute values do not
+/// change. When `html` has no such attribute, gives `html` itself.
+fn remove_id_attributes(html: String) -> String {
+    let bytes = html.as_bytes();
+    let mut out = String::new();
+    let mut copied = 0;
+    let mut in_tag = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let byte = bytes[i];
+        if !in_tag {
+            in_tag = byte == b'<';
+        } else if byte == b'>' {
+            in_tag = false;
+        } else if byte == b'"' || byte == b'\'' {
+            // Skip the quoted value: it can hold `>` and ` id="`.
+            match html[i + 1..].find(char::from(byte)) {
+                Some(end) => i += end + 1,
+                None => break,
+            }
+        } else if byte.is_ascii_whitespace() {
+            if let Some(quote) = id_attribute_quote(&bytes[i + 1..]) {
+                // `i` is the space, `i + 5` is the first byte of the value.
+                if let Some(end) = html[i + 5..].find(char::from(quote)) {
+                    out.push_str(&html[copied..i]);
+                    i += 5 + end + 1;
+                    copied = i;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+    if copied == 0 {
+        return html;
+    }
+    out.push_str(&html[copied..]);
+    out
+}
+
+/// Gives the quote after `id=` when `bytes` starts with `id="` or `id='`,
+/// with the name in any ASCII case.
+fn id_attribute_quote(bytes: &[u8]) -> Option<u8> {
+    match bytes {
+        [i, d, b'=', quote @ (b'"' | b'\''), ..] if [*i, *d].eq_ignore_ascii_case(b"id") => {
+            Some(*quote)
+        }
+        _ => None,
+    }
 }
 
 struct GraphLinkHtmlRenderer<'a, W: TextWrite> {
@@ -570,6 +754,7 @@ fn graph_html_renderer_extension<'cb, W>(
     prepared: &'cb PreparedDocument,
     state: Rc<RenderState>,
     footnotes: FootnotePlan,
+    footnote_bodies: Rc<RefCell<Vec<Option<String>>>>,
 ) -> impl RendererExtension<'cb, W>
 where
     W: TextWrite + 'cb,
@@ -603,7 +788,11 @@ where
         let ref_footnotes = footnotes.clone();
         renderer.add_node_renderer(
             move || {
-                GraphFootnoteReferenceHtmlRenderer::new(ref_state.clone(), ref_footnotes.clone())
+                GraphFootnoteReferenceHtmlRenderer::new(
+                    ref_state.clone(),
+                    ref_footnotes.clone(),
+                    footnote_bodies.clone(),
+                )
             },
             rushdown::renderer::NoRendererOptions,
         );
@@ -616,4 +805,163 @@ where
             rushdown::renderer::NoRendererOptions,
         );
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::conditional::EffectiveFormat;
+
+    /// Renders `source` as the root file of a new project.
+    fn render(source: &str, footnotes: FootnoteHtml) -> RenderedBody {
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::write(dir.path().join("index.md"), source).unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (prepared, _) = crate::graph::prepare_quietly(
+            &crate::debug::DebugDumper::new(false),
+            &root,
+            &root.join("index.md"),
+            crate::graph::PrepareOptions::default(),
+        )
+        .unwrap();
+        let profile =
+            RenderProfile::from_metadata(EffectiveFormat::Html, &Default::default()).unwrap();
+        let labels = crate::labels::english();
+        let options = BodyOptions {
+            profile: &profile,
+            labels: &labels,
+            diagrams: DiagramHtml::Caller,
+            footnotes,
+            extensions: Vec::new(),
+        };
+        render_body(&prepared, options).unwrap()
+    }
+
+    /// Gives the text of each `footnote-body` span of `html` that has no
+    /// span inside.
+    fn spans(html: &str) -> Vec<&str> {
+        const OPEN: &str = "<span class=\"footnote-body\" hidden>";
+        html.split(OPEN)
+            .skip(1)
+            .map(|part| &part[..part.find("</span>").unwrap()])
+            .collect()
+    }
+
+    #[test]
+    fn remove_id_attributes_removes_only_id_attributes() {
+        assert_eq!(
+            remove_id_attributes("<a href=\"u\" id=\"x\" class=\"c\">t</a>".into()),
+            "<a href=\"u\" class=\"c\">t</a>"
+        );
+        assert_eq!(
+            remove_id_attributes("<sup id=\"fnref:2\"><a href=\"#fn:2\">2</a></sup>".into()),
+            "<sup><a href=\"#fn:2\">2</a></sup>"
+        );
+        assert_eq!(
+            remove_id_attributes("<span ID=\"x\"></span>".into()),
+            "<span></span>"
+        );
+        assert_eq!(
+            remove_id_attributes("<img alt=\"a > b\" id=\"x\">".into()),
+            "<img alt=\"a > b\">"
+        );
+        assert_eq!(
+            remove_id_attributes("<a id='x' href=\"u\">t</a>".into()),
+            "<a href=\"u\">t</a>"
+        );
+        assert_eq!(
+            remove_id_attributes("<a title='a > b' id=\"z\">t</a>".into()),
+            "<a title='a > b'>t</a>"
+        );
+        assert_eq!(
+            remove_id_attributes("<a title=\"it's\" id='z'>t</a>".into()),
+            "<a title=\"it's\">t</a>"
+        );
+        for kept in [
+            "<span data-id=\"x\" grid=\"1\">s</span>",
+            "a id=&quot;x&quot; b",
+            "a id=\"x\" b",
+            "<a title=\"t id=&quot;x&quot;\" href=\"u\">t</a>",
+            "<img alt=\"a > b\" src=\"u\">",
+            "<a title='say \"hi\" id=\"z\" ok' href=\"u\">t</a>",
+            "<a id=x>t</a>",
+        ] {
+            assert_eq!(remove_id_attributes(kept.into()), kept);
+        }
+    }
+
+    #[test]
+    fn remove_id_attributes_gives_the_same_string_without_ids() {
+        let html = String::from("<a href=\"u\">t</a>");
+        let buffer = html.as_ptr();
+        let kept = remove_id_attributes(html);
+        assert_eq!(kept.as_ptr(), buffer);
+    }
+
+    #[test]
+    fn nested_footnote_reference_is_only_its_sup() {
+        let body = render(
+            "Text[^a].\n\n[^a]: See[^b].\n\n[^b]: Inner.\n",
+            FootnoteHtml::EndnotesWithInlineBodies,
+        );
+        assert_eq!(
+            spans(&body.html),
+            ["See<sup><a href=\"#fn:2\" class=\"footnote-ref\" role=\"doc-noteref\">2</a></sup>."]
+        );
+        let page = format!("{}{}", body.html, body.footnotes);
+        assert_eq!(page.matches("id=\"fnref:2\"").count(), 1, "{page}");
+        assert!(
+            !body.footnotes.contains("footnote-body"),
+            "{}",
+            body.footnotes
+        );
+    }
+
+    #[test]
+    fn self_referencing_footnote_renders_once() {
+        let body = render(
+            "Text[^a].\n\n[^a]: See[^a].\n",
+            FootnoteHtml::EndnotesWithInlineBodies,
+        );
+        assert_eq!(
+            spans(&body.html),
+            ["See<sup><a href=\"#fn:1\" class=\"footnote-ref\" role=\"doc-noteref\">1</a></sup>."]
+        );
+    }
+
+    #[test]
+    fn link_reference_definition_in_a_footnote_is_ignored() {
+        let body = render(
+            "Text[^a].\n\n[^a]: See [r].\n\n    [r]: https://example.com/\n",
+            FootnoteHtml::EndnotesWithInlineBodies,
+        );
+        assert_eq!(
+            spans(&body.html),
+            ["See <a href=\"https://example.com/\">r</a>."]
+        );
+    }
+
+    #[test]
+    fn empty_footnote_definition_has_no_inline_body() {
+        let body = render(
+            "Text[^e].\n\n[^e]:\n",
+            FootnoteHtml::EndnotesWithInlineBodies,
+        );
+        assert!(body.html.contains("href=\"#fn:1\""), "{}", body.html);
+        assert!(spans(&body.html).is_empty(), "{}", body.html);
+    }
+
+    #[test]
+    fn inline_body_ids_stay_only_in_the_footnote_list() {
+        let source = "Text[^a].\n\n[^a]: A [s]{#sp} and [l](#sp){#lnk}.\n";
+        let body = render(source, FootnoteHtml::EndnotesWithInlineBodies);
+        let span = "<span class=\"footnote-body\" hidden>A <span>s</span> and \
+                    <a href=\"#sp\">l</a>.</span>";
+        assert!(body.html.contains(span), "{}", body.html);
+        let page = format!("{}{}", body.html, body.footnotes);
+        for id in ["id=\"sp\"", "id=\"lnk\""] {
+            assert_eq!(page.matches(id).count(), 1, "{page}");
+            assert!(body.footnotes.contains(id), "{}", body.footnotes);
+        }
+    }
 }

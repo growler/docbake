@@ -499,6 +499,21 @@ fn render_body<'r>(
     diagrams: docbake::html::DiagramHtml<'_>,
     extensions: Vec<docbake::html::BodyExtension<'r>>,
 ) -> docbake::html::RenderedBody {
+    render_body_with(
+        prepared,
+        diagrams,
+        docbake::html::FootnoteHtml::Endnotes,
+        extensions,
+    )
+}
+
+/// Renders the body of `prepared` for HTML output with the English labels.
+fn render_body_with<'r>(
+    prepared: &'r docbake::graph::PreparedDocument,
+    diagrams: docbake::html::DiagramHtml<'_>,
+    footnotes: docbake::html::FootnoteHtml,
+    extensions: Vec<docbake::html::BodyExtension<'r>>,
+) -> docbake::html::RenderedBody {
     use docbake::conditional::{EffectiveFormat, RenderProfile};
 
     let profile = RenderProfile::from_metadata(EffectiveFormat::Html, &Default::default()).unwrap();
@@ -507,7 +522,7 @@ fn render_body<'r>(
         profile: &profile,
         labels: &labels,
         diagrams,
-        footnotes: docbake::html::FootnoteHtml::Endnotes,
+        footnotes,
         extensions,
     };
     docbake::html::render_body(prepared, options).unwrap()
@@ -756,4 +771,243 @@ fn footnote_list_is_in_the_footnotes_string() {
         body.footnotes
     );
     assert!(body.footnotes.contains("Note body."), "{}", body.footnotes);
+}
+
+/// Renders `source` as `index.md` of a new project, with the inline
+/// footnote bodies.
+fn render_with_inline_bodies(source: &str) -> docbake::html::RenderedBody {
+    let (_dir, root) = project(&[("index.md", source)]);
+    let prepared = prepare(&root);
+    render_body_with(
+        &prepared,
+        docbake::html::DiagramHtml::Caller,
+        docbake::html::FootnoteHtml::EndnotesWithInlineBodies,
+        Vec::new(),
+    )
+}
+
+const FOOTNOTE_BODY: &str = "<span class=\"footnote-body\" hidden>";
+
+/// Gives `html` without the `footnote-body` spans.
+fn without_inline_bodies(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(start) = rest.find(FOOTNOTE_BODY) {
+        out.push_str(&rest[..start]);
+        rest = &rest[start + FOOTNOTE_BODY.len()..];
+        let mut depth = 1;
+        while depth > 0 {
+            let close = rest.find("</span>").unwrap();
+            match rest[..close].find("<span") {
+                Some(open) => {
+                    depth += 1;
+                    rest = &rest[open + "<span".len()..];
+                }
+                None => {
+                    depth -= 1;
+                    rest = &rest[close + "</span>".len()..];
+                }
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+#[test]
+fn inline_footnote_body_follows_the_reference() {
+    let body = render_with_inline_bodies("# Title\n\nText[^a].\n\n[^a]: Note *body*.\n");
+    let expected = "<sup id=\"fnref:1\"><a href=\"#fn:1\" class=\"footnote-ref\" \
+                    role=\"doc-noteref\">1</a></sup><span class=\"footnote-body\" \
+                    hidden>Note <em>body</em>.</span>";
+    assert!(body.html.contains(expected), "{}", body.html);
+    assert_eq!(body.html.matches(FOOTNOTE_BODY).count(), 1, "{}", body.html);
+}
+
+#[test]
+fn inline_footnote_body_joins_paragraphs_with_br() {
+    let body = render_with_inline_bodies("Text[^a].\n\n[^a]: First.\n\n    Second.\n");
+    let expected = "<span class=\"footnote-body\" hidden>First.<br>Second.</span>";
+    assert!(body.html.contains(expected), "{}", body.html);
+}
+
+#[test]
+fn footnote_with_a_list_has_no_inline_body() {
+    let body = render_with_inline_bodies("Text[^a].\n\n[^a]: Intro.\n\n    - item\n");
+    assert!(body.html.contains("href=\"#fn:1\""), "{}", body.html);
+    assert!(!body.html.contains("footnote-body"), "{}", body.html);
+    assert!(body.footnotes.contains("<ul>"), "{}", body.footnotes);
+}
+
+#[test]
+fn footnote_used_two_times_has_two_inline_bodies() {
+    let body = render_with_inline_bodies("A[^a] B[^a].\n\n[^a]: Note.\n");
+    for ref_index in [1, 2] {
+        let expected = format!(
+            "<sup id=\"fnref:{ref_index}\"><a href=\"#fn:1\" class=\"footnote-ref\" \
+             role=\"doc-noteref\">1</a></sup><span class=\"footnote-body\" hidden>Note.</span>"
+        );
+        assert!(body.html.contains(&expected), "{}", body.html);
+    }
+    assert_eq!(body.html.matches(FOOTNOTE_BODY).count(), 2, "{}", body.html);
+    assert_eq!(
+        body.footnotes.matches("class=\"footnote-backref\"").count(),
+        2,
+        "{}",
+        body.footnotes
+    );
+}
+
+#[test]
+fn inline_footnote_body_has_no_id_attributes() {
+    let body = render_with_inline_bodies(
+        "Text[^a].\n\n[^a]: A [s]{#sp}, []{#anc}, [l](#sp){#lnk}, and \
+         ![i](https://example.com/i.png){#im}.\n",
+    );
+    let span_start = body.html.find(FOOTNOTE_BODY).unwrap();
+    let span = &body.html[span_start..];
+    assert!(span.contains("<span>s</span>"), "{span}");
+    assert!(!span.contains(" id="), "{span}");
+    for id in ["id=\"sp\"", "id=\"anc\"", "id=\"lnk\"", "id=\"im\""] {
+        assert!(!body.html.contains(id), "{}", body.html);
+        assert_eq!(body.footnotes.matches(id).count(), 1, "{}", body.footnotes);
+    }
+}
+
+#[test]
+fn nested_footnote_reference_in_an_inline_body_is_only_its_sup() {
+    let body = render_with_inline_bodies("Text[^a].\n\n[^a]: See[^b].\n\n[^b]: Inner.\n");
+    let expected = "<span class=\"footnote-body\" hidden>See<sup><a href=\"#fn:2\" \
+                    class=\"footnote-ref\" role=\"doc-noteref\">2</a></sup>.</span>";
+    assert!(body.html.contains(expected), "{}", body.html);
+    assert_eq!(body.html.matches(FOOTNOTE_BODY).count(), 1, "{}", body.html);
+    assert!(!body.html.contains("fnref:2"), "{}", body.html);
+    assert!(!body.html.contains("Inner."), "{}", body.html);
+    assert!(
+        body.footnotes.contains("<sup id=\"fnref:2\">"),
+        "{}",
+        body.footnotes
+    );
+    assert!(
+        !body.footnotes.contains("footnote-body"),
+        "{}",
+        body.footnotes
+    );
+}
+
+#[test]
+fn endnotes_output_does_not_change() {
+    let (_dir, root) = project(&[("index.md", "Text[^a].\n\n[^a]: Note *body*.\n")]);
+    let prepared = prepare(&root);
+    let body = render_body(&prepared, docbake::html::DiagramHtml::Caller, Vec::new());
+    assert_eq!(
+        body.html,
+        "<p>Text<sup id=\"fnref:1\"><a href=\"#fn:1\" class=\"footnote-ref\" \
+         role=\"doc-noteref\">1</a></sup>.</p>\n"
+    );
+
+    let source = "Text[^a], [^b], [^c], [^a], and [^d].\n\n\
+                  [^a]: First *one*.\n\n    Second [s]{#sp}.\n\n\
+                  [^b]: Intro.\n\n    - item\n\n\
+                  [^c]: See[^d].\n\n\
+                  [^d]: [l](#sp){#lnk}.\n";
+    let (_dir, root) = project(&[("index.md", source)]);
+    let prepared = prepare(&root);
+    let endnotes = render_body(&prepared, docbake::html::DiagramHtml::Caller, Vec::new());
+    let inline = render_body_with(
+        &prepared,
+        docbake::html::DiagramHtml::Caller,
+        docbake::html::FootnoteHtml::EndnotesWithInlineBodies,
+        Vec::new(),
+    );
+    assert!(
+        !endnotes.html.contains("footnote-body"),
+        "{}",
+        endnotes.html
+    );
+    assert_eq!(
+        inline.html.matches(FOOTNOTE_BODY).count(),
+        4,
+        "{}",
+        inline.html
+    );
+    assert_eq!(without_inline_bodies(&inline.html), endnotes.html);
+    assert_eq!(inline.footnotes, endnotes.footnotes);
+}
+
+/// An image renderer of a caller: it adds the destination of each image to
+/// `seen` and writes nothing.
+struct CallerImageRecorder {
+    seen: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
+}
+
+impl<W: docbake::rushdown::renderer::TextWrite> docbake::rushdown::renderer::RenderNode<W>
+    for CallerImageRecorder
+{
+    fn render_node<'b>(
+        &self,
+        _w: &mut W,
+        source: &'b str,
+        arena: &'b Arena,
+        node_ref: NodeRef,
+        entering: bool,
+        _ctx: &mut docbake::rushdown::renderer::Context,
+    ) -> docbake::rushdown::Result<WalkStatus> {
+        if entering {
+            let image = docbake::rushdown::as_kind_data!(arena, node_ref, Image);
+            self.seen
+                .borrow_mut()
+                .push(image.destination().str(source).to_string());
+        }
+        Ok(WalkStatus::SkipChildren)
+    }
+}
+
+impl<'cb, W> docbake::rushdown::renderer::NodeRenderer<'cb, W> for CallerImageRecorder
+where
+    W: docbake::rushdown::renderer::TextWrite + 'cb,
+{
+    fn register_node_renderer_fn(
+        self,
+        nrr: &mut impl docbake::rushdown::renderer::NodeRendererRegistry<'cb, W>,
+    ) {
+        nrr.register_node_renderer_fn(
+            std::any::TypeId::of::<docbake::rushdown::ast::Image>(),
+            docbake::rushdown::renderer::BoxRenderNode::new(self),
+        );
+    }
+}
+
+#[test]
+fn caller_renderer_gets_inline_bodies_only_of_footnotes_referenced_in_text() {
+    let source = "Text[^a].\n\n[^a]: A ![a](https://example.com/a.png) sees[^b].\n\n\
+                  [^b]: B ![b](https://example.com/b.png).\n";
+    let (_dir, root) = project(&[("index.md", source)]);
+    let prepared = prepare(&root);
+    let render = |footnotes| {
+        let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let renderer_seen = seen.clone();
+        let images: docbake::html::BodyExtension<'_> = Box::new(move |renderer, _state| {
+            renderer.add_node_renderer(
+                move || CallerImageRecorder {
+                    seen: renderer_seen.clone(),
+                },
+                docbake::rushdown::renderer::NoRendererOptions,
+            );
+        });
+        render_body_with(
+            &prepared,
+            docbake::html::DiagramHtml::Caller,
+            footnotes,
+            vec![images],
+        );
+        seen.take()
+    };
+    let a = "https://example.com/a.png";
+    let b = "https://example.com/b.png";
+    assert_eq!(render(docbake::html::FootnoteHtml::Endnotes), [a, b]);
+    assert_eq!(
+        render(docbake::html::FootnoteHtml::EndnotesWithInlineBodies),
+        [a, a, b]
+    );
 }
