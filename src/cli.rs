@@ -2,6 +2,9 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
+use crate::conditional::EffectiveFormat;
+pub use crate::graph::BrokenLinkMode;
+
 #[derive(Debug, Parser)]
 #[command(
     name = "docbake",
@@ -82,12 +85,27 @@ pub enum CheckFormat {
     Markdown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum BrokenLinkMode {
-    /// Report broken links as warnings and continue.
-    Warn,
-    /// Treat broken links as errors and abort.
-    Error,
+impl From<OutputFormat> for EffectiveFormat {
+    fn from(format: OutputFormat) -> Self {
+        match format {
+            OutputFormat::Html | OutputFormat::HtmlMulti => Self::Html,
+            OutputFormat::Pdf | OutputFormat::Typst => Self::Pdf,
+            OutputFormat::Docx => Self::Docx,
+            OutputFormat::Markdown => Self::Markdown,
+        }
+    }
+}
+
+impl From<CheckFormat> for EffectiveFormat {
+    fn from(format: CheckFormat) -> Self {
+        match format {
+            CheckFormat::Html => Self::Html,
+            CheckFormat::Pdf => Self::Pdf,
+            CheckFormat::Docx => Self::Docx,
+            CheckFormat::Confluence => Self::Confluence,
+            CheckFormat::Markdown => Self::Markdown,
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -482,7 +500,8 @@ fn language_tag(tag: &str) -> Result<String, String> {
 mod tests {
     use std::path::PathBuf;
 
-    use super::{Cli, Command};
+    use super::{Cli, Command, OutputFormat};
+    use crate::conditional::EffectiveFormat;
     use clap::{CommandFactory, Parser};
 
     #[test]
@@ -588,5 +607,13 @@ mod tests {
             Command::Translate { lang, .. } => assert_eq!(lang, "ru-RU"),
             other => panic!("expected translate command, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn docx_output_format_maps_to_docx_effective_format() {
+        assert_eq!(
+            EffectiveFormat::from(OutputFormat::Docx),
+            EffectiveFormat::Docx
+        );
     }
 }

@@ -716,10 +716,8 @@ fn plan_language(
 
     let pages = match options.format {
         OutputFormat::HtmlMulti => {
-            let profile = RenderProfile::from_metadata(
-                EffectiveFormat::from_output_format(options.format),
-                &metadata,
-            )?;
+            let profile =
+                RenderProfile::from_metadata(EffectiveFormat::from(options.format), &metadata)?;
             let root_source_dir = source
                 .parent()
                 .ok_or_else(|| anyhow!("input path has no parent directory"))?;
@@ -775,7 +773,7 @@ pub(crate) fn build_output(
     fs::create_dir_all(&output_dir)
         .with_context(|| format!("failed to create output dir {}", output_dir.display()))?;
 
-    let effective_format = EffectiveFormat::from_output_format(format);
+    let effective_format = EffectiveFormat::from(format);
 
     // ── Markdown format (no theme needed) ───────────────────────────────
     if matches!(format, OutputFormat::Markdown) {
@@ -1290,8 +1288,7 @@ fn check_command(
     apply_meta_file_from_path(&mut metadata, meta_file)?;
     apply_meta_drops(&mut metadata, meta_drops);
     apply_meta_overrides(&mut metadata, meta_overrides)?;
-    let render_profile =
-        RenderProfile::from_metadata(EffectiveFormat::from_check_format(format), &metadata)?;
+    let render_profile = RenderProfile::from_metadata(EffectiveFormat::from(format), &metadata)?;
 
     enforce_visible_target_policy(
         build.graph(),
@@ -2291,7 +2288,7 @@ mod tests {
         )
         .unwrap();
         let profile = super::RenderProfile::from_metadata(
-            super::EffectiveFormat::from_check_format(crate::cli::CheckFormat::Html),
+            super::EffectiveFormat::from(crate::cli::CheckFormat::Html),
             &build.document_metadata(),
         )
         .unwrap();
@@ -2327,9 +2324,9 @@ mod tests {
             super::BrokenLinkMode::Warn,
         )
         .unwrap();
-        let issues = |format| {
+        let issues = |format: CheckFormat| {
             let profile = super::RenderProfile::from_metadata(
-                super::EffectiveFormat::from_check_format(format),
+                super::EffectiveFormat::from(format),
                 &build.document_metadata(),
             )
             .unwrap();

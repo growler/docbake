@@ -4,8 +4,6 @@ use anyhow::{bail, Result};
 use rushdown::ast::{Arena, NodeRef};
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
-use crate::cli::{CheckFormat, OutputFormat};
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum EffectiveFormat {
     Html,
@@ -16,25 +14,6 @@ pub(crate) enum EffectiveFormat {
 }
 
 impl EffectiveFormat {
-    pub(crate) fn from_output_format(format: OutputFormat) -> Self {
-        match format {
-            OutputFormat::Html | OutputFormat::HtmlMulti => Self::Html,
-            OutputFormat::Pdf | OutputFormat::Typst => Self::Pdf,
-            OutputFormat::Docx => Self::Docx,
-            OutputFormat::Markdown => Self::Markdown,
-        }
-    }
-
-    pub(crate) fn from_check_format(format: CheckFormat) -> Self {
-        match format {
-            CheckFormat::Html => Self::Html,
-            CheckFormat::Pdf => Self::Pdf,
-            CheckFormat::Docx => Self::Docx,
-            CheckFormat::Confluence => Self::Confluence,
-            CheckFormat::Markdown => Self::Markdown,
-        }
-    }
-
     pub(crate) fn parse_token(token: &str) -> Option<Self> {
         match token {
             "html" => Some(Self::Html),
@@ -307,13 +286,5 @@ mod tests {
         assert_eq!(variants.len(), 2);
         assert!(variants.contains("mts"));
         assert!(variants.contains("foo"));
-    }
-
-    #[test]
-    fn docx_output_format_maps_to_docx_effective_format() {
-        assert_eq!(
-            EffectiveFormat::from_output_format(crate::cli::OutputFormat::Docx),
-            EffectiveFormat::Docx
-        );
     }
 }

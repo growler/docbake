@@ -10,7 +10,6 @@ use rushdown::ast::{KindData, NodeRef};
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
 pub(crate) use self::types::{DocumentOccurrence, IncludeEntry, NodeLocation};
-use crate::cli::BrokenLinkMode;
 use crate::conditional::RenderProfile;
 use crate::debug::DebugDumper;
 
@@ -418,6 +417,14 @@ impl PreparedDocument {
         }
         Ok(out)
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum BrokenLinkMode {
+    /// Report broken links as warnings and continue.
+    Warn,
+    /// Treat broken links as errors and abort.
+    Error,
 }
 
 pub(crate) fn prepare_document(
