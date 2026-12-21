@@ -24,20 +24,29 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   theme files or fonts (`copy_assets_to`, `copy_parameter_assets_to`,
   `font_dir`, `export_to`, `logo_asset`) are only in the build with `cli`.
 - **Library API** (`src/lib.rs`): the public modules `markdown`, `conditional`,
-  `labels`, `fmt`, `structure`, `debug`, and `graph` have `#[doc(hidden)]`. The
-  crate root re-exports `rushdown` and its plugin crates (`rushdown_footnote`,
-  `rushdown_meta`, `rushdown_definition_list`, `rushdown_fenced_div`,
-  `rushdown_link_attribute`), also with `#[doc(hidden)]`. Without `cli`, the fmt
-  printing path (the caption warnings), the Markdown printer of the graph
-  output, and the diagram printing path (`diagram::report_failure`,
-  `diagram::take_failures`, and the `FAILURES` counter) have
-  `#[cfg(any(feature = "cli", test))]`. The library entry point of
+  `labels`, `fmt`, `structure`, `debug`, `graph`, and `html` have
+  `#[doc(hidden)]`. The crate root re-exports `rushdown` and its plugin crates
+  (`rushdown_footnote`, `rushdown_meta`, `rushdown_definition_list`,
+  `rushdown_fenced_div`, `rushdown_link_attribute`), also with `#[doc(hidden)]`.
+  Without `cli`, the fmt printing path (the caption warnings), the Markdown
+  printer of the graph output, and the diagram printing path
+  (`diagram::report_failure`, `diagram::take_failures`, and the `FAILURES`
+  counter) have `#[cfg(any(feature = "cli", test))]`. The library entry point of
   `graph` is `prepare_quietly`: it returns the broken links as `LinkDiagnostic`
   values and prints nothing. `PrepareOptions::asset_prefix` is the text before
   the base-relative path of each local asset target (default `ASSET_DIR` and
   `/`, that is `static/`). Without `cli`, the CLI-only graph functions
-  (`prepare_document`, `prepare_document_with_options`, the dump functions)
-  have `#[cfg]`.
+  (`prepare_document`, `prepare_document_with_options`, the dump functions) have
+  `#[cfg]`. The library entry point of `html` is `render_body`
+  (`src/html/body.rs`): it renders the body of a `PreparedDocument` and returns
+  the HTML, the footnote list in a separate string, and the diagrams that did
+  not render as `DiagramDiagnostic` values. It prints nothing. `render_body`
+  applies the caller extensions (`BodyExtension`) after the docbake renderers,
+  with the `Rc<RenderState>` of the page, so a caller renderer replaces the
+  docbake renderer of the same node kind. `DiagramHtml::Caller` adds no
+  `Diagram` renderer. `html` re-exports `Cache`, `DiagramThemes`,
+  `MermaidHtmlMode`, and `DiagramDiagnostic`; the modules `cache` and `diagram`
+  are not public.
 - **CLI** (`src/cli.rs`): subcommands `build`, `dump`, `meta`, `parse`, `serve`,
   `watch`, `check`, `fmt`, `translate`, `init-theme`, `publish`, `auth`. Uses
   clap derive.
@@ -53,7 +62,11 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   as `DiagramDiagnostic` values. After the render of each page,
   `build_html_document` (`src/html_page/mod.rs`) and the multi-page build
   (`src/html_site/build.rs`) print them with `diagram::report_failure`, which
-  also counts them for `build`.
+  also counts them for `build`. `build_html_document` renders the body with
+  the crate-private `render_body_with_diagnostics` (`src/html/body.rs`),
+  which also returns the diagnostics with an error, so the diagnostics are
+  printed before the error. Then it adds the footnote list after the body
+  and runs the Tera step.
 - **HTML multi-page** (`src/render_html_multi.rs`): multi-page HTML output.
 - **Language set** (`src/languages.rs`): `build -f page|site` with several `-i`
   roots. `build_language_set_command` (`src/lib.rs`) plans each root (language

@@ -56,7 +56,6 @@ impl DocumentOccurrence {
         })
     }
 
-    #[cfg(any(feature = "cli", test))]
     pub(crate) fn footnote_definition(&self, label: &str) -> Option<&FootnoteDefinitionEntry> {
         self.footnote_definitions.get(label)
     }

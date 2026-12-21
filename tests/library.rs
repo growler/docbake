@@ -375,24 +375,16 @@ fn broken_link_gives_a_link_diagnostic() {
     assert!(!diagnostic.by_title);
 }
 
-#[test]
-fn prepare_quietly_prints_nothing_for_a_broken_link() {
+/// Gives `true` in the child process: the caller then runs the test body.
+/// In the parent process, runs the test `name` in a child process, checks
+/// that it passes and writes nothing to stderr, and gives `false`.
+fn in_quiet_child(name: &str) -> bool {
     const CHILD: &str = "DOCBAKE_LIBRARY_TEST_CHILD";
-    const NAME: &str = "prepare_quietly_prints_nothing_for_a_broken_link";
     if std::env::var_os(CHILD).is_some() {
-        let (_dir, root) = project(&[("index.md", "[x](missing.md)\n")]);
-        let (_, diagnostics) = docbake::graph::prepare_quietly(
-            &docbake::debug::DebugDumper::new(false),
-            &root,
-            &root.join("index.md"),
-            docbake::graph::PrepareOptions::default(),
-        )
-        .unwrap();
-        assert_eq!(diagnostics.len(), 1);
-        return;
+        return true;
     }
     let output = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", NAME, "--nocapture", "--test-threads=1"])
+        .args(["--exact", name, "--nocapture", "--test-threads=1"])
         .env(CHILD, "1")
         .output()
         .unwrap();
@@ -402,6 +394,23 @@ fn prepare_quietly_prints_nothing_for_a_broken_link() {
         "{output:?}"
     );
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    false
+}
+
+#[test]
+fn prepare_quietly_prints_nothing_for_a_broken_link() {
+    if !in_quiet_child("prepare_quietly_prints_nothing_for_a_broken_link") {
+        return;
+    }
+    let (_dir, root) = project(&[("index.md", "[x](missing.md)\n")]);
+    let (_, diagnostics) = docbake::graph::prepare_quietly(
+        &docbake::debug::DebugDumper::new(false),
+        &root,
+        &root.join("index.md"),
+        docbake::graph::PrepareOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(diagnostics.len(), 1);
 }
 
 #[test]
@@ -469,4 +478,282 @@ fn footnote_definitions_of_a_document() {
     assert_eq!(doc.source, source);
     assert!(doc.metadata.is_empty());
     assert!(doc.footnote_definitions.contains_key("a"));
+}
+
+/// Prepares `index.md` of `root` and gives the document.
+fn prepare(root: &std::path::Path) -> docbake::graph::PreparedDocument {
+    docbake::graph::prepare_quietly(
+        &docbake::debug::DebugDumper::new(false),
+        root,
+        &root.join("index.md"),
+        docbake::graph::PrepareOptions::default(),
+    )
+    .unwrap()
+    .0
+}
+
+/// Renders the body of `prepared` for HTML output with the English labels
+/// and endnotes.
+fn render_body<'r>(
+    prepared: &'r docbake::graph::PreparedDocument,
+    diagrams: docbake::html::DiagramHtml<'_>,
+    extensions: Vec<docbake::html::BodyExtension<'r>>,
+) -> docbake::html::RenderedBody {
+    use docbake::conditional::{EffectiveFormat, RenderProfile};
+
+    let profile = RenderProfile::from_metadata(EffectiveFormat::Html, &Default::default()).unwrap();
+    let labels = docbake::labels::english();
+    let options = docbake::html::BodyOptions {
+        profile: &profile,
+        labels: &labels,
+        diagrams,
+        footnotes: docbake::html::FootnoteHtml::Endnotes,
+        extensions,
+    };
+    docbake::html::render_body(prepared, options).unwrap()
+}
+
+/// An image renderer of a caller: the docbake `<img>` tag in a `<figure>`.
+struct CallerImageRenderer<'a> {
+    prepared: &'a docbake::graph::PreparedDocument,
+    state: std::rc::Rc<docbake::html::RenderState>,
+}
+
+impl<W: docbake::rushdown::renderer::TextWrite> docbake::rushdown::renderer::RenderNode<W>
+    for CallerImageRenderer<'_>
+{
+    fn render_node<'b>(
+        &self,
+        w: &mut W,
+        source: &'b str,
+        arena: &'b Arena,
+        node_ref: NodeRef,
+        entering: bool,
+        _ctx: &mut docbake::rushdown::renderer::Context,
+    ) -> docbake::rushdown::Result<WalkStatus> {
+        if entering {
+            let target = self
+                .prepared
+                .graph()
+                .image_target(self.state.current_doc_id(), node_ref)
+                .unwrap();
+            w.write_str("<figure class=\"caller\">")?;
+            docbake::html::render_image_tag(
+                w,
+                &docbake::rushdown::renderer::html::Options::default(),
+                &docbake::html::ImageRenderData {
+                    source,
+                    arena,
+                    node_ref,
+                    image: docbake::rushdown::as_kind_data!(arena, node_ref, Image),
+                    target,
+                },
+            )?;
+            w.write_str("</figure>")?;
+        }
+        Ok(WalkStatus::SkipChildren)
+    }
+}
+
+impl<'a, 'cb, W> docbake::rushdown::renderer::NodeRenderer<'cb, W> for CallerImageRenderer<'a>
+where
+    W: docbake::rushdown::renderer::TextWrite + 'cb,
+    'a: 'cb,
+{
+    fn register_node_renderer_fn(
+        self,
+        nrr: &mut impl docbake::rushdown::renderer::NodeRendererRegistry<'cb, W>,
+    ) {
+        nrr.register_node_renderer_fn(
+            std::any::TypeId::of::<docbake::rushdown::ast::Image>(),
+            docbake::rushdown::renderer::BoxRenderNode::new(self),
+        );
+    }
+}
+
+#[test]
+fn caller_image_renderer_replaces_the_img_tag() {
+    let (_dir, root) = project(&[
+        ("index.md", "# Title\n\n![Cat](img/cat.png)\n"),
+        ("img/cat.png", "png"),
+    ]);
+    let prepared = prepare(&root);
+    let image: docbake::html::BodyExtension<'_> = Box::new(|renderer, state| {
+        let state = state.clone();
+        let prepared = &prepared;
+        renderer.add_node_renderer(
+            move || CallerImageRenderer {
+                prepared,
+                state: state.clone(),
+            },
+            docbake::rushdown::renderer::NoRendererOptions,
+        );
+    });
+
+    let body = render_body(&prepared, docbake::html::DiagramHtml::Caller, vec![image]);
+    assert!(
+        body.html.contains(
+            "<figure class=\"caller\"><img src=\"static/img/cat.png\" alt=\"Cat\"></figure>"
+        ),
+        "{}",
+        body.html
+    );
+    assert_eq!(body.html.matches("<img").count(), 1, "{}", body.html);
+}
+
+/// A diagram renderer of a caller: it adds the type and the alt text of each
+/// diagram to `seen` and writes `<div class="caller-diagram"></div>`.
+struct CallerDiagramRenderer {
+    seen: SeenDiagrams,
+}
+
+/// The type and the alt text of each diagram that a caller renderer got.
+type SeenDiagrams =
+    std::rc::Rc<std::cell::RefCell<Vec<(docbake::markdown::DiagramType, Option<String>)>>>;
+
+impl<W: docbake::rushdown::renderer::TextWrite> docbake::rushdown::renderer::RenderNode<W>
+    for CallerDiagramRenderer
+{
+    fn render_node<'b>(
+        &self,
+        w: &mut W,
+        _source: &'b str,
+        arena: &'b Arena,
+        node_ref: NodeRef,
+        entering: bool,
+        _ctx: &mut docbake::rushdown::renderer::Context,
+    ) -> docbake::rushdown::Result<WalkStatus> {
+        use docbake::markdown::Diagram;
+
+        if entering {
+            let diagram = docbake::rushdown::as_extension_data!(arena, node_ref, Diagram);
+            self.seen
+                .borrow_mut()
+                .push((diagram.diagram_type(), diagram.alt().map(str::to_string)));
+            w.write_str("<div class=\"caller-diagram\"></div>")?;
+        }
+        Ok(WalkStatus::SkipChildren)
+    }
+}
+
+impl<'cb, W> docbake::rushdown::renderer::NodeRenderer<'cb, W> for CallerDiagramRenderer
+where
+    W: docbake::rushdown::renderer::TextWrite + 'cb,
+{
+    fn register_node_renderer_fn(
+        self,
+        nrr: &mut impl docbake::rushdown::renderer::NodeRendererRegistry<'cb, W>,
+    ) {
+        nrr.register_node_renderer_fn(
+            std::any::TypeId::of::<docbake::markdown::Diagram>(),
+            docbake::rushdown::renderer::BoxRenderNode::new(self),
+        );
+    }
+}
+
+#[test]
+fn caller_diagram_renderer_gets_each_diagram() {
+    use docbake::markdown::DiagramType;
+
+    let (_dir, root) = project(&[
+        (
+            "index.md",
+            "# Title\n\n```mermaid\ngraph TD\n  Mermaidnode --> B\n```\n\n\
+             ```plantuml\n@startuml\nPlantnode -> B\n@enduml\n```\n\n![Flow](flow.puml)\n",
+        ),
+        ("flow.puml", "@startuml\nFilenode -> B\n@enduml\n"),
+    ]);
+    let prepared = prepare(&root);
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let renderer_seen = seen.clone();
+    let diagrams: docbake::html::BodyExtension<'_> = Box::new(move |renderer, _state| {
+        renderer.add_node_renderer(
+            move || CallerDiagramRenderer {
+                seen: renderer_seen.clone(),
+            },
+            docbake::rushdown::renderer::NoRendererOptions,
+        );
+    });
+
+    let body = render_body(
+        &prepared,
+        docbake::html::DiagramHtml::Caller,
+        vec![diagrams],
+    );
+    assert_eq!(
+        *seen.borrow(),
+        [
+            (DiagramType::Mermaid, None),
+            (DiagramType::PlantUml, None),
+            (DiagramType::PlantUml, Some("Flow".to_string())),
+        ]
+    );
+    assert_eq!(
+        body.html
+            .matches("<div class=\"caller-diagram\"></div>")
+            .count(),
+        3,
+        "{}",
+        body.html
+    );
+    assert!(!body.has_mermaid);
+    assert!(!body.html.contains("<script"), "{}", body.html);
+    assert!(body.diagnostics.is_empty());
+
+    let body = render_body(&prepared, docbake::html::DiagramHtml::Caller, Vec::new());
+    for text in ["Mermaidnode", "Plantnode", "Filenode"] {
+        assert!(!body.html.contains(text), "{}", body.html);
+    }
+    assert!(!body.has_mermaid);
+    assert!(body.diagnostics.is_empty());
+}
+
+/// The source is invalid, so the render fails with or without `typst` on
+/// PATH.
+#[test]
+fn render_body_prints_nothing_for_a_failed_diagram() {
+    if !in_quiet_child("render_body_prints_nothing_for_a_failed_diagram") {
+        return;
+    }
+    let (_dir, root) = project(&[("index.md", "# Title\n\n```typst\n#let x = (\n```\n")]);
+    let prepared = prepare(&root);
+    let cache = docbake::html::Cache::new(None, true).unwrap();
+    let themes = docbake::html::DiagramThemes::default();
+    let diagrams = docbake::html::DiagramHtml::Inline {
+        cache: &cache,
+        themes: &themes,
+        mermaid: docbake::html::MermaidHtmlMode::default(),
+    };
+
+    let body = render_body(&prepared, diagrams, Vec::new());
+    assert!(body.html.contains("typst-error"), "{}", body.html);
+    assert_eq!(body.diagnostics.len(), 1, "{:?}", body.diagnostics);
+    let diagnostic: &docbake::html::DiagramDiagnostic = &body.diagnostics[0];
+    assert_eq!(diagnostic.file, root.join("index.md"));
+    assert_eq!(diagnostic.line, 3);
+    assert_eq!(
+        diagnostic.diagram_type,
+        docbake::markdown::DiagramType::Typst
+    );
+}
+
+#[test]
+fn footnote_list_is_in_the_footnotes_string() {
+    let (_dir, root) = project(&[("index.md", "# Title\n\nText[^a].\n\n[^a]: Note body.\n")]);
+    let prepared = prepare(&root);
+
+    let body = render_body(&prepared, docbake::html::DiagramHtml::Caller, Vec::new());
+    assert!(
+        body.html.contains("class=\"footnote-ref\""),
+        "{}",
+        body.html
+    );
+    assert!(!body.html.contains("Note body."), "{}", body.html);
+    assert!(
+        body.footnotes
+            .starts_with("<div class=\"footnotes\" role=\"doc-endnotes\">"),
+        "{}",
+        body.footnotes
+    );
+    assert!(body.footnotes.contains("Note body."), "{}", body.footnotes);
 }

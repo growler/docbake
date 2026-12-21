@@ -34,8 +34,8 @@ pub(crate) mod gdoc;
 pub mod graph;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod grid_table;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-mod html;
+#[doc(hidden)]
+pub mod html;
 #[cfg(feature = "cli")]
 mod html_page;
 #[cfg(feature = "cli")]

@@ -57,7 +57,6 @@ mod theme;
 mod transform;
 mod types;
 
-#[cfg(any(feature = "cli", test))]
 pub(crate) use html::write_mermaid_script;
 #[allow(unused_imports)]
 pub use html::{

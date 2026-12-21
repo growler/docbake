@@ -16,9 +16,17 @@ use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteDefinition;
 
 use crate::conditional::RenderProfile;
-use crate::diagram::{DiagramDiagnostic, DiagramType};
+use crate::diagram::DiagramType;
 use crate::graph::DocumentGraph;
 use crate::labels::Labels;
+
+mod body;
+
+pub use crate::cache::Cache;
+pub use crate::diagram::{DiagramDiagnostic, DiagramThemes, MermaidHtmlMode};
+#[cfg(feature = "cli")]
+pub(crate) use body::render_body_with_diagnostics;
+pub use body::{render_body, BodyExtension, BodyOptions, DiagramHtml, FootnoteHtml, RenderedBody};
 
 /// Returns `true` when the image at `node_ref` is not the sole child of a
 /// `Paragraph` — i.e. it appears inline alongside other content.
@@ -171,7 +179,8 @@ pub(crate) struct LinkRenderData<'a> {
     pub target: &'a str,
 }
 
-pub(crate) struct ImageRenderData<'a> {
+/// The image node and the resolved target of [`render_image_tag`].
+pub struct ImageRenderData<'a> {
     pub source: &'a str,
     pub arena: &'a Arena,
     pub node_ref: NodeRef,
@@ -206,7 +215,9 @@ pub(crate) fn render_link_open_tag<W: TextWrite>(
     w.write_str(">")
 }
 
-pub(crate) fn render_image_tag<W: TextWrite>(
+/// Writes the `<img>` tag of an image node with `data.target` as `src`, the
+/// text of the node as `alt`, the title, and the attributes of the node.
+pub fn render_image_tag<W: TextWrite>(
     w: &mut W,
     format_options: &html::Options,
     data: &ImageRenderData<'_>,
@@ -234,7 +245,9 @@ pub(crate) fn render_image_tag<W: TextWrite>(
     render_image_attributes(w, data.source, data.arena, data.node_ref, format_options)
 }
 
-pub(crate) fn render_footnote_reference<W: TextWrite>(
+/// Writes the `<sup>` link of reference `ref_index` (1-based, in page order)
+/// to footnote `index` (1-based) of the footnote list.
+pub fn render_footnote_reference<W: TextWrite>(
     w: &mut W,
     index: usize,
     ref_index: usize,
@@ -265,14 +278,14 @@ fn render_image_alt_text<W: TextWrite>(
 /// Values that a page build sets before each `render` call and that node
 /// renderers read or set. One value is shared by all renderers of one page.
 #[derive(Debug, Default)]
-pub(crate) struct RenderState {
+pub struct RenderState {
     /// Graph ID of the document that owns the nodes in the render call.
-    pub current_doc_id: Cell<usize>,
+    pub(crate) current_doc_id: Cell<usize>,
     /// Number of levels to add to each heading level.
-    pub heading_shift: Cell<usize>,
+    pub(crate) heading_shift: Cell<usize>,
     /// Set by the diagram renderer when it writes a client-side Mermaid
     /// diagram.
-    pub has_mermaid_diagram: Cell<bool>,
+    pub(crate) has_mermaid_diagram: Cell<bool>,
     /// The diagrams that did not render, in render order.
     diagram_failures: RefCell<Vec<DiagramFailure>>,
 }
@@ -287,6 +300,18 @@ struct DiagramFailure {
 }
 
 impl RenderState {
+    /// Returns the graph ID of the document that owns the nodes in the
+    /// current render call.
+    pub fn current_doc_id(&self) -> usize {
+        self.current_doc_id.get()
+    }
+
+    /// Returns the number of levels that the current render call adds to
+    /// each heading level.
+    pub fn heading_shift(&self) -> usize {
+        self.heading_shift.get()
+    }
+
     /// Adds a diagram that did not render in the document of
     /// `current_doc_id`. `line` is 1-based, or 0 when it is not known.
     pub(crate) fn add_diagram_failure(
