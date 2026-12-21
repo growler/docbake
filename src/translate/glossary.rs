@@ -13,11 +13,11 @@ use rushdown_definition_list::{DefinitionList, Term, TermDefinition};
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
 use super::front_matter;
-use crate::build::markdown_parser;
 use crate::caption::detect_caption_prefix;
 use crate::graph::build::remove_front_matter_block;
 use crate::graph::resolve::{byte_offset_to_line, destination_byte_offset, resolve_base_path};
 use crate::lang::is_language_tag;
+use crate::markdown::markdown_parser;
 
 /// The content of a glossary file.
 #[derive(Debug, PartialEq, Eq)]
@@ -842,7 +842,7 @@ impl<'a> Parser<'a> {
 /// inside the indent leaves its other columns as spaces. It removes the
 /// empty lines at the start of the text and the whitespace at its end.
 fn description_text(source: &str) -> String {
-    let indent = crate::definition_content_offset(source);
+    let indent = crate::markdown::definition_content_offset(source);
     let source = source.replacen(':', " ", 1);
     let lines: Vec<String> = source
         .lines()

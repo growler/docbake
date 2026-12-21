@@ -69,7 +69,8 @@ pub(crate) type LabelsFile = BTreeMap<String, BTreeMap<String, String>>;
 
 impl Labels {
     /// Gives the default title of the admonition type `adm_type`. A type
-    /// that is not in [`crate::ADMONITION_TYPES`] gives the title of `note`.
+    /// that is not in [`crate::html::ADMONITION_TYPES`] gives the title of
+    /// `note`.
     pub(crate) fn admonition(&self, adm_type: &str) -> &str {
         match adm_type {
             "warning" => &self.warning,
@@ -272,7 +273,7 @@ mod tests {
     #[test]
     fn admonition_titles() {
         let (labels, _) = resolve("ru", None, &default_file()).unwrap();
-        for adm_type in crate::ADMONITION_TYPES {
+        for adm_type in crate::html::ADMONITION_TYPES {
             assert_eq!(labels.admonition(adm_type), format!("ru-{adm_type}"));
         }
         assert_eq!(labels.admonition("unknown"), "ru-note");

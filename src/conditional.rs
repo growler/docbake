@@ -198,7 +198,7 @@ mod tests {
     use super::{normalize_variants, parse_fence_conditions, EffectiveFormat, RenderProfile};
 
     fn parse(source: &str) -> (Arena, NodeRef) {
-        let parser = crate::build::markdown_parser();
+        let parser = crate::markdown::markdown_parser();
         parser.parse(source, rushdown::parser::ParseOptions::default())
     }
 

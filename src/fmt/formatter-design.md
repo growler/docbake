@@ -49,7 +49,7 @@ protected line
 
 1. Divide the input into front matter and body (`split_front_matter`).
 2. Parse the text with the front matter bytes as spaces, with
-   `crate::build::markdown_parser()` and `CaptionAstTransformer`. Thus each
+   `crate::markdown::markdown_parser()` and `CaptionAstTransformer`. Thus each
    front matter line is a blank line, and each offset is a source offset.
 3. Stop with an error when the body starts with a metadata block, or when the
    start lines of the top-level blocks do not increase.

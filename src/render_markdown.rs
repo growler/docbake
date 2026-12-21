@@ -150,8 +150,8 @@ mod tests {
 
     use crate::cli::BrokenLinkMode;
     use crate::conditional::{EffectiveFormat, RenderProfile};
+    use crate::debug::DebugDumper;
     use crate::graph::{prepare_document_with_options, PrepareOptions};
-    use crate::DebugDumper;
 
     /// Formats `text` with the formatter of the `fmt` command, and checks
     /// that the formatter formats each block.

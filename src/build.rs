@@ -3,46 +3,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::code_block_attribute::code_block_attribute_parser_extension;
-use crate::diagram::{diagram_parser_extension, DiagramParserOptions};
 use crate::labels::Labels;
 use anyhow::{bail, Context, Result};
-use rushdown::parser::{self, ParserExtension};
-use rushdown_definition_list::definition_list_parser_extension;
-use rushdown_footnote::footnote_parser_extension;
-use rushdown_meta::meta_parser_extension;
 use serde_json::{Map as JsonMap, Value as JsonValue};
 
+use crate::debug::DebugDumper;
 use crate::graph::resolve::static_asset_path;
-use crate::DebugDumper;
-
-pub(crate) fn markdown_parser() -> parser::Parser {
-    parser::Parser::with_extensions(
-        parser::Options {
-            attributes: true,
-            auto_heading_ids: false,
-            ..Default::default()
-        },
-        parser::gfm(crate::email_autolink::gfm_options())
-            .and(crate::email_autolink::email_autolink_parser_extension())
-            .and(meta_parser_extension())
-            .and(definition_list_parser_extension())
-            .and(footnote_parser_extension())
-            .and(rushdown_link_attribute::link_attribute_parser_extension())
-            .and(crate::bracketed_span::bracketed_span_parser_extension())
-            .and(rushdown_fenced_div::fenced_div_parser_extension())
-            .and(code_block_attribute_parser_extension())
-            .and(crate::grid_table::grid_table_parser_extension())
-            .and(crate::multiline_table::multiline_table_parser_extension())
-            .and(crate::table_cell_breaks::table_cell_break_transformer_extension())
-            .and(diagram_parser_extension(DiagramParserOptions::default())),
-        // NOTE: caption_parser_extension is intentionally omitted here.
-        // The caption AST transformer is run as a post-parse step in
-        // graph/build.rs after the image-to-diagram transform, so that
-        // Figure: captions can match both code-block diagrams and
-        // file-based diagram images (.puml, .mmd).
-    )
-}
 
 /// Run `typst compile`. `font_dir` is the theme font directory, which is
 /// given to Typst with `--font-path`.

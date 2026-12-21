@@ -55,7 +55,7 @@ pub(super) fn fenced_div_admonition(
         .get("class")
         .map(|v| v.str(source))
         .unwrap_or_default();
-    crate::admonition_type(&classes)
+    crate::html::admonition_type(&classes)
 }
 
 impl<'a> DocxRenderer<'a> {
@@ -168,8 +168,8 @@ impl<'a> DocxRenderer<'a> {
 #[cfg(test)]
 mod tests {
     use super::ADMONITION_STYLES;
+    use crate::html::ADMONITION_TYPES;
     use crate::theme::{Theme, EMBEDDED_THEME_NAMES};
-    use crate::ADMONITION_TYPES;
 
     #[test]
     fn admonition_styles_cover_each_type() {

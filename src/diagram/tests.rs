@@ -651,7 +651,7 @@ fn transform_in_dir(source: &str) -> (anyhow::Result<()>, Arena, NodeRef) {
     let base = dir.path().canonicalize().unwrap();
     fs::write(base.join("d.mmd"), "graph LR\n  A --> B\n").unwrap();
     let (mut arena, doc_ref) =
-        crate::build::markdown_parser().parse(source, rushdown::parser::ParseOptions::default());
+        crate::markdown::markdown_parser().parse(source, rushdown::parser::ParseOptions::default());
     let result = transform_diagram_images(&mut arena, doc_ref, source, &base, &base);
     (result, arena, doc_ref)
 }

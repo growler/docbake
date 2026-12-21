@@ -10,7 +10,8 @@ use super::media::twips_to_emu;
 use super::params::Border;
 use super::stylesheet::TABLE_STYLE;
 use super::{DocxRenderer, RenderContext};
-use crate::render_typst::{cell_colspan, cell_rowspan};
+use crate::markdown::cell_colspan;
+use crate::render_typst::cell_rowspan;
 use crate::table_source::column_weights;
 
 /// The table properties that docx-rs cannot write, for one table of the

@@ -132,7 +132,7 @@ mod tests {
     use rushdown::renderer::{self, html};
 
     fn render_html(source: &str) -> String {
-        let parser = crate::build::markdown_parser();
+        let parser = crate::markdown::markdown_parser();
         let (arena, doc_ref) = parser.parse(source, rushdown::parser::ParseOptions::default());
         let renderer = html::Renderer::with_options(html::Options::default());
         let mut output = String::new();

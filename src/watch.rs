@@ -8,8 +8,8 @@ use notify_debouncer_mini::{new_debouncer, DebouncedEventBatch};
 
 use crate::cache::Cache;
 use crate::cli::{BrokenLinkMode, OutputFormat};
+use crate::debug::DebugDumper;
 use crate::theme::Theme;
-use crate::DebugDumper;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn watch_command(

@@ -16,9 +16,9 @@ use rushdown_definition_list::TermDefinition;
 use rushdown_footnote::{FootnoteDefinition, FootnoteReference};
 use rushdown_meta::MetaBlock;
 
-use crate::build::markdown_parser;
 use crate::caption::{Caption, CaptionAstTransformer};
 use crate::diagram::Diagram;
+use crate::markdown::markdown_parser;
 
 /// Returns one fingerprint for each top-level block of `source`.
 ///
@@ -247,12 +247,12 @@ mod tests {
     use rushdown::ast::{Arena, KindData, NodeRef};
 
     use super::{block_fingerprints, parse, parse_with, tree_fingerprints};
-    use crate::build::markdown_parser;
     use crate::caption::CaptionAstTransformer;
     use crate::fmt::corpus;
     use crate::fmt::discovery::discover_markdown_files;
     use crate::fmt::generate::{case_count, generate};
     use crate::graph::build::split_front_matter;
+    use crate::markdown::markdown_parser;
 
     fn same(a: &str, b: &str) {
         assert_eq!(block_fingerprints(a), block_fingerprints(b));

@@ -6,8 +6,8 @@ use rushdown_fenced_div::FencedDiv;
 use tempfile::TempDir;
 
 use super::*;
-use crate::build::markdown_parser;
 use crate::conditional::{EffectiveFormat, RenderProfile};
+use crate::markdown::markdown_parser;
 
 fn write(path: &Path, text: &str) {
     if let Some(parent) = path.parent() {

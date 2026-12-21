@@ -14,10 +14,10 @@ use zip::ZipArchive;
 use crate::cache::Cache;
 use crate::cli::BrokenLinkMode;
 use crate::conditional::{EffectiveFormat, RenderProfile};
+use crate::debug::DebugDumper;
 use crate::diagram::DiagramThemes;
 use crate::graph::{prepare_document, PreparedDocument};
 use crate::theme::Theme;
-use crate::DebugDumper;
 
 use super::extent::extent;
 use super::links::bookmark_name;

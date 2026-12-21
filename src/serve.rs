@@ -13,13 +13,13 @@ use crate::build::{build_template_context, copy_assets};
 use crate::cache::Cache;
 use crate::cli::{BrokenLinkMode, OutputFormat};
 use crate::conditional::{EffectiveFormat, RenderProfile};
+use crate::debug::DebugDumper;
 use crate::diagram::DiagramThemes;
 use crate::graph::prepare_document;
 use crate::html_page::{build_html_document, build_toc};
 use crate::html_site::build_multi_page_html;
 use crate::logo::Logo;
 use crate::theme::Theme;
-use crate::DebugDumper;
 
 /// JavaScript snippet injected into HTML pages for live-reload polling.
 const LIVE_UPDATE_JS: &str = r#"<script>

@@ -66,6 +66,18 @@ pub(crate) fn heading_text_html(arena: &Arena, node_ref: NodeRef, source: &str) 
     html
 }
 
+/// Fenced-div class names recognised as admonitions (callout blocks).
+pub(crate) const ADMONITION_TYPES: &[&str] =
+    &["note", "warning", "important", "caution", "tip", "related"];
+
+/// Check whether a space-separated class string contains an admonition type.
+/// Returns the first matching admonition type, if any.
+pub(crate) fn admonition_type(classes: &str) -> Option<&'static str> {
+    classes
+        .split_whitespace()
+        .find_map(|c| ADMONITION_TYPES.iter().find(|&&t| t == c).copied())
+}
+
 /// Returns `true` when the heading at `node_ref` is the first child of an
 /// admonition fenced div.  Such headings are rendered as admonition titles
 /// rather than structural headings, so they must be excluded from the TOC.
@@ -77,7 +89,7 @@ pub(crate) fn is_admonition_title_heading(arena: &Arena, node_ref: NodeRef, sour
                 .get("class")
                 .map(|v| v.str(source))
                 .unwrap_or_default();
-            if crate::admonition_type(&classes).is_some() {
+            if admonition_type(&classes).is_some() {
                 // Check this heading is the first child.
                 return arena[node_ref].previous_sibling().is_none();
             }
@@ -376,7 +388,7 @@ impl<W: TextWrite> RenderNode<W> for SharedFormatFencedDivHtmlRenderer<W> {
             return Ok(WalkStatus::SkipChildren);
         }
 
-        let is_admonition = crate::admonition_type(&classes).is_some();
+        let is_admonition = admonition_type(&classes).is_some();
 
         if entering {
             if is_admonition {
@@ -403,7 +415,7 @@ impl<W: TextWrite> RenderNode<W> for SharedFormatFencedDivHtmlRenderer<W> {
                     .filter(|&first| matches!(arena[first].kind_data(), KindData::Heading(_)));
                 match heading {
                     None => {
-                        let adm_type = crate::admonition_type(&classes).unwrap_or_default();
+                        let adm_type = admonition_type(&classes).unwrap_or_default();
                         let title = escape_html(self.labels.admonition(adm_type).as_bytes());
                         w.write_str("<p class=\"admonition-title\">")?;
                         w.write_str(std::str::from_utf8(&title).unwrap_or_default())?;

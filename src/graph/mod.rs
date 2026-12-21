@@ -12,7 +12,7 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 pub(crate) use self::types::{DocumentOccurrence, IncludeEntry, NodeLocation};
 use crate::cli::BrokenLinkMode;
 use crate::conditional::RenderProfile;
-use crate::DebugDumper;
+use crate::debug::DebugDumper;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PrepareOptions {

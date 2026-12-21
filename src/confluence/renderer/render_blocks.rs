@@ -198,7 +198,7 @@ impl<'a> ConfluenceRenderer<'a> {
                     .map(|v| v.str(source))
                     .unwrap_or_default();
 
-                if let Some(adm_type) = crate::admonition_type(&classes) {
+                if let Some(adm_type) = crate::html::admonition_type(&classes) {
                     self.render_admonition(out, context, node_ref, adm_type)?;
                 } else {
                     for child in arena[node_ref].children(arena) {

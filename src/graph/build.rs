@@ -12,8 +12,8 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 
 use super::types::{DocumentOccurrence, FootnoteDefinitionEntry, IncludeEntry};
 use super::DocumentGraph;
-use crate::build::markdown_parser;
-use crate::DebugDumper;
+use crate::debug::DebugDumper;
+use crate::markdown::markdown_parser;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ParseOptions {

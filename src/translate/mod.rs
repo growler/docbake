@@ -24,11 +24,11 @@ use serde_yaml::Mapping;
 
 use crate::cli::BrokenLinkMode;
 use crate::conditional::{EffectiveFormat, RenderProfile};
+use crate::debug::DebugDumper;
 use crate::graph::build::{
     has_meta_block, parse_document_graph_with_options, split_front_matter, ParseOptions, DELIMITERS,
 };
 use crate::graph::{DocumentGraph, PrepareOptions};
-use crate::DebugDumper;
 
 use front_matter::SourceRef;
 use state::State;

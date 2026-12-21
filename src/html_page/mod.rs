@@ -602,9 +602,9 @@ mod tests {
     use crate::cache::Cache;
     use crate::cli::BrokenLinkMode;
     use crate::conditional::{EffectiveFormat, RenderProfile};
+    use crate::debug::DebugDumper;
     use crate::diagram::DiagramThemes;
     use crate::graph::prepare_document;
-    use crate::DebugDumper;
 
     fn write(path: &Path, text: &str) {
         if let Some(parent) = path.parent() {

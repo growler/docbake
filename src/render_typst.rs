@@ -13,9 +13,10 @@ use rushdown_fenced_div::FencedDiv;
 use rushdown_footnote::FootnoteReference;
 
 use crate::conditional::RenderProfile;
+use crate::debug::DebugDumper;
 use crate::graph::PreparedDocument;
 use crate::labels::Labels;
-use crate::DebugDumper;
+use crate::markdown::cell_colspan;
 
 pub struct TypstRenderer {
     /// Output directory where the `.typ` file is written.  Sidecar PDF
@@ -292,7 +293,7 @@ impl TypstRenderer {
                     .get("class")
                     .map(|value| value.str(source))
                     .unwrap_or_default();
-                if let Some(adm_type) = crate::admonition_type(&classes) {
+                if let Some(adm_type) = crate::html::admonition_type(&classes) {
                     self.render_admonition(out, context, node_ref, adm_type)?;
                 } else {
                     if let Some(id) = arena[node_ref].attributes().get("id") {
@@ -577,7 +578,7 @@ impl TypstRenderer {
         node_ref: NodeRef,
     ) -> Result<()> {
         let arena = context.arena;
-        let tight = crate::definition_list_is_tight(arena, node_ref);
+        let tight = crate::markdown::definition_list_is_tight(arena, node_ref);
         write!(out, "#terms(tight: {tight}")?;
 
         let children = arena[node_ref].children(arena).collect::<Vec<_>>();
@@ -1164,14 +1165,6 @@ fn escape_typst_markup(value: &str) -> String {
         }
     }
     out
-}
-
-pub(crate) fn cell_colspan(arena: &Arena, source: &str, cell: NodeRef) -> usize {
-    arena[cell]
-        .attributes()
-        .get("colspan")
-        .and_then(|v| v.str(source).parse::<usize>().ok())
-        .unwrap_or(1)
 }
 
 pub(crate) fn cell_rowspan(arena: &Arena, source: &str, cell: NodeRef) -> usize {

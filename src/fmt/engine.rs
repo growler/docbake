@@ -27,7 +27,7 @@ pub(crate) fn graph_formatted(input: &str) -> Result<Formatted> {
     let root = temp.path().canonicalize()?;
     std::fs::write(root.join("index.md"), input)?;
     let (mut prepared, _) = crate::graph::prepare_quietly(
-        &crate::DebugDumper::new(false),
+        &crate::debug::DebugDumper::new(false),
         &root,
         &root.join("index.md"),
         crate::graph::PrepareOptions {
@@ -146,8 +146,8 @@ mod tests {
     use anyhow::{Context, Result};
 
     fn block_kinds(text: &str) -> Vec<&'static str> {
-        let (arena, doc_ref) =
-            crate::build::markdown_parser().parse(text, rushdown::parser::ParseOptions::default());
+        let (arena, doc_ref) = crate::markdown::markdown_parser()
+            .parse(text, rushdown::parser::ParseOptions::default());
         arena[doc_ref]
             .children(&arena)
             .map(|child| arena[child].kind_data().kind_name())
@@ -748,8 +748,8 @@ mod tests {
             }
         }
 
-        let (arena, doc_ref) =
-            crate::build::markdown_parser().parse(src, rushdown::parser::ParseOptions::default());
+        let (arena, doc_ref) = crate::markdown::markdown_parser()
+            .parse(src, rushdown::parser::ParseOptions::default());
         let mut out = Vec::new();
         collect(&arena, doc_ref, src, 0, &mut out);
         out
@@ -901,8 +901,8 @@ mod tests {
             }
         }
 
-        let (arena, doc_ref) =
-            crate::build::markdown_parser().parse(src, rushdown::parser::ParseOptions::default());
+        let (arena, doc_ref) = crate::markdown::markdown_parser()
+            .parse(src, rushdown::parser::ParseOptions::default());
         let mut out = Vec::new();
         collect(&arena, doc_ref, src, &mut out);
         out
@@ -990,8 +990,8 @@ mod tests {
             }
         }
 
-        let (arena, doc_ref) =
-            crate::build::markdown_parser().parse(src, rushdown::parser::ParseOptions::default());
+        let (arena, doc_ref) = crate::markdown::markdown_parser()
+            .parse(src, rushdown::parser::ParseOptions::default());
         let mut out = String::new();
         collect(&arena, doc_ref, src, &mut out);
         out
@@ -1394,8 +1394,8 @@ mod tests {
             }
         }
 
-        let (arena, doc_ref) =
-            crate::build::markdown_parser().parse(src, rushdown::parser::ParseOptions::default());
+        let (arena, doc_ref) = crate::markdown::markdown_parser()
+            .parse(src, rushdown::parser::ParseOptions::default());
         let mut out = Vec::new();
         collect(&arena, doc_ref, src, &mut out);
         out

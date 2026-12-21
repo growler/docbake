@@ -10,10 +10,10 @@ use crate::cache::Cache;
 use crate::cli::BrokenLinkMode;
 use crate::conditional::{EffectiveFormat, RenderProfile};
 use crate::confluence::ConfluenceClient;
+use crate::debug::DebugDumper;
 use crate::graph::prepare_document;
 use crate::render_confluence::ConfluenceRenderer;
 use crate::theme::Theme;
-use crate::DebugDumper;
 
 /// Entry point called from `lib.rs` for the `publish confluence` subcommand.
 #[allow(clippy::too_many_arguments)]

@@ -237,7 +237,7 @@ impl<'a> DocxRenderer<'a> {
                         .get("class")
                         .map(|v| v.str(source))
                         .unwrap_or_default();
-                    if let Some(adm_type) = crate::admonition_type(&classes) {
+                    if let Some(adm_type) = crate::html::admonition_type(&classes) {
                         let has_title =
                             arena[node_ref].children(arena).next().is_some_and(|first| {
                                 matches!(arena[first].kind_data(), KindData::Heading(_))

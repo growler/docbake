@@ -26,12 +26,11 @@ use rushdown_fenced_div::FencedDiv;
 use similar::{capture_diff_slices, Algorithm, DiffTag};
 
 use super::glossary::{matcher, searchable_text, Entry, Translations};
-use crate::build::markdown_parser;
 use crate::caption::{Caption, CaptionAstTransformer, CaptionKind};
 use crate::diagram::{diagram_code_block_language, Diagram, DiagramType};
 use crate::graph::build::split_front_matter;
 use crate::graph::resolve::{automatic_id, byte_offset_to_line, resolve_base_path};
-use crate::render_typst::cell_colspan;
+use crate::markdown::{cell_colspan, markdown_parser};
 
 /// The severity of a finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

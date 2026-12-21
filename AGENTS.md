@@ -45,8 +45,12 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   theme and of the embedded default theme; `lib.rs`, `serve.rs` and `publish.rs`
   resolve once per build from `document_lang` and pass `Labels` to the renderers
   and to `build_template_context` (Tera `labels`).
-- **Build helpers** (`src/build.rs`): markdown parser construction, template
-  context building, asset copying, Typst compilation.
+- **Build helpers** (`src/build.rs`): template context building, asset copying,
+  Typst compilation.
+- Markdown parser (`src/markdown.rs`): parser construction (`markdown_parser`)
+  and the AST helpers of definition lists and table cells.
+- Debug output (`src/debug.rs`): `DebugDumper`, which writes debug messages to
+  stderr when `--debug-dump` is set.
 - **Translation** (`src/translate/`): the `translate` command. `mod.rs` holds
   `run` and the pipeline of one file; `state.rs` (file states, selection,
   orphans), `front_matter.rs`, `blob.rs` (git blobs, baseline), `glossary.rs`,
@@ -60,8 +64,8 @@ Typst), or publish the compiled document to Confluence or Google Docs.
 Uses `rushdown` (crates.io) — **not** `pulldown-cmark` or `comrak`. The rushdown
 extension crates (`rushdown-footnote`, `rushdown-highlighting`, `rushdown-meta`,
 `rushdown-definition-list`, `rushdown-fenced-div`, `rushdown-link-attribute`)
-each have their own API. Consult crate docs or existing usage in `src/build.rs`
-before adding features.
+each have their own API. Consult crate docs or existing usage in
+`src/markdown.rs` before adding features.
 
 The crate implements a number of own rushdown extensions:
 `src/bracketed_span.rs`, `src/caption.rs` and `src/diagram.rs`.

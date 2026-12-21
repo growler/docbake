@@ -17,9 +17,9 @@ use rushdown_fenced_div::FencedDiv;
 
 use crate::cache::Cache;
 use crate::conditional::RenderProfile;
+use crate::debug::DebugDumper;
 use crate::diagram::DiagramThemes;
 use crate::graph::PreparedDocument;
-use crate::DebugDumper;
 
 use self::types::{FootnoteEntry, RenderContext, Scope};
 
@@ -176,7 +176,7 @@ impl<'a> ConfluenceRenderer<'a> {
             .map(|v| v.str(&doc.source))
             .unwrap_or_default();
         matches!(
-            crate::admonition_type(&classes),
+            crate::html::admonition_type(&classes),
             Some("warning" | "caution" | "important")
         )
     }

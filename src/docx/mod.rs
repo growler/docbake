@@ -34,10 +34,10 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 
 use crate::cache::Cache;
 use crate::conditional::RenderProfile;
+use crate::debug::DebugDumper;
 use crate::diagram::DiagramThemes;
 use crate::graph::{DocumentGraph, PreparedDocument};
 use crate::labels::Labels;
-use crate::DebugDumper;
 
 use self::footnotes::FootnotesPart;
 use self::links::ExternalLinks;

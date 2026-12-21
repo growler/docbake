@@ -474,7 +474,7 @@ impl MarkdownFmtRenderer {
         source: &str,
         heading_shift: usize,
     ) -> Result<()> {
-        let tight = crate::definition_list_is_tight(arena, node_ref);
+        let tight = crate::markdown::definition_list_is_tight(arena, node_ref);
         let children: Vec<NodeRef> = arena[node_ref].children(arena).collect();
         let mut index = 0usize;
 
@@ -535,14 +535,14 @@ impl MarkdownFmtRenderer {
                     // The width of a tab depends on its column, so a marker
                     // with a tab gets spaces up to the content offset.
                     if prefix.contains('\t') {
-                        let offset = crate::definition_content_offset(&prefix);
+                        let offset = crate::markdown::definition_content_offset(&prefix);
                         format!(":{}", " ".repeat(offset - 1))
                     } else {
                         prefix
                     }
                 };
                 let wrapped_indent = " ".repeat(definition_prefix.chars().count());
-                let content_width = crate::definition_content_offset(&definition_prefix);
+                let content_width = crate::markdown::definition_content_offset(&definition_prefix);
                 let children: Vec<NodeRef> = arena[def_ref].children(arena).collect();
                 let Some((first_child, rest)) = children.split_first() else {
                     out.push_str(":\n");

@@ -279,7 +279,7 @@ mod tests {
         );
         let output = project.base.join("out").join(output);
         crate::build_command(
-            &crate::DebugDumper::new(false),
+            &crate::debug::DebugDumper::new(false),
             &crate::cache::Cache::new(None, true).unwrap(),
             theme,
             crate::BuildCommandOptions {

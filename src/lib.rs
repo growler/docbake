@@ -7,6 +7,7 @@ pub(crate) mod code_block_attribute;
 pub(crate) mod conditional;
 pub(crate) mod confluence;
 pub(crate) mod credentials;
+pub(crate) mod debug;
 pub(crate) mod diagram;
 mod docx;
 mod email_autolink;
@@ -21,6 +22,7 @@ pub(crate) mod labels;
 pub(crate) mod lang;
 mod languages;
 mod logo;
+pub(crate) mod markdown;
 pub(crate) mod multiline_table;
 mod publish;
 mod render_confluence;
@@ -45,6 +47,7 @@ use crate::build::{build_template_context, compile_typst, copy_assets, render_pd
 use crate::cache::Cache;
 use crate::cli::{BrokenLinkMode, CheckFormat, Cli, OutputFormat};
 use crate::conditional::{EffectiveFormat, RenderProfile};
+use crate::debug::DebugDumper;
 use crate::graph::prepare_document;
 use crate::html_page::{build_html_document, build_toc};
 use crate::html_site::build_multi_page_html_with_languages;
@@ -1462,62 +1465,6 @@ fn check_command(
     Ok(())
 }
 
-/// Fenced-div class names recognised as admonitions (callout blocks).
-pub(crate) const ADMONITION_TYPES: &[&str] =
-    &["note", "warning", "important", "caution", "tip", "related"];
-
-/// Returns `true` when every definition of the definition list at `node_ref`
-/// is tight. One loose definition makes the full list loose.
-pub(crate) fn definition_list_is_tight(
-    arena: &rushdown::ast::Arena,
-    node_ref: rushdown::ast::NodeRef,
-) -> bool {
-    arena[node_ref].children(arena).all(|child| {
-        !rushdown::matches_extension_kind!(arena, child, rushdown_definition_list::TermDefinition)
-            || rushdown::as_extension_data!(arena, child, rushdown_definition_list::TermDefinition)
-                .is_tight()
-    })
-}
-
-/// Returns the content offset in columns of a description of a definition
-/// list. `marker` starts with the `:` of the marker; only the whitespace
-/// after the colon counts. Tab stops are 4 columns apart, counted from the
-/// colon. The definition list parser gives 8 or more columns of whitespace
-/// after the colon a content offset of 6 columns.
-pub(crate) fn definition_content_offset(marker: &str) -> usize {
-    debug_assert!(marker.starts_with(':'));
-    let after_colon = &marker[1..];
-    match rushdown::util::indent_width(after_colon.as_bytes(), 1).0 {
-        width if width >= 8 => 6,
-        width => width + 1,
-    }
-}
-
-/// Check whether a space-separated class string contains an admonition type.
-/// Returns the first matching admonition type, if any.
-pub(crate) fn admonition_type(classes: &str) -> Option<&'static str> {
-    classes
-        .split_whitespace()
-        .find_map(|c| ADMONITION_TYPES.iter().find(|&&t| t == c).copied())
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct DebugDumper {
-    enabled: bool,
-}
-
-impl DebugDumper {
-    pub(crate) fn new(enabled: bool) -> Self {
-        Self { enabled }
-    }
-
-    pub(crate) fn log(&self, message: impl AsRef<str>) {
-        if self.enabled {
-            eprintln!("{}", message.as_ref());
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::{json, Map as JsonMap, Value as JsonValue};
@@ -1850,7 +1797,7 @@ mod tests {
         ] {
             let output = dir.path().join(name);
             let err = super::build_command(
-                &super::DebugDumper::new(false),
+                &crate::debug::DebugDumper::new(false),
                 &cache,
                 &theme,
                 super::BuildCommandOptions {
@@ -1891,7 +1838,7 @@ mod tests {
             std::fs::write(&input, format!("x ![]({dest}) y\n")).unwrap();
             let output = dir.path().join("out.docx");
             let err = super::build_command(
-                &super::DebugDumper::new(false),
+                &crate::debug::DebugDumper::new(false),
                 &cache,
                 &theme,
                 super::BuildCommandOptions {
@@ -1933,7 +1880,7 @@ mod tests {
         ] {
             let output = dir.path().join(name);
             super::build_command(
-                &super::DebugDumper::new(false),
+                &crate::debug::DebugDumper::new(false),
                 &cache,
                 &theme,
                 super::BuildCommandOptions {
@@ -1980,7 +1927,7 @@ mod tests {
             let sets: Vec<String> = sets.iter().map(|s| s.to_string()).collect();
             let theme = crate::theme::Theme::resolve(None, &sets).unwrap();
             super::build_command(
-                &super::DebugDumper::new(false),
+                &crate::debug::DebugDumper::new(false),
                 &cache,
                 &theme,
                 super::BuildCommandOptions {
@@ -2101,7 +2048,7 @@ mod tests {
         meta_overrides: &[(String, String)],
     ) -> anyhow::Result<()> {
         super::build_language_set_command(
-            &super::DebugDumper::new(false),
+            &crate::debug::DebugDumper::new(false),
             &crate::cache::Cache::new(None, true).unwrap(),
             &crate::theme::Theme::embedded("default"),
             inputs,
@@ -2304,7 +2251,7 @@ mod tests {
         let input = dir.path().join("index.md");
         std::fs::write(&input, "# Heading\n\nSee [x](#missing).\n").unwrap();
         let err = super::check_command(
-            &super::DebugDumper::new(false),
+            &crate::debug::DebugDumper::new(false),
             &crate::cache::Cache::new(None, true).unwrap(),
             &crate::theme::Theme::embedded("default"),
             CheckFormat::Html,
@@ -2336,7 +2283,7 @@ mod tests {
         )
         .unwrap();
         let build = super::prepare_document(
-            &super::DebugDumper::new(false),
+            &crate::debug::DebugDumper::new(false),
             dir.path(),
             &input,
             None,
@@ -2373,7 +2320,7 @@ mod tests {
         )
         .unwrap();
         let build = super::prepare_document(
-            &super::DebugDumper::new(false),
+            &crate::debug::DebugDumper::new(false),
             dir.path(),
             &input,
             None,
@@ -2424,7 +2371,7 @@ mod tests {
         let cache = crate::cache::Cache::new(None, true).unwrap();
         let check = |format| {
             super::check_command(
-                &super::DebugDumper::new(false),
+                &crate::debug::DebugDumper::new(false),
                 &cache,
                 &theme,
                 format,
@@ -2453,7 +2400,7 @@ mod tests {
         let check = |body: &str| {
             std::fs::write(&input, body).unwrap();
             super::check_command(
-                &super::DebugDumper::new(false),
+                &crate::debug::DebugDumper::new(false),
                 &cache,
                 &theme,
                 CheckFormat::Pdf,

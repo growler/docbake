@@ -6,9 +6,9 @@ use tempfile::TempDir;
 use crate::cache::Cache;
 use crate::cli::BrokenLinkMode;
 use crate::conditional::{EffectiveFormat, RenderProfile};
+use crate::debug::DebugDumper;
 use crate::diagram::DiagramThemes;
 use crate::graph::prepare_document;
-use crate::DebugDumper;
 
 use super::attachments::{parse_svg_intrinsic_width, svg_width_to_pixels};
 use super::{ConfluenceDocument, ConfluenceRenderer};

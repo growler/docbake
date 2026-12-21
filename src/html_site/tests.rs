@@ -6,9 +6,9 @@ use tempfile::TempDir;
 use crate::cache::Cache;
 use crate::cli::BrokenLinkMode;
 use crate::conditional::{EffectiveFormat, RenderProfile};
+use crate::debug::DebugDumper;
 use crate::diagram::DiagramThemes;
 use crate::graph::prepare_document;
-use crate::DebugDumper;
 
 use super::path_utils::compute_relative_href;
 use super::{build_multi_page_html, build_multi_page_plan, RenderedPage};
