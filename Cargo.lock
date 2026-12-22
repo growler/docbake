@@ -578,6 +578,11 @@ dependencies = [
  "blake3",
  "clap",
  "dirs",
+ "docbake-fonts-academic",
+ "docbake-fonts-contemporary",
+ "docbake-fonts-corporate",
+ "docbake-fonts-neutral",
+ "docbake-fonts-versatile",
  "docx-rs",
  "include_dir",
  "jsonwebtoken",
@@ -613,6 +618,26 @@ dependencies = [
  "which",
  "zip 9.8.2",
 ]
+
+[[package]]
+name = "docbake-fonts-academic"
+version = "1.0.0"
+
+[[package]]
+name = "docbake-fonts-contemporary"
+version = "1.0.0"
+
+[[package]]
+name = "docbake-fonts-corporate"
+version = "1.0.0"
+
+[[package]]
+name = "docbake-fonts-neutral"
+version = "1.0.0"
+
+[[package]]
+name = "docbake-fonts-versatile"
+version = "1.0.0"
 
 [[package]]
 name = "document-features"

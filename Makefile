@@ -12,7 +12,7 @@ CROSS_TARGETS := \
 .PHONY: native
 native:
 	cargo build --release
-	cargo test --release
+	cargo test --release --workspace
 
 # ---------------------------------------------------------------------------
 # Cross-compile all targets directly on macOS host

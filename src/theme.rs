@@ -21,10 +21,22 @@ use crate::labels::{Labels, LabelsFile};
 
 static EMBEDDED_THEMES_ROOT: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/themes");
 
-/// The `fonts/` directories of the embedded themes: `<name>/` holds the
-/// files of the `fonts/` directory of the embedded theme `<name>`.
+/// The files of a font package: the name and the content of each file.
 #[cfg(feature = "cli")]
-static EMBEDDED_THEME_FONTS_ROOT: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/theme-fonts");
+type FontFiles = &'static [(&'static str, &'static [u8])];
+
+/// The files of the font packages, by directory: `<name>/<set>` is the
+/// directory `fonts/<set>/` of the embedded theme `<name>`. An entry refers
+/// to the static of the package. A copy of its value would put the font data
+/// into this crate a second time.
+#[cfg(feature = "cli")]
+static EMBEDDED_THEME_FONTS: &[(&str, &FontFiles)] = &[
+    ("default/academic", &docbake_fonts_academic::FILES),
+    ("default/contemporary", &docbake_fonts_contemporary::FILES),
+    ("default/corporate", &docbake_fonts_corporate::FILES),
+    ("default/neutral", &docbake_fonts_neutral::FILES),
+    ("default/versatile", &docbake_fonts_versatile::FILES),
+];
 
 pub(crate) const EMBEDDED_DEFAULT_THEME: &str = "default";
 pub(crate) const EMBEDDED_THEME_NAMES: &[&str] = &["default"];
@@ -434,7 +446,14 @@ impl Theme {
                     || anyhow!("theme '{}': asset path '{path}' does not exist", self.id());
                 match &self.source {
                     ThemeSource::Embedded(name) => {
-                        let (root, full) = embedded_theme_path(name, rel)?;
+                        if let Ok(rel) = rel.strip_prefix(FONTS_DIR) {
+                            if !copy_embedded_fonts(name, rel, &target)? {
+                                return Err(missing());
+                            }
+                            continue;
+                        }
+                        let root = embedded_theme_dir(name)?;
+                        let full = Path::new(name).join(rel);
                         if let Some(dir) = root.get_dir(&full) {
                             copy_embedded_dir_recursive(dir, &target)?;
                         } else {
@@ -472,12 +491,11 @@ impl Theme {
     pub fn font_dir(&self) -> Result<Option<FontDir>> {
         match &self.source {
             ThemeSource::Embedded(name) => {
-                let Some(src) = EMBEDDED_THEME_FONTS_ROOT.get_dir(name) else {
-                    return Ok(None);
-                };
                 let temp = tempfile::tempdir()
                     .context("failed to create temporary directory for theme fonts")?;
-                copy_embedded_dir_recursive(src, temp.path())?;
+                if !copy_embedded_fonts(name, Path::new(""), temp.path())? {
+                    return Ok(None);
+                }
                 Ok(Some(FontDir {
                     path: temp.path().to_path_buf(),
                     _temp: Some(temp),
@@ -513,9 +531,7 @@ impl Theme {
             ThemeSource::Embedded(name) => {
                 let src = embedded_theme_dir(name)?;
                 copy_embedded_dir_recursive(src, target_dir)?;
-                if let Some(fonts) = EMBEDDED_THEME_FONTS_ROOT.get_dir(name) {
-                    copy_embedded_dir_recursive(fonts, &target_dir.join(FONTS_DIR))?;
-                }
+                copy_embedded_fonts(name, Path::new(""), &target_dir.join(FONTS_DIR))?;
             }
             ThemeSource::Custom(dir) => {
                 copy_dir_recursive(dir, target_dir)?;
@@ -862,15 +878,32 @@ fn embedded_theme_dir(name: &str) -> Result<&'static Dir<'static>> {
         .ok_or_else(|| anyhow!("embedded theme directory '{}' is not bundled", name))
 }
 
-/// Return the embedded tree and the path in this tree of `rel`, a path
-/// relative to the embedded theme `name`. The `fonts/` directory of the
-/// theme is in the fonts tree.
+/// Copy `rel`, a path relative to the `fonts/` directory of the embedded
+/// theme `name`, to `target`. An empty path is the full directory. Return
+/// `false` when the path does not exist.
 #[cfg(feature = "cli")]
-fn embedded_theme_path(name: &str, rel: &Path) -> Result<(&'static Dir<'static>, PathBuf)> {
-    match rel.strip_prefix(FONTS_DIR) {
-        Ok(rest) => Ok((&EMBEDDED_THEME_FONTS_ROOT, Path::new(name).join(rest))),
-        Err(_) => Ok((embedded_theme_dir(name)?, Path::new(name).join(rel))),
+fn copy_embedded_fonts(name: &str, rel: &Path, target: &Path) -> Result<bool> {
+    let prefix = Path::new(name).join(rel);
+    let mut found = false;
+    for (dir, files) in EMBEDDED_THEME_FONTS {
+        for (file, content) in files.iter() {
+            let path = Path::new(dir).join(file);
+            let Ok(rest) = path.strip_prefix(&prefix) else {
+                continue;
+            };
+            // A join with an empty path adds a separator to a file path.
+            let target = if rest.as_os_str().is_empty() {
+                target.to_path_buf()
+            } else {
+                target.join(rest)
+            };
+            create_parent_dir(&target)?;
+            fs::write(&target, content)
+                .with_context(|| format!("failed to write {}", target.display()))?;
+            found = true;
+        }
     }
+    Ok(found)
 }
 
 /// Recursively copy a directory tree.
@@ -955,8 +988,12 @@ mod tests {
     use crate::docx::params::{
         Border, BorderSpace, EighthPoints, LineSpacing, Rgb, Twips, REQUIRED_STYLES,
     };
+    #[cfg(feature = "cli")]
+    use std::collections::BTreeMap;
     use std::fs;
     use std::path::Path;
+    #[cfg(feature = "cli")]
+    use std::path::PathBuf;
 
     /// The DOCX style IDs in the embedded `docx.yaml` that the renderer
     /// does not require: the TOC styles below the TOC depth and the base
@@ -1462,9 +1499,44 @@ mod tests {
         assert!(!out.path().join("assets").join(THEME_YAML).exists());
     }
 
+    #[test]
+    #[cfg(feature = "cli")]
+    fn embedded_fonts_are_copied_by_path() {
+        let out = tempfile::tempdir().unwrap();
+        let copy = |rel: &str, target: &str| {
+            super::copy_embedded_fonts("default", Path::new(rel), &out.path().join(target)).unwrap()
+        };
+        assert!(copy("corporate", "set"));
+        assert_eq!(fs::read_dir(out.path().join("set")).unwrap().count(), 13);
+        assert!(copy("corporate/sans-400-normal.ttf", "file.ttf"));
+        assert!(out.path().join("file.ttf").is_file());
+        assert!(!copy("corp", "missing"));
+        assert!(!copy("corporate/no.ttf", "missing"));
+        assert!(!out.path().join("missing").exists());
+    }
+
     #[cfg(feature = "cli")]
     #[test]
     fn embedded_font_dir_has_font_sets() {
+        // The path `<set>/<file>` and the hash of each font and licence file.
+        fn font_files(root: &Path) -> BTreeMap<PathBuf, blake3::Hash> {
+            let mut files = BTreeMap::new();
+            for set in fs::read_dir(root).unwrap().map(|entry| entry.unwrap()) {
+                if !set.path().is_dir() {
+                    continue;
+                }
+                for file in fs::read_dir(set.path()).unwrap() {
+                    let path = file.unwrap().path();
+                    let name = path.file_name().unwrap().to_str().unwrap();
+                    if path.is_file() && !name.starts_with('.') && !name.starts_with("Cargo.") {
+                        let hash = blake3::hash(&fs::read(&path).unwrap());
+                        files.insert(Path::new(&set.file_name()).join(name), hash);
+                    }
+                }
+            }
+            files
+        }
+
         let fonts = Theme::embedded("default").font_dir().unwrap().unwrap();
         for set in [
             "academic",
@@ -1482,6 +1554,8 @@ mod tests {
                 "{set}"
             );
         }
+        let packages = Path::new(env!("CARGO_MANIFEST_DIR")).join("theme-fonts/default");
+        assert_eq!(font_files(fonts.path()), font_files(&packages));
         let path = fonts.path().to_path_buf();
         drop(fonts);
         assert!(!path.exists());

@@ -1,0 +1,8 @@
+[package]
+name = "docbake-fonts-academic"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.91"
+license = "OFL-1.1"
+description = "Font files of the docbake font set `academic`: PT Serif, PT Sans, and PT Mono"
+repository = "https://github.com/growler/docbake"

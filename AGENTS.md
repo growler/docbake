@@ -23,6 +23,15 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   `fmt`, and `diagram`. The theme fonts and the `Theme` functions that copy
   theme files or fonts (`copy_assets_to`, `copy_parameter_assets_to`,
   `font_dir`, `export_to`, `logo_asset`) are only in the build with `cli`.
+- **Font packages** (`theme-fonts/default/<set>/`): the cargo packages
+  `docbake-fonts-<set>`, one for each font set of the default theme. They are
+  members of the workspace in the root `Cargo.toml` and optional dependencies
+  of `docbake` under the feature `cli`, so the package `docbake` holds no font
+  file. A font package has no dependency. Its API is `pub static FILES:
+  &[(&str, &[u8])]` (`src/lib.rs`): the name and the content of each `.ttf`
+  and `LICENSE-*.txt` file. A unit test compares the names with the files in
+  the directory. In the root directory, `cargo build`, `cargo test`, and
+  `cargo clippy` select only `docbake`; `--workspace` selects all packages.
 - **Library API** (`src/lib.rs`): the public modules `markdown`, `conditional`,
   `labels`, `fmt`, `structure`, `debug`, `graph`, `html`, `diagram`, and
   `cache` have `#[doc(hidden)]`. The crate root re-exports `rushdown` and its plugin crates
@@ -184,10 +193,11 @@ arguments `<SOURCE-INDEX> <TARGET-DIR>`. Without `--translator-config`, the file
 is `docbake/translate.yaml` in `dirs::config_dir()`. User documentation is in
 `doc/en/builder/translate.md`.
 
-Lint and test with Rust defaults: `cargo fmt --check`, `cargo clippy
---all-targets -- -D warnings`, `cargo test`. Lint and test the library without
-the `cli` feature: `cargo clippy --no-default-features --all-targets -- -D
-warnings`, `cargo test --no-default-features`.
+Lint and test with Rust defaults: `cargo fmt --check`, `cargo clippy --workspace
+--all-targets -- -D warnings`, `cargo test --workspace`. `--workspace` adds the
+font packages. Lint and test the library without the `cli` feature: `cargo
+clippy --no-default-features --all-targets -- -D warnings`, `cargo test
+--no-default-features`.
 
 ## CI/CD
 
@@ -196,16 +206,21 @@ GitHub Actions workflows are in `.github/workflows/`:
 - `ci.yml` runs on each push to `main` and on each pull request. It runs fmt and
   clippy (warnings are errors), tests on Linux and macOS, `cargo check` with the
   MSRV toolchain, and a build for each release target. Clippy and the tests run
-  with the default features and with `--no-default-features`. The `action` job
-  runs the local action (`uses: ./`) with a debug build to make the PDF of
-  `doc/en/index.md`.
+  with the default features for the workspace, and with `--no-default-features`
+  for `docbake` only. The `action` job runs the local action (`uses: ./`) with a
+  debug build to make the PDF of `doc/en/index.md`.
 - `release.yml` runs when a `vX.Y.Z` tag is pushed. It checks that the tag
   matches the `Cargo.toml` version, builds release binaries on native runners
   (`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` on
   `ubuntu-24.04-arm`, `aarch64-apple-darwin`, `x86_64-apple-darwin`,
   `x86_64-pc-windows-msvc`), creates a GitHub release with the archives and
-  `SHA256SUMS`, and publishes the crate to crates.io. The crates.io job uses the
-  `crates-io` environment and the `CARGO_REGISTRY_TOKEN` secret. The `homebrew`
+  `SHA256SUMS`, and publishes the workspace packages to crates.io: the font
+  packages, then `docbake`. The crates.io job reads the crates.io index and
+  skips each version that is there, so a new run continues after a partial
+  publish. An index status other than 200 and 404 stops the job. The job uses
+  the `crates-io` environment and the `CARGO_REGISTRY_TOKEN` secret. The token needs
+  the scopes `publish-new` and `publish-update` for `docbake` and
+  `docbake-fonts-*`. The `homebrew`
   job runs `.github/homebrew/formula.sh <version> SHA256SUMS` to write
   `Formula/docbake.rb` and pushes it to the tap repository
   `growler/homebrew-tap` (`brew install growler/tap/docbake`). It uses the
@@ -269,12 +284,14 @@ theme-dir/
   fonts/                     # Font files, given to Typst with --font-path
 ```
 
-Embedded themes are bundled from `themes/` via `include_dir`. The `fonts/`
-directory of an embedded theme `<name>` is in `theme-fonts/<name>/`, a separate
-`include_dir` tree that only the build with the `cli` feature embeds. The
-`Theme` functions show this tree as the `fonts/` directory of the embedded
-theme: `init-theme` writes it to `fonts/`, and a parameter asset path below
-`fonts/` copies from it. Current built-in: `default`. Use `init-theme` to
+Embedded themes are bundled from `themes/` via `include_dir`. The directory
+`fonts/<set>/` of an embedded theme `<name>` is in the font package
+`theme-fonts/<name>/<set>/`, which only the build with the `cli` feature embeds.
+The table `EMBEDDED_THEME_FONTS` (`src/theme.rs`) refers to `FILES` of each font
+package, and a new font set needs an entry in it. The `Theme` functions show
+these files as the `fonts/` directory of the embedded theme: `init-theme` writes
+them to `fonts/`, and a parameter asset path below `fonts/` copies from them.
+Current built-in: `default`. Use `init-theme` to
 export a selected theme for customisation.
 
 `theme.yaml` has `parameters: {<key>: {default, values}}`. `values` is a list of
@@ -448,12 +465,18 @@ an `x86_64-w64-mingw32-dlltool` symlink to `cargo-zigbuild` on PATH. The
 derivation is in `nix/package.nix`. It uses `rustPlatform` from the consumer's
 nixpkgs and wraps the binary so that `typst`, `d2`, `plantuml`, and `mmdc` are
 on PATH. Tools on the user's PATH take priority. `drawio` is not included.
+The source has `theme-fonts/`, because the font packages are path dependencies.
 `packages.<system>.default` builds the same derivation for `nix build`.
 
 ## Release Process
 
 Package versions use tags of the form `vX.Y.Z` (never a `debian/` prefix) for
-the `docbake` crate and Debian package.
+the `docbake` crate and Debian package. Each font package has its own version,
+without a tag. When a file of a font package changes, in the same commit
+increase the `version` in its `Cargo.toml`, set the same version in the `=X.Y.Z`
+requirement in the root `Cargo.toml`, and update `Cargo.lock`. CI does not check
+this. Without a new version, the release job skips the package, and crates.io
+keeps the old files.
 
 Release a new package version:
 
@@ -471,7 +494,7 @@ Release a new package version:
 3. **Commit** the bump (`Cargo.toml`, `Cargo.lock`, `debian/changelog`) and tag
    `vX.Y.Z`.
 4. **Push** the commit and the tag. `release.yml` makes the GitHub release and
-   publishes to crates.io.
+   publishes `docbake` and the new versions of the font packages to crates.io.
 
 ## Include Mechanism
 

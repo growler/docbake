@@ -1,0 +1,8 @@
+[package]
+name = "docbake-fonts-corporate"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.91"
+license = "OFL-1.1"
+description = "Font files of the docbake font set `corporate`: IBM Plex Serif, IBM Plex Sans, and IBM Plex Mono"
+repository = "https://github.com/growler/docbake"

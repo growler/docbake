@@ -1,0 +1,8 @@
+[package]
+name = "docbake-fonts-contemporary"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.91"
+license = "OFL-1.1"
+description = "Font files of the docbake font set `contemporary`: Literata, Inter, and Fira Code"
+repository = "https://github.com/growler/docbake"
