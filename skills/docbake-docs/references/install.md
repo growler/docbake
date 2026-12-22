@@ -31,7 +31,7 @@ Run this command:
 docbake --version
 ```
 
-The output is `docbake X.Y.Z`. This skill describes docbake 0.5.0. If the
+The output is `docbake X.Y.Z`. This skill describes docbake 0.6.0. If the
 version is earlier, some commands, flags, or Markdown features in this skill can
 be missing. Tell the user, and offer an upgrade.
 
@@ -185,11 +185,11 @@ docbake flake as an input, adds `overlays.default` to `nixpkgs.overlays`, and
 adds `pkgs.docbake` to `environment.systemPackages`. The input lines are:
 
 ```nix
-docbake.url = "github:growler/docbake/v0.5.0";
+docbake.url = "github:growler/docbake/v0.6.0";
 docbake.inputs.nixpkgs.follows = "nixpkgs";
 ```
 
-Replace `v0.5.0` with the release tag that the user selects. The overlay builds
+Replace `v0.6.0` with the release tag that the user selects. The overlay builds
 docbake with the Rust toolchain of the user's nixpkgs. Propose this change to
 the user. Do not edit a system configuration without approval.
 
@@ -291,7 +291,8 @@ the system, or download an installer from <https://adoptium.net/>.
 ### Mermaid CLI
 
 The command of the Mermaid CLI is `mmdc`. DOCX output and the `publish gdoc`
-command need it. HTML output does not use it. For PDF output and for a
+command need it. HTML output uses it only with `--theme-set mermaid=svg`, in
+version 10.9.0 or later. For this HTML output, for PDF output, and for a
 Confluence page, `mmdc` is optional, because docbake has a built-in Mermaid
 renderer.
 
@@ -312,7 +313,7 @@ manager, for example `brew install d2`. Another source is
 Docbake calls the `drawio` command to convert Draw.io files. This command is a
 part of the Draw.io desktop application. Download the application from
 <https://get.diagrams.net/>, or install it with a package manager, for example
-`brew install --cask drawio`.
+`brew install --cask drawio`. HTML output needs Draw.io 30.3.13 or later.
 
 The Draw.io application needs a display. On a Linux system that has no display,
 start it through a virtual display, for example `xvfb-run`.

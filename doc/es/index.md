@@ -2,9 +2,9 @@
 title: Guía de usuario de Docbake
 subtitle: Genera documentos HTML, PDF y DOCX a partir de Markdown
 lang: es-ES
-version: 0.5.0
+version: 0.6.0
 logo: ../assets/logo.svg
-source: ../en/index.md 4c45ec949298a6c65f24923947af4205996d5b38
+source: ../en/index.md 992b72babb77b9fdd9e60e8f4cff3e950977e2b2
 ---
 ::: {.warning if-format="confluence"}
 No edites esta página. Docbake genera esta página a partir de archivos fuente de

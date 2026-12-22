@@ -1,3 +1,33 @@
+docbake (0.6.0) unstable; urgency=medium
+
+  * feat: add a library API for Rust hosts: the modules markdown, graph,
+    conditional, html, diagram, cache, labels, fmt, structure, and debug,
+    and the re-exports of rushdown and its plugin crates; the API can
+    change before 1.0
+  * feat: add the cargo feature cli, which is on by default; a build with
+    --no-default-features has only the library
+  * feat(theme): add the footnotes theme parameter (endnotes, sidenotes)
+  * feat(theme): add the mermaid theme parameter (client, svg) for Mermaid
+    diagrams as inline SVG in HTML
+  * feat(theme): add the diagram-variants theme parameter (light, both) and
+    the optional theme files theme.dark.puml, theme.dark.mmd, and
+    theme.dark.d2 for diagrams in dark mode
+  * feat(translate): add --touch to accept stale translations
+  * feat(html): export Draw.io diagrams with the light theme and show them
+    on the light panel in dark mode; HTML output needs Draw.io 30.3.13 or
+    later
+  * feat(diagram): use new cache keys for PlantUML, D2, and Typst diagrams
+    as SVG, and for Draw.io diagrams in HTML; the first build after the
+    update renders these diagrams again
+  * fix(diagram): insert the Mermaid theme after YAML front matter, and
+    keep the settings of a diagram with the front matter key config
+  * feat(release): add a static binary for Linux ARM64 to the release and to
+    the Homebrew formula
+  * build(release): strip the symbols from the release binaries
+  * docs: translate the new sections to Spanish and Russian
+
+ -- Alexey Naidyonov <alexey.naidyonov@gmail.com>  Tue, 22 Dec 2026 12:40:33 +0100
+
 docbake (0.5.0) unstable; urgency=medium
 
   * feat(fmt)!: format files with a source-edit engine; the output of

@@ -10,9 +10,16 @@
 :  Select a value of a theme parameter from the theme `theme.yaml`. Repeatable.
    The built-in theme has the parameters `fonts` (`academic` (default),
    `corporate`, `versatile`, `contemporary`, `neutral`), `web-fonts` (`cdn`
-   (default), `bundled`) and `toc-depth` (`1` to `6`, default `3`: heading
-   levels in the PDF table of contents). An unknown key or value is an error.
-   Docbake 0.3.0 and later have this flag.
+   (default), `bundled`), `toc-depth` (`1` to `6`, default `3`: heading levels
+   in the PDF table of contents), `search` (`on` (default): the search index is
+   in `assets/search-index.js`; `inline`: in each HTML page; `off`: no search),
+   `footnotes` (`endnotes` (default), `sidenotes`: HTML also shows the text
+   beside the reference on a wide screen), `mermaid` (`client` (default): the
+   browser renders Mermaid; `svg`: docbake renders it to inline SVG), and
+   `diagram-variants` (`light` (default), `both`: each inline SVG diagram in
+   HTML has a light and a dark copy). `web-fonts`, `search`, `footnotes`,
+   `mermaid`, and `diagram-variants` change only HTML output. An unknown key or
+   value is an error. Docbake 0.3.0 and later have this flag.
 
 `--cache <dir>`
 :  Directory for rendered diagrams. The default is the user cache directory of
@@ -138,11 +145,13 @@ stored client.
 ```bash
 docbake translate -b doc --lang ru-RU doc/en/index.md doc/ru
 docbake translate -b doc --lang ru-RU --check doc/en/index.md doc/ru
+docbake translate -b doc --lang ru-RU --touch --file doc/en/index.md \
+  doc/en/index.md doc/ru
 ```
 
 `translate` writes a translated copy of the document into the target directory.
-For the flags, the translator configuration, and the checks, read
-`references/translate.md`.
+`--touch` accepts a stale target file without a new translation. For the flags,
+the translator configuration, and the checks, read `references/translate.md`.
 
 ## Read one metadata value
 
@@ -203,6 +212,8 @@ docbake --theme-set fonts=corporate init-theme my-corporate
 ```bash
 docbake --theme-set fonts=corporate build -f pdf -i doc/en/index.md -o out.pdf
 docbake --theme-set web-fonts=bundled build -f site -i doc/en/index.md -o out
+docbake --theme-set mermaid=svg --theme-set diagram-variants=both \
+  build -f site -i doc/en/index.md -o out
 ```
 
 `init-theme` exports the selected theme to a new directory for customisation.
@@ -219,9 +230,11 @@ example a variable Fira Code, or PT Mono Bold) can replace or add to the theme
 font files. Check the PDF with `pdffonts`.
 
 `theme.puml`, `theme.mmd`, and `theme.d2` are Tera templates with the `theme`
-variable, for example `{{ theme.fonts.sans }}`. PlantUML and Mermaid measure
-text with the installed system fonts. If the fonts of the font set are not
-installed, diagram text can go out of its boxes in HTML and PDF output.
+variable, for example `{{ theme.fonts.sans }}`. The optional files
+`theme.dark.puml`, `theme.dark.mmd`, and `theme.dark.d2` are the themes of the
+dark copies with `diagram-variants=both`. PlantUML and Mermaid measure text with
+the installed system fonts. If the fonts of the font set are not installed,
+diagram text can go out of its boxes in HTML and PDF output.
 
 ## Debugging the parser
 

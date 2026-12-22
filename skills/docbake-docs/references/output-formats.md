@@ -58,13 +58,19 @@ They can also be supplied on the command line with repeated `--meta variants
 
 ## Behaviour that differs between formats
 
-| Feature        | HTML                             | PDF                            |
-| -------------- | -------------------------------- | ------------------------------ |
-| Inline HTML    | `<!-- raw HTML omitted -->`      | Dropped                        |
-| Footnotes      | End of document, with back-links | Bottom of the referencing page |
-| Mermaid        | Rendered in the browser          | SVG from `mmdc` or built-in    |
-| Link titles    | Tooltip                          | Not shown                      |
-| Internal links | HTML anchors                     | Typst labels                   |
+| Feature        | HTML                                 | PDF                            |
+| -------------- | ------------------------------------ | ------------------------------ |
+| Inline HTML    | `<!-- raw HTML omitted -->`          | Dropped                        |
+| Footnotes      | End of document, with back-links (1) | Bottom of the referencing page |
+| Mermaid        | Rendered in the browser (2)          | SVG from `mmdc` or built-in    |
+| Link titles    | Tooltip                              | Not shown                      |
+| Internal links | HTML anchors                         | Typst labels                   |
+
+1. With `--theme-set footnotes=sidenotes`, HTML also shows the text of a
+   footnote beside its reference on a wide screen. A footnote with a block other
+   than a paragraph, and a reference in a table cell, get no sidenote.
+2. With `--theme-set mermaid=svg`, docbake writes inline SVG from `mmdc` or from
+   the built-in renderer.
 
 PDF specifics:
 

@@ -96,10 +96,35 @@ the diagram keeps the ratio of the two values.
 
 Mermaid suits HTML output best. Each format renders it differently:
 
-- HTML renders Mermaid in the browser from a CDN.
+- HTML renders Mermaid in the browser with a library from a CDN. With
+  `--theme-set mermaid=svg`, docbake renders it to inline SVG at build time:
+  with `mmdc` 10.9.0 or later, or with the built-in renderer when `mmdc` is not
+  on `PATH` or fails.
 - PDF uses `mmdc` (mermaid-cli) when it is on `PATH`, and the built-in renderer
   when it is not.
 - DOCX needs `mmdc`. There is no fallback.
+
+The built-in renderer ignores the diagram theme and `%%{init: ...}%%`. The theme
+is not applied to a diagram that has its own `%%{init: ...}%%` directive or the
+key `config` in its YAML front matter.
+
+## Dark copies in HTML
+
+With `--theme-set diagram-variants=both`, each inline SVG diagram in HTML has a
+light copy and a dark copy, and the page shows the copy for the color mode.
+Mermaid diagrams also need `mermaid=svg` and `mmdc`. These diagrams have only
+the light copy:
+
+- Typst diagrams;
+- PlantUML diagrams with `!theme`, of the types Salt, Ditaa, and Math, without
+  `@start` on the first line, or with more than one `@start` line;
+- D2 diagrams that set `theme-id`;
+- Mermaid diagrams with `%%{init: ...}%%`, the front matter key `config`, or
+  indented front matter, and the types C4 and Sankey.
+
+The dark copy keeps the colors that the diagram source sets. If the dark copy
+does not render, the page shows the light copy, `build` prints a warning with
+`dark variant`, and the exit status is 1.
 
 ## Typst
 
@@ -126,7 +151,8 @@ Select a page of a multi-page file with a fragment. Numbering starts at 1.
 ```
 
 The `drawio` command-line tool converts the file: to SVG for HTML and
-Confluence, to PDF for PDF, and to PNG for DOCX.
+Confluence, to PDF for PDF, and to PNG for DOCX. HTML output needs Draw.io
+30.3.13 or later.
 
 ## D2
 

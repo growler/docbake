@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/github-action.md ab53d250f7ffef17f9860c67678a6cc184ca41d7
+source: ../../en/builder/github-action.md bb9228c097b7df3edf7fac9556bf747f8dc67d8b
 ---
 # GitHub Action {#github-action}
 
@@ -24,7 +24,7 @@ source: ../../en/builder/github-action.md ab53d250f7ffef17f9860c67678a6cc184ca41
 
 Примеры собирают проект `handbook` из главы [Быстрый старт](../quick-start.md).
 Проект находится в каталоге `handbook` репозитория. В примерах используется тег
-релиза `v0.5.0`. Замените его на тег используемого вами релиза.
+релиза `v0.6.0`. Замените его на тег используемого вами релиза.
 
 ## Сборка PDF-файла {#github-action-pdf}
 
@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: docbake
-        uses: growler/docbake@v0.5.0
+        uses: growler/docbake@v0.6.0
         with:
           format: pdf
           input: handbook/index.md
@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: growler/docbake@v0.5.0
+      - uses: growler/docbake@v0.6.0
         with:
           format: site
           input: handbook/index.md
@@ -141,7 +141,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: growler/docbake@v0.5.0
+      - uses: growler/docbake@v0.6.0
         with:
           format: page
           input: handbook/index.md
@@ -193,7 +193,7 @@ jobs:
    Значение по умолчанию — `true`.
 
 `version`
-:  Тег релиза Docbake, который нужно скачать, например `v0.5.0`. По умолчанию
+:  Тег релиза Docbake, который нужно скачать, например `v0.6.0`. По умолчанию
    используется тег в строке `uses:`.
 
 `binary`
@@ -230,7 +230,7 @@ jobs:
 ~~~yaml
 - uses: growler/docbake@main
   with:
-    version: v0.5.0
+    version: v0.6.0
     format: page
     input: handbook/index.md
     output: out/handbook.html
@@ -288,7 +288,7 @@ PDF-файл:
 ~~~yaml
 steps:
   - uses: actions/checkout@v7
-  - uses: growler/docbake@v0.5.0
+  - uses: growler/docbake@v0.6.0
     with:
       format: site
       input: handbook/index.md
@@ -313,7 +313,7 @@ steps:
 docs:site:
   stage: build
   variables:
-    DOCBAKE_URL: https://github.com/growler/docbake/releases/download/v0.5.0
+    DOCBAKE_URL: https://github.com/growler/docbake/releases/download/v0.6.0
   before_script:
     - curl -fsSLO "$DOCBAKE_URL/docbake-linux-amd64.tar.gz"
     - curl -fsSLO "$DOCBAKE_URL/SHA256SUMS"

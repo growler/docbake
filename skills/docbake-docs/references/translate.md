@@ -33,7 +33,7 @@ docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
 
 `<TARGET-DIR>`
 :  The directory for the translated files. Docbake creates it, except with
-   `--check`.
+   `--check` and `--touch`.
 
 `--lang <TAG>`
 :  Necessary. A BCP 47 tag, for example `ru-RU`. A tag that is not valid
@@ -71,6 +71,15 @@ docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
 `--check`
 :  Do not translate. List each file with its state.
 
+`--touch`
+:  Do not translate. Write the current source hash into each stale target file.
+   Only the hash in the `source` field changes. Use it with `--file` when a
+   source change needs no new translation, for example a corrected typing error.
+   Without `--file`, all stale target files become current, also the files whose
+   source changes are not translated. No check runs. It is an error with
+   `--check`, `--force`, or `--full`. A missing, unmanaged, or invalid target
+   file is an error, and then docbake changes no file.
+
 The global flags (`--cache`, `-t`, and others) also apply.
 
 ## Common runs
@@ -88,6 +97,10 @@ docbake translate -b doc --lang ru-RU --force --full \
 
 # All files again, after a change of the glossary
 docbake translate -b doc --lang ru-RU --force --full doc/en/index.md doc/ru
+
+# Accept a stale target file without a new translation
+docbake translate -b doc --lang ru-RU --touch \
+  --file doc/en/builder/cli.md doc/en/index.md doc/ru
 
 # Build the result
 docbake check -f html -b doc -i doc/ru/index.md
@@ -149,8 +162,8 @@ source: ../../en/markdown/tables.md 9d5a4e0f1c2b3a4d5e6f708192a3b4c5d6e7f809
 ```
 
 `source` is the path of the source file relative to the target file, one space,
-and the git blob hash of the source file at the last translation. Do not edit
-the hash by hand: it controls change detection.
+and the git blob hash of the source file at the last translation or `--touch`
+run. Do not edit the hash by hand: it controls change detection.
 
 The translator translates only `title`, `subtitle`, and `abstract`. When Docbake
 creates a target file, it copies the other keys except `confluence`,
@@ -226,8 +239,8 @@ Value substitution
 
 The schema is strict: an unknown key, a YAML duplicate key, or a number where a
 string is expected (quote numeric `command` items) is an error. Docbake reads
-the configuration only when a file needs translation. `--check` and a run with
-nothing to translate need no configuration file.
+the configuration only when a file needs translation. `--check`, `--touch`, and
+a run with nothing to translate need no configuration file.
 
 The API translator works only with tools: `read_file`, `search_files`,
 `glossary_lookup`, `git_diff`, `read_target`, `edit_target`, `write_target`, and
@@ -284,6 +297,9 @@ All messages go to `stderr`. Each translated file starts with `translate:
 ```text
 summary: translated <n>, skipped <n>, failed <n>, warnings <n>, orphans <n>, link errors <n>
 ```
+
+With `--touch`, the output has only `touch: <source> -> <target>`, `warning:`,
+and `error:` lines, and no summary line.
 
 `link errors not checked` means that the link check did not run; a `note:` line
 gives the cause, usually a target directory outside the base directory.

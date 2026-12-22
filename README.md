@@ -218,7 +218,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: docbake
-        uses: growler/docbake@v0.5.0
+        uses: growler/docbake@v0.6.0
         with:
           format: pdf
           input: handbook/index.md
