@@ -261,6 +261,7 @@ pub fn run(cli: Cli) -> Result<()> {
             force,
             full,
             check,
+            touch,
             ref source_index,
             ref target_dir,
         } => translate::run(
@@ -276,6 +277,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 force,
                 full,
                 check,
+                touch,
             },
         ),
         cli::Command::InitTheme { ref target } => {

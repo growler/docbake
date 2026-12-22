@@ -177,9 +177,11 @@ Build: `-f/--format <page|site|pdf|typst|markdown|docx>`, `-i/--input
 
 Translate: `--lang <TAG>` (required; the clap parser rejects a tag that is not
 valid, status 2), `-b/--base <dir>`, `--translator <name>`, `--translator-config
-<file>`, `--file <path>` (repeatable), `--force`, `--full`, `--check`; arguments
-`<SOURCE-INDEX> <TARGET-DIR>`. Without `--translator-config`, the file is
-`docbake/translate.yaml` in `dirs::config_dir()`. User documentation is in
+<file>`, `--file <path>` (repeatable), `--force`, `--full`, `--check`,
+`--touch` (writes the current source hash into the stale target files and does
+not translate; a clap conflict with `--check`, `--force`, and `--full`);
+arguments `<SOURCE-INDEX> <TARGET-DIR>`. Without `--translator-config`, the file
+is `docbake/translate.yaml` in `dirs::config_dir()`. User documentation is in
 `doc/en/builder/translate.md`.
 
 Lint and test with Rust defaults: `cargo fmt --check`, `cargo clippy

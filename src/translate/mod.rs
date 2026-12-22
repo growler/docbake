@@ -65,6 +65,7 @@ pub(crate) struct Options<'a> {
     pub force: bool,
     pub full: bool,
     pub check: bool,
+    pub touch: bool,
 }
 
 /// The values that are the same for each file of a run.
@@ -143,6 +144,9 @@ pub(crate) fn run(logger: &DebugDumper, options: Options<'_>) -> Result<()> {
 /// and returns. The result is an error when the count that `check` returns
 /// is more than zero. If the target directory does not exist, the function
 /// gives no target directory to `check`.
+///
+/// With `--touch`, the function also does not create the target directory.
+/// After the file selection, it calls `touch` and returns.
 fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Result<()> {
     let (source, base_dir) = crate::resolve_input_and_base(options.source_index, options.base)?;
     let graph = parse_document_graph_with_options(
@@ -153,7 +157,7 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
             transform_diagram_images: false,
         },
     )?;
-    if !options.check {
+    if !options.check && !options.touch {
         fs::create_dir_all(options.target_dir).with_context(|| {
             format!(
                 "failed to create target dir {}",
@@ -163,7 +167,7 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
     }
     let mut exists = true;
     let target_dir = match options.target_dir.canonicalize() {
-        Err(err) if options.check && err.kind() == io::ErrorKind::NotFound => {
+        Err(err) if (options.check || options.touch) && err.kind() == io::ErrorKind::NotFound => {
             exists = false;
             std::path::absolute(options.target_dir)
         }
@@ -184,6 +188,10 @@ fn run_to(logger: &DebugDumper, options: Options<'_>, out: &mut dyn Write) -> Re
             bail!("translate --check: {count} file(s) need translation");
         }
         return Ok(());
+    }
+    if options.touch {
+        let source_dir = source.parent().unwrap_or(&base_dir);
+        return touch(&base_dir, source_dir, &selected, out);
     }
     let mut summary = Summary::default();
     for path in &walk.no_target {
@@ -1301,6 +1309,88 @@ fn check(
     Ok((check_report(&files, &orphans, &walk.no_target), count))
 }
 
+/// Writes the blob ID of the source text into the `source` key of each
+/// stale target file of `selected`, and changes no other byte of the file.
+///
+/// The function first examines all target files with `needs_touch`. Each
+/// error gets an `error:` line in `out`. If there is such a line, the result
+/// is an error and the function writes no target file.
+///
+/// The function stores the source texts of the stale files as git blobs. A
+/// failure to store a blob is a warning. Then, for each stale file, it writes
+/// the target file and a `touch:` line. `source_dir` is the directory of the
+/// source index.
+fn touch(
+    base_dir: &Path,
+    source_dir: &Path,
+    selected: &[&SourceFile],
+    out: &mut dyn Write,
+) -> Result<()> {
+    let mut stale = Vec::new();
+    let mut failed = 0;
+    for &file in selected {
+        match needs_touch(file) {
+            Ok(true) => stale.push(file),
+            Ok(false) => {}
+            Err(err) => {
+                writeln!(out, "error: {}: {err:#}", task_path(base_dir, &file.target))?;
+                failed += 1;
+            }
+        }
+    }
+    if failed > 0 {
+        bail!("translate --touch: {failed} file(s) failed; docbake changed no file");
+    }
+    let sources: Vec<&Path> = stale.iter().map(|file| file.source.as_path()).collect();
+    for (path, err) in blob::store_blobs(source_dir, &sources) {
+        writeln!(out, "warning: {}: {err:#}", task_path(base_dir, path))?;
+    }
+    for file in stale {
+        let text = touched_text(file)
+            .with_context(|| format!("failed to update {}", file.target.display()))?;
+        write_file(&file.target, text.as_bytes())
+            .with_context(|| format!("failed to write {}", file.target.display()))?;
+        writeln!(
+            out,
+            "touch: {} -> {}",
+            task_path(base_dir, &file.source),
+            task_path(base_dir, &file.target)
+        )?;
+    }
+    Ok(())
+}
+
+/// Returns whether the target file of `file` is stale.
+///
+/// A target file that `touch` cannot make current is an error: a missing,
+/// unmanaged, or invalid file, a stale target path that is not a regular
+/// file, and a hash that `front_matter::replace_hash` cannot replace.
+fn needs_touch(file: &SourceFile) -> Result<bool> {
+    match state::state(file)? {
+        State::Current => return Ok(false),
+        State::Missing => bail!("the target file does not exist"),
+        State::Unmanaged => bail!("the target file has no `source` field"),
+        State::Stale => {}
+    }
+    let file_type = fs::symlink_metadata(&file.target)?.file_type();
+    if !file_type.is_file() {
+        bail!(
+            "the target path is {}; docbake writes only regular files",
+            path_kind(file_type)
+        );
+    }
+    // The text is not kept, so that only one target text is in memory.
+    touched_text(file)?;
+    Ok(true)
+}
+
+/// Returns the text of the target file of `file` with the blob ID of the
+/// source text in its `source` key.
+fn touched_text(file: &SourceFile) -> Result<String> {
+    let text = fs::read_to_string(&file.target)?;
+    front_matter::replace_hash(&text, &blob::blob_id(file.text.as_bytes()))
+}
+
 /// Returns the text of the check report.
 ///
 /// The report has one line for each file of `files` with the state of its
@@ -1959,6 +2049,7 @@ mod tests {
                 force: false,
                 full: false,
                 check: false,
+                touch: false,
             },
         );
 
@@ -2705,6 +2796,7 @@ mod tests {
                 force: false,
                 full: false,
                 check: false,
+                touch: false,
             },
             &mut out,
         )
@@ -2772,10 +2864,249 @@ mod tests {
                 force: false,
                 full,
                 check: false,
+                touch: false,
             },
             &mut out,
         );
         (result, String::from_utf8(out).unwrap())
+    }
+
+    /// Runs `docbake translate --touch` for `files` of the source index
+    /// `en/index.md` in `root` with the target directory `ru` and the base
+    /// directory `root`. Returns the result of the run and the diagnostics.
+    fn touch_in(root: &Path, files: &[PathBuf]) -> (Result<()>, String) {
+        let mut out = Vec::new();
+        let result = run_to(
+            &DebugDumper::new(false),
+            Options {
+                source_index: &root.join("en").join("index.md"),
+                target_dir: &root.join("ru"),
+                lang: "ru-RU",
+                base: Some(root),
+                translator: None,
+                translator_config: None,
+                file: files,
+                force: false,
+                full: false,
+                check: false,
+                touch: true,
+            },
+            &mut out,
+        );
+        (result, String::from_utf8(out).unwrap())
+    }
+
+    #[test]
+    fn touch_changes_only_the_hash_of_a_stale_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = small_document(dir.path());
+        let ru = dir.path().join("ru");
+        write(
+            &ru.join("index.md"),
+            &current(&fs::read_to_string(&source).unwrap()),
+        );
+        let text = |hash: &str| {
+            format!("---\n# note\nsource:  '../en/a.md {hash}'\ntitle: \"A\"\n---\n\n# A\n{HASH}")
+        };
+        let new = text(&blob::blob_id(b"# A\n"));
+
+        for old in [HASH.to_string(), HASH.to_ascii_uppercase()] {
+            write(&ru.join("a.md"), &text(&old));
+
+            let (result, out) = touch_in(dir.path(), &[]);
+
+            result.unwrap();
+            assert_eq!(out, "touch: en/a.md -> ru/a.md\n");
+            assert_eq!(fs::read_to_string(ru.join("a.md")).unwrap(), new);
+        }
+    }
+
+    #[test]
+    fn touch_does_not_write_a_current_file() {
+        let dir = tempfile::tempdir().unwrap();
+        small_document(dir.path());
+        let target = dir.path().join("ru").join("a.md");
+        let text = managed(&blob::blob_id(b"# A\n").to_ascii_uppercase());
+        write(&target, &text);
+        let modified = fs::metadata(&target).unwrap().modified().unwrap();
+
+        let (result, out) = touch_in(dir.path(), &[dir.path().join("en").join("a.md")]);
+
+        result.unwrap();
+        assert_eq!(out, "");
+        assert_eq!(fs::read_to_string(&target).unwrap(), text);
+        assert_eq!(fs::metadata(&target).unwrap().modified().unwrap(), modified);
+    }
+
+    #[test]
+    fn touch_with_missing_and_unmanaged_files_writes_no_file() {
+        let dir = tempfile::tempdir().unwrap();
+        mixed_document(dir.path());
+        let ru = dir.path().join("ru");
+
+        let (result, out) = touch_in(dir.path(), &[]);
+
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "translate --touch: 2 file(s) failed; docbake changed no file"
+        );
+        assert_eq!(
+            out,
+            "error: ru/b.md: the target file does not exist\n\
+             error: ru/c.md: the target file has no `source` field\n"
+        );
+        assert_eq!(fs::read_to_string(ru.join("a.md")).unwrap(), managed(HASH));
+        assert!(!ru.join("b.md").exists());
+        assert_eq!(fs::read_to_string(ru.join("c.md")).unwrap(), "# C (ru)\n");
+    }
+
+    #[test]
+    fn touch_with_an_invalid_source_field_reports_all_bad_files() {
+        let dir = tempfile::tempdir().unwrap();
+        mixed_document(dir.path());
+        let ru = dir.path().join("ru");
+        write(&ru.join("a.md"), "---\nsource: junk\n---\n");
+
+        let (result, out) = touch_in(dir.path(), &[]);
+
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "translate --touch: 3 file(s) failed; docbake changed no file"
+        );
+        let (first, rest) = out.split_once('\n').unwrap();
+        assert!(first.starts_with("error: ru/a.md: "), "{out}");
+        assert!(first.contains("junk"), "{out}");
+        assert_eq!(
+            rest,
+            "error: ru/b.md: the target file does not exist\n\
+             error: ru/c.md: the target file has no `source` field\n"
+        );
+    }
+
+    #[test]
+    fn touch_with_a_hash_that_is_not_plain_text_writes_no_file() {
+        let dir = tempfile::tempdir().unwrap();
+        small_document(dir.path());
+        let ru = dir.path().join("ru");
+        write(&ru.join("index.md"), &managed(HASH));
+        // The YAML escape `\x61` is the letter `a`.
+        let digits = "a".repeat(39);
+        let escaped = format!("---\nsource: \"../en/a.md \\x61{digits}\"\n---\n");
+        write(&ru.join("a.md"), &escaped);
+
+        let (result, out) = touch_in(dir.path(), &[]);
+
+        assert_eq!(
+            fs::read_to_string(ru.join("index.md")).unwrap(),
+            managed(HASH)
+        );
+        assert_eq!(fs::read_to_string(ru.join("a.md")).unwrap(), escaped);
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "translate --touch: 1 file(s) failed; docbake changed no file"
+        );
+        assert_eq!(
+            out,
+            "error: ru/a.md: the hash in the `source` field is not plain text\n"
+        );
+    }
+
+    #[test]
+    fn touch_does_not_create_the_target_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        // The path of a directory that does not exist is not canonical.
+        let root = dir.path().canonicalize().unwrap();
+        small_document(&root);
+
+        let (result, out) = touch_in(&root, &[]);
+
+        assert!(result.is_err());
+        assert_eq!(
+            out,
+            "error: ru/index.md: the target file does not exist\n\
+             error: ru/a.md: the target file does not exist\n"
+        );
+        assert!(!root.join("ru").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn touch_of_a_symbolic_link_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        small_document(dir.path());
+        let other = dir.path().join("other.md");
+        write(&other, &managed(HASH));
+        let target = dir.path().join("ru").join("a.md");
+        fs::create_dir(dir.path().join("ru")).unwrap();
+        std::os::unix::fs::symlink(&other, &target).unwrap();
+
+        let (result, out) = touch_in(dir.path(), &[dir.path().join("en").join("a.md")]);
+
+        assert!(result.is_err());
+        assert_eq!(
+            out,
+            "error: ru/a.md: the target path is a symbolic link; \
+             docbake writes only regular files\n"
+        );
+        assert!(target.is_symlink());
+        assert_eq!(fs::read_to_string(&other).unwrap(), managed(HASH));
+    }
+
+    #[test]
+    fn touch_stores_the_source_texts_as_the_baselines() {
+        if skip("touch_stores_the_source_texts_as_the_baselines") {
+            return;
+        }
+        let dir = init_repo();
+        let index = fs::read_to_string(small_document(dir.path())).unwrap();
+        write(&dir.path().join("ru").join("index.md"), &managed(HASH));
+        write(&dir.path().join("ru").join("a.md"), &managed(HASH));
+
+        let (result, _) = touch_in(dir.path(), &[]);
+
+        result.unwrap();
+        for source in [index.as_str(), "# A\n"] {
+            let baseline = blob::baseline(dir.path(), &blob::blob_id(source.as_bytes())).unwrap();
+            assert!(matches!(baseline, Ok(text) if text == source));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn touch_with_a_failed_blob_store_gives_a_warning_and_writes_the_file() {
+        use std::os::unix::fs::PermissionsExt;
+
+        if skip("touch_with_a_failed_blob_store_gives_a_warning_and_writes_the_file") {
+            return;
+        }
+        let dir = init_repo();
+        small_document(dir.path());
+        let target = dir.path().join("ru").join("a.md");
+        write(&target, &managed(HASH));
+        let objects = dir.path().join(".git").join("objects");
+        let mode = |mode| fs::set_permissions(&objects, fs::Permissions::from_mode(mode));
+        mode(0o555).unwrap();
+        let probe = objects.join("probe");
+        if fs::write(&probe, "").is_ok() {
+            // The process can write to all directories.
+            fs::remove_file(&probe).unwrap();
+            mode(0o755).unwrap();
+            return;
+        }
+
+        let (result, out) = touch_in(dir.path(), &[dir.path().join("en").join("a.md")]);
+
+        mode(0o755).unwrap();
+        result.unwrap();
+        assert!(
+            out.starts_with("warning: en/a.md: git hash-object failed for "),
+            "{out}"
+        );
+        assert!(out.ends_with("touch: en/a.md -> ru/a.md\n"), "{out}");
+        assert_eq!(
+            fs::read_to_string(&target).unwrap(),
+            managed(&blob::blob_id(b"# A\n"))
+        );
     }
 
     #[test]
@@ -3032,6 +3363,7 @@ mod tests {
                 force: false,
                 full: false,
                 check: false,
+                touch: false,
             },
             &mut out,
         )
@@ -3916,6 +4248,7 @@ mod tests {
                         force: false,
                         full: false,
                         check: false,
+                        touch: false,
                     },
                     out,
                 )

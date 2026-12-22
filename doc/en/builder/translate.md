@@ -87,8 +87,8 @@ Arguments:
 `<TARGET-DIR>`
 :  The directory for the translated files. Docbake creates it if it does not
    exist. Docbake creates it before it checks the target paths. If the run then
-   stops with an error, the directory stays. With `--check`, Docbake does not
-   create it.
+   stops with an error, the directory stays. With `--check` or `--touch`,
+   Docbake does not create it.
 
 Flags:
 
@@ -135,6 +135,11 @@ Flags:
 :  Do not translate. List each file with its state. Refer to [Check
    mode](#translate-check-mode).
 
+`--touch`
+:  Do not translate. Write the current hash of the source file into each stale
+   target file. You cannot use this flag with `--check`, `--force`, or `--full`.
+   Refer to [Accept a translation without a new translation](#translate-touch).
+
 The command also accepts the [global flags](cli.md#cli-global-flags).
 
 Exit status:
@@ -144,7 +149,8 @@ Exit status:
 
 `1`
 :  At least one file failed, or the run stopped with an error. With `--check`:
-   at least one file is missing or stale.
+   at least one file is missing or stale. With `--touch`: at least one file is
+   missing or unmanaged, or the run stopped with an error.
 
 `2`
 :  The command line is not valid.
@@ -174,8 +180,8 @@ Rules:
 - A source file in the base directory and outside the directory of
   `<SOURCE-INDEX>` has no target path. Examples are `../common.md`, and
   `/shared/legal.md` when `/shared` is in the base directory. Docbake shows a
-  warning and does not translate the file. The target files include the same
-  file.
+  warning and does not translate the file. With `--touch`, Docbake ignores the
+  file and shows no warning. The target files include the same file.
 - Docbake uses the resolved path of each source file. A symbolic link in the
   source directory to a file outside this directory has no target path. A
   symbolic link to a file in the source directory gets the target path of the
@@ -276,16 +282,17 @@ The front matter of a source file must start and end with a line that is exactly
 apply:
 
 - If the front matter of the root file has other lines, Docbake stops before the
-  first file. This check does not run in check mode.
+  first file. This check does not run in check mode or with `--touch`.
 - If Docbake translates another source file, and the front matter of that file
   has other lines or is not valid YAML, the file fails. The run continues.
 - A source file can have front matter with other lines that is also not a valid
   YAML mapping. Then Docbake stops with an error before the first file. This
   check also runs in check mode.
 
-The target file gets the new hash only after the translation passes the checks.
-For the value of `source` during a run, refer to [Repair and
-failure](#translate-repair).
+In a translation run, the target file gets the new hash only after the
+translation passes the checks. With `--touch`, Docbake writes the new hash with
+no translation and no checks. For the value of `source` during a run, refer to
+[Repair and failure](#translate-repair).
 
 ## Change detection {#translate-change-detection}
 
@@ -334,6 +341,47 @@ Docbake shows a warning and writes the target file.
 Git removes a blob that no commit uses after the time of `gc.pruneExpire`. The
 default is two weeks. After that time, the next run has no baseline and makes a
 full update. Commit the source files to keep the baselines.
+
+### Accept a translation without a new translation {#translate-touch}
+
+Some changes of a source file need no new translation, for example the
+correction of a typing error. After such a change, the target file is stale. Use
+`--touch` to make the target file current with no translation:
+
+~~~
+$ docbake translate -b docs --lang ru-RU --touch --file docs/en/index.md \
+    docs/en/index.md docs/ru
+touch: en/index.md -> ru/index.md
+~~~
+
+Docbake replaces the hash in the `source` field of each selected stale target
+file. All other bytes of the file stay the same. Docbake does not change current
+files. It does not run the translator or the checks, and it does not read the
+translator configuration.
+
+Without `--file`, Docbake selects all source files. Then all stale target files
+become current, also the files with source changes that you did not translate.
+Use `--file` to select only the files that need no new translation.
+
+After an interrupt of an agent run, a target file can contain text that Docbake
+did not check. Such a file can be stale, and `--touch` makes it current. Then
+the next run does not translate it. Examine such files before you use `--touch`.
+Refer to [Repair and failure](#translate-repair).
+
+Docbake examines all selected target files before it changes a file. It writes
+an `error:` line for each file that has one of these conditions:
+
+- The target file is missing or unmanaged.
+- Docbake cannot read the target file, or its front matter or `source` field is
+  not valid.
+- The target path of a stale file is a symbolic link.
+- The hash in the `source` field of a stale file contains YAML escapes.
+
+If there is such a line, Docbake stops with exit status 1 and changes no file.
+
+As after a translation, Docbake writes the source text to the git repository as
+a blob. The next run then has the baseline. If this step fails, Docbake shows a
+warning and writes the target file.
 
 ## Glossary {#translate-glossary}
 
@@ -1393,8 +1441,11 @@ interrupt of an API run leaves the target file as it was.
 
 ## Output of a run {#translate-output}
 
-Docbake writes the messages of a run to `stderr`. Before Docbake runs the
-translator for a file, it writes this line:
+Docbake writes the messages of a run to `stderr`. With `--touch`, the output has
+only `touch:`, `warning:`, and `error:` lines, and no summary line. This section
+gives the output of a translation run.
+
+Before Docbake runs the translator for a file, it writes this line:
 
 ~~~text
 translate: <source> -> <target> (<mode>)

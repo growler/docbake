@@ -341,12 +341,16 @@ pub enum Command {
         #[arg(long)]
         check: bool,
 
+        /// Mark the stale files as current and do not translate.
+        #[arg(long, conflicts_with_all = ["check", "force", "full"])]
+        touch: bool,
+
         /// Root markdown file of the source document.
         #[arg(value_name = "SOURCE-INDEX")]
         source_index: PathBuf,
 
         /// Directory for the translated files.
-        /// Created if it does not exist, except with --check.
+        /// Created if it does not exist, except with --check or --touch.
         #[arg(value_name = "TARGET-DIR")]
         target_dir: PathBuf,
     },
@@ -557,6 +561,7 @@ mod tests {
                 force,
                 full,
                 check,
+                touch,
                 source_index,
                 target_dir,
             } => {
@@ -571,11 +576,29 @@ mod tests {
                 assert!(force);
                 assert!(full);
                 assert!(check);
+                assert!(!touch);
                 assert_eq!(source_index, PathBuf::from("doc/en/index.md"));
                 assert_eq!(target_dir, PathBuf::from("doc/ru"));
             }
             other => panic!("expected translate command, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn translate_touch_conflicts_with_check_force_and_full() {
+        let parse = |flags: &[&str]| {
+            let args = ["docbake", "translate", "--lang", "ru-RU", "en.md", "ru"];
+            Cli::try_parse_from(args.iter().chain(flags))
+        };
+
+        for flag in ["--check", "--force", "--full"] {
+            let err = parse(&["--touch", flag]).unwrap_err();
+            assert_eq!(err.kind(), clap::error::ErrorKind::ArgumentConflict);
+        }
+        assert!(matches!(
+            parse(&["--touch"]).unwrap().command,
+            Command::Translate { touch: true, .. }
+        ));
     }
 
     #[test]

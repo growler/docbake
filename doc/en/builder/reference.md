@@ -228,6 +228,11 @@ Usage: docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
 :  Lists the state of each file and translates nothing. Refer to [Check
    mode](translate.md#translate-check-mode) in the chapter Translation.
 
+`--touch`
+:  Writes the current source hash into each stale target file and translates
+   nothing. Refer to [Accept a translation without a new
+   translation](translate.md#translate-touch) in the chapter Translation.
+
 ## docbake meta {#ref-meta}
 
 Prints one value from the front matter of the root file. Refer to [Read a

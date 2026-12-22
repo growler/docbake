@@ -199,6 +199,30 @@ pub(crate) fn render(front_matter: &Mapping, body: &str) -> Result<String> {
     ))
 }
 
+/// Returns `text` with `hash` in place of the hash in its `source` key.
+///
+/// All other bytes of `text` stay the same. A text with no `source` key,
+/// and a hash that is not plain text in the block (for example, a hash with
+/// a YAML escape), are errors.
+pub(crate) fn replace_hash(text: &str, hash: &str) -> Result<String> {
+    let (mapping, body) = split(text)?;
+    let Some(old) = source_field(&mapping)? else {
+        bail!("no `source` field");
+    };
+    let block = &text[..text.len() - body.len()];
+    // The same digits can also be in a comment or in a different key.
+    for (start, _) in block.to_ascii_lowercase().match_indices(&old.hash) {
+        let end = start + old.hash.len();
+        let mut result = format!("{}{hash}{}", &block[..start], &block[end..]);
+        let source = split(&result).and_then(|(mapping, _)| source_field(&mapping));
+        if matches!(source, Ok(Some(source)) if source.hash == hash) {
+            result.push_str(body);
+            return Ok(result);
+        }
+    }
+    bail!("the hash in the `source` field is not plain text");
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -1096,5 +1120,47 @@ mod tests {
             assert!(parsed.is_empty());
             assert_eq!(parsed_body, body);
         }
+    }
+
+    #[test]
+    fn replace_hash_changes_only_the_hash_of_the_source_key() {
+        let text = |hash: &str| {
+            format!(
+                "---\n# {OLD_HASH}\nold:   {OLD_HASH}\nsource:  '../en/a b.md {hash}' # note\n\
+                 title: \"Обзор\"\n---\n\nsource: ../en/a b.md {OLD_HASH}\n"
+            )
+        };
+
+        assert_eq!(replace_hash(&text(OLD_HASH), HASH).unwrap(), text(HASH));
+        assert_eq!(
+            replace_hash(&text(&OLD_HASH.to_ascii_uppercase()), HASH).unwrap(),
+            text(HASH)
+        );
+    }
+
+    #[test]
+    fn replace_hash_keeps_crlf() {
+        let text = |hash: &str| format!("---\r\nsource: a.md {hash}\r\n---\r\n\r\n# A\r\n");
+
+        assert_eq!(replace_hash(&text(OLD_HASH), HASH).unwrap(), text(HASH));
+    }
+
+    #[test]
+    fn replace_hash_of_a_text_without_a_source_key_is_an_error() {
+        let err = replace_hash("---\ntitle: A\n---\n", HASH).unwrap_err();
+
+        assert_eq!(err.to_string(), "no `source` field");
+    }
+
+    #[test]
+    fn replace_hash_of_a_hash_with_a_yaml_escape_is_an_error() {
+        let text = format!("---\nsource: \"a.md \\x63{}\"\n---\n", &OLD_HASH[1..]);
+
+        let err = replace_hash(&text, HASH).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            "the hash in the `source` field is not plain text"
+        );
     }
 }

@@ -1,6 +1,7 @@
 //! Git blob IDs and access to blobs in the git object database.
 
 use std::fmt;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -97,6 +98,66 @@ pub(crate) fn store_blob(dir: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Does `store_blob` for each path of `paths`, and returns the paths that
+/// failed with their errors.
+///
+/// Each path is an absolute path of a file below `dir`. One git process
+/// writes all files that are in the repository of `dir`. `store_blob` writes
+/// the other files, and all files when that process fails.
+pub(crate) fn store_blobs<'a>(dir: &Path, paths: &[&'a Path]) -> Vec<(&'a Path, anyhow::Error)> {
+    let (batch, mut single): (Vec<&Path>, Vec<&Path>) =
+        paths.iter().partition(|path| fits_batch(dir, path));
+    if !batch.is_empty() && store_batch(dir, &batch).is_err() {
+        single.extend(batch);
+    }
+    single
+        .into_iter()
+        .filter_map(|path| {
+            let err = store_blob(path.parent().unwrap_or(dir), path).err()?;
+            Some((path, err))
+        })
+        .collect()
+}
+
+/// Returns whether `path` has no line break and no directory between `dir`
+/// and `path` is the root of a different repository.
+fn fits_batch(dir: &Path, path: &Path) -> bool {
+    let bytes = path.as_os_str().as_encoded_bytes();
+    !bytes.iter().any(|b| matches!(b, b'\n' | b'\r'))
+        && path
+            .ancestors()
+            .skip(1)
+            .take_while(|parent| *parent != dir)
+            .all(|parent| !parent.join(".git").exists())
+}
+
+/// Writes the content of all files of `paths` as `store_blob` does, with one
+/// git process that runs in `dir`.
+fn store_batch(dir: &Path, paths: &[&Path]) -> Result<()> {
+    let Ok(git) = probe("git", dir)? else {
+        return Ok(());
+    };
+    // git writes no output, so it cannot block while it reads the paths.
+    let mut child = Command::new(git)
+        .args(["hash-object", "-w", "--no-filters", "--stdin-paths"])
+        .current_dir(dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut list = Vec::new();
+    for path in paths {
+        list.extend_from_slice(path.as_os_str().as_encoded_bytes());
+        list.push(b'\n');
+    }
+    // The handle closes at the end of the statement, which ends the list.
+    let written = child.stdin.take().map(|mut stdin| stdin.write_all(&list));
+    if !child.wait()?.success() || !matches!(written, Some(Ok(()))) {
+        bail!("git hash-object failed");
+    }
+    Ok(())
+}
+
 /// Returns the path of the `git` program when git is on PATH and `dir` is
 /// in a git work tree. Each failure gives `None`.
 pub(crate) fn work_tree_git(dir: &Path) -> Option<PathBuf> {
@@ -165,7 +226,6 @@ pub(super) fn run(git: &Path, dir: &Path, args: impl FnOnce(&mut Command)) -> Re
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::io::Write;
 
     use super::super::tests::{git, init_repo, skip};
     use super::*;
@@ -426,6 +486,55 @@ mod tests {
         }
 
         assert_eq!(work_tree_git(dir.path()), None);
+    }
+
+    #[test]
+    fn store_blobs_stores_each_file_in_its_own_repository() {
+        if skip("store_blobs_stores_each_file_in_its_own_repository") {
+            return;
+        }
+        let repo = init_repo();
+        let nested = repo.path().join("nested");
+        fs::create_dir_all(nested.join("sub")).unwrap();
+        git(&nested, &["init", "-q", "--object-format=sha1"]);
+        let mut files = vec![
+            (repo.path(), repo.path().join("a.md"), "a\n"),
+            (repo.path(), repo.path().join("b.md"), "b\n"),
+            (&nested, nested.join("sub").join("c.md"), "c\n"),
+        ];
+        if cfg!(unix) {
+            files.push((repo.path(), repo.path().join("d\nd.md"), "d\n"));
+        }
+        for (_, path, text) in &files {
+            fs::write(path, text).unwrap();
+        }
+        let paths: Vec<&Path> = files.iter().map(|(_, path, _)| path.as_path()).collect();
+
+        let failed = store_blobs(repo.path(), &paths);
+
+        assert!(failed.is_empty(), "{failed:?}");
+        for (dir, path, text) in &files {
+            let got = baseline(dir, &blob_id(text.as_bytes())).unwrap();
+            assert_eq!(got, Ok(text.to_string()), "{path:?}");
+        }
+    }
+
+    #[test]
+    fn store_blobs_stores_the_other_files_when_one_file_fails() {
+        if skip("store_blobs_stores_the_other_files_when_one_file_fails") {
+            return;
+        }
+        let repo = init_repo();
+        let missing = repo.path().join("missing.md");
+        let file = repo.path().join("page.md");
+        fs::write(&file, "text\n").unwrap();
+
+        let failed = store_blobs(repo.path(), &[&missing, &file]);
+
+        let failed: Vec<&Path> = failed.iter().map(|(path, _)| *path).collect();
+        assert_eq!(failed, [missing.as_path()]);
+        let got = baseline(repo.path(), &blob_id(b"text\n")).unwrap();
+        assert_eq!(got, Ok("text\n".to_string()));
     }
 
     #[test]
