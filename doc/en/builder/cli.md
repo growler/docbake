@@ -497,6 +497,9 @@ The command renders the diagrams as follows:
   binary path`.
 - For the other profiles, it renders a Mermaid diagram with `mmdc`. If `mmdc` is
   not installed, it uses the built-in renderer of Docbake.
+- For the `html` profile with `--theme-set diagram-variants=both`, it also
+  renders the dark copy of each diagram. A diagram gives one error, also when
+  the two copies are not correct.
 - It does not render a diagram that is in the artifact cache. To render all
   diagrams again, add `--no-cache`.
 
@@ -656,7 +659,9 @@ $ docbake --no-cache check -f html -i index.md
 The key of a cache entry is the diagram source with the diagram theme applied.
 So a change of the diagram source gives a new entry. A change of a theme
 parameter gives a new entry only for the diagram types whose theme file uses
-this parameter. In the built-in theme, these are PlantUML and Mermaid.
+this parameter. In the built-in theme, these are PlantUML and Mermaid. With
+`--theme-set diagram-variants=both`, the dark copy of a diagram has its own
+entry.
 
 HTML, PDF, and Confluence output use the same entries for PlantUML and D2
 diagrams, so Docbake renders each of these diagrams one time for the three

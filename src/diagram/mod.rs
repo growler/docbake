@@ -54,6 +54,7 @@ mod backends;
 mod html;
 mod parser;
 mod render;
+mod svg_ids;
 mod theme;
 mod transform;
 mod types;
@@ -81,13 +82,16 @@ pub use backends::{
     render_d2_svg, render_drawio, render_mermaid_svg_auto, render_mermaid_svg_cli,
     render_plantuml_svg, DrawioFormat,
 };
-pub(crate) use render::render_html_svg;
 #[cfg(any(feature = "cli", test))]
 pub(crate) use render::render_text_svg;
 pub use render::{render_diagram, DiagramFormat, DiagramRequest};
+pub(crate) use render::{render_html_svg, HtmlSvg};
 pub(crate) use theme::{apply_d2_theme, apply_mermaid_theme, apply_plantuml_theme};
 pub use transform::diagram_type_for_path;
 pub(crate) use transform::{paragraph_has_sole_image, transform_diagram_images};
+
+#[cfg(test)]
+pub(crate) use render::store_html_svg;
 
 #[cfg(test)]
 use backends::{plantuml_error, plantuml_java_tool_options};

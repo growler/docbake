@@ -99,7 +99,8 @@ HTML output of the built-in theme has a light mode and a dark mode:
   `docbake-theme`.
 
 Diagrams have the colors of a light page. In dark mode, each diagram stays on a
-light panel.
+light panel. To get diagrams with dark colors in dark mode, refer to [Diagram
+variants](#themes-diagram-variants).
 
 PDF output and DOCX output have one set of colors.
 
@@ -114,9 +115,9 @@ later have this flag.
 - If you give the same key twice, the last value applies.
 - A theme parameter without a `--theme-set` flag has its default value.
 
-The built-in theme has six theme parameters: `fonts`, `web-fonts`, `search`,
-`toc-depth`, `footnotes`, and `mermaid`. A custom theme can have other theme
-parameters, or none.
+The built-in theme has seven theme parameters: `fonts`, `web-fonts`, `search`,
+`toc-depth`, `footnotes`, `mermaid`, and `diagram-variants`. A custom theme can
+have other theme parameters, or none.
 
 ### Font sets {#themes-font-sets}
 
@@ -279,6 +280,60 @@ This command makes an HTML site with Mermaid diagrams as inline SVG:
 $ docbake --theme-set mermaid=svg build -f site -i handbook/index.md -o out/site
 ~~~
 
+### Diagram variants {#themes-diagram-variants}
+
+The `diagram-variants` theme parameter sets the number of copies of each diagram
+in HTML output. The default value is `light`.
+
+`light`
+:  Each diagram has one copy with the colors of a light page. In dark mode, the
+   diagram is on a light panel.
+
+`both`
+:  Each diagram has a light copy and a dark copy. The page shows the copy for
+   the color mode. The dark copy has no panel. Print always has the light copy.
+
+With `both`, Docbake runs the diagram tool two times for each new diagram, and
+the HTML file contains the two copies.
+
+These diagrams have only the light copy, on the light panel in dark mode:
+
+- Typst diagrams.
+- PlantUML diagrams of the types Salt, Ditaa, and Math (`@startsalt`,
+  `@startditaa`, `@startmath`, `@startlatex`), and PlantUML diagrams with a
+  `!theme` line.
+- PlantUML diagrams whose first line does not start with `@start`, or that have
+  more than one `@start` line.
+- D2 diagrams that set `theme-id`.
+- Mermaid diagrams with their own `%%{init: ...}%%` directive, with the key
+  `config` in the front matter, or with indented front matter.
+- Mermaid diagrams of the types C4 and Sankey.
+- All Mermaid diagrams, if the Mermaid CLI (`mmdc`) is not installed, and each
+  Mermaid diagram that the built-in renderer of Docbake makes.
+
+With the default value `client` of the `mermaid` theme parameter, the browser
+renders one copy of each Mermaid diagram, and `both` does not change it. To get
+two copies, also set `mermaid=svg`.
+
+The dark copy keeps each color that the source of the diagram sets. Make sure
+that light text is easy to read on these colors.
+
+If the dark copy of a diagram does not render, the page shows the light copy in
+the two color modes. The build prints a warning with the text `dark variant`,
+and the exit status is 1.
+
+The `diagram-variants` theme parameter changes only the `page` and `site` output
+formats, the `serve` command, and the `check -f html` command. The other output
+formats ignore it. A custom theme without the `diagram-variants` theme parameter
+gets `light`.
+
+This command makes an HTML site with the two copies of each diagram:
+
+~~~
+$ docbake --theme-set diagram-variants=both --theme-set mermaid=svg build -f site \
+    -i handbook/index.md -o out/site
+~~~
+
 ### Errors {#themes-parameter-errors}
 
 Docbake stops with an error message when a `--theme-set` flag is not correct.
@@ -286,7 +341,7 @@ The message for an unknown key lists the theme parameters of the theme:
 
 ~~~
 $ docbake --theme-set color=red check -f html -i handbook/index.md
-Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth, footnotes, mermaid
+Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth, footnotes, mermaid, diagram-variants
 ~~~
 
 The message for an unknown value lists the values of the theme parameter. A flag

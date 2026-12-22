@@ -1,0 +1,23 @@
+' PlantUML theme of docbake for the dark colour mode.
+' With the theme parameter diagram-variants=both, HTML output has a
+' second copy of each diagram. In that copy, the lines below are in the
+' place of theme.puml.
+'
+' The rules of theme.puml for Tera, comment lines, and font names also
+' apply here. The colours are from the dark colours in style.css, and the
+' page is the background.
+'
+' To customise, run `docbake init-theme <dir>` and edit the copy.
+
+skinparam defaultFontName "{{ theme.fonts.sans }}"
+skinparam defaultMonospacedFontName "{{ theme.fonts.mono }}"
+<style>
+root {
+  BackgroundColor #12161a
+  FontColor #e4e6e8
+  LineColor #a3a8ae
+}
+document {
+  BackgroundColor transparent
+}
+</style>

@@ -1,3 +1,4 @@
+use super::svg_ids::prefix_ids;
 use super::*;
 
 // ============================================================================
@@ -100,12 +101,29 @@ pub struct DiagramThemes {
     pub d2: Option<String>,
 }
 
+impl DiagramThemes {
+    /// The theme text for `kind`.  Typst and Draw.io have none.
+    pub(super) fn for_kind(&self, kind: DiagramType) -> Option<&str> {
+        match kind {
+            DiagramType::PlantUml => self.plantuml.as_deref(),
+            DiagramType::Mermaid => self.mermaid.as_deref(),
+            DiagramType::D2 => self.d2.as_deref(),
+            DiagramType::Typst | DiagramType::DrawIo => None,
+        }
+    }
+}
+
 /// Options for the diagram HTML renderer.
 #[derive(Debug, Clone, Default)]
 pub struct DiagramHtmlRendererOptions {
     pub mermaid: MermaidHtmlMode,
     /// Diagram theme content from the theme directory.
     pub themes: DiagramThemes,
+    /// Theme content for the dark colour mode.  With `Some`, an inline SVG
+    /// diagram has a light copy in `<div class="diagram-light">` and a dark
+    /// copy in `<div class="diagram-dark">`.  A diagram for which no dark
+    /// theme applies has the light copy only, without these elements.
+    pub dark_themes: Option<DiagramThemes>,
     /// Artifact cache for rendered diagrams.
     pub cache: crate::cache::Cache,
     /// Page render state. The renderer sets `has_mermaid_diagram` in it and
@@ -231,18 +249,40 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
             diagram_type => {
                 if entering {
                     let src = collect_diagram_source(diagram, source);
-                    let rendered =
-                        render_html_svg(&self.options.cache, diagram, &src, &self.options.themes)
-                            .and_then(|svg| Ok(svg.map(String::from_utf8).transpose()?));
+                    let rendered = render_html_svg(
+                        &self.options.cache,
+                        diagram,
+                        &src,
+                        &self.options.themes,
+                        self.options.dark_themes.as_ref(),
+                    );
+                    let responsive = |svg: String| {
+                        if has_attrs {
+                            make_svg_responsive(&svg)
+                        } else {
+                            svg
+                        }
+                    };
                     match rendered {
                         Ok(None) => {}
-                        Ok(Some(svg)) => {
-                            let svg = if has_attrs {
-                                make_svg_responsive(&svg)
+                        Ok(Some(HtmlSvg { light, dark })) => {
+                            let dark = dark.unwrap_or_else(|e| {
+                                let message = e.to_string();
+                                self.add_failure(source, arena, node_ref, diagram_type, message);
+                                None
+                            });
+                            if let Some(dark) = dark {
+                                // A page can have the same id in a diagram
+                                // with one copy.  `url(#id)` in that diagram
+                                // must not find a copy that the page hides.
+                                rd_html::write_html(w, "<div class=\"diagram-light\">")?;
+                                rd_html::write_html(w, &responsive(prefix_ids(light, "light-")))?;
+                                rd_html::write_html(w, "</div>\n<div class=\"diagram-dark\">")?;
+                                rd_html::write_html(w, &responsive(prefix_ids(dark, "dark-")))?;
+                                rd_html::write_html(w, "</div>\n")?;
                             } else {
-                                svg
-                            };
-                            rd_html::write_html(w, &svg)?;
+                                rd_html::write_html(w, &responsive(light))?;
+                            }
                         }
                         Err(e) => {
                             let message = e.to_string();

@@ -1032,6 +1032,7 @@ mod tests {
         assert!(params["web-fonts"].get("assets").is_none());
         assert_eq!(params["footnotes"]["name"], "endnotes");
         assert_eq!(params["mermaid"]["name"], "client");
+        assert_eq!(params["diagram-variants"]["name"], "light");
     }
 
     #[test]
@@ -1061,7 +1062,7 @@ mod tests {
     fn theme_set_unknown_key_is_error() {
         assert_eq!(
             default_theme_error(&["colour=red"]),
-            "--theme-set colour=red: unknown parameter 'colour'; parameters: fonts, web-fonts, search, toc-depth, footnotes, mermaid"
+            "--theme-set colour=red: unknown parameter 'colour'; parameters: fonts, web-fonts, search, toc-depth, footnotes, mermaid, diagram-variants"
         );
     }
 
@@ -1182,6 +1183,27 @@ mod tests {
             .mermaid
             .unwrap();
         assert!(mmd.starts_with("%%{init:"), "{mmd}");
+    }
+
+    #[test]
+    fn default_theme_has_dark_diagram_themes() {
+        let theme = Theme::resolve(None, &sets(&["fonts=corporate"])).unwrap();
+        let themes = theme.diagram_themes(DiagramVariant::Dark).unwrap();
+        let puml = themes.plantuml.unwrap();
+        assert!(
+            puml.starts_with("skinparam defaultFontName \"IBM Plex Sans\"\n"),
+            "{puml}"
+        );
+        assert!(puml.contains("\n  BackgroundColor transparent\n"), "{puml}");
+        assert!(themes.d2.unwrap().contains("theme-id: 200"));
+        let mmd = themes.mermaid.unwrap();
+        let json = mmd
+            .strip_prefix("%%{init: ")
+            .and_then(|rest| rest.strip_suffix("}%%"))
+            .unwrap();
+        let init: serde_json::Value = serde_json::from_str(json).unwrap();
+        assert_eq!(init["themeVariables"]["darkMode"], true);
+        assert_eq!(init["themeVariables"]["fontFamily"], "IBM Plex Sans");
     }
 
     #[test]

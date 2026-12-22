@@ -2,6 +2,8 @@
 // Theme application helpers
 // ============================================================================
 
+use super::{DiagramThemes, DiagramType};
+
 /// Apply a PlantUML theme to a diagram source.
 ///
 /// The theme content is inserted right after the first `@start*` line
@@ -72,6 +74,68 @@ fn has_config(yaml: &str) -> bool {
     match serde_yaml::from_str::<serde_yaml::Value>(yaml) {
         Ok(value) => value.get("config").is_some(),
         Err(_) => yaml.lines().any(|line| line.starts_with("config:")),
+    }
+}
+
+/// Return `true` when the Mermaid source has colours that the theme does not
+/// change: it has its own settings, or its diagram type has colours without a
+/// theme variable.
+fn has_mermaid_colours(src: &str) -> bool {
+    let front_matter = mermaid_front_matter(src);
+    let diagram = skip_mermaid_comments(front_matter.as_ref().map_or(src, |found| found.body));
+    // White space can come before `init`.
+    src.split("%%{")
+        .skip(1)
+        .any(|directive| directive.trim_start().starts_with("init"))
+        || front_matter
+            .as_ref()
+            .is_some_and(|found| !found.block.starts_with("---") || has_config(found.yaml))
+        || diagram.starts_with("C4")
+        || diagram.starts_with("sankey")
+}
+
+/// Return `src` from the diagram type, without the blank lines, comments, and
+/// directives before it.
+fn skip_mermaid_comments(src: &str) -> &str {
+    let mut rest = src.trim_start();
+    while let Some(comment) = rest.strip_prefix("%%") {
+        let end = if comment.starts_with('{') {
+            "}%%"
+        } else {
+            "\n"
+        };
+        rest = comment
+            .split_once(end)
+            .map_or("", |(_, rest)| rest.trim_start());
+    }
+    rest
+}
+
+/// Return `true` when the theme sets the colours of the full PlantUML output.
+///
+/// The theme goes after the first line, so this line must be the only
+/// `@start` line.  The source must not select a theme, and its diagram type
+/// must not ignore the style rules.
+fn takes_plantuml_theme(src: &str) -> bool {
+    const IGNORE_STYLE: [&str; 4] = ["@startsalt", "@startditaa", "@startmath", "@startlatex"];
+    let mut lines = src.lines().map(str::trim);
+    let first = lines.next().unwrap_or_default();
+    first.starts_with("@start")
+        && !IGNORE_STYLE.iter().any(|name| first.starts_with(name))
+        && !lines.any(|line| line.starts_with("@start") || line.starts_with("!theme"))
+}
+
+/// Return `true` when `themes`, the themes for the dark colour mode, set the
+/// colours of the diagram.  `src` is the source text of the diagram.
+pub(super) fn takes_dark_theme(kind: DiagramType, src: &str, themes: &DiagramThemes) -> bool {
+    let has_theme = themes.for_kind(kind).is_some_and(|text| !text.is_empty());
+    match kind {
+        DiagramType::DrawIo => true,
+        DiagramType::Typst => false,
+        DiagramType::PlantUml => has_theme && takes_plantuml_theme(src),
+        DiagramType::Mermaid => has_theme && !has_mermaid_colours(src),
+        // A `theme-id` in the source replaces the one of the theme.
+        DiagramType::D2 => has_theme && !src.contains("theme-id"),
     }
 }
 

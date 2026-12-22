@@ -95,3 +95,10 @@ parameters:
   mermaid:
     default: client
     values: [client, svg]
+  # Copies of each diagram in HTML output.
+  #   light  -- one copy, with the colours of a light page
+  #   both   -- a light copy and a dark copy; the page shows the copy for
+  #             the colour mode. The dark copy uses the theme.dark.* files
+  diagram-variants:
+    default: light
+    values: [light, both]

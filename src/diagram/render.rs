@@ -1,3 +1,4 @@
+use super::theme::takes_dark_theme;
 use super::*;
 
 // ============================================================================
@@ -62,27 +63,49 @@ pub(super) fn render_diagram_with(
     req: &DiagramRequest,
     command: Option<&str>,
 ) -> anyhow::Result<Vec<u8>> {
+    render_or_fall_back(cache, req, command).map(|(output, _)| output)
+}
+
+/// [`render_diagram_with`], and `true` when the output is from the built-in
+/// Mermaid renderer.
+fn render_or_fall_back(
+    cache: &crate::cache::Cache,
+    req: &DiagramRequest,
+    command: Option<&str>,
+) -> anyhow::Result<(Vec<u8>, bool)> {
+    let key = cache_key(req);
+    let rendered = render_with_tool(cache, req, &key, command);
+    #[cfg(any(feature = "cli", test))]
+    if rendered.is_err() && req.kind == DiagramType::Mermaid && req.format == DiagramFormat::Svg {
+        cache.mark_failed(key);
+        let src = std::str::from_utf8(req.source)?;
+        let svg = render_mermaid_svg(&apply_mermaid_theme(src, req.theme))?;
+        return Ok((svg.into_bytes(), true));
+    }
+    rendered.map(|output| (output, false))
+}
+
+/// Render a diagram with its tool, using the cache when available.  `key` is
+/// the [`cache_key`] of `req`.
+fn render_with_tool(
+    cache: &crate::cache::Cache,
+    req: &DiagramRequest,
+    key: &blake3::Hash,
+    command: Option<&str>,
+) -> anyhow::Result<Vec<u8>> {
     let extension = match req.format {
         DiagramFormat::Svg => "svg",
         DiagramFormat::Png => "png",
         DiagramFormat::Pdf => "pdf",
     };
     let tag = format!("{}.{extension}", req.kind.id());
-    let key = cache_key(req);
-    let rendered = cached_render_bytes(cache, key.as_bytes(), &tag, || {
+    cached_render_bytes(cache, key.as_bytes(), &tag, || {
         #[cfg(any(feature = "cli", test))]
-        if cache.has_failed(&key) {
+        if cache.has_failed(key) {
             anyhow::bail!("mmdc did not render this diagram");
         }
         render(req, command)
-    });
-    #[cfg(any(feature = "cli", test))]
-    if rendered.is_err() && req.kind == DiagramType::Mermaid && req.format == DiagramFormat::Svg {
-        cache.mark_failed(key);
-        let src = std::str::from_utf8(req.source)?;
-        return render_mermaid_svg(&apply_mermaid_theme(src, req.theme)).map(String::into_bytes);
-    }
-    rendered
+    })
 }
 
 /// Hash all fields of the request except `source_path`, also the fields that
@@ -190,6 +213,7 @@ fn render_drawio_request(req: &DiagramRequest, command: Option<&str>) -> anyhow:
 
 /// Render the source text of a diagram to SVG with light colours, using the
 /// cache when available.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn render_text_svg(
     cache: &crate::cache::Cache,
     kind: DiagramType,
@@ -211,8 +235,23 @@ pub(crate) fn render_text_svg(
     )
 }
 
+/// The SVG of a diagram for HTML output.
+pub(crate) struct HtmlSvg {
+    pub light: String,
+    /// The copy for the dark colour mode.  `None` when the page shows
+    /// `light` in both colour modes.
+    pub dark: anyhow::Result<Option<String>>,
+}
+
 /// Render `diagram` to the SVG that HTML output holds, using the cache when
 /// available.  `src` is the source text of the diagram.
+///
+/// With `dark_themes`, the result also has a dark copy, unless no dark theme
+/// applies to the diagram ([`takes_dark_theme`]) or the dark SVG is equal to
+/// the light SVG.  When the light copy does not render, the dark copy is not
+/// rendered.  The built-in Mermaid renderer ignores the theme, so it does not
+/// make a dark copy: the result has the light copy only when that renderer
+/// made it, or when `mmdc` is not installed.
 ///
 /// Returns `None` for a Draw.io diagram without a file path.
 pub(crate) fn render_html_svg(
@@ -220,34 +259,75 @@ pub(crate) fn render_html_svg(
     diagram: &Diagram,
     src: &str,
     themes: &DiagramThemes,
-) -> anyhow::Result<Option<Vec<u8>>> {
+    dark_themes: Option<&DiagramThemes>,
+) -> anyhow::Result<Option<HtmlSvg>> {
     let kind = diagram.diagram_type();
-    let theme = match kind {
-        DiagramType::PlantUml => themes.plantuml.as_deref(),
-        DiagramType::Mermaid => themes.mermaid.as_deref(),
-        DiagramType::D2 => themes.d2.as_deref(),
-        DiagramType::Typst | DiagramType::DrawIo => None,
+    let file;
+    let (source, source_path) = if kind == DiagramType::DrawIo {
+        let Some(path) = diagram.drawio_path() else {
+            return Ok(None);
+        };
+        file = fs::read(path)
+            .map_err(|e| anyhow::anyhow!("failed to read {}: {e}", path.display()))?;
+        (file.as_slice(), Some(path))
+    } else {
+        (src.as_bytes(), None)
     };
-    if kind != DiagramType::DrawIo {
-        return render_text_svg(cache, kind, src, theme).map(Some);
-    }
-    let Some(path) = diagram.drawio_path() else {
-        return Ok(None);
+    let light_request = DiagramRequest {
+        kind,
+        source,
+        source_path,
+        drawio_page: diagram.drawio_page(),
+        theme: themes.for_kind(kind),
+        variant: DiagramVariant::Light,
+        format: DiagramFormat::Svg,
+        transparent: false,
     };
-    let source =
-        fs::read(path).map_err(|e| anyhow::anyhow!("failed to read {}: {e}", path.display()))?;
-    render_diagram(
-        cache,
-        &DiagramRequest {
-            kind,
-            source: &source,
-            source_path: Some(path),
-            drawio_page: diagram.drawio_page(),
-            theme,
-            variant: DiagramVariant::Light,
-            format: DiagramFormat::Svg,
-            transparent: false,
-        },
-    )
-    .map(Some)
+    let (light, built_in) = render_or_fall_back(cache, &light_request, None)?;
+    let light = String::from_utf8(light)?;
+    let dark = match dark_themes {
+        Some(themes) if !built_in && takes_dark_theme(kind, src, themes) => {
+            let request = DiagramRequest {
+                theme: themes.for_kind(kind),
+                variant: DiagramVariant::Dark,
+                // The dark copy has no panel, so the page is its background.
+                transparent: true,
+                ..light_request
+            };
+            match render_with_tool(cache, &request, &cache_key(&request), None)
+                .and_then(|svg| Ok(String::from_utf8(svg)?))
+            {
+                Ok(dark) => Ok((dark != light).then_some(dark)),
+                Err(e) if kind == DiagramType::Mermaid && e.is::<which::Error>() => Ok(None),
+                Err(e) => Err(anyhow::anyhow!("dark variant: {e}")),
+            }
+        }
+        _ => Ok(None),
+    };
+    Ok(Some(HtmlSvg { light, dark }))
+}
+
+/// Store `svg` in `cache` as the result of [`render_html_svg`] for the source
+/// text `source`, so a test needs no diagram tool.
+#[cfg(test)]
+pub(crate) fn store_html_svg(
+    cache: &crate::cache::Cache,
+    kind: DiagramType,
+    source: &str,
+    themes: &DiagramThemes,
+    variant: DiagramVariant,
+    svg: &[u8],
+) {
+    let key = cache_key(&DiagramRequest {
+        kind,
+        source: source.as_bytes(),
+        source_path: None,
+        drawio_page: None,
+        theme: themes.for_kind(kind),
+        variant,
+        format: DiagramFormat::Svg,
+        transparent: variant == DiagramVariant::Dark,
+    });
+    let tag = format!("{}.svg", kind.id());
+    cache.store(key.as_bytes(), &tag, svg).unwrap();
 }

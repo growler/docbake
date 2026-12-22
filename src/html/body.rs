@@ -70,6 +70,16 @@ pub enum DiagramHtml<'a> {
         cache: &'a Cache,
         /// The theme text to add to the diagram sources.
         themes: &'a DiagramThemes,
+        /// The theme text for the dark colour mode. With `Some`, each
+        /// diagram in inline SVG is written two times: in
+        /// `<div class="diagram-light">` and in `<div class="diagram-dark">`,
+        /// where each id has the prefix `light-` or `dark-`. The style sheet
+        /// of the caller shows one of them. The light copy is written alone,
+        /// without these elements and prefixes, for a Typst diagram, for a
+        /// diagram whose colours `dark_themes` does not set, for a Mermaid
+        /// diagram without `mmdc`, when both copies are equal, and when the
+        /// dark copy does not render.
+        dark_themes: Option<&'a DiagramThemes>,
         /// How the Mermaid diagrams are written.
         mermaid: MermaidHtmlMode,
     },
@@ -149,10 +159,12 @@ pub(crate) fn render_body_with_diagnostics<'r>(
         DiagramHtml::Inline {
             cache,
             themes,
+            dark_themes,
             mermaid,
         } => Some(DiagramHtmlRendererOptions {
             mermaid,
             themes: themes.clone(),
+            dark_themes: dark_themes.cloned(),
             cache: cache.clone(),
             state: state.clone(),
         }),

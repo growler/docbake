@@ -275,6 +275,9 @@ fn rebuild(
     let mermaid = crate::html_page::mermaid_html_mode(&theme_parameters);
 
     let diagram_themes = theme.diagram_themes(DiagramVariant::Light)?;
+    let dark_diagram_themes = crate::html_page::has_dark_diagrams(&theme_parameters)
+        .then(|| theme.diagram_themes(DiagramVariant::Dark))
+        .transpose()?;
 
     match format {
         OutputFormat::Html => {
@@ -297,6 +300,7 @@ fn rebuild(
                 &toc,
                 cache,
                 &diagram_themes,
+                dark_diagram_themes.as_ref(),
                 &labels,
                 footnotes,
                 mermaid,
@@ -338,6 +342,7 @@ fn rebuild(
                 base_dir,
                 cache,
                 &diagram_themes,
+                dark_diagram_themes.as_ref(),
                 &labels,
                 footnotes,
                 mermaid,
@@ -645,6 +650,66 @@ mod tests {
             );
             assert!(!html.contains("<pre class=\"mermaid\">"), "{html}");
             assert!(!html.contains("/npm/mermaid@"), "{html}");
+        }
+    }
+
+    /// `rebuild` reads the `diagram-variants` theme parameter for page and
+    /// site output, and only `both` gives the dark copy and its style rules.
+    #[test]
+    fn rebuild_reads_the_diagram_variants_parameter() {
+        use crate::cli::{BrokenLinkMode, OutputFormat};
+        use crate::diagram::{store_html_svg, DiagramType, DiagramVariant};
+
+        let dir = tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        let input = base.join("index.md");
+        fs::write(&input, "# Intro\n\n```d2\na\n```\n").unwrap();
+        let cache = crate::cache::Cache::new(Some(base.join("cache")), false).unwrap();
+        for value in ["light", "both"] {
+            let theme =
+                crate::theme::Theme::resolve(None, &[format!("diagram-variants={value}")]).unwrap();
+            for variant in [DiagramVariant::Light, DiagramVariant::Dark] {
+                store_html_svg(
+                    &cache,
+                    DiagramType::D2,
+                    "a\n",
+                    &theme.diagram_themes(variant).unwrap(),
+                    variant,
+                    format!("<svg>{variant:?}</svg>").as_bytes(),
+                );
+            }
+            for (format, output) in [
+                (OutputFormat::Html, "page"),
+                (OutputFormat::HtmlMulti, "site"),
+            ] {
+                let output = base.join(output);
+                super::rebuild(
+                    &crate::debug::DebugDumper::new(false),
+                    &cache,
+                    &theme,
+                    format,
+                    &input,
+                    &base,
+                    &output,
+                    BrokenLinkMode::Warn,
+                    &[],
+                    &[],
+                    None,
+                )
+                .unwrap();
+                let html = fs::read_to_string(output.join("index.html")).unwrap();
+                assert!(html.contains("<svg>Light</svg>"), "{html}");
+                for text in [
+                    "<div class=\"diagram-dark\"><svg>Dark</svg></div>",
+                    "\n  .diagram-dark { display: none; }",
+                    ":root[data-theme=\"dark\"] .diagram-light { display: none; }",
+                    ":root[data-theme=\"dark\"] .diagram-dark { display: block; }",
+                    ":root[data-theme=\"dark\"] main .diagram-dark svg:not(svg svg) {\n      \
+                     padding: 0;\n      background: transparent !important;",
+                ] {
+                    assert_eq!(html.contains(text), value == "both", "{html}");
+                }
+            }
         }
     }
 }

@@ -89,6 +89,9 @@ my-theme/
   theme.puml                 PlantUML theme
   theme.mmd                  Mermaid theme
   theme.d2                   D2 theme
+  theme.dark.puml            PlantUML theme for dark mode
+  theme.dark.mmd             Mermaid theme for dark mode
+  theme.dark.d2              D2 theme for dark mode
   assets/                    Static files and the theme logo
   fonts/                     Font files for PDF output
 ~~~
@@ -100,18 +103,19 @@ needs. The table shows the result when a file is missing.
 
 Table: Theme files {#theme-dir-files}
 
-| File                                  | Used for                              | If the file is missing                      |
-| ------------------------------------- | ------------------------------------- | ------------------------------------------- |
-| `template.html`                       | `page` output format                  | The build stops with an error               |
-| `template-multipage.html`             | `site` output format                  | The build stops with an error               |
-| `template.typ`                        | `pdf` and `typst` output formats      | The build stops with an error               |
-| `style.css`                           | HTML templates (the `style` variable) | Docbake does not set the `style` variable   |
-| `theme.yaml`                          | Theme parameters                      | The theme has no theme parameters           |
-| `docx.yaml`                           | `docx` output format, `publish gdoc`  | Docbake uses the file of the built-in theme |
-| `labels.yaml`                         | Words that Docbake adds to the output | Docbake uses the file of the built-in theme |
-| `theme.puml`, `theme.mmd`, `theme.d2` | Diagrams                              | Diagrams of this type get no theme          |
-| `assets/`                             | HTML and PDF templates, theme logo    | No static files, no theme logo              |
-| `fonts/`                              | PDF output                            | Typst uses only the installed fonts         |
+| File                                                 | Used for                              | If the file is missing                      |
+| ---------------------------------------------------- | ------------------------------------- | ------------------------------------------- |
+| `template.html`                                      | `page` output format                  | The build stops with an error               |
+| `template-multipage.html`                            | `site` output format                  | The build stops with an error               |
+| `template.typ`                                       | `pdf` and `typst` output formats      | The build stops with an error               |
+| `style.css`                                          | HTML templates (the `style` variable) | Docbake does not set the `style` variable   |
+| `theme.yaml`                                         | Theme parameters                      | The theme has no theme parameters           |
+| `docx.yaml`                                          | `docx` output format, `publish gdoc`  | Docbake uses the file of the built-in theme |
+| `labels.yaml`                                        | Words that Docbake adds to the output | Docbake uses the file of the built-in theme |
+| `theme.puml`, `theme.mmd`, `theme.d2`                | Diagrams                              | Diagrams of this type get no theme          |
+| `theme.dark.puml`, `theme.dark.mmd`, `theme.dark.d2` | Dark copies of the diagrams in HTML   | Diagrams of this type have no dark copy     |
+| `assets/`                                            | HTML and PDF templates, theme logo    | No static files, no theme logo              |
+| `fonts/`                                             | PDF output                            | Typst uses only the installed fonts         |
 
 So a directory that contains only `template.html` is a theme for the `page`
 output format. A build in the `site`, `pdf`, or `typst` output format then stops
@@ -750,6 +754,14 @@ The HTML code in the `body` variable uses these classes:
   diagrams](themes.md#themes-mermaid) in the chapter Themes. To use `--theme-set
   mermaid=svg` with a custom theme, the `theme.yaml` file of the theme must have
   the `mermaid` parameter.
+- `diagram-light` and `diagram-dark` on the `<div>` elements around the two
+  copies of a diagram, when the theme parameter `diagram-variants` has the value
+  `both`. A diagram with one copy has no such element. The template must hide
+  one of the two elements, as the second `<style>` element of the built-in
+  templates does. Refer to [Diagram variants](themes.md#themes-diagram-variants)
+  in the chapter Themes. To use `--theme-set diagram-variants=both` with a
+  custom theme, the `theme.yaml` file of the theme must have the
+  `diagram-variants` parameter.
 - `footnotes` on the `<div>` element with the footnotes, `footnote-ref` on a
   link to a footnote, and `footnote-backref` on the link back to the text. When
   the theme parameter `footnotes` has the value `sidenotes`, Docbake writes the
@@ -989,6 +1001,24 @@ the theme. For this reason, Docbake renders a diagram again when a `--theme-set`
 value changes its theme. Refer to [Artifact cache](cli.md#cache) in the chapter
 Command line.
 
+### Dark mode {#diagram-themes-dark}
+
+With `--theme-set diagram-variants=both`, HTML output has a second copy of each
+diagram for dark mode. For this copy, Docbake uses `theme.dark.puml`,
+`theme.dark.mmd`, and `theme.dark.d2` in place of `theme.puml`, `theme.mmd`, and
+`theme.d2`. The rules for Tera and for comment lines are the same. Docbake reads
+the dark files only for HTML output with this theme parameter.
+
+If a dark file is missing, or has only comments, the diagrams of this type have
+only the light copy. Docbake does not use the light file in its place.
+
+The dark copy is directly on the page background. Set a transparent background
+and light text in each dark file, as the built-in theme does. A Draw.io diagram
+needs no file: Draw.io selects the dark colors.
+
+If a diagram has two copies, Docbake adds the prefix `light-` or `dark-` to each
+`id` value of the SVG.
+
 ### Fonts and text size {#diagram-themes-fonts}
 
 PlantUML and the Mermaid CLI (`mmdc`) measure the text with the fonts that are
@@ -1045,7 +1075,8 @@ The built-in Mermaid renderer of Docbake ignores the theme. Docbake uses it when
 Docbake inserts the content of `theme.d2` before the source of each D2 diagram.
 D2 has its own theme system. Refer to the [D2
 documentation](https://d2lang.com/tour/themes). The `theme.d2` file of the
-built-in theme has only comments, so D2 diagrams get no theme.
+built-in theme has only comments, so D2 diagrams get no theme. The
+`theme.dark.d2` file of the built-in theme selects a dark theme of D2.
 
 ## Related topics {#custom-themes-related}
 

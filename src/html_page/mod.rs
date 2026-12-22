@@ -40,6 +40,17 @@ pub(crate) fn mermaid_html_mode(
     }
 }
 
+/// `true` when the theme parameter `diagram-variants` is `both`: the
+/// diagrams have a light and a dark copy. A theme without the parameter has
+/// light copies only.
+pub(crate) fn has_dark_diagrams(theme: &serde_json::Map<String, serde_json::Value>) -> bool {
+    theme
+        .get("diagram-variants")
+        .and_then(|value| value.get("name"))
+        .and_then(|name| name.as_str())
+        == Some("both")
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn build_html_document(
     template: &str,
@@ -49,6 +60,7 @@ pub fn build_html_document(
     toc: &str,
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
+    dark_diagram_themes: Option<&DiagramThemes>,
     labels: &Labels,
     footnotes: FootnoteHtml,
     mermaid: MermaidHtmlMode,
@@ -59,6 +71,7 @@ pub fn build_html_document(
         diagrams: DiagramHtml::Inline {
             cache,
             themes: diagram_themes,
+            dark_themes: dark_diagram_themes,
             mermaid,
         },
         footnotes,
@@ -81,6 +94,8 @@ pub fn build_html_document(
 
     let mut page = context.clone();
     page.insert("body", &body);
+    // The context has a copy.
+    drop(body);
     page.insert("toc", toc);
     tera::Tera::one_off(template, &page, false)
         .map_err(|err| crate::theme::note_empty_theme(err.into(), &page))
@@ -181,7 +196,9 @@ mod tests {
     use anyhow::Result;
     use tempfile::TempDir;
 
-    use super::{build_html_document, build_toc, footnote_html, mermaid_html_mode};
+    use super::{
+        build_html_document, build_toc, footnote_html, has_dark_diagrams, mermaid_html_mode,
+    };
     use crate::cache::Cache;
     use crate::cli::BrokenLinkMode;
     use crate::conditional::{EffectiveFormat, RenderProfile};
@@ -282,6 +299,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            None,
             &crate::labels::english(),
             FootnoteHtml::Endnotes,
             MermaidHtmlMode::default(),
@@ -318,6 +336,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            None,
             &crate::labels::english(),
             FootnoteHtml::Endnotes,
             MermaidHtmlMode::default(),
@@ -372,6 +391,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            None,
             &crate::labels::english(),
             FootnoteHtml::Endnotes,
             MermaidHtmlMode::default(),
@@ -421,6 +441,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            None,
             &labels,
             FootnoteHtml::Endnotes,
             MermaidHtmlMode::default(),
@@ -463,6 +484,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            None,
             &crate::labels::english(),
             FootnoteHtml::Endnotes,
             MermaidHtmlMode::default(),
@@ -523,6 +545,30 @@ mod tests {
     }
 
     #[test]
+    fn has_dark_diagrams_reads_the_diagram_variants_parameter() {
+        let theme = |name: &str| {
+            let mut map = serde_json::Map::new();
+            map.insert(
+                "diagram-variants".into(),
+                serde_json::json!({ "name": name }),
+            );
+            map
+        };
+        let defaults = crate::theme::Theme::embedded("default")
+            .parameters()
+            .unwrap();
+        for map in [
+            serde_json::Map::new(),
+            theme("light"),
+            theme("dark"),
+            defaults,
+        ] {
+            assert!(!has_dark_diagrams(&map));
+        }
+        assert!(has_dark_diagrams(&theme("both")));
+    }
+
+    #[test]
     fn renders_footnote_bodies_with_inline_bodies() -> Result<()> {
         let temp = TempDir::new()?;
         let root = temp.path();
@@ -546,6 +592,7 @@ mod tests {
             "",
             &Cache::new(None, true)?,
             &DiagramThemes::default(),
+            None,
             &crate::labels::english(),
             FootnoteHtml::EndnotesWithInlineBodies,
             MermaidHtmlMode::default(),

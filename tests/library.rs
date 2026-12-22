@@ -737,6 +737,7 @@ fn render_body_prints_nothing_for_a_failed_diagram() {
     let diagrams = docbake::html::DiagramHtml::Inline {
         cache: &cache,
         themes: &themes,
+        dark_themes: None,
         mermaid: docbake::html::MermaidHtmlMode::default(),
     };
 
@@ -766,6 +767,7 @@ fn render_body_writes_mermaid_as_svg() {
     let diagrams = docbake::html::DiagramHtml::Inline {
         cache: &cache,
         themes: &themes,
+        dark_themes: None,
         mermaid: docbake::html::MermaidHtmlMode::Svg,
     };
 
@@ -787,6 +789,144 @@ fn render_body_writes_mermaid_as_svg() {
             assert!(body.html.contains("mermaid-error"), "{}", body.html);
         }
         more => panic!("{more:?}"),
+    }
+}
+
+/// Writes a fake `mmdc` into `dir`. It adds a line to the file `starts`, and
+/// `body` is the rest of the script, with the diagram source in `$src`.
+#[cfg(unix)]
+fn write_mmdc(dir: &std::path::Path, body: &str) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = dir.join("mmdc");
+    let starts = dir.join("starts");
+    let script = format!(
+        "#!/bin/sh\nsrc=$(/bin/cat)\necho x >>'{}'\n{body}\n",
+        starts.display()
+    );
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let _ = std::fs::remove_file(starts);
+}
+
+/// The number of starts of the `mmdc` that [`write_mmdc`] wrote last.
+#[cfg(unix)]
+fn mmdc_starts(dir: &std::path::Path) -> usize {
+    std::fs::read_to_string(dir.join("starts")).map_or(0, |text| text.lines().count())
+}
+
+#[cfg(unix)]
+const MMDC_RENDERS: &str =
+    "case $src in *darkMode*) echo '<svg id=\"x\">dark</svg>';; *) echo '<svg id=\"x\">light</svg>';; esac";
+#[cfg(unix)]
+const MMDC_FAILS_FOR_DARK: &str =
+    "case $src in *darkMode*) echo 'bad colour' >&2; exit 1;; *) echo '<svg id=\"x\">light</svg>';; esac";
+
+/// The dark copy comes only from `mmdc`: the built-in renderer ignores the
+/// theme.
+#[cfg(unix)]
+#[test]
+fn render_body_writes_a_dark_copy_only_from_mmdc() {
+    if !in_quiet_child("render_body_writes_a_dark_copy_only_from_mmdc") {
+        return;
+    }
+    let (_dir, root) = project(&[("index.md", "# Title\n\n```mermaid\ngraph LR\n  A\n```\n")]);
+    let prepared = prepare(&root);
+    // This process runs no other test.
+    std::env::set_var("PATH", &root);
+    let theme = |text: &str| docbake::html::DiagramThemes {
+        mermaid: Some(text.to_string()),
+        ..Default::default()
+    };
+    let (themes, dark_themes) = (
+        theme("%%{init: {\"theme\": \"base\"}}%%"),
+        theme("%%{init: {\"darkMode\": true}}%%"),
+    );
+    let render = |cache: &docbake::html::Cache| {
+        let diagrams = docbake::html::DiagramHtml::Inline {
+            cache,
+            themes: &themes,
+            dark_themes: Some(&dark_themes),
+            mermaid: docbake::html::MermaidHtmlMode::Svg,
+        };
+        let body = render_body(&prepared, diagrams, Vec::new());
+        let messages: Vec<String> = body.diagnostics.into_iter().map(|d| d.message).collect();
+        (messages, body.html)
+    };
+    let no_cache = || docbake::html::Cache::new(None, true).unwrap();
+
+    write_mmdc(&root, MMDC_RENDERS);
+    let (messages, html) = render(&no_cache());
+    assert!(messages.is_empty(), "{messages:?}");
+    assert!(
+        html.contains("<div class=\"diagram-light\"><svg id=\"light-x\">light</svg>"),
+        "{html}"
+    );
+    assert!(
+        html.contains("<div class=\"diagram-dark\"><svg id=\"dark-x\">dark</svg>"),
+        "{html}"
+    );
+    assert_eq!(mmdc_starts(&root), 2);
+
+    write_mmdc(&root, MMDC_FAILS_FOR_DARK);
+    let cache = docbake::html::Cache::new(Some(root.join("cache")), false).unwrap();
+    let (messages, html) = render(&cache);
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].starts_with("dark variant: bad colour"),
+        "{messages:?}"
+    );
+    assert!(html.contains("<svg id=\"x\">light</svg>"), "{html}");
+    assert!(!html.contains("diagram-dark"), "{html}");
+    assert_eq!(mmdc_starts(&root), 2);
+
+    // The light copy comes from the cache, and there is no `mmdc`.
+    std::fs::remove_file(root.join("mmdc")).unwrap();
+    let (messages, html) = render(&cache);
+    assert!(messages.is_empty(), "{messages:?}");
+    assert!(html.contains("<svg id=\"x\">light</svg>"), "{html}");
+    assert!(!html.contains("diagram-dark"), "{html}");
+
+    write_mmdc(&root, "exit 1");
+    let (messages, html) = render(&no_cache());
+    // The built-in renderer makes the light copy.
+    let failures = if cfg!(feature = "cli") { 0 } else { 1 };
+    assert_eq!(messages.len(), failures, "{messages:?}");
+    assert!(!html.contains("diagram-dark"), "{html}");
+    assert_eq!(mmdc_starts(&root), 1);
+}
+
+/// `build` and `check -f html` start `mmdc` the same number of times and
+/// count the same failures.
+#[cfg(all(unix, feature = "cli"))]
+#[test]
+fn build_and_check_agree_on_mermaid_dark_copies() {
+    let (_dir, root) = project(&[("index.md", "# Title\n\n```mermaid\ngraph LR\n  A\n```\n")]);
+    for (mmdc, starts, success) in [
+        (MMDC_RENDERS, 2, true),
+        (MMDC_FAILS_FOR_DARK, 2, false),
+        ("exit 1", 1, true),
+    ] {
+        for command in [
+            ["build", "-f", "page", "-o", "out.html"].as_slice(),
+            &["check", "-f", "html"],
+        ] {
+            write_mmdc(&root, mmdc);
+            let output = std::process::Command::new(env!("CARGO_BIN_EXE_docbake"))
+                .args(["--no-cache", "--theme-set", "diagram-variants=both"])
+                .args(["--theme-set", "mermaid=svg"])
+                .args(command)
+                .args(["-i", "index.md"])
+                .current_dir(&root)
+                .env("PATH", &root)
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.success(), success, "{command:?}: {stderr}");
+            let failures = stderr.matches("dark variant: bad colour").count();
+            assert_eq!(failures, usize::from(!success), "{command:?}: {stderr}");
+            assert_eq!(mmdc_starts(&root), starts, "{command:?}: {mmdc}");
+        }
     }
 }
 

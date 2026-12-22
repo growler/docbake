@@ -113,6 +113,7 @@ my-theme/
   theme.puml                 # Theme for PlantUML diagrams
   theme.mmd                  # Theme for Mermaid diagrams
   theme.d2                   # Theme for D2 diagrams
+  theme.dark.puml|mmd|d2     # Diagram themes for dark mode
   docx.yaml                  # DOCX style parameters
   theme.yaml                 # Theme parameters for --theme-set
   assets/                    # Static files for the templates

@@ -53,7 +53,9 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   `RenderedBody::html`; `RenderedBody::footnotes` is the same in both modes.
   `MermaidHtmlMode::ClientSide` writes the diagram source and the Mermaid
   script, and `MermaidHtmlMode::Svg` writes inline SVG through `render_diagram`
-  and does not set `RenderedBody::has_mermaid`.
+  and does not set `RenderedBody::has_mermaid`. With
+  `DiagramHtml::Inline::dark_themes`, `render_body` writes a light and a dark
+  copy of each inline SVG diagram.
   The library entry point of `diagram` is `render_diagram`
   (`src/diagram/render.rs`): it applies the theme text of a `DiagramRequest`,
   runs the diagram tool, and returns the SVG, PNG, or PDF bytes. PDF is
@@ -287,10 +289,11 @@ with Tera against `theme` (whole file, comments included), then comment-only
 lines are stripped (`'`, `#`, `%%` except `%%{` directives).
 `Theme::diagram_themes(DiagramVariant)` reads the light files for `Light` and
 the optional `theme.dark.*` files for `Dark`, with the same Tera and comment
-rules. A missing dark file gives no theme text for that tool. The CLI outputs
-use `Light`. A different `--theme-set` gives new cache entries for the diagram
-types whose theme file uses the parameter. `render_diagram` hashes a key version
-(`CACHE_KEY_VERSION`) and all fields of the request except `source_path`. The
+rules. A missing dark file gives no theme text for that tool. The HTML outputs
+and `check -f html` read the `Dark` files only with `diagram-variants=both`; the
+other CLI outputs use `Light`. A different `--theme-set` gives new cache entries
+for the diagram types whose theme file uses the parameter. `render_diagram`
+hashes a key version (`CACHE_KEY_VERSION`) and all fields of the request except `source_path`. The
 HTML outputs and `check -f html` (`diagram::render_html_svg`) use this key, for
 Mermaid also (HTML output renders Mermaid only with `mermaid=svg`). The cache
 does not keep the result of the built-in Mermaid renderer for this key. `Cache`
@@ -367,6 +370,31 @@ Thus `render_diagram` gives `mmdc` an `id` from the hash of the themed source
 (`--svgId`, mermaid-cli 10.9.0 or later). `apply_mermaid_theme` puts the theme
 after the YAML front matter of the source, and adds no theme when the source has
 `%%{init`, the front matter key `config`, or indented front matter.
+
+The `diagram-variants` parameter of the default theme (`light` (default),
+`both`) controls the copies of each inline SVG diagram in the page, site, serve,
+and watch outputs. Rust reads `theme["diagram-variants"].name`
+(`html_page::has_dark_diagrams`); a theme without the parameter, or with another
+value, gets light copies only. With `both`, `diagram::render_html_svg` also
+renders the `Dark` variant with a transparent background, and the HTML diagram
+renderer writes `<div class="diagram-light">` and `<div class="diagram-dark">`.
+`diagram/svg_ids.rs` adds the prefix `light-` or `dark-` to the ids of each copy
+and to the references to them, after the cache. The light copy has a prefix
+also, because `url(#id)` in a diagram with one copy must not find a hidden copy
+of another diagram. It is a prefix, because Mermaid 12 has style rules on the
+end of an id (`[id$="-arrowhead"]`). A diagram has the light copy only, without
+the two `<div>` elements and the prefix, when no dark theme applies
+(`takes_dark_theme` in `diagram/theme.rs`: Typst; no dark theme text; Mermaid
+with its own settings, C4, or Sankey; PlantUML with `!theme`, salt, ditaa, or
+math, without `@start` on the first line, or with two `@start` lines; D2 with
+`theme-id`), when both copies are equal, and when the dark copy does not render.
+The built-in Mermaid renderer ignores the theme, so it makes no dark copy: a
+light copy from it, or no `mmdc`, gives one copy without a failure, and `mmdc`
+does not start for the dark copy. A diagram gives one failure: a light failure
+stops the dark render, and a dark failure has the text `dark variant:`. `check
+-f html` uses the same function and counts the same way. Client-side Mermaid has
+one copy. The CSS is a Tera block in the second `<style>` of both templates;
+`style.css` has no rule for it, so `light` output does not change.
 
 The default HTML templates show a PDF link in the header, left of the colour
 mode switch, when the `pdf` metadata key is set (usually `--meta`, since it is

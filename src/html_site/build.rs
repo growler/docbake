@@ -54,6 +54,7 @@ pub(crate) fn build_multi_page_html(
     base_dir: &Path,
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
+    dark_diagram_themes: Option<&DiagramThemes>,
     labels: &Labels,
     footnotes: FootnoteHtml,
     mermaid: MermaidHtmlMode,
@@ -66,6 +67,7 @@ pub(crate) fn build_multi_page_html(
         base_dir,
         cache,
         diagram_themes,
+        dark_diagram_themes,
         labels,
         footnotes,
         mermaid,
@@ -84,6 +86,7 @@ pub(crate) fn build_multi_page_html_with_languages(
     base_dir: &Path,
     cache: &crate::cache::Cache,
     diagram_themes: &DiagramThemes,
+    dark_diagram_themes: Option<&DiagramThemes>,
     labels: &Labels,
     footnotes: FootnoteHtml,
     mermaid: MermaidHtmlMode,
@@ -117,6 +120,7 @@ pub(crate) fn build_multi_page_html_with_languages(
         let diagram_opts = DiagramHtmlRendererOptions {
             mermaid: mermaid.clone(),
             themes: diagram_themes.clone(),
+            dark_themes: dark_diagram_themes.cloned(),
             cache: cache.clone(),
             state: state.clone(),
         };
@@ -224,6 +228,8 @@ pub(crate) fn build_multi_page_html_with_languages(
         let mut page_ctx = context.clone();
         page_ctx.insert("asset_prefix", &asset_prefix);
         page_ctx.insert("body", &body);
+        // The context has a copy.
+        drop(body);
         page_ctx.insert("toc", &toc);
         page_ctx.insert("toc_expanded", &toc_expanded);
         page_ctx.insert("toc_page", &toc_page);

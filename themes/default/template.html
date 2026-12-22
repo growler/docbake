@@ -55,6 +55,10 @@
      theme.mermaid.name       — client: the browser renders the Mermaid
                                 diagrams; svg: they are inline SVG in
                                 the body
+     theme["diagram-variants"].name
+                              — light: one copy of each diagram; both:
+                                a copy in .diagram-light and a copy in
+                                .diagram-dark
 
    A key with a dash needs the bracket form: theme["web-fonts"].
 
@@ -163,6 +167,20 @@
     {#- The scroll box of a table clips a float: the footnote list only. #}
     .table-wrap .footnote-body[hidden] {
       display: none;
+    }
+  }
+  {%- endif %}
+  {%- if theme["diagram-variants"] is defined and theme["diagram-variants"].name == "both" %}
+  {#- Diagram copies: the dark copy shows only on a screen in dark mode.
+     It has no light panel.                                              #}
+  .diagram-dark { display: none; }
+  @media only screen {
+    :root[data-theme="dark"] .diagram-light { display: none; }
+    :root[data-theme="dark"] .diagram-dark { display: block; }
+    :root[data-theme="dark"] main .diagram-dark svg:not(svg svg) {
+      padding: 0;
+      background: transparent !important;
+      border-radius: 0;
     }
   }
   {%- endif %}

@@ -855,6 +855,256 @@ fn failed_diagram_in_included_document_gives_its_file_and_line() {
     assert_eq!(diagnostics[0].diagram_type, DiagramType::PlantUml);
 }
 
+fn themes(text: &str) -> DiagramThemes {
+    DiagramThemes {
+        plantuml: Some(text.to_string()),
+        mermaid: Some(text.to_string()),
+        d2: Some(text.to_string()),
+    }
+}
+
+/// Render `markdown` with light and dark themes. `stored` is the cached SVG
+/// of each diagram source: kind, source, light SVG, dark SVG.
+fn render_variants(
+    markdown: &str,
+    stored: &[(DiagramType, &str, &[u8], &[u8])],
+    mermaid: MermaidHtmlMode,
+) -> (Vec<DiagramDiagnostic>, String) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let index = root.join("index.md");
+    fs::write(&index, markdown).unwrap();
+    let cache = crate::cache::Cache::new(Some(root.join("cache")), false).unwrap();
+    let (light_themes, dark_themes) = (themes("light"), themes("dark"));
+    for &(kind, source, light, dark) in stored {
+        for (themes, variant, svg) in [
+            (&light_themes, DiagramVariant::Light, light),
+            (&dark_themes, DiagramVariant::Dark, dark),
+        ] {
+            store_html_svg(&cache, kind, source, themes, variant, svg);
+        }
+    }
+    let (prepared, state, html) = render_graph_html(
+        &root,
+        &index,
+        DiagramHtmlRendererOptions {
+            mermaid,
+            themes: light_themes,
+            dark_themes: Some(dark_themes),
+            cache,
+            ..Default::default()
+        },
+    );
+    (state.take_diagram_diagnostics(prepared.graph()), html)
+}
+
+#[test]
+fn dark_themes_give_a_light_and_a_dark_copy() {
+    for (language, kind, source) in [
+        ("plantuml", DiagramType::PlantUml, "@startuml\na\n@enduml\n"),
+        ("d2", DiagramType::D2, "a\n"),
+        ("mermaid", DiagramType::Mermaid, "a\n"),
+    ] {
+        let (diagnostics, html) = render_variants(
+            &format!("```{language}\n{source}```\n"),
+            &[(
+                kind,
+                source,
+                b"<svg id=\"x\">light</svg>",
+                b"<svg id=\"x\">dark</svg>",
+            )],
+            MermaidHtmlMode::Svg,
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert_eq!(
+            html,
+            "<div class=\"diagram-light\"><svg id=\"light-x\">light</svg></div>\n\
+             <div class=\"diagram-dark\"><svg id=\"dark-x\">dark</svg></div>\n"
+        );
+    }
+}
+
+/// The page hides one copy, and a browser does not paint the markers of a
+/// hidden SVG. The diagram with one copy must not find its marker there.
+#[test]
+fn single_copy_has_no_id_of_another_diagram() {
+    const SVG: &[u8] = b"<svg><marker id=\"m\"/><path marker-end=\"url(#m)\"/></svg>";
+    let own_theme = "%%{init: {\"theme\": \"forest\"}}%%\n";
+    let (_, html) = render_variants(
+        &format!("```mermaid\na\n```\n\n```mermaid\n{own_theme}```\n"),
+        &[
+            (DiagramType::Mermaid, "a\n", SVG, b"<svg id=\"m\"/>"),
+            (DiagramType::Mermaid, own_theme, SVG, b"\xff"),
+        ],
+        MermaidHtmlMode::Svg,
+    );
+    assert!(
+        html.contains("<marker id=\"light-m\"/><path marker-end=\"url(#light-m)\"/>"),
+        "{html}"
+    );
+    assert_eq!(html.matches("id=\"m\"").count(), 1, "{html}");
+    assert!(html.ends_with(std::str::from_utf8(SVG).unwrap()), "{html}");
+}
+
+/// The user attributes are on one element that holds both copies.
+#[test]
+fn user_attributes_are_written_one_time_for_both_copies() {
+    let (_, html) = render_variants(
+        "```d2 {#fig width=50%}\na\n```\n",
+        &[(
+            DiagramType::D2,
+            "a\n",
+            b"<svg>light</svg>",
+            b"<svg>dark</svg>",
+        )],
+        MermaidHtmlMode::Svg,
+    );
+    assert_eq!(html.matches("id=\"fig\"").count(), 1, "{html}");
+    assert_eq!(html.matches("width: 50%;").count(), 1, "{html}");
+    assert_eq!(html.matches(SVG_STYLE).count(), 2, "{html}");
+    assert!(html.ends_with("dark</svg></div>\n</div>\n"), "{html}");
+}
+
+const SVG_STYLE: &str = "<svg style=\"width: 100%; height: auto; display: block;\">";
+
+#[test]
+fn diagram_without_a_dark_theme_has_one_copy() {
+    let svg = b"<svg>light</svg>".as_slice();
+    // The renderer must not ask for the dark copy: it is not valid UTF-8.
+    let unused = b"\xff".as_slice();
+    for (language, kind, source) in [
+        (
+            "plantuml",
+            DiagramType::PlantUml,
+            "@startsalt\n{\n[OK]\n}\n@endsalt\n",
+        ),
+        (
+            "plantuml",
+            DiagramType::PlantUml,
+            "@startuml\n!theme plain\na -> b\n@enduml\n",
+        ),
+        ("plantuml", DiagramType::PlantUml, "a -> b : hi\n"),
+        (
+            "plantuml",
+            DiagramType::PlantUml,
+            "\n@startuml\na -> b\n@enduml\n",
+        ),
+        (
+            "plantuml",
+            DiagramType::PlantUml,
+            "@startuml\na -> b\n@enduml\n@startuml\nc -> d\n@enduml\n",
+        ),
+        (
+            "d2",
+            DiagramType::D2,
+            "vars: {d2-config: {theme-id: 3}}\na\n",
+        ),
+        (
+            "mermaid",
+            DiagramType::Mermaid,
+            "%%{init: {\"theme\": \"forest\"}}%%\ngraph LR\n",
+        ),
+        (
+            "mermaid",
+            DiagramType::Mermaid,
+            "---\nconfig:\n  theme: forest\n---\ngraph LR\n",
+        ),
+        (
+            "mermaid",
+            DiagramType::Mermaid,
+            "%%{ init: {\"theme\": \"forest\"} }%%\ngraph LR\n",
+        ),
+        (
+            "mermaid",
+            DiagramType::Mermaid,
+            "%%{\n  init: {\"theme\": \"forest\"}\n}%%\ngraph LR\n",
+        ),
+        ("mermaid", DiagramType::Mermaid, "C4Context\n  title T\n"),
+        (
+            "mermaid",
+            DiagramType::Mermaid,
+            "---\ntitle: T\n---\n%% note\n\n%%{wrap}%%\n  sankey-beta\na,b,1\n",
+        ),
+    ] {
+        let (diagnostics, html) = render_variants(
+            &format!("```{language}\n{source}```\n"),
+            &[(kind, source, svg, unused)],
+            MermaidHtmlMode::Svg,
+        );
+        assert!(diagnostics.is_empty(), "{source}: {diagnostics:?}");
+        assert_eq!(html, "<svg>light</svg>", "{source}");
+    }
+    let typst = DiagramThemes::default();
+    assert!(!theme::takes_dark_theme(DiagramType::Typst, "", &typst));
+    // Without a theme file, no dark theme applies.
+    for kind in [DiagramType::PlantUml, DiagramType::Mermaid, DiagramType::D2] {
+        assert!(!theme::takes_dark_theme(kind, "a", &typst));
+    }
+    assert!(theme::takes_dark_theme(DiagramType::DrawIo, "", &typst));
+    // These words are not the diagram type, and the directive has no colours.
+    for source in [
+        "graph LR\n  C4Context --> sankey\n",
+        "%% C4Context\n%%{wrap}%%\nsequenceDiagram\n",
+    ] {
+        assert!(theme::takes_dark_theme(
+            DiagramType::Mermaid,
+            source,
+            &themes("dark")
+        ));
+    }
+}
+
+#[test]
+fn equal_copies_are_written_one_time() {
+    let svg = b"<svg id=\"x\"/>".as_slice();
+    let (_, html) = render_variants(
+        "```d2\na\n```\n",
+        &[(DiagramType::D2, "a\n", svg, svg)],
+        MermaidHtmlMode::Svg,
+    );
+    assert_eq!(html, "<svg id=\"x\"/>");
+}
+
+#[test]
+fn client_side_mermaid_has_one_copy() {
+    let (diagnostics, html) = render_variants(
+        "```mermaid\ngraph LR\n```\n",
+        &[],
+        MermaidHtmlMode::default(),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    assert_eq!(html, "<pre class=\"mermaid\">\nlight\ngraph LR\n</pre>\n");
+}
+
+/// A cached SVG that is not valid UTF-8 is a failure, without a diagram tool.
+#[test]
+fn a_failed_copy_gives_one_diagnostic() {
+    let (good, bad) = (b"<svg>good</svg>".as_slice(), b"\xff".as_slice());
+    let render = |light, dark| {
+        let (diagnostics, html) = render_variants(
+            "```d2\na\n```\n",
+            &[(DiagramType::D2, "a\n", light, dark)],
+            MermaidHtmlMode::Svg,
+        );
+        assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+        (diagnostics[0].message.clone(), html)
+    };
+
+    let (message, html) = render(good, bad);
+    assert!(
+        message.starts_with("dark variant: invalid utf-8"),
+        "{message}"
+    );
+    assert_eq!(html, "<svg>good</svg>");
+
+    for dark in [good, bad] {
+        let (message, html) = render(bad, dark);
+        assert!(message.starts_with("invalid utf-8"), "{message}");
+        assert_eq!(html.matches("<pre class=\"d2-error\">").count(), 1);
+        assert!(!html.contains("<div") && !html.contains("<svg"), "{html}");
+    }
+}
+
 fn request(kind: DiagramType, source: &str) -> DiagramRequest<'_> {
     DiagramRequest {
         kind,

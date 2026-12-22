@@ -378,6 +378,10 @@ theme. If a Mermaid diagram contains its own `%%{init: ...}%%` directive, or the
 key `config` in its YAML front matter, Docbake does not add the lines of the
 theme to this diagram.
 
+In HTML output, `--theme-set diagram-variants=both` gives each diagram a second
+copy with dark colors for dark mode. Refer to [Diagram
+variants](../builder/themes.md#themes-diagram-variants) in the chapter Themes.
+
 Refer to [Diagram themes](../builder/theme-dev.md#diagram-themes) in the chapter
 Custom themes and to [Fonts for diagrams](../install.md#diagram-fonts) in the
 chapter Installation.

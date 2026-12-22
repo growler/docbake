@@ -1004,6 +1004,10 @@ pub(crate) fn build_output(
 
     // ── Diagram themes ──────────────────────────────────────────────────
     let diagram_themes = theme.diagram_themes(crate::diagram::DiagramVariant::Light)?;
+    let dark_diagram_themes = (matches!(format, OutputFormat::Html | OutputFormat::HtmlMulti)
+        && html_page::has_dark_diagrams(&theme_parameters))
+    .then(|| theme.diagram_themes(crate::diagram::DiagramVariant::Dark))
+    .transpose()?;
 
     match format {
         OutputFormat::Html => {
@@ -1030,6 +1034,7 @@ pub(crate) fn build_output(
                 &toc,
                 cache,
                 &diagram_themes,
+                dark_diagram_themes.as_ref(),
                 &labels,
                 footnotes,
                 mermaid,
@@ -1070,6 +1075,7 @@ pub(crate) fn build_output(
                 &base_dir,
                 cache,
                 &diagram_themes,
+                dark_diagram_themes.as_ref(),
                 &labels,
                 footnotes,
                 mermaid,
@@ -1457,6 +1463,18 @@ fn check_command(
 
     // ── Diagram themes ──────────────────────────────────────────────────
     let diagram_themes = theme.diagram_themes(crate::diagram::DiagramVariant::Light)?;
+    let mut dark_diagram_themes = None;
+    let mut mermaid_is_svg = false;
+    if matches!(format, CheckFormat::Html) {
+        let parameters = theme.parameters()?;
+        if html_page::has_dark_diagrams(&parameters) {
+            dark_diagram_themes = Some(theme.diagram_themes(crate::diagram::DiagramVariant::Dark)?);
+        }
+        mermaid_is_svg = matches!(
+            html_page::mermaid_html_mode(&parameters),
+            crate::diagram::MermaidHtmlMode::Svg
+        );
+    }
 
     // ── Render every diagram, collecting errors ─────────────────────────
     let mut diagram_count: usize = 0;
@@ -1504,7 +1522,14 @@ fn check_command(
                 .map(|_| ())
             }
             // The outputs with SVG then find the result in the cache.
-            _ => crate::diagram::render_html_svg(cache, diagram, &src, &diagram_themes).map(|_| ()),
+            kind => {
+                // The browser renders the only copy of a client-side diagram.
+                let dark_themes = dark_diagram_themes
+                    .as_ref()
+                    .filter(|_| mermaid_is_svg || kind != crate::diagram::DiagramType::Mermaid);
+                crate::diagram::render_html_svg(cache, diagram, &src, &diagram_themes, dark_themes)
+                    .and_then(|svg| svg.map_or(Ok(()), |svg| svg.dark.map(|_| ())))
+            }
         };
 
         if let Err(e) = result {
@@ -2479,6 +2504,53 @@ mod tests {
         )
         .expect_err("broken anchor");
         assert_eq!(err.to_string(), "aborting due to 1 visible broken target");
+    }
+
+    /// `check -f html` renders the dark copies that the HTML output has, and
+    /// counts one error for each diagram. A cached SVG that is not valid
+    /// UTF-8 is a failure, without a diagram tool.
+    #[test]
+    fn check_html_renders_dark_diagrams() {
+        use crate::cli::CheckFormat;
+        use crate::diagram::{store_html_svg, DiagramType, DiagramVariant};
+
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("index.md");
+        let check = |kind, language: &str, light: &[u8], dark: &[u8], params: &[&str]| {
+            std::fs::write(&input, format!("```{language}\na\n```\n")).unwrap();
+            let params: Vec<String> = params.iter().map(|p| p.to_string()).collect();
+            let theme = crate::theme::Theme::resolve(None, &params).unwrap();
+            let cache = crate::cache::Cache::new(Some(dir.path().join("cache")), false).unwrap();
+            for (variant, svg) in [(DiagramVariant::Light, light), (DiagramVariant::Dark, dark)] {
+                let themes = theme.diagram_themes(variant).unwrap();
+                store_html_svg(&cache, kind, "a\n", &themes, variant, svg);
+            }
+            super::check_command(
+                &crate::debug::DebugDumper::new(false),
+                &cache,
+                &theme,
+                CheckFormat::Html,
+                &input,
+                None,
+                &[],
+                &[],
+                None,
+            )
+            .map_err(|e| e.to_string())
+        };
+        let (good, bad) = (b"<svg/>".as_slice(), b"\xff".as_slice());
+        let error = Err("aborting due to 1 diagram error".to_string());
+        let both = "diagram-variants=both";
+
+        let d2 = |light, dark, params: &[&str]| check(DiagramType::D2, "d2", light, dark, params);
+        assert_eq!(d2(good, bad, &[]), Ok(()));
+        assert_eq!(d2(good, good, &[both]), Ok(()));
+        assert_eq!(d2(good, bad, &[both]), error);
+        assert_eq!(d2(bad, bad, &[both]), error);
+
+        let mermaid = |params: &[&str]| check(DiagramType::Mermaid, "mermaid", good, bad, params);
+        assert_eq!(mermaid(&[both]), Ok(()));
+        assert_eq!(mermaid(&[both, "mermaid=svg"]), error);
     }
 
     /// A visible-target issue shows the source path relative to the base
