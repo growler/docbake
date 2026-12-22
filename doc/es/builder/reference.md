@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/reference.md 207264ea2ececbdb3992415b06f9042559d22861
+source: ../../en/builder/reference.md 00fd17eed509b34b9cdb06d3a0362dec87a9aa2e
 ---
 # Referencia de comandos {#command-reference}
 
@@ -347,7 +347,9 @@ Usage: docbake auth confluence [OPTIONS] <SERVER> [TOKEN]
 `<SERVER>`
 :  La URL del servidor de Confluence, por ejemplo
    `https://confluence.example.com`. Para Confluence Cloud, usa la URL del sitio
-   con `/wiki`, por ejemplo `https://example.atlassian.net/wiki`.
+   con `/wiki`, por ejemplo `https://example.atlassian.net/wiki`. La URL debe
+   empezar por `https://`. Si no es así, el comando se detiene con un error y no
+   guarda el token.
 
 `[TOKEN]`
 :  El token. Sin este argumento, el comando lee el token de `stdin`. Si `stdin`

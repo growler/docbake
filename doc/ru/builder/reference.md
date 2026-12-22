@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/reference.md 207264ea2ececbdb3992415b06f9042559d22861
+source: ../../en/builder/reference.md 00fd17eed509b34b9cdb06d3a0362dec87a9aa2e
 ---
 # Справочник команд {#command-reference}
 
@@ -337,7 +337,8 @@ Usage: docbake auth confluence [OPTIONS] <SERVER> [TOKEN]
 `<SERVER>`
 :  URL сервера Confluence, например `https://confluence.example.com`. Для
    Confluence Cloud используйте URL сайта с `/wiki`, например
-   `https://example.atlassian.net/wiki`.
+   `https://example.atlassian.net/wiki`. URL должен начинаться с `https://`.
+   Если это не так, команда завершается с ошибкой и не сохраняет токен.
 
 `[TOKEN]`
 :  Токен. Без этого аргумента команда считывает токен из `stdin`. Если `stdin` —

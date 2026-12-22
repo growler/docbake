@@ -329,7 +329,9 @@ Usage: docbake auth confluence [OPTIONS] <SERVER> [TOKEN]
 `<SERVER>`
 :  The URL of the Confluence server, for example
    `https://confluence.example.com`. For Confluence Cloud, use the site URL with
-   `/wiki`, for example `https://example.atlassian.net/wiki`.
+   `/wiki`, for example `https://example.atlassian.net/wiki`. The URL must start
+   with `https://`. If it does not, the command stops with an error and does not
+   store the token.
 
 `[TOKEN]`
 :  The token. Without this argument, the command reads the token from `stdin`.

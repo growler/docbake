@@ -244,6 +244,12 @@ fn resolve_publish_params(
             )
         })?
         .to_string();
+    if !crate::credentials::is_https_url(&server) {
+        bail!(
+            "`confluence.server` must be an https:// URL, \
+             for example https://confluence.example.com"
+        );
+    }
 
     // ── space ───────────────────────────────────────────────────────────
     let space = conf_str("space")
@@ -701,7 +707,7 @@ mod tests {
 
     use anyhow::Result;
 
-    use super::write_gdoc_id_to_source;
+    use super::{resolve_publish_params, write_gdoc_id_to_source};
 
     fn write_and_update(content: &str, url: &str) -> Result<String> {
         let temp = tempfile::tempdir()?;
@@ -709,6 +715,25 @@ mod tests {
         std::fs::write(&path, content)?;
         write_gdoc_id_to_source(Path::new(&path), url)?;
         Ok(std::fs::read_to_string(path)?)
+    }
+
+    #[test]
+    fn publish_params_need_an_https_server() {
+        let params = |server: &str| {
+            let metadata = serde_json::json!({
+                "confluence": { "server": server, "space": "DOC", "path": "Page" }
+            });
+            resolve_publish_params(metadata.as_object().unwrap())
+        };
+        for server in ["kb.example.com", "http://kb.example.com", "https://"] {
+            let err = params(server).expect_err(server).to_string();
+            assert!(err.contains("`confluence.server`"), "{err}");
+            assert!(err.contains("https://confluence.example.com"), "{err}");
+        }
+        assert_eq!(
+            params("https://kb.example.com").unwrap().0,
+            "https://kb.example.com"
+        );
     }
 
     #[test]

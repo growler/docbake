@@ -351,6 +351,10 @@ pub fn run(cli: Cli) -> Result<()> {
 /// is a terminal, a prompt is printed to stderr first.
 #[cfg(feature = "cli")]
 fn auth_confluence(server: &str, email: Option<&str>, token: Option<&str>) -> Result<()> {
+    // The message does not show `server`: it can be a token in the wrong place.
+    if !credentials::is_https_url(server) {
+        bail!("<SERVER> must be an https:// URL, for example https://confluence.example.com");
+    }
     let token = match token {
         Some(t) => t.to_string(),
         None => {

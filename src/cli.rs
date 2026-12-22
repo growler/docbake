@@ -385,6 +385,7 @@ pub enum AuthTarget {
     Confluence {
         /// Confluence server URL (e.g. https://confluence.example.com,
         /// or https://example.atlassian.net/wiki for Cloud).
+        /// It must start with https://.
         server: String,
 
         /// Account email for Confluence Cloud.  With this option,

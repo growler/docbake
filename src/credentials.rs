@@ -103,6 +103,16 @@ pub(crate) fn normalize_server(url: &str) -> String {
     }
 }
 
+/// Whether `url` is an `https://` URL with a host name.
+///
+/// The Confluence client sends requests only to such a URL, and a token
+/// stored under a different text is not found.
+pub(crate) fn is_https_url(url: &str) -> bool {
+    url.parse::<ureq::http::Uri>().is_ok_and(|uri| {
+        uri.scheme_str() == Some("https") && uri.host().is_some_and(|host| !host.is_empty())
+    })
+}
+
 /// Read the full credential store from disk.  Returns an empty store if
 /// the file does not exist.
 fn read_store() -> Result<CredentialStore> {

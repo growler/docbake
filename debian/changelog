@@ -21,6 +21,8 @@ docbake (0.6.0) unstable; urgency=medium
     update renders these diagrams again
   * fix(diagram): insert the Mermaid theme after YAML front matter, and
     keep the settings of a diagram with the front matter key config
+  * fix(auth): stop with an error when the server of auth confluence or
+    the metadata key confluence.server is not an https:// URL
   * feat(release): add a static binary for Linux ARM64 to the release and to
     the Homebrew formula
   * build(release): strip the symbols from the release binaries
