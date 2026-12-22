@@ -658,6 +658,15 @@ So a change of the diagram source gives a new entry. A change of a theme
 parameter gives a new entry only for the diagram types whose theme file uses
 this parameter. In the built-in theme, these are PlantUML and Mermaid.
 
+HTML, PDF, and Confluence output use the same entries for PlantUML and D2
+diagrams, so Docbake renders each of these diagrams one time for the three
+formats. HTML and Confluence output also use the same entries for Typst
+diagrams. DOCX output uses PNG images and has its own entries. HTML output also
+has its own entries for Draw.io diagrams. All formats of the command `check` use
+the shared entries for PlantUML, D2, and Typst diagrams. The command
+`check -f html` also uses the Draw.io entries of HTML output, so an HTML build
+after this check does not render these diagrams again.
+
 The key does not include the version of the diagram tool, and Docbake does not
 remove cache entries. To clear the cache, delete the directory. Clear the cache
 or use `--no-cache` after you install another version of a diagram tool.

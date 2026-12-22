@@ -377,8 +377,9 @@ impl TypstRenderer {
                                     path,
                                     diagram.drawio_page(),
                                     crate::diagram::DrawioFormat::Pdf,
+                                    None,
+                                    false,
                                 )
-                                .map_err(|e| anyhow::anyhow!("{e}"))
                             },
                         ) {
                             Ok(pdf_bytes) => {
@@ -409,82 +410,50 @@ impl TypstRenderer {
                             }
                         }
                     }
-                } else if diagram.diagram_type() == crate::diagram::DiagramType::D2 {
-                    // D2 diagrams are rendered to SVG via the `d2` CLI.
-                    let src = crate::diagram::apply_d2_theme(&src, self.d2_theme.as_deref());
-                    let svg_result = crate::diagram::cached_render_svg(
-                        &self.cache,
-                        src.as_bytes(),
-                        "d2.svg",
-                        || {
-                            crate::diagram::render_d2_svg(None, &src)
-                                .map_err(|e| anyhow::anyhow!("{e}"))
-                        },
-                    );
-                    match svg_result {
-                        Ok(svg) => {
-                            out.push_str("#image(\n  bytes(\"");
-                            out.push_str(&escape_typst_string(&svg));
-                            write!(out, "\"),\n  format: \"svg\"{size_args},\n)\n\n")?;
-                        }
-                        Err(e) => {
-                            crate::diagram::report_failure(format!(
-                                "failed to render D2 diagram for Typst: {e}"
-                            ));
-                            out.push_str("#raw(\"");
-                            out.push_str(&escape_typst_string(&src));
-                            out.push_str("\", block: true)\n\n");
-                        }
-                    }
                 } else {
-                    let renderer_tag = match diagram.diagram_type() {
-                        crate::diagram::DiagramType::Mermaid => "mermaid.svg",
-                        crate::diagram::DiagramType::PlantUml => "plantuml.svg",
-                        _ => unreachable!(),
-                    };
-
-                    // Apply theme content to the diagram source.  The cache
-                    // key incorporates the themed source so that theme
-                    // changes invalidate cached SVGs.
-                    let render_src = match diagram.diagram_type() {
-                        crate::diagram::DiagramType::PlantUml => {
-                            crate::diagram::apply_plantuml_theme(
+                    let svg_result = match diagram.diagram_type() {
+                        kind @ crate::diagram::DiagramType::D2 => crate::diagram::render_text_svg(
+                            &self.cache,
+                            kind,
+                            &src,
+                            self.d2_theme.as_deref(),
+                        ),
+                        kind @ crate::diagram::DiagramType::PlantUml => {
+                            crate::diagram::render_text_svg(
+                                &self.cache,
+                                kind,
                                 &src,
                                 self.plantuml_theme.as_deref(),
                             )
                         }
                         crate::diagram::DiagramType::Mermaid => {
-                            crate::diagram::apply_mermaid_theme(&src, self.mermaid_theme.as_deref())
+                            let render_src = crate::diagram::apply_mermaid_theme(
+                                &src,
+                                self.mermaid_theme.as_deref(),
+                            );
+                            // The cache key has the themed source and the
+                            // mmdc config.
+                            let mut cache_key = render_src.as_bytes().to_vec();
+                            cache_key.extend_from_slice(b"\0config:");
+                            cache_key
+                                .extend_from_slice(crate::diagram::MERMAID_TYPST_CONFIG.as_bytes());
+                            crate::diagram::cached_render_bytes(
+                                &self.cache,
+                                &cache_key,
+                                "mermaid.svg",
+                                || {
+                                    crate::diagram::render_mermaid_svg_auto(
+                                        None,
+                                        &render_src,
+                                        Some(crate::diagram::MERMAID_TYPST_CONFIG),
+                                        false,
+                                    )
+                                    .map(|s| s.into_bytes())
+                                },
+                            )
                         }
                         _ => unreachable!(),
                     };
-                    // The mmdc config is part of the Mermaid cache key.
-                    let mut cache_key = render_src.as_bytes().to_vec();
-                    if diagram.diagram_type() == crate::diagram::DiagramType::Mermaid {
-                        cache_key.extend_from_slice(b"\0config:");
-                        cache_key
-                            .extend_from_slice(crate::diagram::MERMAID_TYPST_CONFIG.as_bytes());
-                    }
-                    let svg_result = crate::diagram::cached_render_bytes(
-                        &self.cache,
-                        &cache_key,
-                        renderer_tag,
-                        || match diagram.diagram_type() {
-                            crate::diagram::DiagramType::Mermaid => {
-                                crate::diagram::render_mermaid_svg_auto(
-                                    None,
-                                    &render_src,
-                                    Some(crate::diagram::MERMAID_TYPST_CONFIG),
-                                )
-                                .map(|s| s.into_bytes())
-                            }
-                            crate::diagram::DiagramType::PlantUml => {
-                                crate::diagram::render_plantuml_svg(None, render_src.as_bytes())
-                                    .map_err(|e| anyhow::anyhow!("{e}"))
-                            }
-                            _ => unreachable!(),
-                        },
-                    );
                     match svg_result {
                         Ok(svg_bytes) => {
                             let svg = String::from_utf8_lossy(&svg_bytes);
@@ -499,7 +468,14 @@ impl TypstRenderer {
                                 "failed to render {:?} diagram for Typst: {e}",
                                 diagram.diagram_type()
                             ));
-                            // Fallback: emit the raw diagram source as a code block.
+                            // Fallback: emit the diagram source as a code block,
+                            // for D2 with the theme.
+                            let src = match diagram.diagram_type() {
+                                crate::diagram::DiagramType::D2 => {
+                                    crate::diagram::apply_d2_theme(&src, self.d2_theme.as_deref())
+                                }
+                                _ => src,
+                            };
                             out.push_str("#raw(\"");
                             out.push_str(&escape_typst_string(&src));
                             out.push_str("\", block: true)\n\n");

@@ -18,14 +18,14 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   ["cli"]`. Without the feature, only the library builds. In this build, the
   modules that are always on and not public have `allow(dead_code)` in `lib.rs`,
   and the test build also compiles `render_typst`, `render_markdown`,
-  `fmt::discovery`, and the Mermaid SVG functions of `diagram`
+  `fmt::discovery`, and the built-in Mermaid renderer of `diagram`
   (`mermaid-rs-renderer` is also a dev-dependency) for the tests of `graph`,
   `fmt`, and `diagram`. The theme fonts and the `Theme` functions that copy
   theme files or fonts (`copy_assets_to`, `copy_parameter_assets_to`,
   `font_dir`, `export_to`, `logo_asset`) are only in the build with `cli`.
 - **Library API** (`src/lib.rs`): the public modules `markdown`, `conditional`,
-  `labels`, `fmt`, `structure`, `debug`, `graph`, and `html` have
-  `#[doc(hidden)]`. The crate root re-exports `rushdown` and its plugin crates
+  `labels`, `fmt`, `structure`, `debug`, `graph`, `html`, `diagram`, and
+  `cache` have `#[doc(hidden)]`. The crate root re-exports `rushdown` and its plugin crates
   (`rushdown_footnote`, `rushdown_meta`, `rushdown_definition_list`,
   `rushdown_fenced_div`, `rushdown_link_attribute`), also with `#[doc(hidden)]`.
   Without `cli`, the fmt printing path (the caption warnings), the Markdown
@@ -45,13 +45,17 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   with the `Rc<RenderState>` of the page, so a caller renderer replaces the
   docbake renderer of the same node kind. `DiagramHtml::Caller` adds no
   `Diagram` renderer. `html` re-exports `Cache`, `DiagramThemes`,
-  `MermaidHtmlMode`, and `DiagramDiagnostic`; the modules `cache` and `diagram`
-  are not public. With `FootnoteHtml::EndnotesWithInlineBodies`, `render_body`
+  `MermaidHtmlMode`, and `DiagramDiagnostic`. With `FootnoteHtml::EndnotesWithInlineBodies`, `render_body`
   renders the inline body of each referenced footnote definition one time
   before the body (paragraphs only, `<br>` between them, `id` attributes
   removed, a nested footnote reference as its `<sup>` only) and writes it as
   `<span class="footnote-body" hidden>` after each reference in
   `RenderedBody::html`; `RenderedBody::footnotes` is the same in both modes.
+  The library entry point of `diagram` is `render_diagram`
+  (`src/diagram/render.rs`): it applies the theme text of a `DiagramRequest`,
+  runs the diagram tool, and returns the SVG, PNG, or PDF bytes. PDF is
+  available for Draw.io and Mermaid only. Without `cli`, a Mermaid SVG needs
+  `mmdc`, because the built-in renderer is not in the build.
 - **CLI** (`src/cli.rs`): subcommands `build`, `dump`, `meta`, `parse`, `serve`,
   `watch`, `check`, `fmt`, `translate`, `init-theme`, `publish`, `auth`. Uses
   clap derive.
@@ -281,8 +285,17 @@ lines are stripped (`'`, `#`, `%%` except `%%{` directives).
 `Theme::diagram_themes(DiagramVariant)` reads the light files for `Light` and
 the optional `theme.dark.*` files for `Dark`, with the same Tera and comment
 rules. A missing dark file gives no theme text for that tool. The CLI outputs
-use `Light`. The diagram cache key is the themed source, so a different
-`--theme-set` gives new cache entries.
+use `Light`. A different `--theme-set` gives new cache entries for the diagram
+types whose theme file uses the parameter. `render_diagram` hashes a key version
+(`CACHE_KEY_VERSION`) and all fields of the request except `source_path`. The
+HTML outputs and `check -f html` (`diagram::render_html_svg`) use this key,
+except for Mermaid. All outputs and `check` formats use it for PlantUML, D2, and
+Typst SVG (`diagram::render_text_svg`); the PDF output embeds the source of a
+Typst diagram. For Mermaid, all `check` formats and the PDF, DOCX, and Confluence
+outputs use the themed source as the key; the PDF output adds the `mmdc`
+configuration. For Draw.io, these outputs and the `check` formats other than
+`html` use the file content and the page. The other PNG of DOCX uses the themed
+source.
 `init-theme` exports files unrendered; with `--theme-set` it rewrites only the
 `default:` line of each given parameter in the exported `theme.yaml`
 (`set_parameter_defaults`; a parameter in flow style is an error).

@@ -69,21 +69,12 @@ impl<'a> ConfluenceRenderer<'a> {
         src: &str,
     ) -> Result<Vec<u8>> {
         match diagram.diagram_type() {
-            crate::diagram::DiagramType::PlantUml => {
-                let themed = crate::diagram::apply_plantuml_theme(
-                    src,
-                    self.diagram_themes.plantuml.as_deref(),
-                );
-                crate::diagram::cached_render_bytes(
-                    self.cache,
-                    themed.as_bytes(),
-                    "plantuml.svg",
-                    || {
-                        crate::diagram::render_plantuml_svg(None, themed.as_bytes())
-                            .map_err(|e| anyhow!("{e}"))
-                    },
-                )
-            }
+            kind @ crate::diagram::DiagramType::PlantUml => crate::diagram::render_text_svg(
+                self.cache,
+                kind,
+                src,
+                self.diagram_themes.plantuml.as_deref(),
+            ),
             crate::diagram::DiagramType::Mermaid => {
                 let themed = crate::diagram::apply_mermaid_theme(
                     src,
@@ -93,17 +84,16 @@ impl<'a> ConfluenceRenderer<'a> {
                     self.cache,
                     themed.as_bytes(),
                     "mermaid.svg",
-                    || crate::diagram::render_mermaid_svg_auto(None, &themed, None),
+                    || crate::diagram::render_mermaid_svg_auto(None, &themed, None, false),
                 )
                 .map(|s| s.into_bytes())
             }
-            crate::diagram::DiagramType::D2 => {
-                let themed = crate::diagram::apply_d2_theme(src, self.diagram_themes.d2.as_deref());
-                crate::diagram::cached_render_svg(self.cache, themed.as_bytes(), "d2.svg", || {
-                    crate::diagram::render_d2_svg(None, &themed).map_err(|e| anyhow!("{e}"))
-                })
-                .map(|s| s.into_bytes())
-            }
+            kind @ crate::diagram::DiagramType::D2 => crate::diagram::render_text_svg(
+                self.cache,
+                kind,
+                src,
+                self.diagram_themes.d2.as_deref(),
+            ),
             crate::diagram::DiagramType::DrawIo => {
                 if let Some(path) = diagram.drawio_path() {
                     let cache_key = crate::diagram::drawio_cache_key(path, diagram.drawio_page());
@@ -117,19 +107,17 @@ impl<'a> ConfluenceRenderer<'a> {
                                 path,
                                 diagram.drawio_page(),
                                 crate::diagram::DrawioFormat::Svg,
+                                None,
+                                false,
                             )
-                            .map_err(|e| anyhow!("{e}"))
                         },
                     )
                 } else {
                     Err(anyhow!("Draw.io diagram without a file path"))
                 }
             }
-            crate::diagram::DiagramType::Typst => {
-                crate::diagram::cached_render_svg(self.cache, src.as_bytes(), "typst.svg", || {
-                    crate::diagram::render_typst_svg(None, src).map_err(|e| anyhow!("{e}"))
-                })
-                .map(|s| s.into_bytes())
+            kind @ crate::diagram::DiagramType::Typst => {
+                crate::diagram::render_text_svg(self.cache, kind, src, None)
             }
         }
     }

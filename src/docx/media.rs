@@ -90,7 +90,7 @@ impl DiagramJob {
 
     fn render(&self) -> Result<Vec<u8>> {
         match self {
-            Self::Mermaid(src) => crate::diagram::render_mermaid_png(None, src)
+            Self::Mermaid(src) => crate::diagram::render_mermaid_png(None, src, false)
                 .map_err(|e| anyhow!("mermaid PNG rendering: {e}")),
             Self::PlantUml(src) => crate::diagram::render_plantuml_png(None, src.as_bytes())
                 .map_err(|e| anyhow!("plantuml PNG rendering: {e}")),
@@ -98,10 +98,15 @@ impl DiagramJob {
                 .map_err(|e| anyhow!("D2 PNG rendering: {e}")),
             Self::Typst(src) => crate::diagram::render_typst_png(None, src)
                 .map_err(|e| anyhow!("Typst PNG rendering: {e}")),
-            Self::DrawIo { path, page, .. } => {
-                crate::diagram::render_drawio(None, path, *page, crate::diagram::DrawioFormat::Png)
-                    .map_err(|e| anyhow!("Draw.io PNG rendering: {e}"))
-            }
+            Self::DrawIo { path, page, .. } => crate::diagram::render_drawio(
+                None,
+                path,
+                *page,
+                crate::diagram::DrawioFormat::Png,
+                None,
+                false,
+            )
+            .map_err(|e| anyhow!("Draw.io PNG rendering: {e}")),
         }
     }
 }

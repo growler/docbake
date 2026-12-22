@@ -4,8 +4,8 @@
 pub(crate) mod bracketed_span;
 #[cfg(feature = "cli")]
 pub(crate) mod build;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-pub(crate) mod cache;
+#[doc(hidden)]
+pub mod cache;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod caption;
 #[cfg(feature = "cli")]
@@ -20,8 +20,8 @@ pub(crate) mod confluence;
 pub(crate) mod credentials;
 #[doc(hidden)]
 pub mod debug;
-#[cfg_attr(not(feature = "cli"), allow(dead_code))]
-pub(crate) mod diagram;
+#[doc(hidden)]
+pub mod diagram;
 #[cfg(feature = "cli")]
 mod docx;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
@@ -1359,10 +1359,10 @@ pub(crate) fn visible_asset_targets_for_profile(
 #[cfg(feature = "cli")]
 fn check_render_mermaid(format: CheckFormat, mmdc: Option<&str>, src: &str) -> Result<Vec<u8>> {
     if matches!(format, CheckFormat::Docx) {
-        crate::diagram::render_mermaid_png(mmdc, src)
+        crate::diagram::render_mermaid_png(mmdc, src, false)
             .map_err(|e| anyhow!("DOCX renders Mermaid only with mmdc: {e}"))
     } else {
-        crate::diagram::render_mermaid_svg_auto(mmdc, src, None).map(|s| s.into_bytes())
+        crate::diagram::render_mermaid_svg_auto(mmdc, src, None, false).map(|s| s.into_bytes())
     }
 }
 
@@ -1469,13 +1469,7 @@ fn check_command(
         diagram_count += 1;
 
         let result: Result<()> = match diagram.diagram_type() {
-            crate::diagram::DiagramType::Typst => {
-                crate::diagram::cached_render_svg(cache, src.as_bytes(), "typst.svg", || {
-                    crate::diagram::render_typst_svg(None, &src).map_err(|e| anyhow!("{e}"))
-                })
-                .map(|_| ())
-            }
-            crate::diagram::DiagramType::DrawIo => {
+            crate::diagram::DiagramType::DrawIo if !matches!(format, CheckFormat::Html) => {
                 if let Some(path) = diagram.drawio_path() {
                     let cache_key = crate::diagram::drawio_cache_key(path, diagram.drawio_page());
                     crate::diagram::cached_render_bytes(cache, &cache_key, "drawio.pdf", || {
@@ -1484,34 +1478,14 @@ fn check_command(
                             path,
                             diagram.drawio_page(),
                             crate::diagram::DrawioFormat::Pdf,
+                            None,
+                            false,
                         )
-                        .map_err(|e| anyhow!("{e}"))
                     })
                     .map(|_| ())
                 } else {
                     Ok(())
                 }
-            }
-            crate::diagram::DiagramType::D2 => {
-                let themed = crate::diagram::apply_d2_theme(&src, diagram_themes.d2.as_deref());
-                crate::diagram::cached_render_svg(cache, themed.as_bytes(), "d2.svg", || {
-                    crate::diagram::render_d2_svg(None, &themed).map_err(|e| anyhow!("{e}"))
-                })
-                .map(|_| ())
-            }
-            crate::diagram::DiagramType::PlantUml => {
-                let themed =
-                    crate::diagram::apply_plantuml_theme(&src, diagram_themes.plantuml.as_deref());
-                crate::diagram::cached_render_bytes(
-                    cache,
-                    themed.as_bytes(),
-                    "plantuml.svg",
-                    || {
-                        crate::diagram::render_plantuml_svg(None, themed.as_bytes())
-                            .map_err(|e| anyhow!("{e}"))
-                    },
-                )
-                .map(|_| ())
             }
             crate::diagram::DiagramType::Mermaid => {
                 let themed =
@@ -1526,6 +1500,8 @@ fn check_command(
                 })
                 .map(|_| ())
             }
+            // The outputs with SVG then find the result in the cache.
+            _ => crate::diagram::render_html_svg(cache, diagram, &src, &diagram_themes).map(|_| ()),
         };
 
         if let Err(e) = result {

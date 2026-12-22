@@ -950,10 +950,11 @@ main svg {
 }
 
 /* Diagrams have the colours of a light page.  In dark mode each diagram
-   (an outermost <svg>) is on a light panel. */
+   (an outermost <svg>) is on a light panel.  A Draw.io SVG sets a transparent
+   background in its `style` attribute, so the panel needs `!important`. */
 :root[data-theme="dark"] main svg:not(svg svg) {
     padding: 1rem;
-    background: #ffffff;
+    background: #ffffff !important;
     border-radius: var(--radius);
 }
 

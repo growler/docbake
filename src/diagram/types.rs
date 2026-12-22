@@ -14,11 +14,34 @@ pub enum DiagramType {
     D2,
 }
 
+impl DiagramType {
+    /// The name of the diagram type for messages.
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Self::Mermaid => "Mermaid",
+            Self::PlantUml => "PlantUML",
+            Self::Typst => "Typst",
+            Self::DrawIo => "Draw.io",
+            Self::D2 => "D2",
+        }
+    }
+
+    /// The name of the diagram type in cache tags and CSS classes.
+    pub(super) fn id(self) -> &'static str {
+        match self {
+            Self::Mermaid => "mermaid",
+            Self::PlantUml => "plantuml",
+            Self::Typst => "typst",
+            Self::DrawIo => "drawio",
+            Self::D2 => "d2",
+        }
+    }
+}
+
 /// The colour mode that a diagram is drawn for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiagramVariant {
     Light,
-    #[cfg_attr(all(feature = "cli", not(test)), expect(dead_code))]
     Dark,
 }
 

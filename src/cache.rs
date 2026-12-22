@@ -46,7 +46,6 @@ impl Cache {
     }
 
     /// Returns `true` when the cache is active (not disabled).
-    #[allow(dead_code)]
     pub fn is_enabled(&self) -> bool {
         self.dir.is_some()
     }

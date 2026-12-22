@@ -1011,3 +1011,24 @@ fn caller_renderer_gets_inline_bodies_only_of_footnotes_referenced_in_text() {
         [a, a, b]
     );
 }
+
+#[test]
+fn render_diagram_gives_an_error_for_a_format_that_the_tool_does_not_have() {
+    use docbake::diagram::{render_diagram, DiagramFormat, DiagramRequest, DiagramVariant};
+    let cache = docbake::cache::Cache::new(None, true).unwrap();
+    let request = DiagramRequest {
+        kind: docbake::diagram::DiagramType::D2,
+        source: b"a -> b",
+        source_path: None,
+        drawio_page: None,
+        theme: None,
+        variant: DiagramVariant::Dark,
+        format: DiagramFormat::Pdf,
+        transparent: false,
+    };
+    let err = render_diagram(&cache, &request).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "docbake does not render D2 diagrams to Pdf"
+    );
+}

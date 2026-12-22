@@ -222,55 +222,15 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                     w.write_str("</pre>\n")?;
                 }
             }
-            DiagramType::PlantUml => {
+            diagram_type => {
                 if entering {
                     let src = collect_diagram_source(diagram, source);
-                    let src = apply_plantuml_theme(&src, self.options.themes.plantuml.as_deref());
-                    match cached_render_bytes(
-                        &self.options.cache,
-                        src.as_bytes(),
-                        "plantuml.svg",
-                        || {
-                            render_plantuml_svg(None, src.as_bytes())
-                                .map_err(|e| anyhow::anyhow!("{e}"))
-                        },
-                    ) {
-                        Ok(svg) => {
-                            let svg = String::from_utf8_lossy(&svg);
-                            let svg = if has_attrs {
-                                make_svg_responsive(&svg)
-                            } else {
-                                svg.into_owned()
-                            };
-                            rd_html::write_html(w, &svg)?;
-                        }
-                        Err(e) => {
-                            let message = e.to_string();
-                            let html = format!(
-                                "<pre class=\"plantuml-error\">Error rendering PlantUML diagram: {message}</pre>"
-                            );
-                            self.add_failure(
-                                source,
-                                arena,
-                                node_ref,
-                                DiagramType::PlantUml,
-                                message,
-                            );
-                            rd_html::write_html(w, &html)?;
-                        }
-                    }
-                }
-            }
-            DiagramType::Typst => {
-                if entering {
-                    let src = collect_diagram_source(diagram, source);
-                    match cached_render_svg(
-                        &self.options.cache,
-                        src.as_bytes(),
-                        "typst.svg",
-                        || render_typst_svg(None, &src).map_err(|e| anyhow::anyhow!("{e}")),
-                    ) {
-                        Ok(svg) => {
+                    let rendered =
+                        render_html_svg(&self.options.cache, diagram, &src, &self.options.themes)
+                            .and_then(|svg| Ok(svg.map(String::from_utf8).transpose()?));
+                    match rendered {
+                        Ok(None) => {}
+                        Ok(Some(svg)) => {
                             let svg = if has_attrs {
                                 make_svg_responsive(&svg)
                             } else {
@@ -281,77 +241,11 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                         Err(e) => {
                             let message = e.to_string();
                             let html = format!(
-                                "<pre class=\"typst-error\">Error rendering Typst diagram: {message}</pre>"
+                                "<pre class=\"{}-error\">Error rendering {} diagram: {message}</pre>",
+                                diagram_type.id(),
+                                diagram_type.label()
                             );
-                            self.add_failure(source, arena, node_ref, DiagramType::Typst, message);
-                            rd_html::write_html(w, &html)?;
-                        }
-                    }
-                }
-            }
-            DiagramType::DrawIo => {
-                if entering {
-                    if let Some(path) = diagram.drawio_path() {
-                        let cache_key = drawio_cache_key(path, diagram.drawio_page());
-                        match cached_render_bytes(
-                            &self.options.cache,
-                            &cache_key,
-                            "drawio.svg",
-                            || {
-                                render_drawio(None, path, diagram.drawio_page(), DrawioFormat::Svg)
-                                    .map_err(|e| anyhow::anyhow!("{e}"))
-                            },
-                        )
-                        .and_then(|bytes| {
-                            String::from_utf8(bytes).map_err(|e| anyhow::anyhow!("{e}"))
-                        }) {
-                            Ok(svg) => {
-                                let svg = if has_attrs {
-                                    make_svg_responsive(&svg)
-                                } else {
-                                    svg
-                                };
-                                rd_html::write_html(w, &svg)?;
-                            }
-                            Err(e) => {
-                                let message = e.to_string();
-                                let html = format!(
-                                    "<pre class=\"drawio-error\">Error rendering Draw.io diagram: {message}</pre>"
-                                );
-                                self.add_failure(
-                                    source,
-                                    arena,
-                                    node_ref,
-                                    DiagramType::DrawIo,
-                                    message,
-                                );
-                                rd_html::write_html(w, &html)?;
-                            }
-                        }
-                    }
-                }
-            }
-            DiagramType::D2 => {
-                if entering {
-                    let src = collect_diagram_source(diagram, source);
-                    let src = apply_d2_theme(&src, self.options.themes.d2.as_deref());
-                    match cached_render_svg(&self.options.cache, src.as_bytes(), "d2.svg", || {
-                        render_d2_svg(None, &src).map_err(|e| anyhow::anyhow!("{e}"))
-                    }) {
-                        Ok(svg) => {
-                            let svg = if has_attrs {
-                                make_svg_responsive(&svg)
-                            } else {
-                                svg
-                            };
-                            rd_html::write_html(w, &svg)?;
-                        }
-                        Err(e) => {
-                            let message = e.to_string();
-                            let html = format!(
-                                "<pre class=\"d2-error\">Error rendering D2 diagram: {message}</pre>"
-                            );
-                            self.add_failure(source, arena, node_ref, DiagramType::D2, message);
+                            self.add_failure(source, arena, node_ref, diagram_type, message);
                             rd_html::write_html(w, &html)?;
                         }
                     }

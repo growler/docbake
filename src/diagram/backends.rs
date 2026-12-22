@@ -28,6 +28,7 @@ pub(crate) fn collect_diagram_source(diagram: &Diagram, source: &str) -> String 
 /// diagram source text).  `renderer` is the cache tag (e.g. `"mermaid.svg"`).
 /// `render_fn` is the fallback that performs the actual rendering on a cache
 /// miss.
+#[cfg(feature = "cli")]
 pub(crate) fn cached_render_svg(
     cache: &crate::cache::Cache,
     content: &[u8],
@@ -67,6 +68,7 @@ pub(crate) fn cached_render_bytes(
 /// The key is the file contents concatenated with the page number (if any),
 /// so the cache correctly invalidates when the file changes or a different
 /// page is requested.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn drawio_cache_key(path: &Path, page: Option<u32>) -> Vec<u8> {
     let mut key = fs::read(path).unwrap_or_default();
     if let Some(p) = page {
@@ -80,25 +82,27 @@ pub(crate) fn drawio_cache_key(path: &Path, page: Option<u32>) -> Vec<u8> {
 
 /// Render a Mermaid diagram to SVG using the `mermaid-rs-renderer` crate.
 #[cfg(any(feature = "cli", test))]
-pub(super) fn render_mermaid_svg(src: &str) -> anyhow::Result<String> {
+pub(crate) fn render_mermaid_svg(src: &str) -> anyhow::Result<String> {
     mermaid_rs_renderer::render(src)
 }
 
 /// `mmdc` configuration for SVG that Typst embeds.  Typst does not draw
 /// `<foreignObject>`, so labels must be SVG `<text>` elements.
+#[cfg(any(feature = "cli", test))]
 pub(crate) const MERMAID_TYPST_CONFIG: &str =
     r#"{"htmlLabels":false,"flowchart":{"htmlLabels":false}}"#;
 
 /// Render a Mermaid diagram to SVG by shelling out to `mmdc` (mermaid-cli).
 ///
 /// If `command` is `None`, the binary is located via `which::which("mmdc")`.
-/// `config` is the JSON text of an `mmdc` configuration file.
-#[cfg(any(feature = "cli", test))]
-fn render_mermaid_svg_cli(
+/// `config` is the JSON text of an `mmdc` configuration file.  Without
+/// `transparent`, the background of the SVG is white.
+pub fn render_mermaid_svg_cli(
     command: Option<&str>,
     src: &str,
     config: Option<&str>,
-) -> std::result::Result<String, Box<dyn std::error::Error>> {
+    transparent: bool,
+) -> anyhow::Result<String> {
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("mmdc")?,
@@ -118,6 +122,9 @@ fn render_mermaid_svg_cli(
     if let Some(f) = &config_file {
         cmd.arg("-c").arg(f.path());
     }
+    if transparent {
+        cmd.args(["-b", "transparent"]);
+    }
     let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -125,7 +132,7 @@ fn render_mermaid_svg_cli(
         .spawn()?;
 
     {
-        let stdin = child.stdin.as_mut().ok_or("failed to open mmdc stdin")?;
+        let stdin = child.stdin.as_mut().context("failed to open mmdc stdin")?;
         stdin.write_all(src.as_bytes())?;
     }
 
@@ -133,28 +140,29 @@ fn render_mermaid_svg_cli(
     if output.status.success() {
         Ok(String::from_utf8(output.stdout)?)
     } else {
-        Err(String::from_utf8_lossy(&output.stderr).into_owned().into())
+        Err(anyhow::anyhow!(
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        ))
     }
 }
 
 /// Render a Mermaid diagram to SVG, trying `mmdc` first and falling back
-/// to the built-in `mermaid-rs-renderer`.  `config` goes to `mmdc` only.
-#[cfg(any(feature = "cli", test))]
-pub(crate) fn render_mermaid_svg_auto(
+/// to the built-in `mermaid-rs-renderer`.  `config` and `transparent` go to
+/// `mmdc` only.
+///
+/// Without the `cli` feature there is no built-in renderer, and the result
+/// is the `mmdc` error.
+pub fn render_mermaid_svg_auto(
     command: Option<&str>,
     src: &str,
     config: Option<&str>,
+    transparent: bool,
 ) -> anyhow::Result<String> {
-    let mmdc_available = match command {
-        Some(_) => true,
-        None => which::which("mmdc").is_ok(),
-    };
-    if mmdc_available {
-        if let Ok(svg) = render_mermaid_svg_cli(command, src, config) {
-            return Ok(svg);
-        }
-    }
-    render_mermaid_svg(src)
+    let svg = render_mermaid_svg_cli(command, src, config, transparent);
+    #[cfg(any(feature = "cli", test))]
+    let svg = svg.or_else(|_| render_mermaid_svg(src));
+    svg
 }
 
 /// Value of `JAVA_TOOL_OPTIONS` for the PlantUML child process.
@@ -189,10 +197,7 @@ pub(super) fn plantuml_error(stderr: &[u8]) -> String {
 /// Render a PlantUML diagram to SVG by shelling out to the `plantuml` binary.
 ///
 /// If `command` is `None`, the binary is located via `which::which("plantuml")`.
-pub(crate) fn render_plantuml_svg(
-    command: Option<&str>,
-    src: &[u8],
-) -> std::result::Result<Vec<u8>, Box<dyn std::error::Error>> {
+pub fn render_plantuml_svg(command: Option<&str>, src: &[u8]) -> anyhow::Result<Vec<u8>> {
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("plantuml")?,
@@ -213,7 +218,7 @@ pub(crate) fn render_plantuml_svg(
         let stdin = child
             .stdin
             .as_mut()
-            .ok_or("failed to open plantuml stdin")?;
+            .context("failed to open plantuml stdin")?;
         stdin.write_all(src)?;
     }
 
@@ -221,7 +226,7 @@ pub(crate) fn render_plantuml_svg(
     if output.status.success() {
         Ok(output.stdout)
     } else {
-        Err(plantuml_error(&output.stderr).into())
+        Err(anyhow::anyhow!(plantuml_error(&output.stderr)))
     }
 }
 
@@ -237,10 +242,7 @@ const TYPST_SVG_PREAMBLE: &str = "#set page(width: auto, height: auto, margin: 0
 /// ([`TYPST_SVG_PREAMBLE`]) so that the produced SVG is tightly cropped.
 ///
 /// If `command` is `None`, the binary is located via `which::which("typst")`.
-pub(crate) fn render_typst_svg(
-    command: Option<&str>,
-    src: &str,
-) -> std::result::Result<String, Box<dyn std::error::Error>> {
+pub(crate) fn render_typst_svg(command: Option<&str>, src: &str) -> anyhow::Result<String> {
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("typst")?,
@@ -256,7 +258,7 @@ pub(crate) fn render_typst_svg(
         .spawn()?;
 
     {
-        let stdin = child.stdin.as_mut().ok_or("failed to open typst stdin")?;
+        let stdin = child.stdin.as_mut().context("failed to open typst stdin")?;
         stdin.write_all(input.as_bytes())?;
     }
 
@@ -264,13 +266,16 @@ pub(crate) fn render_typst_svg(
     if output.status.success() {
         Ok(String::from_utf8(output.stdout)?)
     } else {
-        Err(String::from_utf8_lossy(&output.stderr).into_owned().into())
+        Err(anyhow::anyhow!(
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        ))
     }
 }
 
 /// Output format for the Draw.io CLI renderer.
-#[allow(dead_code)]
-pub(crate) enum DrawioFormat {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawioFormat {
     Svg,
     Pdf,
     Png,
@@ -281,12 +286,9 @@ pub(crate) enum DrawioFormat {
 /// The page count is the number of `<diagram>` elements in the file. A file
 /// with no `<diagram>` element has one page. The `drawio` CLI clamps a page
 /// number that is out of range, so this check is necessary.
-fn check_drawio_page(
-    input: &Path,
-    page: u32,
-) -> std::result::Result<(), Box<dyn std::error::Error>> {
+fn check_drawio_page(input: &Path, page: u32) -> anyhow::Result<()> {
     let text = fs::read_to_string(input)
-        .map_err(|e| format!("failed to read {}: {e}", input.display()))?;
+        .map_err(|e| anyhow::anyhow!("failed to read {}: {e}", input.display()))?;
     let count = text
         .match_indices("<diagram")
         .filter(|(i, m)| {
@@ -298,11 +300,10 @@ fn check_drawio_page(
         .count()
         .max(1);
     if page == 0 || page as usize > count {
-        return Err(format!(
+        anyhow::bail!(
             "{}: page {page} does not exist (the file has {count} page(s))",
             input.display()
-        )
-        .into());
+        );
     }
     Ok(())
 }
@@ -311,17 +312,22 @@ fn check_drawio_page(
 ///
 /// If `command` is `None`, the binary is located via `which::which("drawio")`.
 /// `page` is an optional 1-based page index (passed as `-p <page>`).
+/// `theme` selects the colours; with `None`, an SVG adapts to the colour mode
+/// of the viewer.  `transparent` applies to all formats; a PDF then has no
+/// background rectangle.
 ///
 /// The `drawio` CLI does not support stdout output, so a temporary file is
 /// used to capture the result. Returns the raw output bytes regardless of
 /// format; callers that need a `String` (e.g. for SVG) can convert via
 /// `String::from_utf8`.
-pub(crate) fn render_drawio(
+pub fn render_drawio(
     command: Option<&str>,
     input: &Path,
     page: Option<u32>,
     format: DrawioFormat,
-) -> std::result::Result<Vec<u8>, Box<dyn std::error::Error>> {
+    theme: Option<DiagramVariant>,
+    transparent: bool,
+) -> anyhow::Result<Vec<u8>> {
     if let Some(p) = page {
         check_drawio_page(input, p)?;
     }
@@ -350,6 +356,16 @@ pub(crate) fn render_drawio(
     if let Some(p) = page {
         cmd.args(["-p", &p.to_string()]);
     }
+    if let Some(theme) = theme {
+        let theme = match theme {
+            DiagramVariant::Light => "light",
+            DiagramVariant::Dark => "dark",
+        };
+        cmd.args(["--theme", theme]);
+    }
+    if transparent {
+        cmd.arg("-t");
+    }
     cmd.arg(input);
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -357,13 +373,16 @@ pub(crate) fn render_drawio(
 
     let output = cmd
         .output()
-        .map_err(|e| format!("failed to run drawio: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("failed to run drawio: {e}"))?;
     if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).into_owned().into());
+        return Err(anyhow::anyhow!(
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
     }
 
-    let data =
-        fs::read(&tmp_path).map_err(|e| format!("failed to read drawio {fmt_flag} output: {e}"))?;
+    let data = fs::read(&tmp_path)
+        .map_err(|e| anyhow::anyhow!("failed to read drawio {fmt_flag} output: {e}"))?;
     Ok(data)
 }
 
@@ -372,10 +391,7 @@ pub(crate) fn render_drawio(
 /// If `command` is `None`, the binary is located via `which::which("d2")`.
 /// Uses `--no-xml-tag` to strip the `<?xml ...?>` header for cleaner
 /// embedding in HTML and Typst.
-pub(crate) fn render_d2_svg(
-    command: Option<&str>,
-    src: &str,
-) -> std::result::Result<String, Box<dyn std::error::Error>> {
+pub fn render_d2_svg(command: Option<&str>, src: &str) -> anyhow::Result<String> {
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("d2")?,
@@ -389,7 +405,7 @@ pub(crate) fn render_d2_svg(
         .spawn()?;
 
     {
-        let stdin = child.stdin.as_mut().ok_or("failed to open d2 stdin")?;
+        let stdin = child.stdin.as_mut().context("failed to open d2 stdin")?;
         stdin.write_all(src.as_bytes())?;
     }
 
@@ -397,20 +413,19 @@ pub(crate) fn render_d2_svg(
     if output.status.success() {
         Ok(String::from_utf8(output.stdout)?)
     } else {
-        Err(String::from_utf8_lossy(&output.stderr).into_owned().into())
+        Err(anyhow::anyhow!(
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        ))
     }
 }
 
 // ============================================================================
-// PNG rendering functions (available for future use)
+// PNG and PDF rendering functions
 // ============================================================================
 
 /// Render a PlantUML diagram to PNG by shelling out to the `plantuml` binary.
-#[allow(dead_code)]
-pub(crate) fn render_plantuml_png(
-    command: Option<&str>,
-    src: &[u8],
-) -> std::result::Result<Vec<u8>, Box<dyn std::error::Error>> {
+pub(crate) fn render_plantuml_png(command: Option<&str>, src: &[u8]) -> anyhow::Result<Vec<u8>> {
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("plantuml")?,
@@ -431,7 +446,7 @@ pub(crate) fn render_plantuml_png(
         let stdin = child
             .stdin
             .as_mut()
-            .ok_or("failed to open plantuml stdin")?;
+            .context("failed to open plantuml stdin")?;
         stdin.write_all(src)?;
     }
 
@@ -439,7 +454,7 @@ pub(crate) fn render_plantuml_png(
     if output.status.success() {
         Ok(output.stdout)
     } else {
-        Err(plantuml_error(&output.stderr).into())
+        Err(anyhow::anyhow!(plantuml_error(&output.stderr)))
     }
 }
 
@@ -447,49 +462,71 @@ pub(crate) fn render_plantuml_png(
 ///
 /// Unlike SVG rendering, PNG does not have a built-in fallback.
 /// If `mmdc` is not available this function returns an error.
-#[allow(dead_code)]
 pub(crate) fn render_mermaid_png(
     command: Option<&str>,
     src: &str,
-) -> std::result::Result<Vec<u8>, Box<dyn std::error::Error>> {
+    transparent: bool,
+) -> anyhow::Result<Vec<u8>> {
+    let background: &[&str] = if transparent {
+        &["-b", "transparent"]
+    } else {
+        &[]
+    };
+    render_mermaid_file(command, src, "png", background)
+}
+
+/// Render a Mermaid diagram to a PDF page of the size of the diagram by
+/// shelling out to `mmdc`.  Like PNG, PDF does not have a built-in fallback.
+pub(crate) fn render_mermaid_pdf(command: Option<&str>, src: &str) -> anyhow::Result<Vec<u8>> {
+    render_mermaid_file(command, src, "pdf", &["--pdfFit"])
+}
+
+fn render_mermaid_file(
+    command: Option<&str>,
+    src: &str,
+    format: &str,
+    args: &[&str],
+) -> anyhow::Result<Vec<u8>> {
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("mmdc")?,
     };
 
-    let tmp = tempfile::Builder::new().suffix(".png").tempfile()?;
+    let tmp = tempfile::Builder::new()
+        .suffix(&format!(".{format}"))
+        .tempfile()?;
     let tmp_path = tmp.path().to_path_buf();
 
     let mut child = Command::new(path)
         .args(["-i", "-", "-o"])
         .arg(&tmp_path)
-        .args(["-e", "png", "-q"])
+        .args(["-e", format, "-q"])
+        .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
 
     {
-        let stdin = child.stdin.as_mut().ok_or("failed to open mmdc stdin")?;
+        let stdin = child.stdin.as_mut().context("failed to open mmdc stdin")?;
         stdin.write_all(src.as_bytes())?;
     }
 
     let output = child.wait_with_output()?;
     if output.status.success() {
-        let data =
-            fs::read(&tmp_path).map_err(|e| format!("failed to read mmdc PNG output: {e}"))?;
+        let data = fs::read(&tmp_path)
+            .map_err(|e| anyhow::anyhow!("failed to read mmdc {format} output: {e}"))?;
         Ok(data)
     } else {
-        Err(String::from_utf8_lossy(&output.stderr).into_owned().into())
+        Err(anyhow::anyhow!(
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        ))
     }
 }
 
 /// Render a D2 diagram to PNG by shelling out to the `d2` binary.
-#[allow(dead_code)]
-pub(crate) fn render_d2_png(
-    command: Option<&str>,
-    src: &str,
-) -> std::result::Result<Vec<u8>, Box<dyn std::error::Error>> {
+pub(crate) fn render_d2_png(command: Option<&str>, src: &str) -> anyhow::Result<Vec<u8>> {
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("d2")?,
@@ -506,25 +543,25 @@ pub(crate) fn render_d2_png(
         .spawn()?;
 
     {
-        let stdin = child.stdin.as_mut().ok_or("failed to open d2 stdin")?;
+        let stdin = child.stdin.as_mut().context("failed to open d2 stdin")?;
         stdin.write_all(src.as_bytes())?;
     }
 
     let output = child.wait_with_output()?;
     if output.status.success() {
-        let data = fs::read(&tmp_path).map_err(|e| format!("failed to read d2 PNG output: {e}"))?;
+        let data = fs::read(&tmp_path)
+            .map_err(|e| anyhow::anyhow!("failed to read d2 PNG output: {e}"))?;
         Ok(data)
     } else {
-        Err(String::from_utf8_lossy(&output.stderr).into_owned().into())
+        Err(anyhow::anyhow!(
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        ))
     }
 }
 
 /// Render a Typst diagram to PNG by shelling out to `typst compile`.
-#[allow(dead_code)]
-pub(crate) fn render_typst_png(
-    command: Option<&str>,
-    src: &str,
-) -> std::result::Result<Vec<u8>, Box<dyn std::error::Error>> {
+pub(crate) fn render_typst_png(command: Option<&str>, src: &str) -> anyhow::Result<Vec<u8>> {
     let path = match command {
         Some(cmd) => std::path::PathBuf::from(cmd),
         None => which::which("typst")?,
@@ -552,10 +589,13 @@ pub(crate) fn render_typst_png(
         })?;
 
     if output.status.success() {
-        let data =
-            fs::read(&tmp_path).map_err(|e| format!("failed to read typst PNG output: {e}"))?;
+        let data = fs::read(&tmp_path)
+            .map_err(|e| anyhow::anyhow!("failed to read typst PNG output: {e}"))?;
         Ok(data)
     } else {
-        Err(String::from_utf8_lossy(&output.stderr).into_owned().into())
+        Err(anyhow::anyhow!(
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        ))
     }
 }

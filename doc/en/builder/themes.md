@@ -99,8 +99,7 @@ HTML output of the built-in theme has a light mode and a dark mode:
   `docbake-theme`.
 
 Diagrams have the colors of a light page. In dark mode, each diagram stays on a
-light panel. A Draw.io diagram is an exception: it keeps its transparent
-background.
+light panel.
 
 PDF output and DOCX output have one set of colors.
 

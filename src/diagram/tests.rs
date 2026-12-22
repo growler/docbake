@@ -123,6 +123,7 @@ fn mermaid_typst_config_gives_svg_text_labels() {
         None,
         "flowchart LR\n  A[Alpha] --> B[Beta]\n",
         Some(MERMAID_TYPST_CONFIG),
+        false,
     )
     .unwrap();
     assert!(
@@ -235,7 +236,7 @@ fn drawio_page_out_of_range_is_error() {
     // The page check runs before the drawio binary starts.
     let missing = Some("/nonexistent/drawio");
     for page in [0, 3] {
-        let err = render_drawio(missing, &file, Some(page), DrawioFormat::Svg)
+        let err = render_drawio(missing, &file, Some(page), DrawioFormat::Svg, None, false)
             .unwrap_err()
             .to_string();
         assert!(
@@ -243,7 +244,7 @@ fn drawio_page_out_of_range_is_error() {
             "page {page}: {err}"
         );
     }
-    let err = render_drawio(missing, &file, Some(2), DrawioFormat::Svg)
+    let err = render_drawio(missing, &file, Some(2), DrawioFormat::Svg, None, false)
         .unwrap_err()
         .to_string();
     assert!(!err.contains("does not exist"), "page 2: {err}");
@@ -262,7 +263,7 @@ fn drawio_svg_rendering() {
         eprintln!("skipping drawio_svg_rendering: test asset not found");
         return;
     }
-    let bytes = render_drawio(None, asset, Some(1), DrawioFormat::Svg).unwrap();
+    let bytes = render_drawio(None, asset, Some(1), DrawioFormat::Svg, None, false).unwrap();
     let svg = String::from_utf8(bytes).expect("SVG output should be valid UTF-8");
     assert!(svg.contains("<svg"), "expected SVG output from drawio CLI");
 }
@@ -820,4 +821,386 @@ fn failed_diagram_in_included_document_gives_its_file_and_line() {
     assert_eq!(diagnostics[0].file, part);
     assert_eq!(diagnostics[0].line, 10);
     assert_eq!(diagnostics[0].diagram_type, DiagramType::PlantUml);
+}
+
+fn request(kind: DiagramType, source: &str) -> DiagramRequest<'_> {
+    DiagramRequest {
+        kind,
+        source: source.as_bytes(),
+        source_path: None,
+        drawio_page: None,
+        theme: None,
+        variant: DiagramVariant::Light,
+        format: DiagramFormat::Svg,
+        transparent: false,
+    }
+}
+
+#[cfg(unix)]
+fn write_script(path: &std::path::Path, script: &str) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    fs::write(path, script).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    path.to_str().unwrap().to_string()
+}
+
+/// Write a fake diagram tool that prints each argv entry on its own line and
+/// then the content of its input file, to the file after `-o` or to stdout.
+#[cfg(unix)]
+fn fake_tool(dir: &std::path::Path) -> String {
+    write_script(
+        &dir.join("tool"),
+        "#!/bin/sh\ncat >/dev/null\nprev=\nout=-\n\
+         for arg in \"$@\"; do\n  [ \"$prev\" = -o ] && out=$arg\n  prev=$arg\ndone\n\
+         [ \"$out\" = - ] || exec >\"$out\"\n\
+         printf '%s\\n' \"$@\"\n\
+         if [ -f \"$arg\" ]; then cat \"$arg\"; fi\n",
+    )
+}
+
+/// The arguments that [`fake_tool`] gets for `req`.
+#[cfg(unix)]
+fn tool_args(tool: &str, req: &DiagramRequest) -> Vec<String> {
+    let cache = crate::cache::Cache::new(None, true).unwrap();
+    let output = render_diagram_with(&cache, req, Some(tool)).unwrap();
+    let text = String::from_utf8(output).unwrap();
+    text.lines().map(str::to_string).collect()
+}
+
+#[cfg(unix)]
+fn has_args(args: &[String], expected: &[&str]) -> bool {
+    args.windows(expected.len())
+        .any(|window| window == expected)
+}
+
+#[cfg(unix)]
+fn file_names(dir: &std::path::Path) -> Vec<String> {
+    fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect()
+}
+
+#[cfg(unix)]
+#[test]
+fn render_diagram_caches_each_variant() {
+    let dir = tempfile::tempdir().unwrap();
+    let tool = fake_tool(dir.path());
+    let variants = [DiagramVariant::Light, DiagramVariant::Dark];
+    for (kind, tag) in [
+        (DiagramType::PlantUml, ".plantuml.svg"),
+        (DiagramType::DrawIo, ".drawio.svg"),
+    ] {
+        let cache_dir = dir.path().join(format!("cache{tag}"));
+        let cache = crate::cache::Cache::new(Some(cache_dir.clone()), false).unwrap();
+        let render = |variant, command: &str| {
+            let req = DiagramRequest {
+                variant,
+                ..request(kind, "source")
+            };
+            render_diagram_with(&cache, &req, Some(command)).unwrap()
+        };
+        let first = variants.map(|variant| render(variant, &tool));
+        let names = file_names(&cache_dir);
+        assert_eq!(names.len(), 2, "{names:?}");
+        assert!(names.iter().all(|name| name.ends_with(tag)), "{names:?}");
+        if kind == DiagramType::DrawIo {
+            for (output, theme) in first.iter().zip(["light", "dark"]) {
+                let output = String::from_utf8_lossy(output);
+                assert!(output.contains(&format!("--theme\n{theme}\n")), "{output}");
+            }
+        }
+        // The tool does not exist, so the results are from the cache.
+        let second = variants.map(|variant| render(variant, "/nonexistent/tool"));
+        assert_eq!(first, second);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn mermaid_fallback_result_is_not_cached() {
+    let dir = tempfile::tempdir().unwrap();
+    let tool = fake_tool(dir.path());
+    let broken = write_script(&dir.path().join("broken"), "#!/bin/sh\nexit 1\n");
+    let cache_dir = dir.path().join("cache");
+    let cache = crate::cache::Cache::new(Some(cache_dir.clone()), false).unwrap();
+    let req = request(DiagramType::Mermaid, "graph LR; A-->B");
+    let render = |command: &str| {
+        String::from_utf8(render_diagram_with(&cache, &req, Some(command)).unwrap()).unwrap()
+    };
+    assert!(render(&broken).contains("<svg"));
+    let output = render(&tool);
+    assert!(output.starts_with("-i\n"), "not from the tool: {output}");
+    assert_eq!(render(&broken), output);
+}
+
+#[cfg(unix)]
+#[test]
+fn svg_that_is_not_utf8_is_an_error_and_is_not_cached() {
+    let dir = tempfile::tempdir().unwrap();
+    let plantuml = write_script(
+        &dir.path().join("plantuml"),
+        "#!/bin/sh\ncat >/dev/null\nprintf '<svg>\\351</svg>'\n",
+    );
+    // The tool copies the source to its output.
+    let drawio = fake_tool(dir.path());
+    let cache_dir = dir.path().join("cache");
+    let cache = crate::cache::Cache::new(Some(cache_dir.clone()), false).unwrap();
+    for (kind, tool) in [
+        (DiagramType::PlantUml, &plantuml),
+        (DiagramType::DrawIo, &drawio),
+    ] {
+        let mut req = request(kind, "");
+        if kind == DiagramType::DrawIo {
+            req.source = b"\xe9>";
+        }
+        let err = render_diagram_with(&cache, &req, Some(tool)).unwrap_err();
+        assert!(err.to_string().contains("invalid utf-8"), "{err}");
+    }
+    // The first stored entry creates the directory.
+    assert!(!cache_dir.exists());
+}
+
+#[test]
+fn cache_key_depends_on_each_field_except_the_path() {
+    let base = DiagramRequest {
+        theme: Some("theme"),
+        ..request(DiagramType::DrawIo, "source")
+    };
+    let different = [
+        DiagramRequest {
+            kind: DiagramType::D2,
+            ..base.clone()
+        },
+        DiagramRequest {
+            source: b"other",
+            ..base.clone()
+        },
+        DiagramRequest {
+            drawio_page: Some(1),
+            ..base.clone()
+        },
+        DiagramRequest {
+            theme: None,
+            ..base.clone()
+        },
+        DiagramRequest {
+            variant: DiagramVariant::Dark,
+            ..base.clone()
+        },
+        DiagramRequest {
+            format: DiagramFormat::Png,
+            ..base.clone()
+        },
+        DiagramRequest {
+            transparent: true,
+            ..base.clone()
+        },
+        // The same bytes with another boundary between source and theme.
+        DiagramRequest {
+            source: b"sourcet",
+            theme: Some("heme"),
+            ..base.clone()
+        },
+    ];
+    let mut keys = vec![cache_key(&base)];
+    for req in &different {
+        let key = cache_key(req);
+        assert!(!keys.contains(&key), "{req:?}");
+        keys.push(key);
+    }
+    let moved = DiagramRequest {
+        source_path: Some(Path::new("moved.drawio")),
+        ..base.clone()
+    };
+    assert_eq!(cache_key(&moved), cache_key(&base));
+}
+
+#[cfg(unix)]
+#[test]
+fn drawio_gets_the_variant_and_the_background() {
+    let dir = tempfile::tempdir().unwrap();
+    let tool = fake_tool(dir.path());
+    let light = request(DiagramType::DrawIo, "<mxfile/>");
+    let args = tool_args(&tool, &light);
+    assert!(has_args(&args, &["--theme", "light"]), "{args:?}");
+    assert!(!has_args(&args, &["-t"]), "{args:?}");
+    let [.., path, content] = &args[..] else {
+        panic!("{args:?}");
+    };
+    assert!(path.ends_with(".drawio"), "{args:?}");
+    assert_eq!(content, "<mxfile/>");
+
+    let file = dir.path().join("d.drawio");
+    fs::write(&file, "<mxfile/>").unwrap();
+    let dark = DiagramRequest {
+        source_path: Some(&file),
+        variant: DiagramVariant::Dark,
+        transparent: true,
+        ..light
+    };
+    let args = tool_args(&tool, &dark);
+    assert!(has_args(&args, &["--theme", "dark", "-t"]), "{args:?}");
+    assert_eq!(args[args.len() - 2], file.to_str().unwrap());
+
+    let output = render_drawio(Some(&tool), &file, None, DrawioFormat::Svg, None, false).unwrap();
+    let output = String::from_utf8(output).unwrap();
+    assert!(
+        !output.lines().any(|arg| arg == "--theme" || arg == "-t"),
+        "{output}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn mermaid_gets_the_background_and_the_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let tool = fake_tool(dir.path());
+    for (format, name, background) in [
+        (DiagramFormat::Svg, "svg", true),
+        (DiagramFormat::Png, "png", true),
+        (DiagramFormat::Pdf, "pdf", false),
+    ] {
+        for transparent in [false, true] {
+            let req = DiagramRequest {
+                format,
+                transparent,
+                ..request(DiagramType::Mermaid, "graph LR; A-->B")
+            };
+            let args = tool_args(&tool, &req);
+            assert!(has_args(&args, &["-e", name]), "{args:?}");
+            assert_eq!(
+                has_args(&args, &["-b", "transparent"]),
+                transparent && background,
+                "{args:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn mermaid_png_and_pdf_have_no_fallback() {
+    let cache = crate::cache::Cache::new(None, true).unwrap();
+    let render = |format| {
+        let req = DiagramRequest {
+            format,
+            ..request(DiagramType::Mermaid, "graph LR; A-->B")
+        };
+        render_diagram_with(&cache, &req, Some("/nonexistent/mmdc"))
+    };
+    render(DiagramFormat::Svg).unwrap();
+    render(DiagramFormat::Png).unwrap_err();
+    render(DiagramFormat::Pdf).unwrap_err();
+}
+
+/// All checks and all outputs with SVG use the same cache entries for PlantUML,
+/// D2, and Typst. The sources are not valid, so the commands pass only with the
+/// entries. Typst output holds the source of a Typst diagram.
+#[cfg(feature = "cli")]
+#[test]
+fn checks_and_svg_outputs_share_the_cache_entries() {
+    const SVG: &str = "<svg>cached</svg>";
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("index.md");
+    let (puml, d2, typst) = ("@startuml\n!bad\n@enduml\n", "a -> {\n", "#let\n");
+    fs::write(
+        &input,
+        format!("# T\n\n```plantuml\n{puml}```\n\n```d2\n{d2}```\n\n```typst\n{typst}```\n"),
+    )
+    .unwrap();
+    let cache = crate::cache::Cache::new(Some(dir.path().join("cache")), false).unwrap();
+    let theme_dir = dir.path().join("theme");
+    crate::theme::Theme::embedded("default")
+        .export_to(&theme_dir)
+        .unwrap();
+    fs::write(theme_dir.join("theme.d2"), "direction: right\n").unwrap();
+    let theme = crate::theme::Theme::custom(&theme_dir);
+    let themes = theme.diagram_themes(DiagramVariant::Light).unwrap();
+    assert!(themes.plantuml.is_some() && themes.d2.is_some());
+    for (kind, src, theme) in [
+        (DiagramType::PlantUml, puml, &themes.plantuml),
+        (DiagramType::D2, d2, &themes.d2),
+        (DiagramType::Typst, typst, &None),
+    ] {
+        let req = DiagramRequest {
+            theme: theme.as_deref(),
+            ..request(kind, src)
+        };
+        let tag = format!("{}.svg", kind.id());
+        cache
+            .store(cache_key(&req).as_bytes(), &tag, SVG.as_bytes())
+            .unwrap();
+    }
+
+    let logger = crate::debug::DebugDumper::new(false);
+    for format in [
+        crate::cli::CheckFormat::Html,
+        crate::cli::CheckFormat::Pdf,
+        crate::cli::CheckFormat::Docx,
+        crate::cli::CheckFormat::Confluence,
+        crate::cli::CheckFormat::Markdown,
+    ] {
+        crate::check_command(
+            &logger,
+            &cache,
+            &theme,
+            format,
+            &input,
+            None,
+            &[],
+            &[],
+            None,
+        )
+        .unwrap();
+    }
+    for (format, name, count) in [
+        (crate::cli::OutputFormat::Html, "out.html", 3),
+        (crate::cli::OutputFormat::Typst, "out.typ", 2),
+    ] {
+        let output = dir.path().join(name);
+        crate::build_command(
+            &logger,
+            &cache,
+            &theme,
+            crate::BuildCommandOptions {
+                format,
+                input: &input,
+                output: &output,
+                base: None,
+                broken_links: crate::cli::BrokenLinkMode::Warn,
+                meta_drops: &[],
+                meta_overrides: &[],
+                meta_file: None,
+                language: None,
+            },
+        )
+        .unwrap();
+        let text = fs::read_to_string(&output).unwrap();
+        assert_eq!(text.matches(SVG).count(), count, "{text}");
+    }
+
+    let prepared = crate::prepare_document(
+        &logger,
+        dir.path(),
+        &input,
+        None,
+        crate::cli::BrokenLinkMode::Error,
+    )
+    .unwrap();
+    let profile = crate::conditional::RenderProfile::from_metadata(
+        crate::conditional::EffectiveFormat::Confluence,
+        &serde_json::Map::new(),
+    )
+    .unwrap();
+    let document = crate::confluence::renderer::ConfluenceRenderer::new(
+        &cache,
+        &themes,
+        &logger,
+        dir.path(),
+        profile,
+    )
+    .render(&prepared)
+    .unwrap();
+    let data: Vec<_> = document.attachments.iter().map(|a| &a.data[..]).collect();
+    assert_eq!(data, [SVG.as_bytes(); 3]);
 }

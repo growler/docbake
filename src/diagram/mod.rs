@@ -53,6 +53,7 @@ use rushdown::{parser as rd_parser, renderer::html as rd_html};
 mod backends;
 mod html;
 mod parser;
+mod render;
 mod theme;
 mod transform;
 mod types;
@@ -68,24 +69,32 @@ pub(crate) use parser::diagram_code_block_languages;
 pub use parser::{diagram_parser_extension, DiagramParserOptions};
 pub use types::{Diagram, DiagramType, DiagramVariant};
 
-#[cfg(any(feature = "cli", all(test, unix)))]
-pub(crate) use backends::render_plantuml_png;
-pub(crate) use backends::{
-    cached_render_bytes, cached_render_svg, collect_diagram_source, drawio_cache_key,
-    render_d2_svg, render_drawio, render_plantuml_svg, render_typst_svg, DrawioFormat,
-};
 #[cfg(feature = "cli")]
-pub(crate) use backends::{render_d2_png, render_mermaid_png, render_typst_png};
+pub(crate) use backends::cached_render_svg;
+pub(crate) use backends::{
+    cached_render_bytes, collect_diagram_source, render_d2_png, render_mermaid_pdf,
+    render_mermaid_png, render_plantuml_png, render_typst_png, render_typst_svg,
+};
 #[cfg(any(feature = "cli", test))]
-pub(crate) use backends::{render_mermaid_svg_auto, MERMAID_TYPST_CONFIG};
+pub(crate) use backends::{drawio_cache_key, render_mermaid_svg, MERMAID_TYPST_CONFIG};
+pub use backends::{
+    render_d2_svg, render_drawio, render_mermaid_svg_auto, render_mermaid_svg_cli,
+    render_plantuml_svg, DrawioFormat,
+};
+pub(crate) use render::render_html_svg;
+#[cfg(any(feature = "cli", test))]
+pub(crate) use render::render_text_svg;
+pub use render::{render_diagram, DiagramFormat, DiagramRequest};
 pub(crate) use theme::{apply_d2_theme, apply_mermaid_theme, apply_plantuml_theme};
 pub use transform::diagram_type_for_path;
 pub(crate) use transform::{paragraph_has_sole_image, transform_diagram_images};
 
 #[cfg(test)]
-use backends::{plantuml_error, plantuml_java_tool_options, render_mermaid_svg};
+use backends::{plantuml_error, plantuml_java_tool_options};
 #[cfg(test)]
 use parser::diagram_type_for_language;
+#[cfg(test)]
+use render::{cache_key, render_diagram_with};
 #[cfg(test)]
 use transform::drawio_page_from_dest;
 
@@ -110,14 +119,12 @@ impl fmt::Display for DiagramDiagnostic {
     /// Writes `failed to render <type> diagram: <message>`, without the
     /// file and the line.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let label = match self.diagram_type {
-            DiagramType::Mermaid => "Mermaid",
-            DiagramType::PlantUml => "PlantUML",
-            DiagramType::Typst => "Typst",
-            DiagramType::DrawIo => "Draw.io",
-            DiagramType::D2 => "D2",
-        };
-        write!(f, "failed to render {label} diagram: {}", self.message)
+        write!(
+            f,
+            "failed to render {} diagram: {}",
+            self.diagram_type.label(),
+            self.message
+        )
     }
 }
 

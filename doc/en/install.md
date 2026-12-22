@@ -300,6 +300,9 @@ files. This command is a part of the Draw.io desktop application. Download the
 application from [get.diagrams.net](https://get.diagrams.net/), or install it
 with a package manager, for example `brew install --cask drawio`.
 
+HTML output needs Draw.io 30.3.13 or later, because Docbake uses the option
+`--theme` of the `drawio` command.
+
 The Draw.io application needs a display. On a Linux system that has no display,
 start it through a virtual display, for example `xvfb-run`. The [GitHub
 Action](builder/github-action.md#github-action-tools) does this for you.
