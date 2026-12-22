@@ -18,11 +18,16 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   ["cli"]`. Without the feature, only the library builds. In this build, the
   modules that are always on and not public have `allow(dead_code)` in `lib.rs`,
   and the test build also compiles `render_typst`, `render_markdown`,
-  `fmt::discovery`, and the built-in Mermaid renderer of `diagram`
-  (`mermaid-rs-renderer` is also a dev-dependency) for the tests of `graph`,
-  `fmt`, and `diagram`. The theme fonts and the `Theme` functions that copy
-  theme files or fonts (`copy_assets_to`, `copy_parameter_assets_to`,
-  `font_dir`, `export_to`, `logo_asset`) are only in the build with `cli`.
+  `fmt::discovery`, `theme`, and the built-in Mermaid renderer of `diagram` for
+  the tests of `graph`, `fmt`, `diagram`, and `labels`. For the test build,
+  `include_dir`, `mermaid-rs-renderer`, and `tera` are also dev-dependencies.
+  The library build without `cli` does not have the module `theme`. From
+  `themes/`, it embeds only `themes/default/labels.yaml` (`include_str!` in
+  `src/labels.rs`), and the caller supplies the other theme data, for example
+  the diagram themes (`DiagramThemes`). The theme fonts and the `Theme`
+  functions that copy theme files or fonts (`copy_assets_to`,
+  `copy_parameter_assets_to`, `font_dir`, `export_to`, `logo_asset`) are only in
+  the build with `cli`.
 - **Font packages** (`theme-fonts/default/<set>/`): the cargo packages
   `docbake-fonts-<set>`, one for each font set of the default theme. They are
   members of the workspace in the root `Cargo.toml` and optional dependencies

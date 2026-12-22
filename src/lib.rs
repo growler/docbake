@@ -78,6 +78,7 @@ pub mod structure;
 pub(crate) mod table_cell_breaks;
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 mod table_source;
+#[cfg(any(feature = "cli", test))]
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) mod theme;
 #[cfg(feature = "cli")]

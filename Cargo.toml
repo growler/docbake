@@ -26,7 +26,7 @@ docbake-fonts-contemporary = { version = "=1.0.0", path = "theme-fonts/default/c
 docbake-fonts-corporate = { version = "=1.0.0", path = "theme-fonts/default/corporate", optional = true }
 docbake-fonts-neutral = { version = "=1.0.0", path = "theme-fonts/default/neutral", optional = true }
 docbake-fonts-versatile = { version = "=1.0.0", path = "theme-fonts/default/versatile", optional = true }
-include_dir = "0.7"
+include_dir = { version = "0.7", optional = true }
 memchr = { version = "2.8", optional = true }
 regex = { version = "1.11.1", optional = true }
 rushdown = "0.19"
@@ -42,7 +42,7 @@ serde = { version = "1.0.219", features = ["derive"] }
 serde_json = "1.0.140"
 serde_yaml = "0.9"
 tempfile = "3.20.0"
-tera = "2.4"
+tera = { version = "2.4", optional = true }
 pathdiff = { version = "0.2", optional = true }
 same-file = { version = "1.0", optional = true }
 tiny_http = { version = "0.12", optional = true }
@@ -72,6 +72,7 @@ cli = [
     "dep:docbake-fonts-neutral",
     "dep:docbake-fonts-versatile",
     "dep:docx-rs",
+    "dep:include_dir",
     "dep:jsonwebtoken",
     "dep:memchr",
     "dep:mermaid-rs-renderer",
@@ -86,6 +87,7 @@ cli = [
     "dep:same-file",
     "dep:sha1",
     "dep:sha2",
+    "dep:tera",
     "dep:tiny_http",
     "dep:ureq",
     "dep:zip",
@@ -95,4 +97,6 @@ cli = [
 strip = "symbols"
 
 [dev-dependencies]
+include_dir = "0.7"
 mermaid-rs-renderer = { version = "0.3", default-features = false }
+tera = "2.4"
