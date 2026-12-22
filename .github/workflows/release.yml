@@ -116,6 +116,36 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo publish --locked
+      # A version on crates.io cannot be published again. Thus the step skips
+      # the versions that the index has, and a new run continues after a
+      # partial publish. Cargo publishes a dependency before its user.
+      - shell: bash
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          packages="$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | "\(.name) \(.version)"')"
+          index="$RUNNER_TEMP/index.json"
+          exclude=()
+          new=0
+          while read -r name version; do
+            status="$(curl -sS --retry 3 -o "$index" -w '%{http_code}' \
+              "https://index.crates.io/${name:0:2}/${name:2:2}/$name")"
+            case "$status" in
+              200) found="$(jq --arg v "$version" 'select(.vers == $v) | .vers' "$index")" ;;
+              404) found="" ;;
+              *)
+                echo "::error::crates.io index: status $status for $name"
+                exit 1
+                ;;
+            esac
+            if [ -n "$found" ]; then
+              echo "$name $version is on crates.io"
+              exclude+=(--exclude "$name")
+            else
+              new=$((new + 1))
+            fi
+          done <<< "$packages"
+          if [ "$new" -gt 0 ]; then
+            cargo publish --locked --workspace "${exclude[@]}"
+          fi
