@@ -691,6 +691,7 @@ fn diagram_image_inline_in_text_is_an_error() {
 fn render_graph_html(
     root: &Path,
     index: &Path,
+    options: DiagramHtmlRendererOptions,
 ) -> (
     crate::graph::PreparedDocument,
     Rc<crate::html::RenderState>,
@@ -739,9 +740,8 @@ fn render_graph_html(
         )
         .and(diagram_html_renderer_extension(
             DiagramHtmlRendererOptions {
-                cache: crate::cache::Cache::new(None, true).unwrap(),
                 state: state.clone(),
-                ..Default::default()
+                ..options
             },
         )),
     );
@@ -765,7 +765,7 @@ fn failed_plantuml_diagram_gives_one_diagnostic_with_the_warning_text() {
     )
     .unwrap();
     take_failures();
-    let (prepared, state, html) = render_graph_html(&root, &index);
+    let (prepared, state, html) = render_graph_html(&root, &index, Default::default());
     let graph = prepared.graph();
     assert_eq!(take_failures(), 0, "the renderer counts no failure");
 
@@ -781,14 +781,46 @@ fn failed_plantuml_diagram_gives_one_diagnostic_with_the_warning_text() {
             file: index,
             line: 5,
             diagram_type: DiagramType::PlantUml,
-            message: error.to_string(),
+            message: diagnostics[0].message.clone(),
         }]
     );
+    let message = &diagnostics[0].message;
+    assert_eq!(error, crate::html::html_escape(message));
     assert_eq!(
         format!("warning: {}", diagnostics[0]),
-        format!("warning: failed to render PlantUML diagram: {error}")
+        format!("warning: failed to render PlantUML diagram: {message}")
     );
     assert!(state.take_diagram_diagnostics(graph).is_empty());
+}
+
+/// The error text of a diagram can quote its source. The page has it as text,
+/// and the diagnostic has it without a change.
+#[test]
+fn diagram_error_is_escaped_in_the_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let index = root.join("index.md");
+    let src = "graph LR\n  <svg/onload=alert(1)> --> B\n";
+    fs::write(&index, format!("# Title\n\n```mermaid\n{src}```\n")).unwrap();
+    let cache = crate::cache::Cache::new(None, true).unwrap();
+    let (prepared, state, html) = render_graph_html(
+        &root,
+        &index,
+        DiagramHtmlRendererOptions {
+            cache,
+            mermaid: MermaidHtmlMode::Svg,
+            ..Default::default()
+        },
+    );
+    assert!(html.contains("<pre class=\"mermaid-error\">"), "{html}");
+    assert!(!html.contains("<svg/onload"), "{html}");
+    assert!(html.contains("&lt;svg/onload"), "{html}");
+    let diagnostics = state.take_diagram_diagnostics(prepared.graph());
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert!(
+        diagnostics[0].message.contains("<svg/onload"),
+        "{diagnostics:?}"
+    );
 }
 
 /// A diagram that does not render in an included document gives the path of
@@ -813,7 +845,7 @@ fn failed_diagram_in_included_document_gives_its_file_and_line() {
     )
     .unwrap();
 
-    let (prepared, state, html) = render_graph_html(&root, &index);
+    let (prepared, state, html) = render_graph_html(&root, &index, Default::default());
 
     assert!(html.contains("plantuml-error"), "{html}");
     let diagnostics = state.take_diagram_diagnostics(prepared.graph());
@@ -929,9 +961,41 @@ fn mermaid_fallback_result_is_not_cached() {
         String::from_utf8(render_diagram_with(&cache, &req, Some(command)).unwrap()).unwrap()
     };
     assert!(render(&broken).contains("<svg"));
+    assert!(!cache_dir.exists());
+    // A new process has a new cache instance.
+    let cache = crate::cache::Cache::new(Some(cache_dir), false).unwrap();
+    let render = |command: &str| {
+        String::from_utf8(render_diagram_with(&cache, &req, Some(command)).unwrap()).unwrap()
+    };
     let output = render(&tool);
     assert!(output.starts_with("-i\n"), "not from the tool: {output}");
     assert_eq!(render(&broken), output);
+}
+
+/// The clones of a cache start `mmdc` one time for each diagram that it
+/// cannot render, also when the cache is disabled.
+#[cfg(unix)]
+#[test]
+fn failed_mermaid_svg_starts_the_tool_one_time() {
+    for disabled in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let starts = dir.path().join("starts");
+        let broken = write_script(
+            &dir.path().join("broken"),
+            &format!("#!/bin/sh\necho x >>'{}'\nexit 1\n", starts.display()),
+        );
+        let count = || fs::read_to_string(&starts).unwrap().lines().count();
+        let cache = crate::cache::Cache::new(Some(dir.path().join("cache")), disabled).unwrap();
+        let first = request(DiagramType::Mermaid, "graph LR; A-->B");
+        for cache in [&cache, &cache.clone()] {
+            let svg = render_diagram_with(cache, &first, Some(&broken)).unwrap();
+            assert!(String::from_utf8(svg).unwrap().contains("<svg"));
+        }
+        assert_eq!(count(), 1, "disabled: {disabled}");
+        let second = request(DiagramType::Mermaid, "graph LR; A-->C");
+        render_diagram_with(&cache, &second, Some(&broken)).unwrap();
+        assert_eq!(count(), 2, "disabled: {disabled}");
+    }
 }
 
 #[cfg(unix)]
@@ -1203,4 +1267,160 @@ fn checks_and_svg_outputs_share_the_cache_entries() {
     .unwrap();
     let data: Vec<_> = document.attachments.iter().map(|a| &a.data[..]).collect();
     assert_eq!(data, [SVG.as_bytes(); 3]);
+}
+
+const MERMAID_THEME: &str = "%%{init: {\"theme\": \"base\"}}%%";
+
+#[test]
+fn mermaid_theme_goes_after_front_matter() {
+    for (front_matter, body) in [
+        ("---\ntitle: T\n---\n", "graph LR\n  A --> B\n"),
+        ("---\r\ntitle: T\r\n--- \r\n", "graph LR\r\n  A --> B\r\n"),
+        ("", "graph LR\n  A --> B\n"),
+        ("", "---\ntitle: T\ngraph LR\n"),
+        ("", "graph LR\n---\nA\n---\n"),
+        ("", "---"),
+        ("", ""),
+    ] {
+        assert_eq!(
+            apply_mermaid_theme(&format!("{front_matter}{body}"), Some(MERMAID_THEME)),
+            format!("{front_matter}{MERMAID_THEME}\n{body}")
+        );
+    }
+}
+
+#[test]
+fn mermaid_theme_is_not_added_to_front_matter_with_config() {
+    for src in [
+        "---\nconfig:\n  theme: forest\n---\ngraph LR\n",
+        "---\r\ntitle: T\r\nconfig: {theme: forest}\r\n---\r\ngraph LR\r\n",
+        "---\n\"config\":\n  theme: forest\n---\ngraph LR\n",
+        "---\nconfig :\n  theme: forest\n---\ngraph LR\n",
+        "---\n{config: {theme: forest}}\n---\ngraph LR\n",
+        "---\n  title: T\n  config:\n    theme: forest\n---\ngraph LR\n",
+        // The YAML is not valid.
+        "---\ntitle: [\nconfig:\n  theme: forest\n---\ngraph LR\n",
+    ] {
+        assert_eq!(apply_mermaid_theme(src, Some(MERMAID_THEME)), src);
+    }
+    // The key is not in the front matter.
+    let src = "---\ntitle: T\n---\ngraph LR\nconfig: x\n";
+    assert!(apply_mermaid_theme(src, Some(MERMAID_THEME)).contains(MERMAID_THEME));
+    // The key is not at the top level.
+    let src = "---\ntitle: |\n  config: x\n---\ngraph LR\n";
+    assert!(apply_mermaid_theme(src, Some(MERMAID_THEME)).contains(MERMAID_THEME));
+}
+
+/// `mmdc` finds the front matter only at the start of its input.
+#[test]
+fn blank_lines_before_mermaid_front_matter_are_removed() {
+    let theme = Some(MERMAID_THEME);
+    assert_eq!(
+        apply_mermaid_theme("\n \r\n---\ntitle: T\n---\ngraph LR\n", theme),
+        format!("---\ntitle: T\n---\n{MERMAID_THEME}\ngraph LR\n")
+    );
+    let src = "---\nconfig:\n  theme: forest\n---\ngraph LR\n";
+    assert_eq!(apply_mermaid_theme(&format!("\n{src}"), theme), src);
+    // Without front matter, the blank lines stay.
+    assert_eq!(
+        apply_mermaid_theme("\ngraph LR\n", theme),
+        format!("{MERMAID_THEME}\n\ngraph LR\n")
+    );
+}
+
+#[test]
+fn mermaid_theme_is_not_added_to_indented_front_matter() {
+    let src = "  ---\n  title: T\n  ---\n  graph LR\n";
+    assert_eq!(apply_mermaid_theme(src, Some(MERMAID_THEME)), src);
+}
+
+#[cfg(unix)]
+#[test]
+fn mermaid_svg_id_depends_on_the_themed_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let tool = fake_tool(dir.path());
+    let id = |source: &str, theme: Option<&str>| {
+        let req = DiagramRequest {
+            theme,
+            ..request(DiagramType::Mermaid, source)
+        };
+        let args = tool_args(&tool, &req);
+        let flag = args.iter().position(|arg| arg == "--svgId").unwrap();
+        args[flag + 1].clone()
+    };
+    let first = id("graph LR; A-->B", None);
+    assert!(first.starts_with("mermaid-"), "{first}");
+    assert_eq!(first, id("graph LR; A-->B", None));
+    assert_ne!(first, id("graph LR; A-->C", None));
+    assert_ne!(first, id("graph LR; A-->B", Some(MERMAID_THEME)));
+}
+
+/// With the theme parameter `mermaid=svg`, page and site output have the
+/// Mermaid SVG inline and no Mermaid script. They use the cache entry of
+/// `check -f html`: no command adds an entry.
+#[cfg(feature = "cli")]
+#[test]
+fn mermaid_svg_mode_writes_inline_svg_from_the_shared_cache_entry() {
+    const SVG: &str = "<svg>cached</svg>";
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("index.md");
+    let src = "graph LR\n  A --> B\n";
+    fs::write(&input, format!("# T\n\n```mermaid\n{src}```\n")).unwrap();
+    let theme = crate::theme::Theme::resolve(None, &["mermaid=svg".to_string()]).unwrap();
+    let themes = theme.diagram_themes(DiagramVariant::Light).unwrap();
+    assert!(themes.mermaid.is_some());
+    let cache_dir = dir.path().join("cache");
+    let cache = crate::cache::Cache::new(Some(cache_dir.clone()), false).unwrap();
+    let req = DiagramRequest {
+        theme: themes.mermaid.as_deref(),
+        ..request(DiagramType::Mermaid, src)
+    };
+    cache
+        .store(cache_key(&req).as_bytes(), "mermaid.svg", SVG.as_bytes())
+        .unwrap();
+
+    let logger = crate::debug::DebugDumper::new(false);
+    crate::check_command(
+        &logger,
+        &cache,
+        &theme,
+        crate::cli::CheckFormat::Html,
+        &input,
+        None,
+        &[],
+        &[],
+        None,
+    )
+    .unwrap();
+    for (format, output, page) in [
+        (crate::cli::OutputFormat::Html, "out.html", "out.html"),
+        (
+            crate::cli::OutputFormat::HtmlMulti,
+            "site",
+            "site/index.html",
+        ),
+    ] {
+        crate::build_command(
+            &logger,
+            &cache,
+            &theme,
+            crate::BuildCommandOptions {
+                format,
+                input: &input,
+                output: &dir.path().join(output),
+                base: None,
+                broken_links: crate::cli::BrokenLinkMode::Warn,
+                meta_drops: &[],
+                meta_overrides: &[],
+                meta_file: None,
+                language: None,
+            },
+        )
+        .unwrap();
+        let html = fs::read_to_string(dir.path().join(page)).unwrap();
+        assert_eq!(html.matches(SVG).count(), 1, "{html}");
+        assert!(!html.contains("<pre class=\"mermaid\">"), "{html}");
+        assert!(!html.contains("/npm/mermaid@"), "{html}");
+    }
+    assert_eq!(fs::read_dir(&cache_dir).unwrap().count(), 1);
 }

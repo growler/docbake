@@ -51,6 +51,9 @@ Typst), or publish the compiled document to Confluence or Google Docs.
   removed, a nested footnote reference as its `<sup>` only) and writes it as
   `<span class="footnote-body" hidden>` after each reference in
   `RenderedBody::html`; `RenderedBody::footnotes` is the same in both modes.
+  `MermaidHtmlMode::ClientSide` writes the diagram source and the Mermaid
+  script, and `MermaidHtmlMode::Svg` writes inline SVG through `render_diagram`
+  and does not set `RenderedBody::has_mermaid`.
   The library entry point of `diagram` is `render_diagram`
   (`src/diagram/render.rs`): it applies the theme text of a `DiagramRequest`,
   runs the diagram tool, and returns the SVG, PNG, or PDF bytes. PDF is
@@ -288,14 +291,20 @@ rules. A missing dark file gives no theme text for that tool. The CLI outputs
 use `Light`. A different `--theme-set` gives new cache entries for the diagram
 types whose theme file uses the parameter. `render_diagram` hashes a key version
 (`CACHE_KEY_VERSION`) and all fields of the request except `source_path`. The
-HTML outputs and `check -f html` (`diagram::render_html_svg`) use this key,
-except for Mermaid. All outputs and `check` formats use it for PlantUML, D2, and
-Typst SVG (`diagram::render_text_svg`); the PDF output embeds the source of a
-Typst diagram. For Mermaid, all `check` formats and the PDF, DOCX, and Confluence
-outputs use the themed source as the key; the PDF output adds the `mmdc`
-configuration. For Draw.io, these outputs and the `check` formats other than
-`html` use the file content and the page. The other PNG of DOCX uses the themed
-source.
+HTML outputs and `check -f html` (`diagram::render_html_svg`) use this key, for
+Mermaid also (HTML output renders Mermaid only with `mermaid=svg`). The cache
+does not keep the result of the built-in Mermaid renderer for this key. `Cache`
+and its clones keep the keys of the failed `mmdc` SVG renders in memory
+(`Cache::mark_failed`), so one process starts `mmdc` one time for such a diagram,
+and each new process starts it again. A running `serve` uses a repaired `mmdc`
+for these diagrams only after a restart. All
+outputs and `check` formats use it for PlantUML, D2, and Typst SVG
+(`diagram::render_text_svg`); the PDF output embeds the source of a Typst
+diagram. For Mermaid, the `check` formats other than `html` and the PDF,
+DOCX, and Confluence outputs use the themed source as the key; the PDF output
+adds the `mmdc` configuration. For Draw.io, these outputs and the `check`
+formats other than `html` use the file content and the page. The other PNG of
+DOCX uses the themed source.
 `init-theme` exports files unrendered; with `--theme-set` it rewrites only the
 `default:` line of each given parameter in the exported `theme.yaml`
 (`set_parameter_defaults`; a parameter in flow style is an error).
@@ -348,6 +357,16 @@ share the body and span helpers of `html/body.rs`. The footnote list stays in
 both modes. The sidenote CSS is a Tera block in the second `<style>` of both
 templates (page from 85em, site from 100em; a span in `.table-wrap` stays
 hidden). `style.css` has no sidenote rule, so endnotes output does not change.
+
+The `mermaid` parameter of the default theme (`client` (default), `svg`) selects
+the `MermaidHtmlMode` of the page, site, serve, and watch outputs. Rust reads
+`theme.mermaid.name` (`html_page::mermaid_html_mode`); a theme without the
+parameter, or with another value, gets `client`. The other formats ignore it. The
+style rules in an `mmdc` SVG use the `id` of its `<svg>` element as their scope.
+Thus `render_diagram` gives `mmdc` an `id` from the hash of the themed source
+(`--svgId`, mermaid-cli 10.9.0 or later). `apply_mermaid_theme` puts the theme
+after the YAML front matter of the source, and adds no theme when the source has
+`%%{init`, the front matter key `config`, or indented front matter.
 
 The default HTML templates show a PDF link in the header, left of the colour
 mode switch, when the `pdf` metadata key is set (usually `--meta`, since it is

@@ -6,8 +6,12 @@
 //!
 //! The cache directory is created lazily on the first write.
 
+#[cfg(any(feature = "cli", test))]
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(any(feature = "cli", test))]
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
 
@@ -21,6 +25,10 @@ const APP_CACHE_DIR: &str = "docbake";
 #[derive(Debug, Clone, Default)]
 pub struct Cache {
     dir: Option<PathBuf>,
+    /// Keys of the diagrams that `mmdc` did not render.  The clones share
+    /// them, also when the cache is disabled.
+    #[cfg(any(feature = "cli", test))]
+    failed: Arc<Mutex<HashSet<blake3::Hash>>>,
 }
 
 impl Cache {
@@ -34,7 +42,7 @@ impl Cache {
     ///   on macOS, `%LocalAppData%\docbake` on Windows).
     pub fn new(cli_override: Option<PathBuf>, disabled: bool) -> Result<Self> {
         if disabled {
-            return Ok(Self { dir: None });
+            return Ok(Self::default());
         }
         let dir = match cli_override {
             Some(p) => p,
@@ -42,7 +50,23 @@ impl Cache {
                 .context("failed to determine platform cache directory")?
                 .join(APP_CACHE_DIR),
         };
-        Ok(Self { dir: Some(dir) })
+        Ok(Self {
+            dir: Some(dir),
+            #[cfg(any(feature = "cli", test))]
+            failed: Arc::default(),
+        })
+    }
+
+    /// Record that the tool did not render the diagram with this key.
+    #[cfg(any(feature = "cli", test))]
+    pub(crate) fn mark_failed(&self, key: blake3::Hash) {
+        self.failed.lock().unwrap().insert(key);
+    }
+
+    /// Returns `true` when [`Self::mark_failed`] got this key.
+    #[cfg(any(feature = "cli", test))]
+    pub(crate) fn has_failed(&self, key: &blake3::Hash) -> bool {
+        self.failed.lock().unwrap().contains(key)
     }
 
     /// Returns `true` when the cache is active (not disabled).

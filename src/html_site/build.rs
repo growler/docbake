@@ -14,7 +14,7 @@ use crate::code_block_attribute::{
 use crate::conditional::RenderProfile;
 use crate::diagram::{
     diagram_html_renderer_extension, write_mermaid_script, DiagramHtmlRendererOptions,
-    DiagramThemes,
+    DiagramThemes, MermaidHtmlMode,
 };
 use crate::graph::PreparedDocument;
 use crate::html::{FootnoteHtml, RenderState};
@@ -56,6 +56,7 @@ pub(crate) fn build_multi_page_html(
     diagram_themes: &DiagramThemes,
     labels: &Labels,
     footnotes: FootnoteHtml,
+    mermaid: MermaidHtmlMode,
 ) -> Result<Vec<RenderedPage>> {
     build_multi_page_html_with_languages(
         template,
@@ -67,6 +68,7 @@ pub(crate) fn build_multi_page_html(
         diagram_themes,
         labels,
         footnotes,
+        mermaid,
         None,
     )
 }
@@ -84,6 +86,7 @@ pub(crate) fn build_multi_page_html_with_languages(
     diagram_themes: &DiagramThemes,
     labels: &Labels,
     footnotes: FootnoteHtml,
+    mermaid: MermaidHtmlMode,
     language: Option<CurrentLanguage<'_>>,
 ) -> Result<Vec<RenderedPage>> {
     let inline_bodies = matches!(footnotes, FootnoteHtml::EndnotesWithInlineBodies);
@@ -112,10 +115,10 @@ pub(crate) fn build_multi_page_html_with_languages(
         let mut body = String::new();
         let state = Rc::new(RenderState::default());
         let diagram_opts = DiagramHtmlRendererOptions {
+            mermaid: mermaid.clone(),
             themes: diagram_themes.clone(),
             cache: cache.clone(),
             state: state.clone(),
-            ..Default::default()
         };
         let renderer = html::Renderer::with_extensions(
             html::Options::default(),

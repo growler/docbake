@@ -744,7 +744,12 @@ The HTML code in the `body` variable uses these classes:
 - `line-numbers` on the `<pre>` element of a code block with line numbers. Each
   line is a `<span>` element with the class `code-line`.
 - `inline-image` on an image in a line of text.
-- `mermaid` on the `<pre>` element of a Mermaid diagram.
+- `mermaid` on the `<pre>` element of a Mermaid diagram that the browser
+  renders. When the theme parameter `mermaid` has the value `svg`, Docbake
+  writes an `<svg>` element in place of the `<pre>` element. Refer to [Mermaid
+  diagrams](themes.md#themes-mermaid) in the chapter Themes. To use `--theme-set
+  mermaid=svg` with a custom theme, the `theme.yaml` file of the theme must have
+  the `mermaid` parameter.
 - `footnotes` on the `<div>` element with the footnotes, `footnote-ref` on a
   link to a footnote, and `footnote-backref` on the link back to the text. When
   the theme parameter `footnotes` has the value `sidenotes`, Docbake writes the
@@ -995,7 +1000,8 @@ document. Refer to [Fonts for diagrams](../install.md#diagram-fonts) in the
 chapter Installation.
 
 In HTML output, the browser renders the Mermaid diagrams with the fonts of the
-page. DOCX output gets PNG pictures, which the diagram tool makes with the
+page. With `--theme-set mermaid=svg`, `mmdc` renders them with the installed
+fonts. DOCX output gets PNG pictures, which the diagram tool makes with the
 installed fonts.
 
 ### PlantUML {#diagram-themes-plantuml}
@@ -1015,8 +1021,9 @@ PlantUML reads all text between the first quote and the last quote of a
 ### Mermaid {#diagram-themes-mermaid}
 
 Docbake inserts the content of `theme.mmd` before the source of each Mermaid
-diagram. Usually this content is an `%%{init: ...}%%` directive. This directive
-sets the sans font of the font set:
+diagram. If the source starts with YAML front matter (between two `---` lines),
+Docbake inserts the content after the front matter. Usually this content is an
+`%%{init: ...}%%` directive. This directive sets the sans font of the font set:
 
 ~~~
 %%{init: {"theme": "base", "themeVariables": {"fontFamily": "{{ theme.fonts.sans }}"}}}%%
@@ -1025,8 +1032,13 @@ sets the sans font of the font set:
 The built-in theme also has `replace` filters in this line. They add the escape
 for `\` and `"` in the JSON string.
 
-If a diagram contains its own `%%{init` directive, Docbake does not apply the
-theme to this diagram. This prevents a conflict between two directives.
+If a diagram contains its own `%%{init` directive, or the key `config` in its
+front matter, Docbake does not apply the theme to this diagram. The settings of
+the diagram then apply. Docbake also does not apply the theme to a diagram with
+indented front matter.
+
+The built-in Mermaid renderer of Docbake ignores the theme. Docbake uses it when
+`mmdc` is not in `PATH` or fails.
 
 ### D2 {#diagram-themes-d2}
 

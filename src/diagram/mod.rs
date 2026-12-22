@@ -2,9 +2,9 @@
 //!
 //! Supports:
 //!
-//! - **Mermaid** diagrams — client-side JS rendering (HTML), SVG via
-//!   `mermaid-cli` (`mmdc`) with built-in `mermaid-rs-renderer` fallback
-//!   for PDF output.
+//! - **Mermaid** diagrams — client-side JS rendering or inline SVG (HTML),
+//!   SVG via `mermaid-cli` (`mmdc`) with built-in `mermaid-rs-renderer`
+//!   fallback for PDF output and inline SVG.
 //! - **PlantUML** diagrams — server-side SVG via the external `plantuml` CLI.
 //! - **Typst** diagrams — direct embedding in PDF output, SVG via `typst
 //!   compile` for HTML output.

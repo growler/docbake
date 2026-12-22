@@ -114,9 +114,9 @@ later have this flag.
 - If you give the same key twice, the last value applies.
 - A theme parameter without a `--theme-set` flag has its default value.
 
-The built-in theme has five theme parameters: `fonts`, `web-fonts`, `search`,
-`toc-depth`, and `footnotes`. A custom theme can have other theme parameters, or
-none.
+The built-in theme has six theme parameters: `fonts`, `web-fonts`, `search`,
+`toc-depth`, `footnotes`, and `mermaid`. A custom theme can have other theme
+parameters, or none.
 
 ### Font sets {#themes-font-sets}
 
@@ -242,6 +242,43 @@ This command makes an HTML site with sidenotes:
 $ docbake --theme-set footnotes=sidenotes build -f site -i handbook/index.md -o out/site
 ~~~
 
+### Mermaid diagrams {#themes-mermaid}
+
+The `mermaid` theme parameter selects the program that renders the Mermaid
+diagrams of HTML output. The default value is `client`.
+
+`client`
+:  The browser of the reader renders the diagrams with the Mermaid JavaScript
+   library. The page loads the library from a CDN, so the reader must have
+   access to the internet. The build needs no tool.
+
+`svg`
+:  Docbake renders the diagrams during the build and puts them into the page as
+   inline SVG. The page does not load the Mermaid library and shows the diagrams
+   without JavaScript. Install the [Mermaid CLI](../install.md#install-mermaid)
+   (`mmdc`), version 10.9.0 or later.
+
+With `svg`, if `mmdc` is not in `PATH` or fails, Docbake uses its built-in
+renderer and prints no message. The built-in renderer ignores the diagram theme
+and each `%%{init: ...}%%` directive, so the fonts and the colors of the diagram
+can be different.
+
+The Mermaid CLI 11.12.0 uses the same `id` values, for example `arrowhead` and
+`computer`, in the SVG of each sequence diagram. If one page has sequence
+diagrams with different themes, an arrowhead can have the color of another
+diagram. A link to a heading with the same `id`, for example "Computer", can go
+to the diagram.
+
+The `mermaid` theme parameter changes only the `page` and `site` output formats
+and the `serve` command. The other output formats ignore it. A custom theme
+without the `mermaid` theme parameter gets `client`.
+
+This command makes an HTML site with Mermaid diagrams as inline SVG:
+
+~~~
+$ docbake --theme-set mermaid=svg build -f site -i handbook/index.md -o out/site
+~~~
+
 ### Errors {#themes-parameter-errors}
 
 Docbake stops with an error message when a `--theme-set` flag is not correct.
@@ -249,7 +286,7 @@ The message for an unknown key lists the theme parameters of the theme:
 
 ~~~
 $ docbake --theme-set color=red check -f html -i handbook/index.md
-Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth, footnotes
+Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth, footnotes, mermaid
 ~~~
 
 The message for an unknown value lists the values of the theme parameter. A flag

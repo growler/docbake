@@ -997,6 +997,7 @@ pub(crate) fn build_output(
     Logo::insert_into(logo.as_ref(), &mut template_context);
     let search = search_index::search_placement(&theme_parameters);
     let footnotes = html_page::footnote_html(&theme_parameters);
+    let mermaid = html_page::mermaid_html_mode(&theme_parameters);
     if let Some(language) = language {
         template_context.insert("lang_code", language.code());
     }
@@ -1031,6 +1032,7 @@ pub(crate) fn build_output(
                 &diagram_themes,
                 &labels,
                 footnotes,
+                mermaid,
             )?;
             fs::write(&output_file, html)
                 .with_context(|| format!("failed to write {}", output_file.display()))?;
@@ -1070,6 +1072,7 @@ pub(crate) fn build_output(
                 &diagram_themes,
                 &labels,
                 footnotes,
+                mermaid,
                 language,
             )?;
             for page in &pages {
@@ -1355,7 +1358,7 @@ pub(crate) fn visible_asset_targets_for_profile(
 
 /// Render a Mermaid diagram the same way the build for `format` does.
 /// DOCX embeds PNG, which only `mmdc` renders; the other formats use SVG
-/// with the built-in renderer as fallback.
+/// with the built-in renderer as fallback. HTML does not use this function.
 #[cfg(feature = "cli")]
 fn check_render_mermaid(format: CheckFormat, mmdc: Option<&str>, src: &str) -> Result<Vec<u8>> {
     if matches!(format, CheckFormat::Docx) {
@@ -1487,7 +1490,7 @@ fn check_command(
                     Ok(())
                 }
             }
-            crate::diagram::DiagramType::Mermaid => {
+            crate::diagram::DiagramType::Mermaid if !matches!(format, CheckFormat::Html) => {
                 let themed =
                     crate::diagram::apply_mermaid_theme(&src, diagram_themes.mermaid.as_deref());
                 let tag = if matches!(format, CheckFormat::Docx) {
@@ -2054,13 +2057,18 @@ mod tests {
     }
 
     /// A custom theme with the default templates and a theme.yaml without
-    /// the `footnotes` parameter gives endnotes.
+    /// the `footnotes` and `mermaid` parameters gives endnotes and Mermaid
+    /// diagrams that the browser renders.
     #[test]
-    fn build_html_without_footnotes_parameter_gives_endnotes() {
+    fn build_html_without_footnotes_and_mermaid_parameters_uses_the_defaults() {
         use crate::cli::OutputFormat;
         let dir = tempfile::tempdir().unwrap();
         let input = dir.path().join("index.md");
-        std::fs::write(&input, "# Intro\n\nText[^a].\n\n[^a]: Note text.\n").unwrap();
+        std::fs::write(
+            &input,
+            "# Intro\n\nText[^a].\n\n[^a]: Note text.\n\n```mermaid\ngraph LR; A-->B\n```\n",
+        )
+        .unwrap();
         let default_theme = crate::theme::Theme::embedded("default");
         let theme_dir = dir.path().join("theme");
         std::fs::create_dir_all(&theme_dir).unwrap();
@@ -2077,7 +2085,9 @@ mod tests {
             .unwrap();
         std::fs::write(theme_dir.join("theme.yaml"), theme_yaml).unwrap();
         let theme = crate::theme::Theme::custom(&theme_dir);
-        assert!(theme.parameters().unwrap().get("footnotes").is_none());
+        let parameters = theme.parameters().unwrap();
+        assert!(parameters.get("footnotes").is_none());
+        assert!(parameters.get("mermaid").is_none());
 
         let cache = crate::cache::Cache::new(None, true).unwrap();
         for (format, output) in [
@@ -2106,6 +2116,8 @@ mod tests {
             let html = std::fs::read_to_string(dir.path().join(path)).unwrap();
             assert!(html.contains("role=\"doc-noteref\""), "{html}");
             assert!(!html.contains("footnote-body"), "{html}");
+            assert!(html.contains("<pre class=\"mermaid\">"), "{html}");
+            assert!(html.contains("/npm/mermaid@"), "{html}");
         }
     }
 
@@ -2428,7 +2440,7 @@ mod tests {
     }
 
     /// `check -f docx` renders Mermaid to PNG with `mmdc` only, as the
-    /// DOCX build does. Without `mmdc` the check fails; HTML falls back to
+    /// DOCX build does. Without `mmdc` the check fails; PDF falls back to
     /// the built-in SVG renderer.
     #[test]
     fn check_mermaid_docx_requires_mmdc() {
@@ -2442,8 +2454,8 @@ mod tests {
                 .starts_with("DOCX renders Mermaid only with mmdc:"),
             "{err}"
         );
-        super::check_render_mermaid(CheckFormat::Html, Some(missing), src)
-            .expect("html falls back to the built-in renderer");
+        super::check_render_mermaid(CheckFormat::Pdf, Some(missing), src)
+            .expect("pdf falls back to the built-in renderer");
     }
 
     /// `check` fails on a visible link to an anchor that the document

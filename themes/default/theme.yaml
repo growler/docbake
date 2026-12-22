@@ -89,3 +89,9 @@ parameters:
   footnotes:
     default: endnotes
     values: [endnotes, sidenotes]
+  # Mermaid diagrams in HTML output.
+  #   client  -- the browser renders them with a library from a CDN
+  #   svg     -- docbake renders them to inline SVG
+  mermaid:
+    default: client
+    values: [client, svg]

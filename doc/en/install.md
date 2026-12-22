@@ -272,8 +272,9 @@ system, or download an installer from [Adoptium](https://adoptium.net/).
 ### Mermaid CLI {#install-mermaid}
 
 The command of the [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli) is
-`mmdc`. DOCX output and the `publish gdoc` command need it. HTML output does not
-use it. For PDF output and for a Confluence page, `mmdc` is optional, because
+`mmdc`. DOCX output and the `publish gdoc` command need it. HTML output uses it
+only with `--theme-set mermaid=svg`, in version 10.9.0 or later. For this HTML
+output, for PDF output, and for a Confluence page, `mmdc` is optional, because
 Docbake has a built-in Mermaid renderer. Refer to
 [Diagrams](markdown/diagrams.md#mermaid-diagrams).
 

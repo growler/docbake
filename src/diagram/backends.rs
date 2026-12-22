@@ -95,12 +95,15 @@ pub(crate) const MERMAID_TYPST_CONFIG: &str =
 /// Render a Mermaid diagram to SVG by shelling out to `mmdc` (mermaid-cli).
 ///
 /// If `command` is `None`, the binary is located via `which::which("mmdc")`.
-/// `config` is the JSON text of an `mmdc` configuration file.  Without
+/// `config` is the JSON text of an `mmdc` configuration file.  `svg_id` is
+/// the `id` of the `<svg>` element, which the style rules in the SVG use as
+/// their scope; without it, `mmdc` gives each SVG the same `id`.  Without
 /// `transparent`, the background of the SVG is white.
 pub fn render_mermaid_svg_cli(
     command: Option<&str>,
     src: &str,
     config: Option<&str>,
+    svg_id: Option<&str>,
     transparent: bool,
 ) -> anyhow::Result<String> {
     let path = match command {
@@ -121,6 +124,9 @@ pub fn render_mermaid_svg_cli(
     cmd.args(["-i", "-", "-o", "-", "-e", "svg", "-q"]);
     if let Some(f) = &config_file {
         cmd.arg("-c").arg(f.path());
+    }
+    if let Some(id) = svg_id {
+        cmd.args(["--svgId", id]);
     }
     if transparent {
         cmd.args(["-b", "transparent"]);
@@ -159,7 +165,7 @@ pub fn render_mermaid_svg_auto(
     config: Option<&str>,
     transparent: bool,
 ) -> anyhow::Result<String> {
-    let svg = render_mermaid_svg_cli(command, src, config, transparent);
+    let svg = render_mermaid_svg_cli(command, src, config, None, transparent);
     #[cfg(any(feature = "cli", test))]
     let svg = svg.or_else(|_| render_mermaid_svg(src));
     svg

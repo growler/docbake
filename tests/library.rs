@@ -752,6 +752,44 @@ fn render_body_prints_nothing_for_a_failed_diagram() {
     );
 }
 
+/// `mmdc` can be present or absent. Without the `cli` feature there is no
+/// other Mermaid renderer.
+#[test]
+fn render_body_writes_mermaid_as_svg() {
+    let (_dir, root) = project(&[(
+        "index.md",
+        "# Title\n\n```mermaid\ngraph LR\n  A --> B\n```\n",
+    )]);
+    let prepared = prepare(&root);
+    let cache = docbake::html::Cache::new(None, true).unwrap();
+    let themes = docbake::html::DiagramThemes::default();
+    let diagrams = docbake::html::DiagramHtml::Inline {
+        cache: &cache,
+        themes: &themes,
+        mermaid: docbake::html::MermaidHtmlMode::Svg,
+    };
+
+    let body = render_body(&prepared, diagrams, Vec::new());
+    assert!(!body.has_mermaid);
+    assert!(!body.html.contains("<script"), "{}", body.html);
+    assert!(
+        !body.html.contains("<pre class=\"mermaid\">"),
+        "{}",
+        body.html
+    );
+    match &body.diagnostics[..] {
+        [] => assert!(body.html.contains("<svg"), "{}", body.html),
+        [diagnostic] => {
+            assert_eq!(
+                diagnostic.diagram_type,
+                docbake::markdown::DiagramType::Mermaid
+            );
+            assert!(body.html.contains("mermaid-error"), "{}", body.html);
+        }
+        more => panic!("{more:?}"),
+    }
+}
+
 #[test]
 fn footnote_list_is_in_the_footnotes_string() {
     let (_dir, root) = project(&[("index.md", "# Title\n\nText[^a].\n\n[^a]: Note body.\n")]);

@@ -665,7 +665,13 @@ diagrams. DOCX output uses PNG images and has its own entries. HTML output also
 has its own entries for Draw.io diagrams. All formats of the command `check` use
 the shared entries for PlantUML, D2, and Typst diagrams. The command
 `check -f html` also uses the Draw.io entries of HTML output, so an HTML build
-after this check does not render these diagrams again.
+after this check does not render these diagrams again. With `--theme-set
+mermaid=svg`, the same applies to Mermaid diagrams that `mmdc` renders. Docbake
+does not keep the result of its built-in Mermaid renderer for HTML output and
+for `check -f html`. Each new command thus starts `mmdc` again for a diagram
+that `mmdc` cannot render. A running `serve` command starts `mmdc` one time for
+such a diagram. After you install or repair `mmdc`, start the `serve` command
+again.
 
 The key does not include the version of the diagram tool, and Docbake does not
 remove cache entries. To clear the cache, delete the directory. Clear the cache

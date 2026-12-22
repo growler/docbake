@@ -243,9 +243,10 @@ To put the search index into each page, set the `search` theme parameter to
 
 Docbake renders PlantUML, D2, Draw.io, and Typst diagrams during the build. It
 puts each result into the HTML file as inline SVG, so diagrams add no files to
-the output directory. The browser of the reader renders Mermaid diagrams. Refer
-to [Mermaid in HTML, PDF, and DOCX](../markdown/diagrams.md#mermaid-pdf) in the
-chapter Diagrams.
+the output directory. The browser of the reader renders Mermaid diagrams. With
+`--theme-set mermaid=svg`, Docbake also puts Mermaid diagrams into the HTML file
+as inline SVG. Refer to [Mermaid in HTML, PDF, and
+DOCX](../markdown/diagrams.md#mermaid-pdf) in the chapter Diagrams.
 
 The pages load their fonts and two script libraries from the internet. Refer to
 [Reproducible output](#formats-reproducible).
@@ -503,7 +504,7 @@ the reader:
   focus. With `--theme-set search=inline`, the page loads it when it opens. With
   `--theme-set search=off`, the page does not load it.
 - The Mermaid library, version 12.4.0, from the same CDN, only on a page with a
-  Mermaid diagram.
+  Mermaid diagram. With `--theme-set mermaid=svg`, the page does not load it.
 
 ## Related topics {#formats-related}
 

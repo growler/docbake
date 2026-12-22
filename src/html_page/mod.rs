@@ -24,6 +24,22 @@ pub(crate) fn footnote_html(theme: &serde_json::Map<String, serde_json::Value>) 
     }
 }
 
+/// The Mermaid mode from the theme parameter `mermaid`: inline SVG for
+/// `svg`, else the browser renders the diagrams. A theme without the
+/// parameter has browser rendering.
+pub(crate) fn mermaid_html_mode(
+    theme: &serde_json::Map<String, serde_json::Value>,
+) -> MermaidHtmlMode {
+    match theme
+        .get("mermaid")
+        .and_then(|value| value.get("name"))
+        .and_then(|name| name.as_str())
+    {
+        Some("svg") => MermaidHtmlMode::Svg,
+        _ => MermaidHtmlMode::default(),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn build_html_document(
     template: &str,
@@ -35,6 +51,7 @@ pub fn build_html_document(
     diagram_themes: &DiagramThemes,
     labels: &Labels,
     footnotes: FootnoteHtml,
+    mermaid: MermaidHtmlMode,
 ) -> Result<String> {
     let options = BodyOptions {
         profile,
@@ -42,7 +59,7 @@ pub fn build_html_document(
         diagrams: DiagramHtml::Inline {
             cache,
             themes: diagram_themes,
-            mermaid: MermaidHtmlMode::default(),
+            mermaid,
         },
         footnotes,
         extensions: Vec::new(),
@@ -164,12 +181,12 @@ mod tests {
     use anyhow::Result;
     use tempfile::TempDir;
 
-    use super::{build_html_document, build_toc, footnote_html};
+    use super::{build_html_document, build_toc, footnote_html, mermaid_html_mode};
     use crate::cache::Cache;
     use crate::cli::BrokenLinkMode;
     use crate::conditional::{EffectiveFormat, RenderProfile};
     use crate::debug::DebugDumper;
-    use crate::diagram::DiagramThemes;
+    use crate::diagram::{DiagramThemes, MermaidHtmlMode};
     use crate::graph::prepare_document;
     use crate::html::FootnoteHtml;
 
@@ -267,6 +284,7 @@ mod tests {
             &DiagramThemes::default(),
             &crate::labels::english(),
             FootnoteHtml::Endnotes,
+            MermaidHtmlMode::default(),
         )?;
 
         assert!(html.contains("class=\"footnote-ref\""));
@@ -302,6 +320,7 @@ mod tests {
             &DiagramThemes::default(),
             &crate::labels::english(),
             FootnoteHtml::Endnotes,
+            MermaidHtmlMode::default(),
         )?;
 
         assert!(
@@ -355,6 +374,7 @@ mod tests {
             &DiagramThemes::default(),
             &crate::labels::english(),
             FootnoteHtml::Endnotes,
+            MermaidHtmlMode::default(),
         )?;
         let index = crate::search_index::build_search_index(&prepared, &profile)?;
         let entries: Vec<serde_json::Value> = serde_json::from_str(&index)?;
@@ -403,6 +423,7 @@ mod tests {
             &DiagramThemes::default(),
             &labels,
             FootnoteHtml::Endnotes,
+            MermaidHtmlMode::default(),
         )?;
         assert!(
             html.contains(
@@ -444,6 +465,7 @@ mod tests {
             &DiagramThemes::default(),
             &crate::labels::english(),
             FootnoteHtml::Endnotes,
+            MermaidHtmlMode::default(),
         )?;
 
         assert!(
@@ -474,6 +496,33 @@ mod tests {
     }
 
     #[test]
+    fn mermaid_html_mode_reads_the_mermaid_parameter() {
+        let theme = |name: &str| {
+            let mut map = serde_json::Map::new();
+            map.insert("mermaid".into(), serde_json::json!({ "name": name }));
+            map
+        };
+        let defaults = crate::theme::Theme::embedded("default")
+            .parameters()
+            .unwrap();
+        for map in [
+            serde_json::Map::new(),
+            theme("client"),
+            theme("png"),
+            defaults,
+        ] {
+            assert!(matches!(
+                mermaid_html_mode(&map),
+                MermaidHtmlMode::ClientSide { .. }
+            ));
+        }
+        assert!(matches!(
+            mermaid_html_mode(&theme("svg")),
+            MermaidHtmlMode::Svg
+        ));
+    }
+
+    #[test]
     fn renders_footnote_bodies_with_inline_bodies() -> Result<()> {
         let temp = TempDir::new()?;
         let root = temp.path();
@@ -499,6 +548,7 @@ mod tests {
             &DiagramThemes::default(),
             &crate::labels::english(),
             FootnoteHtml::EndnotesWithInlineBodies,
+            MermaidHtmlMode::default(),
         )?;
 
         assert!(

@@ -272,6 +272,7 @@ fn rebuild(
     template_context.insert("live_update", LIVE_UPDATE_JS);
     let search = crate::search_index::search_placement(&theme_parameters);
     let footnotes = crate::html_page::footnote_html(&theme_parameters);
+    let mermaid = crate::html_page::mermaid_html_mode(&theme_parameters);
 
     let diagram_themes = theme.diagram_themes(DiagramVariant::Light)?;
 
@@ -298,6 +299,7 @@ fn rebuild(
                 &diagram_themes,
                 &labels,
                 footnotes,
+                mermaid,
             )?;
             let output_file = output_dir.join("index.html");
             fs::write(&output_file, &html)
@@ -338,6 +340,7 @@ fn rebuild(
                 &diagram_themes,
                 &labels,
                 footnotes,
+                mermaid,
             )?;
             for page in &pages {
                 let target = output_dir.join(&page.path);
@@ -601,6 +604,47 @@ mod tests {
                 "{html}"
             );
             assert!(html.contains(".footnote-body[hidden] {"), "{html}");
+        }
+    }
+
+    /// `rebuild` reads the `mermaid` theme parameter for page and site
+    /// output.
+    #[test]
+    fn rebuild_reads_the_mermaid_parameter() {
+        use crate::cli::{BrokenLinkMode, OutputFormat};
+
+        let dir = tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        let input = base.join("index.md");
+        fs::write(&input, "# Intro\n\n```mermaid\ngraph LR; A-->B\n```\n").unwrap();
+        let cache = crate::cache::Cache::new(Some(base.join("cache")), false).unwrap();
+        let theme = crate::theme::Theme::resolve(None, &["mermaid=svg".to_string()]).unwrap();
+        for (format, output) in [
+            (OutputFormat::Html, "page"),
+            (OutputFormat::HtmlMulti, "site"),
+        ] {
+            let output = base.join(output);
+            super::rebuild(
+                &crate::debug::DebugDumper::new(false),
+                &cache,
+                &theme,
+                format,
+                &input,
+                &base,
+                &output,
+                BrokenLinkMode::Warn,
+                &[],
+                &[],
+                None,
+            )
+            .unwrap();
+            let html = fs::read_to_string(output.join("index.html")).unwrap();
+            assert!(
+                html.contains("<svg id=\"mermaid-") || html.contains("<svg xmlns"),
+                "{html}"
+            );
+            assert!(!html.contains("<pre class=\"mermaid\">"), "{html}");
+            assert!(!html.contains("/npm/mermaid@"), "{html}");
         }
     }
 }

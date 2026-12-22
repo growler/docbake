@@ -252,7 +252,8 @@ Select the tools for the diagram types that the document contains:
   and `typst`. The `docx` output format renders Mermaid diagrams only with the
   Mermaid CLI (`mmdc`). When `format` is `docx`, the action installs the Mermaid
   CLI with `npm`. The runner must have Node.js 22.13 or later. GitHub-hosted
-  Ubuntu runners have Node.js. To install it for a `publish gdoc` step, set
+  Ubuntu runners have Node.js. To install it for a `publish gdoc` step, or for a
+  theme with the default value `svg` of the `mermaid` theme parameter, set
   `mermaid: true`. Refer to [Mermaid CLI](../install.md#install-mermaid) in the
   chapter Installation.
 

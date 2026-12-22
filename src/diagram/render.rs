@@ -6,7 +6,7 @@ use super::*;
 
 /// Version of the cache key.  Change it when the same request gives a
 /// different artifact.
-const CACHE_KEY_VERSION: &str = "docbake-diagram-1";
+const CACHE_KEY_VERSION: &str = "docbake-diagram-2";
 
 /// The file format of a rendered diagram.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,7 +47,8 @@ pub struct DiagramRequest<'a> {
 /// PDF is available for Draw.io and Mermaid only.  PNG and PDF of a Mermaid
 /// diagram need `mmdc`.  If `mmdc` fails for an SVG, a build with the `cli`
 /// feature uses the built-in renderer, which ignores `theme` and
-/// `transparent`.  The cache does not keep that result.
+/// `transparent`.  The cache does not store that result.  `cache` and its
+/// clones do not start `mmdc` again for such a diagram.
 pub fn render_diagram(
     cache: &crate::cache::Cache,
     req: &DiagramRequest,
@@ -67,11 +68,17 @@ pub(super) fn render_diagram_with(
         DiagramFormat::Pdf => "pdf",
     };
     let tag = format!("{}.{extension}", req.kind.id());
-    let rendered = cached_render_bytes(cache, cache_key(req).as_bytes(), &tag, || {
+    let key = cache_key(req);
+    let rendered = cached_render_bytes(cache, key.as_bytes(), &tag, || {
+        #[cfg(any(feature = "cli", test))]
+        if cache.has_failed(&key) {
+            anyhow::bail!("mmdc did not render this diagram");
+        }
         render(req, command)
     });
     #[cfg(any(feature = "cli", test))]
     if rendered.is_err() && req.kind == DiagramType::Mermaid && req.format == DiagramFormat::Svg {
+        cache.mark_failed(key);
         let src = std::str::from_utf8(req.source)?;
         return render_mermaid_svg(&apply_mermaid_theme(src, req.theme)).map(String::into_bytes);
     }
@@ -118,8 +125,11 @@ fn render(req: &DiagramRequest, command: Option<&str>) -> anyhow::Result<Vec<u8>
         (DiagramType::Mermaid, format) => {
             let src = apply_mermaid_theme(src, req.theme);
             match format {
-                DiagramFormat::Svg => render_mermaid_svg_cli(command, &src, None, req.transparent)
-                    .map(String::into_bytes),
+                DiagramFormat::Svg => {
+                    let id = mermaid_svg_id(&src);
+                    render_mermaid_svg_cli(command, &src, None, Some(&id), req.transparent)
+                        .map(String::into_bytes)
+                }
                 DiagramFormat::Png => render_mermaid_png(command, &src, req.transparent),
                 DiagramFormat::Pdf => render_mermaid_pdf(command, &src),
             }
@@ -139,6 +149,13 @@ fn render(req: &DiagramRequest, command: Option<&str>) -> anyhow::Result<Vec<u8>
             kind.label()
         ),
     }
+}
+
+/// The `id` of the `<svg>` element for the themed source `src`.  Different
+/// sources get different values, so the style rules of one SVG do not apply
+/// to another SVG in the same page.
+fn mermaid_svg_id(src: &str) -> String {
+    format!("mermaid-{}", &blake3::hash(src.as_bytes()).to_hex()[..16])
 }
 
 fn render_drawio_request(req: &DiagramRequest, command: Option<&str>) -> anyhow::Result<Vec<u8>> {

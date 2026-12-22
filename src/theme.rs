@@ -1031,6 +1031,7 @@ mod tests {
         assert_eq!(params["web-fonts"]["name"], "cdn");
         assert!(params["web-fonts"].get("assets").is_none());
         assert_eq!(params["footnotes"]["name"], "endnotes");
+        assert_eq!(params["mermaid"]["name"], "client");
     }
 
     #[test]
@@ -1060,7 +1061,7 @@ mod tests {
     fn theme_set_unknown_key_is_error() {
         assert_eq!(
             default_theme_error(&["colour=red"]),
-            "--theme-set colour=red: unknown parameter 'colour'; parameters: fonts, web-fonts, search, toc-depth, footnotes"
+            "--theme-set colour=red: unknown parameter 'colour'; parameters: fonts, web-fonts, search, toc-depth, footnotes, mermaid"
         );
     }
 

@@ -19,7 +19,8 @@ Each output gets the diagram in a form that it can show:
 
 HTML
 :   Docbake puts each diagram into the page as inline SVG. Mermaid is the
-    exception: the browser renders it.
+    exception: by default, the browser renders it. Refer to [Mermaid in HTML,
+    PDF, and DOCX](#mermaid-pdf).
 
 PDF
 :   Each diagram is a vector image: SVG, or PDF for Draw.io. Typst source goes
@@ -104,6 +105,11 @@ HTML
     library from jsDelivr, a content delivery network (CDN), so the reader must
     have access to the internet. The build needs no tool.
 
+    With `--theme-set mermaid=svg`, Docbake renders the diagram at build time,
+    as for PDF output, and puts it into the page as inline SVG. The page then
+    does not load the library. Refer to [Mermaid
+    diagrams](../builder/themes.md#themes-mermaid) in the chapter Themes.
+
 PDF
 :   Docbake renders the diagram to SVG at build time. If `mmdc` is in `PATH`,
     Docbake uses it. If `mmdc` is not in `PATH` or fails, Docbake uses its
@@ -117,6 +123,9 @@ DOCX
 
 Confluence
 :   Docbake renders the diagram as for PDF output.
+
+The built-in renderer ignores the diagram theme and each `%%{init: ...}%%`
+directive. Install `mmdc` to get the fonts and the colors of the theme.
 
 :::warning
 In PDF output, a Mermaid flowchart that `mmdc` renders has no text in its nodes.
@@ -365,8 +374,9 @@ DOCX
 
 A theme can add lines to the source of each PlantUML, Mermaid, and D2 diagram.
 The built-in theme uses this to give PlantUML and Mermaid diagrams a font of the
-theme. If a Mermaid diagram contains its own `%%{init: ...}%%` directive,
-Docbake does not add the lines of the theme to this diagram.
+theme. If a Mermaid diagram contains its own `%%{init: ...}%%` directive, or the
+key `config` in its YAML front matter, Docbake does not add the lines of the
+theme to this diagram.
 
 Refer to [Diagram themes](../builder/theme-dev.md#diagram-themes) in the chapter
 Custom themes and to [Fonts for diagrams](../install.md#diagram-fonts) in the
@@ -390,9 +400,9 @@ tools](../install.md#external-tools) in the chapter Installation.
 If a diagram tool is absent or fails, `build` prints a warning for each diagram
 that failed and writes the output with a text in the position of the diagram.
 Then the exit status is 1. Run `check` before each build. It finds these errors
-for each profile, with one exception: it does not find a missing `mmdc`. Refer
-to [Build a document](../builder/cli.md#build) and [Validate a document
-(`check`)](../builder/cli.md#check) in the chapter Command line.
+for each profile, with one exception: only `check -f docx` finds a missing
+`mmdc`. Refer to [Build a document](../builder/cli.md#build) and [Validate a
+document (`check`)](../builder/cli.md#check) in the chapter Command line.
 
 ## Related topics {#diagrams-related}
 

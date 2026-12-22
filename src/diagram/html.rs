@@ -75,6 +75,10 @@ pub enum MermaidHtmlMode {
         /// URL to the Mermaid ESM module.
         mermaid_url: String,
     },
+    /// Emit inline SVG that `mmdc` renders at build time, without a script.
+    /// If `mmdc` fails, a build with the `cli` feature uses the built-in
+    /// renderer, which ignores the theme.
+    Svg,
 }
 
 impl Default for MermaidHtmlMode {
@@ -211,7 +215,9 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
 
         let diagram = as_extension_data!(arena, node_ref, Diagram);
         match diagram.diagram_type() {
-            DiagramType::Mermaid => {
+            DiagramType::Mermaid
+                if matches!(self.options.mermaid, MermaidHtmlMode::ClientSide { .. }) =>
+            {
                 self.options.state.has_mermaid_diagram.set(true);
                 if entering {
                     w.write_str("<pre class=\"mermaid\">\n")?;
@@ -241,9 +247,10 @@ impl<W: TextWrite> RenderNode<W> for DiagramHtmlRenderer<W> {
                         Err(e) => {
                             let message = e.to_string();
                             let html = format!(
-                                "<pre class=\"{}-error\">Error rendering {} diagram: {message}</pre>",
+                                "<pre class=\"{}-error\">Error rendering {} diagram: {}</pre>",
                                 diagram_type.id(),
-                                diagram_type.label()
+                                diagram_type.label(),
+                                crate::html::html_escape(&message)
                             );
                             self.add_failure(source, arena, node_ref, diagram_type, message);
                             rd_html::write_html(w, &html)?;
@@ -281,8 +288,10 @@ pub(crate) fn write_mermaid_script<W: TextWrite>(
     w: &mut W,
     options: &DiagramHtmlRendererOptions,
 ) -> Result<()> {
-    if options.state.has_mermaid_diagram.get() {
-        let MermaidHtmlMode::ClientSide { ref mermaid_url } = options.mermaid;
+    if !options.state.has_mermaid_diagram.get() {
+        return Ok(());
+    }
+    if let MermaidHtmlMode::ClientSide { mermaid_url } = &options.mermaid {
         rd_html::write_html(
             w,
             &format!(
