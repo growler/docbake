@@ -10,6 +10,7 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 
 #[cfg(feature = "cli")]
 use crate::cli::OutputFormat;
+use crate::diagram::{DiagramThemes, DiagramVariant};
 #[cfg(feature = "cli")]
 use crate::docx::params::DocxParams;
 use crate::labels::{Labels, LabelsFile};
@@ -42,6 +43,9 @@ const STYLE_CSS: &str = "style.css";
 const THEME_PUML: &str = "theme.puml";
 const THEME_MMD: &str = "theme.mmd";
 const THEME_D2: &str = "theme.d2";
+const THEME_DARK_PUML: &str = "theme.dark.puml";
+const THEME_DARK_MMD: &str = "theme.dark.mmd";
+const THEME_DARK_D2: &str = "theme.dark.d2";
 #[cfg(feature = "cli")]
 const DOCX_YAML: &str = "docx.yaml";
 const LABELS_YAML: &str = "labels.yaml";
@@ -355,19 +359,24 @@ impl Theme {
         self.read_text_file(STYLE_CSS)
     }
 
-    /// Return the PlantUML theme content from `theme.puml`, if available.
-    pub fn plantuml_theme(&self) -> Result<Option<String>> {
-        self.read_optional_theme_file(THEME_PUML)
-    }
-
-    /// Return the Mermaid theme content from `theme.mmd`, if available.
-    pub fn mermaid_theme(&self) -> Result<Option<String>> {
-        self.read_optional_theme_file(THEME_MMD)
-    }
-
-    /// Return the D2 theme content from `theme.d2`, if available.
-    pub fn d2_theme(&self) -> Result<Option<String>> {
-        self.read_optional_theme_file(THEME_D2)
+    /// Return the diagram theme content for `variant`: `theme.puml`,
+    /// `theme.mmd` and `theme.d2` for `Light`, `theme.dark.puml`,
+    /// `theme.dark.mmd` and `theme.dark.d2` for `Dark`. Each file is
+    /// optional; a missing file gives no theme text for its tool. A file
+    /// with only comment lines after the render also gives no theme text.
+    pub fn diagram_themes(&self, variant: DiagramVariant) -> Result<DiagramThemes> {
+        let (puml, mmd, d2) = match variant {
+            DiagramVariant::Light => (THEME_PUML, THEME_MMD, THEME_D2),
+            DiagramVariant::Dark => (THEME_DARK_PUML, THEME_DARK_MMD, THEME_DARK_D2),
+        };
+        // The Tera context is built when the first file is found, and the
+        // other files use it again.
+        let mut context = None;
+        Ok(DiagramThemes {
+            plantuml: self.read_optional_theme_file(puml, &mut context)?,
+            mermaid: self.read_optional_theme_file(mmd, &mut context)?,
+            d2: self.read_optional_theme_file(d2, &mut context)?,
+        })
     }
 
     /// Return the DOCX style parameters from `docx.yaml`.
@@ -603,10 +612,20 @@ impl Theme {
     /// Render the text of the theme file `name` with Tera against the
     /// `theme` namespace.
     fn render_theme_file(&self, name: &str, text: &str) -> Result<String> {
+        self.render_theme_text(name, text, &self.theme_context()?)
+    }
+
+    /// Return a Tera context with the `theme` namespace.
+    fn theme_context(&self) -> Result<tera::Context> {
         let mut context = tera::Context::new();
         context.insert("theme", &self.parameters()?);
-        tera::Tera::one_off(text, &context, false)
-            .map_err(|err| note_empty_theme(err.into(), &context))
+        Ok(context)
+    }
+
+    /// Render the text of the theme file `name` with Tera against `context`.
+    fn render_theme_text(&self, name: &str, text: &str, context: &tera::Context) -> Result<String> {
+        tera::Tera::one_off(text, context, false)
+            .map_err(|err| note_empty_theme(err.into(), context))
             .with_context(|| format!("failed to render {name} in theme '{}'", self.id()))
     }
 
@@ -660,12 +679,21 @@ impl Theme {
     }
 
     /// Read an optional theme file, render it with Tera and strip
-    /// comment-only content.
-    fn read_optional_theme_file(&self, name: &str) -> Result<Option<String>> {
+    /// comment-only content. When `context` is `None` and the file exists,
+    /// build the Tera context and keep it in `context`.
+    fn read_optional_theme_file(
+        &self,
+        name: &str,
+        context: &mut Option<tera::Context>,
+    ) -> Result<Option<String>> {
         let Some(content) = self.read_text_file(name)? else {
             return Ok(None);
         };
-        let content = self.render_theme_file(name, &content)?;
+        let context = match context {
+            Some(context) => context,
+            None => context.insert(self.theme_context()?),
+        };
+        let content = self.render_theme_text(name, &content, context)?;
         let trimmed = strip_comment_lines(&content);
         if trimmed.is_empty() {
             Ok(None)
@@ -917,10 +945,12 @@ fn strip_comment_lines(content: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        Theme, ThemeSource, EMBEDDED_DEFAULT_THEME, LABELS_YAML, THEME_MMD, THEME_PUML, THEME_YAML,
+        Theme, ThemeSource, EMBEDDED_DEFAULT_THEME, LABELS_YAML, THEME_D2, THEME_DARK_D2,
+        THEME_DARK_MMD, THEME_DARK_PUML, THEME_MMD, THEME_PUML, THEME_YAML,
     };
     #[cfg(feature = "cli")]
     use super::{DOCX_YAML, EMBEDDED_THEME_NAMES};
+    use crate::diagram::DiagramVariant;
     #[cfg(feature = "cli")]
     use crate::docx::params::{
         Border, BorderSpace, EighthPoints, LineSpacing, Rgb, Twips, REQUIRED_STYLES,
@@ -1145,23 +1175,28 @@ mod tests {
 
     #[test]
     fn mermaid_theme_keeps_init_directive() {
-        let mmd = Theme::embedded("default").mermaid_theme().unwrap().unwrap();
+        let mmd = Theme::embedded("default")
+            .diagram_themes(DiagramVariant::Light)
+            .unwrap()
+            .mermaid
+            .unwrap();
         assert!(mmd.starts_with("%%{init:"), "{mmd}");
     }
 
     #[test]
     fn diagram_themes_use_selected_font_set() {
         let theme = Theme::resolve(None, &sets(&["fonts=corporate"])).unwrap();
+        let themes = theme.diagram_themes(DiagramVariant::Light).unwrap();
         assert_eq!(
-            theme.plantuml_theme().unwrap().unwrap(),
+            themes.plantuml.unwrap(),
             "skinparam defaultFontName \"IBM Plex Sans\"\n\
              skinparam defaultMonospacedFontName \"IBM Plex Mono\""
         );
         assert_eq!(
-            theme.mermaid_theme().unwrap().unwrap(),
+            themes.mermaid.unwrap(),
             r#"%%{init: {"theme": "base", "themeVariables": {"fontFamily": "IBM Plex Sans"}}}%%"#
         );
-        assert!(theme.d2_theme().unwrap().is_none());
+        assert!(themes.d2.is_none());
     }
 
     #[test]
@@ -1173,13 +1208,15 @@ mod tests {
             let text = text.replace("sans: PT Sans", r#"sans: 'A"B\C'"#);
             fs::write(dir.path().join(name), text).unwrap();
         }
-        let theme = Theme::custom(dir.path());
-        let puml = theme.plantuml_theme().unwrap().unwrap();
+        let themes = Theme::custom(dir.path())
+            .diagram_themes(DiagramVariant::Light)
+            .unwrap();
+        let puml = themes.plantuml.unwrap();
         assert!(
             puml.starts_with(r#"skinparam defaultFontName "A"B\C""#),
             "{puml}"
         );
-        let mmd = theme.mermaid_theme().unwrap().unwrap();
+        let mmd = themes.mermaid.unwrap();
         let json = mmd
             .strip_prefix(r#"%%{init: {"theme": "base", "themeVariables": {"fontFamily": "#)
             .and_then(|rest| rest.strip_suffix("}}}%%"))
@@ -1196,7 +1233,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            Theme::custom(dir.path()).plantuml_theme().unwrap().unwrap(),
+            Theme::custom(dir.path())
+                .diagram_themes(DiagramVariant::Light)
+                .unwrap()
+                .plantuml
+                .unwrap(),
             "skinparam defaultFontName \"Arial\""
         );
     }
@@ -1209,12 +1250,126 @@ mod tests {
             "skinparam defaultFontName \"{{ theme.fonts.sans }}\"\n",
         )
         .unwrap();
-        let err = Theme::custom(dir.path()).plantuml_theme().unwrap_err();
+        let err = Theme::custom(dir.path())
+            .diagram_themes(DiagramVariant::Light)
+            .unwrap_err();
         let message = format!("{err:#}");
         assert!(
             message.contains("the theme has no parameters: theme.yaml is missing or empty"),
             "{message}"
         );
+    }
+
+    /// Write `theme.yaml` with the parameter `font` and the three light
+    /// diagram theme files to `dir`.
+    fn write_light_diagram_themes(dir: &Path) {
+        fs::write(
+            dir.join(THEME_YAML),
+            "parameters:\n  font:\n    default: a\n    values:\n      a: {family: Alpha}\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join(THEME_PUML),
+            "' light\nlight {{ theme.font.family }}\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join(THEME_MMD),
+            "%% light\nlight {{ theme.font.family }}\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join(THEME_D2),
+            "# light\nlight {{ theme.font.family }}\n",
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn dark_diagram_themes_use_dark_files() {
+        let dir = tempfile::tempdir().unwrap();
+        write_light_diagram_themes(dir.path());
+        fs::write(
+            dir.path().join(THEME_DARK_PUML),
+            "' dark\ndark {{ theme.font.family }}\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join(THEME_DARK_MMD),
+            "%% dark\ndark {{ theme.font.family }}\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join(THEME_DARK_D2),
+            "# dark\ndark {{ theme.font.family }}\n",
+        )
+        .unwrap();
+        let theme = Theme::custom(dir.path());
+
+        let light = theme.diagram_themes(DiagramVariant::Light).unwrap();
+        assert_eq!(light.plantuml.as_deref(), Some("light Alpha"));
+        assert_eq!(light.mermaid.as_deref(), Some("light Alpha"));
+        assert_eq!(light.d2.as_deref(), Some("light Alpha"));
+
+        let dark = theme.diagram_themes(DiagramVariant::Dark).unwrap();
+        assert_eq!(dark.plantuml.as_deref(), Some("dark Alpha"));
+        assert_eq!(dark.mermaid.as_deref(), Some("dark Alpha"));
+        assert_eq!(dark.d2.as_deref(), Some("dark Alpha"));
+    }
+
+    #[test]
+    fn dark_diagram_themes_without_dark_files_are_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        write_light_diagram_themes(dir.path());
+        let theme = Theme::custom(dir.path());
+
+        let dark = theme.diagram_themes(DiagramVariant::Dark).unwrap();
+        assert!(dark.plantuml.is_none());
+        assert!(dark.mermaid.is_none());
+        assert!(dark.d2.is_none());
+
+        let light = theme.diagram_themes(DiagramVariant::Light).unwrap();
+        assert!(light.plantuml.is_some());
+        assert!(light.mermaid.is_some());
+        assert!(light.d2.is_some());
+    }
+
+    #[test]
+    fn dark_diagram_themes_without_first_file_render_later_files() {
+        let dir = tempfile::tempdir().unwrap();
+        write_light_diagram_themes(dir.path());
+        fs::write(
+            dir.path().join(THEME_DARK_MMD),
+            "%% dark\ndark {{ theme.font.family }}\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join(THEME_DARK_D2),
+            "# dark\ndark {{ theme.font.family }}\n",
+        )
+        .unwrap();
+        let theme = Theme::custom(dir.path());
+
+        let dark = theme.diagram_themes(DiagramVariant::Dark).unwrap();
+        assert!(dark.plantuml.is_none());
+        assert_eq!(dark.mermaid.as_deref(), Some("dark Alpha"));
+        assert_eq!(dark.d2.as_deref(), Some("dark Alpha"));
+    }
+
+    #[test]
+    fn dark_diagram_theme_render_error_names_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        write_light_diagram_themes(dir.path());
+        fs::write(
+            dir.path().join(THEME_DARK_PUML),
+            "dark {{ theme.font.family\n",
+        )
+        .unwrap();
+        let err = Theme::custom(dir.path())
+            .diagram_themes(DiagramVariant::Dark)
+            .unwrap_err();
+        let message = format!("{err:#}");
+        assert!(message.contains("theme.dark.puml"), "{message}");
     }
 
     #[test]
@@ -1638,6 +1793,21 @@ mod tests {
         assert_eq!(
             fs::read_to_string(target.join(DOCX_YAML)).unwrap(),
             "custom"
+        );
+    }
+
+    #[cfg(feature = "cli")]
+    #[test]
+    fn export_custom_theme_keeps_dark_diagram_themes() {
+        let src = tempfile::tempdir().unwrap();
+        let text = "%% dark\n%%{init: {\"theme\": \"dark\"}}%%\n{{ theme.font.family }}\n";
+        fs::write(src.path().join(THEME_DARK_MMD), text).unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let target = out.path().join("theme");
+        Theme::custom(src.path()).export_to(&target).unwrap();
+        assert_eq!(
+            fs::read(target.join(THEME_DARK_MMD)).unwrap(),
+            text.as_bytes()
         );
     }
 

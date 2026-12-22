@@ -14,6 +14,14 @@ pub enum DiagramType {
     D2,
 }
 
+/// The colour mode that a diagram is drawn for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiagramVariant {
+    Light,
+    #[cfg_attr(all(feature = "cli", not(test)), expect(dead_code))]
+    Dark,
+}
+
 /// A diagram node in the AST, replacing a fenced code block with a
 /// diagram-language info string (`mermaid`, `plantuml`), or an image
 /// reference to a `.puml`/`.mmd`/`.drawio` file.

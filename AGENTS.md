@@ -249,6 +249,7 @@ theme-dir/
   theme.puml                 # PlantUML theme (inserted after @start* in diagrams)
   theme.mmd                  # Mermaid theme (prepended to diagrams)
   theme.d2                   # D2 theme (prepended to diagrams)
+  theme.dark.puml|mmd|d2     # Optional dark-variant diagram themes
   docx.yaml                  # DOCX style parameters (page, fonts, colours, styles)
   labels.yaml                # Words docbake adds to the output, per language
   theme.yaml                 # Theme parameters (`--theme-set KEY=VALUE`)
@@ -276,8 +277,12 @@ rendered with Tera against `theme` before parsing; a custom theme without
 `docx.yaml` uses the default theme file rendered with the default theme's
 parameter defaults. `theme.puml`, `theme.mmd` and `theme.d2` are also rendered
 with Tera against `theme` (whole file, comments included), then comment-only
-lines are stripped (`'`, `#`, `%%` except `%%{` directives). The diagram cache
-key is the themed source, so a different `--theme-set` gives new cache entries.
+lines are stripped (`'`, `#`, `%%` except `%%{` directives).
+`Theme::diagram_themes(DiagramVariant)` reads the light files for `Light` and
+the optional `theme.dark.*` files for `Dark`, with the same Tera and comment
+rules. A missing dark file gives no theme text for that tool. The CLI outputs
+use `Light`. The diagram cache key is the themed source, so a different
+`--theme-set` gives new cache entries.
 `init-theme` exports files unrendered; with `--theme-set` it rewrites only the
 `default:` line of each given parameter in the exported `theme.yaml`
 (`set_parameter_defaults`; a parameter in flow style is an error).

@@ -72,11 +72,7 @@ pub(crate) fn publish_confluence_command(
     ));
 
     // ── diagram themes ──────────────────────────────────────────────────
-    let diagram_themes = crate::diagram::DiagramThemes {
-        plantuml: theme.plantuml_theme()?,
-        mermaid: theme.mermaid_theme()?,
-        d2: theme.d2_theme()?,
-    };
+    let diagram_themes = theme.diagram_themes(crate::diagram::DiagramVariant::Light)?;
 
     // ── render to Confluence Storage Format ─────────────────────────────
     let renderer =
@@ -459,11 +455,7 @@ pub(crate) fn publish_gdoc_command(
     ));
 
     // ── diagram themes ──────────────────────────────────────────────────
-    let diagram_themes = crate::diagram::DiagramThemes {
-        plantuml: theme.plantuml_theme()?,
-        mermaid: theme.mermaid_theme()?,
-        d2: theme.d2_theme()?,
-    };
+    let diagram_themes = theme.diagram_themes(crate::diagram::DiagramVariant::Light)?;
     let source_dir = source
         .parent()
         .ok_or_else(|| anyhow!("input path has no parent directory: {}", source.display()))?;

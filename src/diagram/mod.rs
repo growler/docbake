@@ -66,7 +66,7 @@ pub(crate) use parser::diagram_code_block_language;
 #[cfg(any(feature = "cli", test))]
 pub(crate) use parser::diagram_code_block_languages;
 pub use parser::{diagram_parser_extension, DiagramParserOptions};
-pub use types::{Diagram, DiagramType};
+pub use types::{Diagram, DiagramType, DiagramVariant};
 
 #[cfg(any(feature = "cli", all(test, unix)))]
 pub(crate) use backends::render_plantuml_png;

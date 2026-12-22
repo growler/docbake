@@ -14,7 +14,7 @@ use crate::cache::Cache;
 use crate::cli::{BrokenLinkMode, OutputFormat};
 use crate::conditional::{EffectiveFormat, RenderProfile};
 use crate::debug::DebugDumper;
-use crate::diagram::DiagramThemes;
+use crate::diagram::DiagramVariant;
 use crate::graph::prepare_document;
 use crate::html_page::{build_html_document, build_toc};
 use crate::html_site::build_multi_page_html;
@@ -273,11 +273,7 @@ fn rebuild(
     let search = crate::search_index::search_placement(&theme_parameters);
     let footnotes = crate::html_page::footnote_html(&theme_parameters);
 
-    let diagram_themes = DiagramThemes {
-        plantuml: theme.plantuml_theme()?,
-        mermaid: theme.mermaid_theme()?,
-        d2: theme.d2_theme()?,
-    };
+    let diagram_themes = theme.diagram_themes(DiagramVariant::Light)?;
 
     match format {
         OutputFormat::Html => {

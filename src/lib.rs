@@ -933,11 +933,7 @@ pub(crate) fn build_output(
     // Uses the same DocxRenderer as `publish gdoc` — diagrams are rendered
     // to PNG and embedded, images are read from disk and embedded.
     if matches!(format, OutputFormat::Docx) {
-        let diagram_themes = crate::diagram::DiagramThemes {
-            plantuml: theme.plantuml_theme()?,
-            mermaid: theme.mermaid_theme()?,
-            d2: theme.d2_theme()?,
-        };
+        let diagram_themes = theme.diagram_themes(crate::diagram::DiagramVariant::Light)?;
         let logo_asset = logo.map(|logo| (logo.data, logo.ext));
         let docx_params = theme.docx_params()?;
         let renderer = docx::DocxRenderer::new(
@@ -1006,11 +1002,7 @@ pub(crate) fn build_output(
     }
 
     // ── Diagram themes ──────────────────────────────────────────────────
-    let diagram_themes = crate::diagram::DiagramThemes {
-        plantuml: theme.plantuml_theme()?,
-        mermaid: theme.mermaid_theme()?,
-        d2: theme.d2_theme()?,
-    };
+    let diagram_themes = theme.diagram_themes(crate::diagram::DiagramVariant::Light)?;
 
     match format {
         OutputFormat::Html => {
@@ -1461,11 +1453,7 @@ fn check_command(
     }
 
     // ── Diagram themes ──────────────────────────────────────────────────
-    let diagram_themes = crate::diagram::DiagramThemes {
-        plantuml: theme.plantuml_theme()?,
-        mermaid: theme.mermaid_theme()?,
-        d2: theme.d2_theme()?,
-    };
+    let diagram_themes = theme.diagram_themes(crate::diagram::DiagramVariant::Light)?;
 
     // ── Render every diagram, collecting errors ─────────────────────────
     let mut diagram_count: usize = 0;
