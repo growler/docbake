@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/cli.md adf2be920243999c615c9c471b88bdd82f177abb
+source: ../../en/builder/cli.md ede591b1a67cfcdd6f53e2e8e031a79cee559fd3
 ---
 # Línea de comandos {#command-line}
 
@@ -526,6 +526,9 @@ El comando renderiza los diagramas de la siguiente manera:
   binary path`.
 - Para los demás perfiles, renderiza un diagrama Mermaid con `mmdc`. Si `mmdc`
   no está instalado, usa el renderizador integrado de Docbake.
+- Para el perfil `html` con `--theme-set diagram-variants=both`, también
+  renderiza la copia oscura de cada diagrama. Un diagrama produce un solo error,
+  aunque las dos copias sean incorrectas.
 - No renderiza un diagrama que esté en la caché de artefactos. Para volver a
   renderizar todos los diagramas, añade `--no-cache`.
 
@@ -692,7 +695,26 @@ La clave de una entrada de la caché es el código fuente del diagrama con el te
 de diagramas aplicado. Por tanto, un cambio en el código fuente del diagrama
 genera una nueva entrada. Un cambio en un parámetro del tema genera una nueva
 entrada solo para los tipos de diagramas cuyo archivo de tema usa este
-parámetro. En el tema integrado, estos son PlantUML y Mermaid.
+parámetro. En el tema integrado, estos son PlantUML y Mermaid. Con
+`--theme-set diagram-variants=both`, la copia oscura de un diagrama tiene su
+propia entrada.
+
+Las salidas HTML, PDF y Confluence usan las mismas entradas para los diagramas
+de PlantUML y D2, por lo que Docbake renderiza cada uno de estos diagramas una
+sola vez para los tres formatos. Las salidas HTML y Confluence también usan las
+mismas entradas para los diagramas de Typst. La salida DOCX usa imágenes PNG y
+tiene sus propias entradas. La salida HTML también tiene sus propias entradas
+para los diagramas de Draw.io. El comando `check` usa, con todos los perfiles,
+las entradas compartidas para los diagramas de PlantUML, D2 y Typst. El comando
+`check -f html` también usa las entradas de Draw.io de la salida HTML, por lo
+que una generación HTML posterior a esta validación no vuelve a renderizar estos
+diagramas. Con `--theme-set mermaid=svg`, lo mismo se aplica a los diagramas de
+Mermaid que renderiza `mmdc`. Docbake no conserva el resultado de su
+renderizador de Mermaid integrado para la salida HTML ni para `check -f html`.
+Por tanto, cada comando nuevo vuelve a iniciar `mmdc` para un diagrama que
+`mmdc` no puede renderizar. Un comando `serve` en ejecución inicia `mmdc` una
+sola vez para un diagrama de este tipo. Después de instalar o reparar `mmdc`,
+vuelve a iniciar el comando `serve`.
 
 La clave no incluye la versión de la herramienta de diagramas y Docbake no
 elimina entradas de la caché. Para vaciar la caché, elimina el directorio. Vacía

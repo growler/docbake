@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/reference.md 6226554856260df1c4c176fbb62af06c2a9f75af
+source: ../../en/builder/reference.md 207264ea2ececbdb3992415b06f9042559d22861
 ---
 # Referencia de comandos {#command-reference}
 
@@ -240,6 +240,12 @@ Usage: docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
 `--check`
 :  Enumera el estado de cada archivo y no traduce nada. Consulta la sección
    [Modo de comprobación](translate.md#translate-check-mode) del capítulo
+   «Traducción».
+
+`--touch`
+:  Escribe el hash actual del archivo fuente en cada archivo de destino
+   desactualizado y no traduce nada. Consulta la sección [Aceptar una traducción
+   sin volver a traducir](translate.md#translate-touch) del capítulo
    «Traducción».
 
 ## docbake meta {#ref-meta}

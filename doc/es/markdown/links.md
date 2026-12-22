@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/links.md b9c6aef169d22409869e96f6a9a83a026e1f4a1b
+source: ../../en/markdown/links.md a49d1e338e073275ddd937fb07ccc0f884dcd666
 ---
 # Enlaces y notas al pie {#links}
 
@@ -474,7 +474,10 @@ HTML
    documento, en una única secuencia de numeración. En el formato de salida
    `site`, las notas al pie de cada página están al final de esa página. Los
    números empiezan por 1 en cada página. Cada nota al pie tiene un enlace de
-   vuelta a su referencia.
+   vuelta a su referencia. El parámetro de tema `footnotes` también permite
+   mostrar el texto de cada nota al pie junto a su referencia en una pantalla
+   ancha. Consulta la sección [Notas al
+   pie](../builder/themes.md#themes-footnotes) del capítulo «Temas».
 
 PDF
 :  Cada nota al pie está en la parte inferior de la página que contiene su

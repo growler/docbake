@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/theme-dev.md e763663c171d098a58e4de01a0d07c8ab968bbf4
+source: ../../en/builder/theme-dev.md d4a849995bec0f970d03cb104228d94fb77d986b
 ---
 # Temas personalizados {#custom-themes}
 
@@ -94,6 +94,9 @@ my-theme/
   theme.puml                 PlantUML theme
   theme.mmd                  Mermaid theme
   theme.d2                   D2 theme
+  theme.dark.puml            PlantUML theme for dark mode
+  theme.dark.mmd             Mermaid theme for dark mode
+  theme.dark.d2              D2 theme for dark mode
   assets/                    Static files and the theme logo
   fonts/                     Font files for PDF output
 ~~~
@@ -106,18 +109,19 @@ formato de salida. La tabla muestra el resultado cuando falta un archivo.
 
 Table: Archivos del tema {#theme-dir-files}
 
-| Archivo                               | Se usa para                              | Si falta el archivo                            |
-| ------------------------------------- | ---------------------------------------- | ---------------------------------------------- |
-| `template.html`                       | Formato de salida `page`                 | La generación se detiene con un error          |
-| `template-multipage.html`             | Formato de salida `site`                 | La generación se detiene con un error          |
-| `template.typ`                        | Formatos de salida `pdf` y `typst`       | La generación se detiene con un error          |
-| `style.css`                           | Plantillas HTML (la variable `style`)    | Docbake no establece la variable `style`       |
-| `theme.yaml`                          | Parámetros del tema                      | El tema no tiene parámetros                    |
-| `docx.yaml`                           | Formato de salida `docx`, `publish gdoc` | Docbake usa el archivo del tema integrado      |
-| `labels.yaml`                         | Palabras que Docbake añade a la salida   | Docbake usa el archivo del tema integrado      |
-| `theme.puml`, `theme.mmd`, `theme.d2` | Diagramas                                | Los diagramas de ese tipo no reciben tema      |
-| `assets/`                             | Plantillas HTML y PDF, logotipo del tema | No hay archivos estáticos ni logotipo del tema |
-| `fonts/`                              | Salida PDF                               | Typst solo usa las fuentes instaladas          |
+| Archivo                                              | Se usa para                              | Si falta el archivo                              |
+| ---------------------------------------------------- | ---------------------------------------- | ------------------------------------------------ |
+| `template.html`                                      | Formato de salida `page`                 | La generación se detiene con un error            |
+| `template-multipage.html`                            | Formato de salida `site`                 | La generación se detiene con un error            |
+| `template.typ`                                       | Formatos de salida `pdf` y `typst`       | La generación se detiene con un error            |
+| `style.css`                                          | Plantillas HTML (la variable `style`)    | Docbake no establece la variable `style`         |
+| `theme.yaml`                                         | Parámetros del tema                      | El tema no tiene parámetros                      |
+| `docx.yaml`                                          | Formato de salida `docx`, `publish gdoc` | Docbake usa el archivo del tema integrado        |
+| `labels.yaml`                                        | Palabras que Docbake añade a la salida   | Docbake usa el archivo del tema integrado        |
+| `theme.puml`, `theme.mmd`, `theme.d2`                | Diagramas                                | Los diagramas de ese tipo no reciben tema        |
+| `theme.dark.puml`, `theme.dark.mmd`, `theme.dark.d2` | Copias oscuras de los diagramas en HTML  | Los diagramas de ese tipo no tienen copia oscura |
+| `assets/`                                            | Plantillas HTML y PDF, logotipo del tema | No hay archivos estáticos ni logotipo del tema   |
+| `fonts/`                                             | Salida PDF                               | Typst solo usa las fuentes instaladas            |
 
 Por tanto, un directorio que solo contiene `template.html` es un tema para el
 formato de salida `page`. En ese caso, una generación en los formatos de salida
@@ -541,7 +545,7 @@ del documento con el mismo nombre.
    `assets/search-index.js`. El archivo es un script. Establece la variable
    global `DOCBAKE_SEARCH_INDEX` como un array. Cada elemento tiene los campos
    `title`, `href`, `body` y `snippet`. El campo `href` es relativo a la raíz de
-   salida. Para cargar el archivo, añada un elemento `<script>` con el atributo
+   salida. Para cargar el archivo, añade un elemento `<script>` con el atributo
    `src` `{{ asset_prefix }}{{ search_index }}`. Docbake solo establece la
    variable cuando el parámetro del tema `search` tiene el valor `on` o cuando
    el tema no tiene el parámetro `search`.
@@ -550,7 +554,7 @@ del documento con el mismo nombre.
 :  El índice de búsqueda como un array JSON, con los mismos elementos que el
    archivo de `search_index`. Docbake solo establece la variable cuando el
    parámetro del tema `search` tiene el valor `inline`. En el JSON, cada
-   carácter `<` aparece como `\u003c`, por lo que puede imprimirlo en un
+   carácter `<` aparece como `\u003c`, por lo que puedes imprimirlo en un
    elemento `<script>` con `{{ search_index_data | safe }}`.
 
 `asset_prefix`
@@ -772,9 +776,29 @@ El código HTML de la variable `body` usa estas clases:
 - `line-numbers` en el elemento `<pre>` de un bloque de código con números de
   línea. Cada línea es un elemento `<span>` con la clase `code-line`.
 - `inline-image` en una imagen en una línea de texto.
-- `mermaid` en el elemento `<pre>` de un diagrama de Mermaid.
+- `mermaid` en el elemento `<pre>` de un diagrama de Mermaid que renderiza el
+  navegador. Cuando el parámetro de tema `mermaid` tiene el valor `svg`, Docbake
+  escribe un elemento `<svg>` en lugar del elemento `<pre>`. Consulta la sección
+  [Diagramas de Mermaid](themes.md#themes-mermaid) del capítulo «Temas». Para
+  usar `--theme-set mermaid=svg` con un tema personalizado, el archivo
+  `theme.yaml` del tema debe tener el parámetro `mermaid`.
+- `diagram-light` y `diagram-dark` en los elementos `<div>` que rodean las dos
+  copias de un diagrama, cuando el parámetro de tema `diagram-variants` tiene el
+  valor `both`. Un diagrama con una sola copia no tiene estos elementos. La
+  plantilla debe ocultar uno de los dos elementos, como hace el segundo elemento
+  `<style>` de las plantillas integradas. Consulta la sección [Variantes de
+  diagramas](themes.md#themes-diagram-variants) del capítulo «Temas». Para usar
+  `--theme-set diagram-variants=both` con un tema personalizado, el archivo
+  `theme.yaml` del tema debe tener el parámetro `diagram-variants`.
 - `footnotes` en el elemento `<div>` con las notas al pie, `footnote-ref` en un
   enlace a una nota al pie y `footnote-backref` en el enlace de vuelta al texto.
+  Cuando el parámetro de tema `footnotes` tiene el valor `sidenotes`, Docbake
+  escribe el texto de algunas notas al pie después de sus referencias. El texto
+  está en un elemento `<span>` con la clase `footnote-body` y el atributo
+  `hidden`. Consulta la sección [Notas al pie](themes.md#themes-footnotes) del
+  capítulo «Temas». Para usar `--theme-set footnotes=sidenotes` con un tema
+  personalizado, el archivo `theme.yaml` del tema debe tener el parámetro
+  `footnotes`.
 
 ### Resaltado de sintaxis {#custom-themes-highlighting}
 
@@ -1015,6 +1039,26 @@ diagrama junto con el tema. Por este motivo, Docbake vuelve a renderizar un
 diagrama cuando un valor de `--theme-set` cambia su tema. Consulta la sección
 [Caché de artefactos](cli.md#cache) del capítulo «Línea de comandos».
 
+### Modo oscuro {#diagram-themes-dark}
+
+Con `--theme-set diagram-variants=both`, la salida HTML tiene una segunda copia
+de cada diagrama para el modo oscuro. Para esta copia, Docbake usa
+`theme.dark.puml`, `theme.dark.mmd` y `theme.dark.d2` en lugar de `theme.puml`,
+`theme.mmd` y `theme.d2`. Las reglas para Tera y para las líneas de comentarios
+son las mismas. Docbake solo lee los archivos oscuros para la salida HTML con
+este parámetro de tema.
+
+Si falta un archivo oscuro o solo contiene comentarios, los diagramas de ese
+tipo solo tienen la copia clara. Docbake no usa el archivo claro en su lugar.
+
+La copia oscura está directamente sobre el fondo de la página. Establece un
+fondo transparente y texto claro en cada archivo oscuro, como hace el tema
+integrado. Un diagrama de Draw.io no necesita ningún archivo: Draw.io selecciona
+los colores oscuros.
+
+Si un diagrama tiene dos copias, Docbake añade el prefijo `light-` o `dark-` a
+cada valor de `id` del SVG.
+
 ### Fuentes y tamaño del texto {#diagram-themes-fonts}
 
 PlantUML y Mermaid CLI (`mmdc`) miden el texto con las fuentes instaladas en el
@@ -1026,8 +1070,9 @@ genera el documento. Consulta la sección [Fuentes para
 diagramas](../install.md#diagram-fonts) del capítulo «Instalación».
 
 En la salida HTML, el navegador renderiza los diagramas de Mermaid con las
-fuentes de la página. La salida DOCX recibe imágenes PNG, que la herramienta de
-diagramas crea con las fuentes instaladas.
+fuentes de la página. Con `--theme-set mermaid=svg`, `mmdc` los renderiza con
+las fuentes instaladas. La salida DOCX recibe imágenes PNG, que la herramienta
+de diagramas crea con las fuentes instaladas.
 
 ### PlantUML {#diagram-themes-plantuml}
 
@@ -1046,7 +1091,9 @@ una línea `skinparam`. Un nombre de fuente no necesita caracteres de escape.
 ### Mermaid {#diagram-themes-mermaid}
 
 Docbake inserta el contenido de `theme.mmd` antes del código fuente de cada
-diagrama de Mermaid. Normalmente este contenido es una directiva `%%{init:
+diagrama de Mermaid. Si el código fuente empieza por metadatos iniciales YAML
+(entre dos líneas `---`), Docbake inserta el contenido después de los metadatos
+iniciales. Normalmente este contenido es una directiva `%%{init:
 ...}%%`. Esta directiva establece la fuente sin serifas del conjunto de fuentes:
 
 ~~~
@@ -1056,8 +1103,13 @@ diagrama de Mermaid. Normalmente este contenido es una directiva `%%{init:
 El tema integrado también tiene filtros `replace` en esta línea. Estos escapan
 `\` y `"` en la cadena JSON.
 
-Si un diagrama contiene su propia directiva `%%{init`, Docbake no aplica el tema
-a ese diagrama. Esto evita un conflicto entre dos directivas.
+Si un diagrama contiene su propia directiva `%%{init`, o la clave `config` en
+sus metadatos iniciales, Docbake no aplica el tema a ese diagrama. En ese caso,
+se aplica la configuración del diagrama. Docbake tampoco aplica el tema a un
+diagrama cuyos metadatos iniciales tienen sangría.
+
+El renderizador de Mermaid integrado en Docbake ignora el tema. Docbake lo usa
+cuando `mmdc` no está en `PATH` o falla.
 
 ### D2 {#diagram-themes-d2}
 
@@ -1065,7 +1117,8 @@ Docbake inserta el contenido de `theme.d2` antes del código fuente de cada
 diagrama de D2. D2 tiene su propio sistema de temas. Consulta la [documentación
 de D2](https://d2lang.com/tour/themes). El archivo `theme.d2` del tema integrado
 solo contiene comentarios, por lo que los diagramas de D2 no reciben ningún
-tema.
+tema. El archivo `theme.dark.d2` del tema integrado selecciona un tema oscuro de
+D2.
 
 ## Temas relacionados {#custom-themes-related}
 

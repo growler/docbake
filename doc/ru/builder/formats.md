@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/formats.md bd88da5ac3b996fdfcaf5906a9f168d9db028ad4
+source: ../../en/builder/formats.md bbde230c42324610515d2ae4e46a8589c360a12a
 ---
 # Форматы вывода {#output-formats}
 
@@ -252,7 +252,8 @@ out/site/
 Docbake отрисовывает диаграммы PlantUML, D2, Draw.io и Typst во время сборки.
 Каждый результат встраивается в файл HTML в виде SVG, поэтому диаграммы не
 добавляют файлов в выходной каталог. Диаграммы Mermaid отрисовывает браузер
-читателя. См. раздел [Mermaid в HTML, PDF и
+читателя. С `--theme-set mermaid=svg` Docbake также вставляет диаграммы Mermaid
+в файл HTML в виде SVG. См. раздел [Mermaid в HTML, PDF и
 DOCX](../markdown/diagrams.md#mermaid-pdf) в главе «Диаграммы».
 
 Страницы загружают шрифты и две библиотеки JavaScript из интернета. См. раздел
@@ -511,7 +512,8 @@ Docbake считывает отрисованную диаграмму из кэ
   фокус. При использовании `--theme-set search=inline` страница загружает её при
   открытии. При использовании `--theme-set search=off` страница её не загружает.
 - Библиотеку Mermaid версии 12.4.0 — из той же сети доставки контента, только на
-  страницах с диаграммой Mermaid.
+  страницах с диаграммой Mermaid. При использовании `--theme-set mermaid=svg`
+  страница её не загружает.
 
 ## См. также {#formats-related}
 

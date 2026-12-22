@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/install.md 4ac9cbee21ec3d4e950ba0cf3aeb416b53b6432c
+source: ../en/install.md 8ba8384ba262acb17fe13a95346f35232f1e2b0b
 ---
 # Instalación {#installation}
 
@@ -284,10 +284,11 @@ sistema o descarga un instalador de [Adoptium](https://adoptium.net/).
 
 El comando de [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli) es
 `mmdc`. La salida DOCX y el comando `publish gdoc` lo necesitan. La salida HTML
-no lo utiliza. Para la salida PDF y para una página de Confluence, `mmdc` es
-opcional, porque Docbake tiene un renderizador de Mermaid integrado. Consulta la
-sección [Mermaid](markdown/diagrams.md#mermaid-diagrams) del capítulo
-«Diagramas».
+solo lo utiliza con `--theme-set mermaid=svg`, en la versión 10.9.0 o posterior.
+Para esta salida HTML, para la salida PDF y para una página de Confluence,
+`mmdc` es opcional, porque Docbake tiene un renderizador de Mermaid integrado.
+Consulta la sección [Mermaid](markdown/diagrams.md#mermaid-diagrams) del
+capítulo «Diagramas».
 
 Instala Mermaid CLI con un gestor de paquetes, por ejemplo `brew install
 mermaid-cli` o `npm install -g @mermaid-js/mermaid-cli`.
@@ -313,6 +314,9 @@ Docbake llama al comando `drawio` para convertir archivos de
 escritorio de Draw.io. Descarga la aplicación de
 [get.diagrams.net](https://get.diagrams.net/) o instálala con un gestor de
 paquetes, por ejemplo `brew install --cask drawio`.
+
+La salida HTML necesita Draw.io 30.3.13 o posterior, porque Docbake utiliza la
+opción `--theme` del comando `drawio`.
 
 La aplicación Draw.io necesita una pantalla. En un sistema Linux que no tenga
 pantalla, ejecútala mediante una pantalla virtual, por ejemplo `xvfb-run`. La

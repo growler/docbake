@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/markdown/diagrams.md a8596cf22792d7626f185bdd10c459abbc38195b
+source: ../../en/markdown/diagrams.md 8f44e8aec9619df9a510136b4d82876ef90541e1
 ---
 # Diagramas {#diagrams}
 
@@ -23,7 +23,8 @@ Cada formato de salida recibe el diagrama de una forma que puede mostrar:
 
 HTML
 :   Docbake inserta cada diagrama en la página como SVG integrado. Mermaid es la
-    excepción: el navegador lo renderiza.
+    excepción: de forma predeterminada, lo renderiza el navegador. Consulta la
+    sección [Mermaid en HTML, PDF y DOCX](#mermaid-pdf).
 
 PDF
 :   Cada diagrama es una imagen vectorial: SVG, o PDF en el caso de Draw.io. El
@@ -110,6 +111,12 @@ HTML
     contenidos (CDN), por lo que el lector debe tener acceso a internet. La
     compilación no necesita ninguna herramienta.
 
+    Con `--theme-set mermaid=svg`, Docbake renderiza el diagrama durante la
+    compilación, como para la salida PDF, y lo inserta en la página como SVG
+    integrado. En ese caso, la página no carga la biblioteca. Consulta la
+    sección [Diagramas de Mermaid](../builder/themes.md#themes-mermaid) del
+    capítulo «Temas».
+
 PDF
 :   Docbake renderiza el diagrama como SVG durante la compilación. Si `mmdc`
     está en `PATH`, Docbake lo utiliza. Si `mmdc` no está en `PATH` o falla,
@@ -123,6 +130,10 @@ DOCX
 
 Confluence
 :   Docbake renderiza el diagrama como para la salida PDF.
+
+El renderizador integrado ignora el tema de diagramas y todas las directivas
+`%%{init: ...}%%`. Instala `mmdc` para obtener las fuentes y los colores del
+tema.
 
 :::warning
 En la salida PDF, un diagrama de flujo Mermaid renderizado por `mmdc` no tiene
@@ -381,8 +392,13 @@ DOCX
 Un tema puede añadir líneas al código fuente de cada diagrama PlantUML, Mermaid
 y D2. El tema integrado utiliza esta posibilidad para asignar a los diagramas
 PlantUML y Mermaid una fuente del tema. Si un diagrama Mermaid contiene su
-propia directiva `%%{init: ...}%%`, Docbake no añade las líneas del tema a ese
-diagrama.
+propia directiva `%%{init: ...}%%`, o la clave `config` en sus metadatos
+iniciales YAML, Docbake no añade las líneas del tema a ese diagrama.
+
+En la salida HTML, `--theme-set diagram-variants=both` proporciona a cada
+diagrama una segunda copia con colores oscuros para el modo oscuro. Consulta la
+sección [Variantes de diagramas](../builder/themes.md#themes-diagram-variants)
+del capítulo «Temas».
 
 Consulta la sección [Temas de diagramas](../builder/theme-dev.md#diagram-themes)
 del capítulo «Temas personalizados» y la sección [Fuentes para
@@ -407,9 +423,9 @@ externas](../install.md#external-tools) del capítulo «Instalación».
 Si una herramienta de diagramas no está disponible o falla, `build` muestra una
 advertencia por cada diagrama fallido y escribe la salida con un texto en el
 lugar del diagrama. El estado de salida es entonces 1. Ejecuta `check` antes de
-cada compilación. Detecta estos errores para cada perfil, con una excepción: no
-detecta la ausencia de `mmdc`. Consulta las secciones [Generar un
-documento](../builder/cli.md#build) y [Validar un documento
+cada compilación. Detecta estos errores para cada perfil, con una excepción:
+solo `check -f docx` detecta la ausencia de `mmdc`. Consulta las secciones
+[Generar un documento](../builder/cli.md#build) y [Validar un documento
 (`check`)](../builder/cli.md#check) del capítulo «Línea de comandos».
 
 ## Temas relacionados {#diagrams-related}

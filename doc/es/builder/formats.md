@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/formats.md bd88da5ac3b996fdfcaf5906a9f168d9db028ad4
+source: ../../en/builder/formats.md bbde230c42324610515d2ae4e46a8589c360a12a
 ---
 # Formatos de salida {#output-formats}
 
@@ -83,7 +83,7 @@ $ docbake build -f page -i index.md -o out/handbook.html
 
 Este comando genera el archivo `out/handbook.html`. El archivo contiene el texto
 de todos los archivos fuente, los estilos y los scripts. El índice de búsqueda
-se encuentra en el archivo `out/assets/search-index.js`. Consulte la sección
+se encuentra en el archivo `out/assets/search-index.js`. Consulta la sección
 [Índice y búsqueda](#formats-html-toc).
 
 ### Sitio {#formats-site}
@@ -258,17 +258,19 @@ Todas las páginas utilizan un único índice de búsqueda, el archivo
 cuando el campo de búsqueda recibe el foco. La búsqueda también funciona cuando
 el lector abre el archivo HTML desde el disco.
 
-Para insertar el índice de búsqueda en cada página, establezca el parámetro del
-tema `search` en `inline`. Para generar la salida sin búsqueda, establézcalo en
-`off`. Consulte la sección [Búsqueda](themes.md#themes-search).
+Para insertar el índice de búsqueda en cada página, establece el parámetro del
+tema `search` en `inline`. Para generar la salida sin búsqueda, establécelo en
+`off`. Consulta la sección [Búsqueda](themes.md#themes-search).
 
 ### Diagramas en HTML {#formats-html-diagrams}
 
 Docbake renderiza los diagramas de PlantUML, D2, Draw.io y Typst durante la
 generación. Inserta cada resultado en el archivo HTML como SVG integrado, por lo
 que los diagramas no añaden archivos al directorio de salida. El navegador del
-lector renderiza los diagramas de Mermaid. Consulta la sección [Mermaid en HTML,
-PDF y DOCX](../markdown/diagrams.md#mermaid-pdf) del capítulo «Diagramas».
+lector renderiza los diagramas de Mermaid. Con `--theme-set mermaid=svg`,
+Docbake también inserta los diagramas de Mermaid en el archivo HTML como SVG
+integrado. Consulta la sección [Mermaid en HTML, PDF y
+DOCX](../markdown/diagrams.md#mermaid-pdf) del capítulo «Diagramas».
 
 Las páginas cargan sus fuentes y dos bibliotecas de scripts desde internet.
 Consulta la sección [Salida reproducible](#formats-reproducible).
@@ -541,7 +543,8 @@ recursos en el navegador del lector:
   campo de búsqueda recibe el foco. Con `--theme-set search=inline`, la página
   la carga al abrirse. Con `--theme-set search=off`, la página no la carga.
 - La biblioteca Mermaid, versión 12.4.0, desde la misma CDN, solo en una página
-  con un diagrama de Mermaid.
+  con un diagrama de Mermaid. Con `--theme-set mermaid=svg`, la página no la
+  carga.
 
 ## Temas relacionados {#formats-related}
 

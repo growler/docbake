@@ -98,12 +98,15 @@ The product name.
 
 # On this page
 
-A label that the built-in theme shows in English for each language.
+A label of the built-in theme.
 
-:*
+:ru-RU
 
-    On this page
-    !На этой странице
+    На этой странице
+
+:es-ES
+
+    En esta página
 
 # front matter
 

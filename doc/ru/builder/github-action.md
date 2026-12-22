@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/github-action.md a21f659d41b11903091983f5f8103ead61379669
+source: ../../en/builder/github-action.md ab53d250f7ffef17f9860c67678a6cc184ca41d7
 ---
 # GitHub Action {#github-action}
 
@@ -261,7 +261,8 @@ jobs:
   действие устанавливает Mermaid CLI с помощью `npm`. На исполнителе должен быть
   установлен Node.js версии 22.13 или новее. На исполнителях Ubuntu, размещённых
   в GitHub, Node.js уже установлен. Чтобы установить Mermaid CLI для шага
-  `publish gdoc`, задайте `mermaid: true`. См. [Mermaid
+  `publish gdoc` или для темы, в которой параметр темы `mermaid` имеет значение
+  по умолчанию `svg`, задайте `mermaid: true`. См. [Mermaid
   CLI](../install.md#install-mermaid) в главе «Установка».
 
 Действие устанавливает фиксированные версии инструментов: PlantUML 1.2026.10, D2

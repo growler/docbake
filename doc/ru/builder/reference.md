@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../../en/builder/reference.md 6226554856260df1c4c176fbb62af06c2a9f75af
+source: ../../en/builder/reference.md 207264ea2ececbdb3992415b06f9042559d22861
 ---
 # Справочник команд {#command-reference}
 
@@ -234,6 +234,11 @@ Usage: docbake translate [OPTIONS] --lang <TAG> <SOURCE-INDEX> <TARGET-DIR>
 `--check`
 :  Выводит состояние каждого файла и ничего не переводит. См. [Режим
    проверки](translate.md#translate-check-mode) в главе «Перевод».
+
+`--touch`
+:  Записывает текущий хеш исходного файла в каждый устаревший целевой файл и
+   ничего не переводит. См. раздел [Принятие перевода без повторного
+   перевода](translate.md#translate-touch) в главе «Перевод».
 
 ## docbake meta {#ref-meta}
 

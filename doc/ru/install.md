@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../en/install.md 4ac9cbee21ec3d4e950ba0cf3aeb416b53b6432c
+source: ../en/install.md 8ba8384ba262acb17fe13a95346f35232f1e2b0b
 ---
 # Установка {#installation}
 
@@ -279,10 +279,11 @@ $ java -version
 ### Mermaid CLI {#install-mermaid}
 
 Команда [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli) — `mmdc`. Она
-нужна для вывода в DOCX и для команды `publish gdoc`. При выводе в HTML она не
-используется. Для вывода в PDF и на страницу Confluence команда `mmdc`
-необязательна, потому что в Docbake есть встроенный модуль отрисовки Mermaid.
-См. раздел [Mermaid](markdown/diagrams.md#mermaid-diagrams).
+нужна для вывода в DOCX и для команды `publish gdoc`. При выводе в HTML она
+используется только с `--theme-set mermaid=svg`, и нужна версия 10.9.0 или
+новее. Для такого вывода в HTML, для вывода в PDF и на страницу Confluence
+команда `mmdc` необязательна, потому что в Docbake есть встроенный модуль
+отрисовки Mermaid. См. раздел [Mermaid](markdown/diagrams.md#mermaid-diagrams).
 
 Установите Mermaid CLI с помощью менеджера пакетов, например `brew install
 mermaid-cli` или `npm install -g @mermaid-js/mermaid-cli`.
@@ -308,6 +309,9 @@ Docbake вызывает команду `drawio`, чтобы преобразо�
 Draw.io. Скачайте приложение с сайта
 [get.diagrams.net](https://get.diagrams.net/) или установите его с помощью
 менеджера пакетов, например `brew install --cask drawio`.
+
+Для вывода в HTML нужен Draw.io версии 30.3.13 или новее, потому что Docbake
+использует параметр `--theme` команды `drawio`.
 
 Приложению Draw.io нужен дисплей. В системе Linux без дисплея запускайте его
 через виртуальный дисплей, например `xvfb-run`. GitHub Action делает это за вас.

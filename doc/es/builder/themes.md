@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/themes.md 4d7097889d1edc7aff06d50fe2455a629a41bd02
+source: ../../en/builder/themes.md d968dde0426a52fb5f07258d7e04c598448d217f
 ---
 # Temas {#themes}
 
@@ -110,8 +110,9 @@ La salida HTML del tema integrado tiene un modo claro y un modo oscuro:
   clave `docbake-theme`.
 
 Los diagramas tienen los colores de una página clara. En el modo oscuro, cada
-diagrama permanece sobre un panel claro. Los diagramas de Draw.io son una
-excepción: conservan su fondo transparente.
+diagrama permanece sobre un panel claro. Para obtener diagramas con colores
+oscuros en el modo oscuro, consulta la sección [Variantes de
+diagramas](#themes-diagram-variants).
 
 Las salidas PDF y DOCX tienen un único conjunto de colores.
 
@@ -127,9 +128,9 @@ capítulo. Docbake 0.3.0 y las versiones posteriores disponen de esta opción.
 - Un parámetro de tema sin una opción `--theme-set` tiene su valor
   predeterminado.
 
-El tema integrado tiene cuatro parámetros de tema: `fonts`, `web-fonts`,
-`search` y `toc-depth`. Un tema personalizado puede tener otros parámetros o
-ninguno.
+El tema integrado tiene siete parámetros de tema: `fonts`, `web-fonts`,
+`search`, `toc-depth`, `footnotes`, `mermaid` y `diagram-variants`. Un tema
+personalizado puede tener otros parámetros o ninguno.
 
 ### Conjuntos de fuentes {#themes-font-sets}
 
@@ -190,7 +191,7 @@ la salida HTML o desactiva la búsqueda. El valor predeterminado es `on`.
 :  Docbake escribe el índice de búsqueda en `assets/search-index.js` dentro del
    directorio de salida. Cada página muestra un campo de búsqueda. La página
    carga el índice de búsqueda y la biblioteca Fuse.js cuando el campo de
-   búsqueda recibe el foco. Publique el directorio `assets` junto con los
+   búsqueda recibe el foco. Publica el directorio `assets` junto con los
    archivos HTML.
 
 `inline`
@@ -224,6 +225,141 @@ Este comando crea un archivo PDF con dos niveles de encabezado en el índice:
 $ docbake --theme-set toc-depth=2 build -f pdf -i handbook/index.md -o out/handbook.pdf
 ~~~
 
+### Notas al pie {#themes-footnotes}
+
+El parámetro de tema `footnotes` establece la ubicación del texto de las notas
+al pie en la salida HTML. El valor predeterminado es `endnotes`.
+
+`endnotes`
+:  Las notas al pie están en una lista al final de la página. Cada referencia a
+   una nota al pie es un enlace a su nota en la lista.
+
+`sidenotes`
+:  Las notas al pie están en la lista al final de la página, igual que con
+   `endnotes`. Docbake también escribe el texto de la nota al pie después de
+   cada referencia. En una pantalla ancha, la página muestra este texto en una
+   columna a la derecha del texto principal, junto a la línea que contiene la
+   referencia. La nota al margen no tiene número.
+
+Un archivo `page` muestra las notas al margen cuando la ventana del navegador
+tiene un ancho de 85em o más (1360 píxeles con el tamaño de fuente
+predeterminado). Una página `site` muestra las notas al margen cuando la ventana
+tiene un ancho de 100em o más (1600 píxeles). En una ventana más estrecha y en
+la impresión, la página solo muestra la lista de notas al pie.
+
+Algunas notas al pie solo están en la lista de notas al pie:
+
+- Una nota al pie que tiene un bloque distinto de un párrafo, por ejemplo una
+  lista, un bloque de código o una tabla.
+- Una nota al pie cuyas referencias están solo en otras notas al pie.
+
+Una referencia a una nota al pie en una celda de tabla no recibe ninguna nota al
+margen.
+
+El parámetro de tema `footnotes` solo modifica los formatos de salida `page` y
+`site` y el comando `serve`. Los demás formatos de salida lo ignoran. Un tema
+personalizado sin el parámetro de tema `footnotes` utiliza notas finales.
+
+Este comando crea un sitio HTML con notas al margen:
+
+~~~
+$ docbake --theme-set footnotes=sidenotes build -f site -i handbook/index.md -o out/site
+~~~
+
+### Diagramas de Mermaid {#themes-mermaid}
+
+El parámetro de tema `mermaid` selecciona el programa que renderiza los
+diagramas de Mermaid de la salida HTML. El valor predeterminado es `client`.
+
+`client`
+:  El navegador del lector renderiza los diagramas con la biblioteca JavaScript
+   de Mermaid. La página carga la biblioteca desde una CDN, por lo que el lector
+   debe tener acceso a internet. La generación no necesita ninguna herramienta.
+
+`svg`
+:  Docbake renderiza los diagramas durante la generación y los inserta en la
+   página como SVG integrado. La página no carga la biblioteca de Mermaid y
+   muestra los diagramas sin JavaScript. Instala [Mermaid
+   CLI](../install.md#install-mermaid) (`mmdc`), versión 10.9.0 o posterior.
+
+Con `svg`, si `mmdc` no está en `PATH` o falla, Docbake utiliza su renderizador
+integrado y no muestra ningún mensaje. El renderizador integrado ignora el tema
+de diagramas y todas las directivas `%%{init: ...}%%`, por lo que las fuentes y
+los colores del diagrama pueden ser diferentes.
+
+Mermaid CLI 11.12.0 utiliza los mismos valores de `id`, por ejemplo `arrowhead`
+y `computer`, en el SVG de cada diagrama de secuencia. Si una página tiene
+diagramas de secuencia con temas distintos, una punta de flecha puede tener el
+color de otro diagrama. Un enlace a un encabezado con el mismo `id`, por ejemplo
+«Computer», puede llevar al diagrama.
+
+El parámetro de tema `mermaid` solo modifica los formatos de salida `page` y
+`site` y el comando `serve`. Los demás formatos de salida lo ignoran. Un tema
+personalizado sin el parámetro de tema `mermaid` recibe el valor `client`.
+
+Este comando crea un sitio HTML con los diagramas de Mermaid como SVG integrado:
+
+~~~
+$ docbake --theme-set mermaid=svg build -f site -i handbook/index.md -o out/site
+~~~
+
+### Variantes de diagramas {#themes-diagram-variants}
+
+El parámetro de tema `diagram-variants` establece el número de copias de cada
+diagrama en la salida HTML. El valor predeterminado es `light`.
+
+`light`
+:  Cada diagrama tiene una copia con los colores de una página clara. En el modo
+   oscuro, el diagrama está sobre un panel claro.
+
+`both`
+:  Cada diagrama tiene una copia clara y una copia oscura. La página muestra la
+   copia correspondiente al modo de color. La copia oscura no tiene panel. La
+   impresión siempre utiliza la copia clara.
+
+Con `both`, Docbake ejecuta la herramienta de diagramas dos veces por cada
+diagrama nuevo, y el archivo HTML contiene las dos copias.
+
+Estos diagramas solo tienen la copia clara, sobre el panel claro en el modo
+oscuro:
+
+- Los diagramas de Typst.
+- Los diagramas de PlantUML de los tipos Salt, Ditaa y Math (`@startsalt`,
+  `@startditaa`, `@startmath`, `@startlatex`) y los diagramas de PlantUML con
+  una línea `!theme`.
+- Los diagramas de PlantUML cuya primera línea no empieza por `@start` o que
+  tienen más de una línea `@start`.
+- Los diagramas de D2 que establecen `theme-id`.
+- Los diagramas de Mermaid con su propia directiva `%%{init: ...}%%`, con la
+  clave `config` en los metadatos iniciales o con metadatos iniciales con
+  sangría.
+- Los diagramas de Mermaid de los tipos C4 y Sankey.
+- Todos los diagramas de Mermaid, si Mermaid CLI (`mmdc`) no está instalado, y
+  cada diagrama de Mermaid que crea el renderizador integrado de Docbake.
+
+Con el valor predeterminado `client` del parámetro de tema `mermaid`, el
+navegador renderiza una copia de cada diagrama de Mermaid, y `both` no lo
+cambia. Para obtener dos copias, establece también `mermaid=svg`.
+
+La copia oscura conserva cada color que establece el código fuente del diagrama.
+Asegúrate de que el texto claro se lea con facilidad sobre estos colores.
+
+Si la copia oscura de un diagrama no se puede renderizar, la página muestra la
+copia clara en los dos modos de color. La generación muestra una advertencia con
+el texto `dark variant`, y el estado de salida es 1.
+
+El parámetro de tema `diagram-variants` solo modifica los formatos de salida
+`page` y `site`, el comando `serve` y el comando `check -f html`. Los demás
+formatos de salida lo ignoran. Un tema personalizado sin el parámetro de tema
+`diagram-variants` recibe el valor `light`.
+
+Este comando crea un sitio HTML con las dos copias de cada diagrama:
+
+~~~
+$ docbake --theme-set diagram-variants=both --theme-set mermaid=svg build -f site \
+    -i handbook/index.md -o out/site
+~~~
+
 ### Errores {#themes-parameter-errors}
 
 Docbake se detiene con un mensaje de error cuando una opción `--theme-set` no es
@@ -231,7 +367,7 @@ correcta. El mensaje para una clave desconocida enumera los parámetros del tema
 
 ~~~
 $ docbake --theme-set color=red check -f html -i handbook/index.md
-Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth
+Error: --theme-set color=red: unknown parameter 'color'; parameters: fonts, web-fonts, search, toc-depth, footnotes, mermaid, diagram-variants
 ~~~
 
 El mensaje para un valor desconocido enumera los valores del parámetro de tema.

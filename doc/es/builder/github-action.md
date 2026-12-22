@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../../en/builder/github-action.md a21f659d41b11903091983f5f8103ead61379669
+source: ../../en/builder/github-action.md ab53d250f7ffef17f9860c67678a6cc184ca41d7
 ---
 # GitHub Action {#github-action}
 
@@ -269,8 +269,9 @@ documento:
   renderiza diagramas de Mermaid con Mermaid CLI (`mmdc`). Cuando `format` es
   `docx`, la acción instala Mermaid CLI con `npm`. El ejecutor debe tener
   Node.js 22.13 o posterior. Los ejecutores Ubuntu alojados por GitHub disponen
-  de Node.js. Para instalar Mermaid CLI para un paso `publish gdoc`, establece
-  `mermaid: true`. Consulta la sección [Mermaid
+  de Node.js. Para instalar Mermaid CLI para un paso `publish gdoc`, o para un
+  tema en el que el parámetro de tema `mermaid` tiene el valor predeterminado
+  `svg`, establece `mermaid: true`. Consulta la sección [Mermaid
   CLI](../install.md#install-mermaid) del capítulo «Instalación».
 
 La acción instala versiones fijas de las herramientas: PlantUML 1.2026.10, D2
