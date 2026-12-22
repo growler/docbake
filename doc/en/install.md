@@ -27,8 +27,8 @@ Use one of these methods:
 ### Homebrew {#install-homebrew}
 
 The [Homebrew] formula has binary files for macOS (Apple silicon and Intel) and
-for Linux (x86-64). Homebrew installs only from a tap that you trust. First,
-trust the tap:
+for Linux (x86-64 and ARM64). Homebrew installs only from a tap that you trust.
+First, trust the tap:
 
 ~~~
 $ brew trust growler/tap
@@ -74,6 +74,9 @@ each platform and the file `SHA256SUMS` with the checksums:
 
 `docbake-linux-amd64.tar.gz`
 :  Linux, x86-64
+
+`docbake-linux-arm64.tar.gz`
+:  Linux, ARM64
 
 `docbake-darwin-arm64.tar.gz`
 :  macOS, Apple silicon

@@ -78,5 +78,8 @@ cli = [
     "dep:zip",
 ]
 
+[profile.release]
+strip = "symbols"
+
 [dev-dependencies]
 mermaid-rs-renderer = { version = "0.3", default-features = false }

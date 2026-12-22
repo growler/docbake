@@ -89,6 +89,7 @@ links. The default is the directory of the input file.
 these targets:
 
 - `x86_64-unknown-linux-musl`
+- `aarch64-unknown-linux-musl`
 - `x86_64-pc-windows-gnu`
 - `aarch64-apple-darwin`
 - `x86_64-apple-darwin`

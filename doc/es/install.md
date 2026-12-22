@@ -1,6 +1,6 @@
 ---
 lang: es-ES
-source: ../en/install.md 8ba8384ba262acb17fe13a95346f35232f1e2b0b
+source: ../en/install.md fd17cf20aabe20043a2906d85d921b43e80d0835
 ---
 # Instalación {#installation}
 
@@ -33,8 +33,8 @@ Utiliza uno de estos métodos:
 ### Homebrew {#install-homebrew}
 
 La fórmula de [Homebrew] tiene archivos binarios para macOS (Apple silicon e
-Intel) y para Linux (x86-64). Homebrew solo instala desde un tap en el que
-confíes. Primero, indica que confías en el tap:
+Intel) y para Linux (x86-64 y ARM64). Homebrew solo instala desde un tap en el
+que confíes. Primero, indica que confías en el tap:
 
 ~~~
 $ brew trust growler/tap
@@ -82,6 +82,9 @@ verificación:
 
 `docbake-linux-amd64.tar.gz`
 :  Linux, x86-64
+
+`docbake-linux-arm64.tar.gz`
+:  Linux, ARM64
 
 `docbake-darwin-arm64.tar.gz`
 :  macOS, Apple silicon

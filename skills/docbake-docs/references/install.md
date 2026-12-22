@@ -49,13 +49,13 @@ approves:
 2. The working directory is a checkout of the docbake source, and Rust 1.91 or
    later is installed. Use `cargo run -- <command>` with no install, or
    [Cargo](#cargo) with `--path .`.
-3. `brew` is on `PATH` (macOS, or Linux x86-64). Use [Homebrew](#homebrew). It
-   also installs Typst.
+3. `brew` is on `PATH` (macOS, or Linux x86-64 or ARM64). Use
+   [Homebrew](#homebrew). It also installs Typst.
 4. `nix` is on `PATH`. Use [Nix](#nix). The package also supplies Typst, D2,
    PlantUML, and the Mermaid CLI.
 5. Rust 1.91 or later is installed. Use [Cargo](#cargo).
-6. Any other Linux x86-64, macOS, or Windows x86-64 machine. Use the [release
-   archive](#release-archive).
+6. Any other Linux x86-64, Linux ARM64, macOS, or Windows x86-64 machine. Use
+   the [release archive](#release-archive).
 
 The [Debian package](#debian-package) is not in the releases. Use it only when
 the user asks for a `.deb` file.
@@ -66,8 +66,8 @@ works](#make-sure-that-docbake-works).
 ## Homebrew
 
 The formula has binary files for macOS (Apple silicon and Intel) and for Linux
-(x86-64). Homebrew installs only from a tap that the user trusts. The first
-command trusts the tap:
+(x86-64 and ARM64). Homebrew installs only from a tap that the user trusts. The
+first command trusts the tap:
 
 ```bash
 brew trust growler/tap
@@ -115,6 +115,9 @@ for each platform and the file `SHA256SUMS` with the checksums:
 
 `docbake-linux-amd64.tar.gz`
 :  Linux, x86-64
+
+`docbake-linux-arm64.tar.gz`
+:  Linux, ARM64
 
 `docbake-darwin-arm64.tar.gz`
 :  macOS, Apple silicon

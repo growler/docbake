@@ -1,5 +1,6 @@
 CROSS_TARGETS := \
 	x86_64-unknown-linux-musl \
+	aarch64-unknown-linux-musl \
 	x86_64-pc-windows-gnu \
 	aarch64-apple-darwin \
 	x86_64-apple-darwin
@@ -55,6 +56,10 @@ dist:
 	tar czf target/dist/docbake-linux-amd64.tar.gz \
 		--owner=0 --group=0 --mtime='@0' \
 		-C target/x86_64-unknown-linux-musl/release \
+		docbake
+	tar czf target/dist/docbake-linux-arm64.tar.gz \
+		--owner=0 --group=0 --mtime='@0' \
+		-C target/aarch64-unknown-linux-musl/release \
 		docbake
 	tar czf target/dist/docbake-darwin-arm64.tar.gz \
 		--owner=0 --group=0 --mtime='@0' \

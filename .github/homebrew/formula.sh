@@ -16,6 +16,11 @@ sha() {
   echo "$s"
 }
 
+darwin_arm64="$(sha docbake-darwin-arm64.tar.gz)"
+darwin_amd64="$(sha docbake-darwin-amd64.tar.gz)"
+linux_arm64="$(sha docbake-linux-arm64.tar.gz)"
+linux_amd64="$(sha docbake-linux-amd64.tar.gz)"
+
 base="https://github.com/growler/docbake/releases/download/v${version}"
 
 cat <<EOF
@@ -32,18 +37,22 @@ class Docbake < Formula
   on_macos do
     on_arm do
       url "${base}/docbake-darwin-arm64.tar.gz"
-      sha256 "$(sha docbake-darwin-arm64.tar.gz)"
+      sha256 "${darwin_arm64}"
     end
     on_intel do
       url "${base}/docbake-darwin-amd64.tar.gz"
-      sha256 "$(sha docbake-darwin-amd64.tar.gz)"
+      sha256 "${darwin_amd64}"
     end
   end
 
   on_linux do
+    on_arm do
+      url "${base}/docbake-linux-arm64.tar.gz"
+      sha256 "${linux_arm64}"
+    end
     on_intel do
       url "${base}/docbake-linux-amd64.tar.gz"
-      sha256 "$(sha docbake-linux-amd64.tar.gz)"
+      sha256 "${linux_amd64}"
     end
   end
 

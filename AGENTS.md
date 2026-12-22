@@ -201,7 +201,8 @@ GitHub Actions workflows are in `.github/workflows/`:
   `doc/en/index.md`.
 - `release.yml` runs when a `vX.Y.Z` tag is pushed. It checks that the tag
   matches the `Cargo.toml` version, builds release binaries on native runners
-  (`x86_64-unknown-linux-musl`, `aarch64-apple-darwin`, `x86_64-apple-darwin`,
+  (`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` on
+  `ubuntu-24.04-arm`, `aarch64-apple-darwin`, `x86_64-apple-darwin`,
   `x86_64-pc-windows-msvc`), creates a GitHub release with the archives and
   `SHA256SUMS`, and publishes the crate to crates.io. The crates.io job uses the
   `crates-io` environment and the `CARGO_REGISTRY_TOKEN` secret. The `homebrew`
@@ -425,11 +426,12 @@ runs with and without the `cli` feature. With `cli`, one test runs the
 ## Cross-Compilation
 
 The project uses `cargo-zigbuild` to cross-compile for distribution. After every
-major change, **all four targets must compile successfully**:
+major change, **all five targets must compile successfully**:
 
 ```bash
 cargo build --release                                              # macOS aarch64 (native)
 cargo zigbuild --release --target x86_64-unknown-linux-musl        # Linux x86_64 (static)
+cargo zigbuild --release --target aarch64-unknown-linux-musl       # Linux aarch64 (static)
 cargo zigbuild --release --target x86_64-pc-windows-gnu            # Windows x86_64
 cargo zigbuild --release --target x86_64-apple-darwin              # macOS x86_64
 ```

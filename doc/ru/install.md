@@ -1,6 +1,6 @@
 ---
 lang: ru-RU
-source: ../en/install.md 8ba8384ba262acb17fe13a95346f35232f1e2b0b
+source: ../en/install.md fd17cf20aabe20043a2906d85d921b43e80d0835
 ---
 # Установка {#installation}
 
@@ -33,7 +33,7 @@ Typst:
 ### Homebrew {#install-homebrew}
 
 Формула [Homebrew] содержит бинарные файлы для macOS (Apple silicon и Intel) и
-Linux (x86-64). Homebrew устанавливает пакеты только из доверенных
+Linux (x86-64 и ARM64). Homebrew устанавливает пакеты только из доверенных
 tap-репозиториев. Сначала добавьте tap-репозиторий в доверенные:
 
 ~~~
@@ -82,6 +82,9 @@ $ cargo install --path .
 
 `docbake-linux-amd64.tar.gz`
 :  Linux, x86-64
+
+`docbake-linux-arm64.tar.gz`
+:  Linux, ARM64
 
 `docbake-darwin-arm64.tar.gz`
 :  macOS, Apple silicon
