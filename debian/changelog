@@ -24,6 +24,11 @@ docbake (0.6.0) unstable; urgency=medium
   * feat(release): add a static binary for Linux ARM64 to the release and to
     the Homebrew formula
   * build(release): strip the symbols from the release binaries
+  * feat(markdown): read an attribute block at the end of a definition term:
+    Term {.cls #tid} sets the class and the id of the term in HTML; the
+    output does not show the text of the block
+  * build: upgrade all dependencies and replace the yanked versions; HTTPS
+    requests use the aws-lc-rs cryptography library
   * docs: translate the new sections to Spanish and Russian
 
  -- Alexey Naidyonov <alexey.naidyonov@gmail.com>  Tue, 22 Dec 2026 12:40:33 +0100

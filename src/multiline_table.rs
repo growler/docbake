@@ -2005,7 +2005,9 @@ Following paragraph.
                 ..Default::default()
             },
             parser::gfm(parser::GfmOptions::default())
-                .and(rushdown_definition_list::definition_list_parser_extension())
+                .and(rushdown_definition_list::definition_list_parser_extension(
+                    rushdown_definition_list::DefinitionListParserOptions::default(),
+                ))
                 .and(multiline_table_parser_extension()),
         )
     }

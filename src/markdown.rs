@@ -1,6 +1,6 @@
 use rushdown::ast::{Arena, NodeRef};
 use rushdown::parser::{self, ParserExtension};
-use rushdown_definition_list::definition_list_parser_extension;
+use rushdown_definition_list::{definition_list_parser_extension, DefinitionListParserOptions};
 use rushdown_footnote::footnote_parser_extension;
 use rushdown_meta::meta_parser_extension;
 
@@ -25,7 +25,9 @@ pub fn markdown_parser() -> parser::Parser {
         parser::gfm(crate::email_autolink::gfm_options())
             .and(crate::email_autolink::email_autolink_parser_extension())
             .and(meta_parser_extension())
-            .and(definition_list_parser_extension())
+            .and(definition_list_parser_extension(
+                DefinitionListParserOptions::default(),
+            ))
             .and(footnote_parser_extension())
             .and(rushdown_link_attribute::link_attribute_parser_extension())
             .and(crate::bracketed_span::bracketed_span_parser_extension())

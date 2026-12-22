@@ -250,7 +250,7 @@ impl<'a> DocxRenderer<'a> {
 
     pub(super) fn svg_to_png(&self, svg_data: &[u8]) -> Option<Vec<u8>> {
         let opt = usvg::Options::default();
-        let tree = usvg::Tree::from_data(svg_data, &opt).ok()?;
+        let tree = usvg::Tree::from_data(svg_data, &opt, &usvg::Resolvers::default()).ok()?;
         let size = tree.size().to_int_size();
         let mut pixmap = tiny_skia::Pixmap::new(size.width(), size.height())?;
         let mut pmut = pixmap.as_mut();
